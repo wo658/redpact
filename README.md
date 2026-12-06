@@ -9,21 +9,40 @@ Redpact does not replace your test framework. It runs the commands your project
 already has, in the worktree that holds the code, with isolated copies of the
 dependencies those tests need.
 
-> Status: early development. Nothing here is released yet.
+## Install the CLI and dashboard
 
-## Getting started
+From a macOS or Linux terminal, use Git, Go 1.26.5 and Node.js 24 with npm.
+Start Docker before running tests that use a container workspace or services.
 
-Redpact needs git, and Docker for the dependency stack. There are no release
-builds yet, so install it from a clone of this repository:
-
-```bash
-go install ./cmd/redpact
+```sh
+git clone https://github.com/wo658/redpact.git
+cd redpact
+(cd web && npm ci && npm run build)
+go install -tags webdist ./cmd/redpact
 ```
 
-Make sure `redpact version` runs this build: an older `redpact` installed
-with npm or pnpm may come first on your `PATH`.
+The web build creates the dashboard assets. The `webdist` tag embeds them
+in the installed binary. To put that binary first on your shell's search path:
 
-Then connect each repository you want agents to test through Redpact:
+```sh
+redpact_bin_dir="$(go env GOBIN)"
+export PATH="${redpact_bin_dir:-$(go env GOPATH)/bin}:$PATH"
+command -v redpact
+redpact version
+redpact open
+```
+
+The last command connects to the local runtime and opens the dashboard in
+your browser. Keep the Go install directory on your PATH in future shells.
+
+## Run your first test
+
+For a configured example, follow the [Kotlin demo quick start](https://github.com/wo658/redpact-demo-kotlin#run-with-redpact).
+It provisions a MySQL service and runs a migration check using the project's Gradle wrapper.
+
+### Connect your own repository
+
+From the checkout you want agents to test:
 
 ```bash
 cd path/to/your-project
@@ -59,18 +78,7 @@ win over it on how to work and write. They never replace Redpact's rules on
 testing, approving and merging. See
 [decision 0025](docs/decisions/0025-instruction-layers.md).
 
-## Development
-
-```bash
-go build ./...
-go test ./...
-```
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
-
-### Record exploratory HTTP requests
+## Record exploratory HTTP requests
 
 With the application running, start an exploration from its worktree. Use the
 URL the application is listening on. For example:
@@ -91,4 +99,10 @@ Request and response bodies are stored locally up to 16 KiB each and may
 contain sensitive values. Headers and URL query strings are omitted from
 stored evidence.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the dashboard build and development checks.
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and checks.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
