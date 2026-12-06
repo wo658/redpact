@@ -1,13 +1,9 @@
 # Redpact
 
-Redpact runs the tests of parallel agent worktrees against real dependencies,
-records the evidence, compares failures with the base branch and turns the
-result into a merge verdict. A human reviews a work report on the Git graph and
-merges it, and a Redpact-managed merge agent integrates the branch.
-
-Redpact does not replace your test framework. It runs the commands your project
-already has, in the worktree that holds the code, with isolated copies of the
-dependencies those tests need.
+Redpact runs each agent worktree’s existing test commands against isolated
+dependencies. It compares failures with the base branch and records the logs
+and verdict in a work report. Review the report on the Git graph, then request
+a merge to have a Redpact-managed agent integrate the branch.
 
 ## Install the CLI and dashboard
 
@@ -35,50 +31,35 @@ redpact open
 The last command connects to the local runtime and opens the dashboard in
 your browser. Keep the Go install directory on your PATH in future shells.
 
-## Run your first test
+## Try the Kotlin demo
 
 For a configured example, follow the [Kotlin demo quick start](https://github.com/wo658/redpact-demo-kotlin#run-with-redpact).
 It provisions a MySQL service and runs a migration check using the project's Gradle wrapper.
 
-### Connect your own repository
+## Connect your own repository
 
-From the checkout you want agents to test:
+From the checkout you want to test, install the skill for your agent.
 
-```bash
-cd path/to/your-project
-redpact connect
-```
+| Agent | Command | Installed directory |
+| --- | --- | --- |
+| Claude Code | `redpact connect` | `.claude/skills/redpact/` |
+| Codex | `redpact skills install --target codex --scope repo` | `.agents/skills/redpact/` |
 
-`redpact connect` installs a Claude Code skill in `.claude/skills/redpact/`
-and writes nothing else. For Codex, run
-`redpact skills install --target codex --scope repo` to install the skill in
-`.agents/skills/redpact/`. Use `--scope user` to install it for every project.
+For a user-wide Codex installation, use `--scope user`.
+
 Start a new agent session in the repository and ask
 it to set Redpact up. The agent reads the project and proposes the test
 commands, Redpact runs each one once to check it, and the agent shows you the
 result and asks before Redpact writes `.redpact/settings.json`.
 
-Commit both folders. From then on agents run `redpact test` in their
+Commit the repository skill (if installed locally) and the generated settings. From then on agents run `redpact test` in their
 worktrees. Open a local report link directly in a browser tab, or run
 `redpact open` to open the dashboard. Direct browser access trusts the
 local machine, including its other local users.
 
-## Your own instructions
+## Workflow reference
 
-Agents learn how to work with Redpact from `redpact guide`, and the agents
-Redpact starts from their prompts. To add your own instructions, such as the
-language to write in, put Markdown files in:
-
-- `~/.redpact/instructions/` for every repository on your machine;
-- `.redpact/instructions/` in a repository, committed, for everyone who
-  works in it.
-
-They are added after Redpact's own text, the repository's after yours, and
-win over it on how to work and write. They never replace Redpact's rules on
-testing, approving and merging. See
-[decision 0025](docs/decisions/0025-instruction-layers.md).
-
-## Record exploratory HTTP requests
+### Record exploratory HTTP requests
 
 With the application running, start an exploration from its worktree. Use the
 URL the application is listening on. For example:
@@ -98,6 +79,21 @@ method and header options (`-d`, `--data-raw`, `--json`, `-X`, `-H`, `-i`).
 Request and response bodies are stored locally up to 16 KiB each and may
 contain sensitive values. Headers and URL query strings are omitted from
 stored evidence.
+
+### Customize agent instructions
+
+Agents learn how to work with Redpact from `redpact guide`, and the agents
+Redpact starts from their prompts. To add your own instructions, such as the
+language to write in, put Markdown files in:
+
+- `~/.redpact/instructions/` for every repository on your machine;
+- `.redpact/instructions/` in a repository, committed, for everyone who
+  works in it.
+
+They are added after Redpact's own text, the repository's after yours, and
+win over it on how to work and write. They never replace Redpact's rules on
+testing, approving and merging. See
+[decision 0025](docs/decisions/0025-instruction-layers.md).
 
 ## Contributing
 
