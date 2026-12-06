@@ -1,0 +1,726 @@
+package record
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"reflect"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/wo658/redpact/internal/app/baseline"
+	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/scope"
+	"github.com/wo658/redpact/internal/domain/testdef"
+	"github.com/wo658/redpact/internal/domain/verdict"
+)
+
+const root = "/repo"
+
+const settings = `{"tests": {
+  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd"},
+  "lint": {"mode": "in-process", "command": "lint-cmd"}
+}}`
+
+var start = time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC)
+
+func TestTestRecordsRun(t *testing.T) {
+	tests := []struct {
+		name        string
+		endChanges  string
+		wantVerdict evidence.Verdict
+	}{
+		{
+			name:        "source unchanged",
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+		},
+		{
+			name:        "source changed during the run",
+			endChanges:  "edited",
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.NotCompared}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.worktree.states = []sourceState{{commit: "c1"}, {commit: "c1", changes: tt.endChanges}}
+			run, err := h.service.Test(context.Background(), Request{Dir: root + "/sub", Env: []string{"PATH=/bin"}})
+			if err != nil {
+				t.Fatalf("Test: %v", err)
+			}
+
+			if run.ID != "20261201-153045-0a0b0c" || run.CheckoutID != ident.Checkout(root) {
+				t.Fatalf("ids = %q, %q; want a run id from the clock and random bytes and a checkout id", run.ID, run.CheckoutID)
+			}
+			if run.Worktree != root || run.Status != evidence.Finished || run.Result != evidence.Failed {
+				t.Fatalf("run = %+v, want a finished, failed run in %s", run.Info, root)
+			}
+			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) {
+				t.Fatalf("verdict = %+v, want %+v", run.Verdict, tt.wantVerdict)
+			}
+			if !run.StartedAt.Equal(start) || !run.FinishedAt.After(run.StartedAt) {
+				t.Fatalf("times = %v .. %v, want from %v onwards", run.StartedAt, run.FinishedAt, start)
+			}
+			wantSource := &evidence.Source{Start: &evidence.SourceState{Commit: "c1"}, End: &evidence.SourceState{Commit: "c1", Changes: tt.endChanges}}
+			if !reflect.DeepEqual(run.Source, wantSource) {
+				t.Fatalf("source = %+v, want %+v", run.Source, wantSource)
+			}
+
+			if len(run.Tests) != 2 {
+				t.Fatalf("tests = %+v, want lint and unit", run.Tests)
+			}
+			unit := run.Tests[1]
+			if unit.Name != "unit" || unit.Result != "failed" || *unit.ExitCode != 1 || *unit.DurationMs != 2000 {
+				t.Fatalf("unit = %+v, want failed with exit 1 after 2s", unit)
+			}
+			if lint := run.Tests[0]; lint.Result != "passed" || *lint.ExitCode != 0 {
+				t.Fatalf("lint = %+v, want passed with exit 0", lint)
+			}
+			env := []string{"PATH=/bin", "REDPACT_BASE=", "REDPACT_CHANGED_FILES=/data/runs/" + run.ID + "/changed.txt", "REDPACT_SCOPE=full"}
+			if !reflect.DeepEqual(h.executor.envs, [][]string{env, env}) {
+				t.Fatalf("executor envs = %v, want the request env", h.executor.envs)
+			}
+
+			// The stored record is the returned run, saved as queued and running first.
+			if len(h.store.saved) != 3 || h.store.saved[0].Status != evidence.Queued || h.store.saved[1].Status != evidence.Running {
+				t.Fatalf("saved %d records, want queued, running and finished", len(h.store.saved))
+			}
+			if last := h.store.saved[len(h.store.saved)-1]; !reflect.DeepEqual(last, run) {
+				t.Fatalf("last save = %+v, want the returned run", last)
+			}
+			if got := h.store.logs["unit"].String(); got != "unit output\n" {
+				t.Fatalf("unit log = %q", got)
+			}
+
+			var types []string
+			for _, e := range h.events.list {
+				types = append(types, string(e.Type)+" "+e.Test)
+				if e.RunID != run.ID || e.CheckoutID != run.CheckoutID || e.At.IsZero() {
+					t.Fatalf("event %+v lacks the run, checkout or time", e)
+				}
+			}
+			want := []string{
+				"run.queued ", "run.started ",
+				"test.started lint", "test.finished lint",
+				"test.started unit", "test.log unit", "test.finished unit",
+				"run.finished ",
+			}
+			if !reflect.DeepEqual(types, want) {
+				t.Fatalf("events = %q, want %q", types, want)
+			}
+			log := h.events.list[5]
+			if log.Text != "unit output\n" {
+				t.Fatalf("log event text = %q", log.Text)
+			}
+			finished := h.events.list[6]
+			if finished.Result != "failed" {
+				t.Fatalf("test.finished = %+v, want failed", finished)
+			}
+			last := h.events.list[7]
+			if last.Result != "failed" || last.Verdict == nil || !reflect.DeepEqual(*last.Verdict, tt.wantVerdict) {
+				t.Fatalf("run.finished = %+v, want the result and verdict", last)
+			}
+		})
+	}
+}
+
+func TestTestRecordsScope(t *testing.T) {
+	h := newHarness(t)
+	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
+	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd"}
+	}}`))
+	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"README.md"}}
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change, Env: []string{"PATH=/bin"}})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	// README.md matches no paths, so the change run became full.
+	if run.Scope != scope.Full || run.Escalated != scope.UnmatchedChange || run.MergeBase != "b4se" {
+		t.Fatalf("run = %+v, want a full run escalated by an unmatched change from b4se", run.Info)
+	}
+
+	h = newHarness(t)
+	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"docs/a.md"}}
+	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
+	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd", "paths": ["docs/**"]}
+	}}`))
+	run, err = h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change, Env: []string{"PATH=/bin"}})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	if run.Scope != scope.Change || run.Escalated != "" || run.MergeBase != "b4se" {
+		t.Fatalf("run = %+v, want a change run from b4se", run.Info)
+	}
+	if !reflect.DeepEqual(run.Skipped, []scope.Skip{{Name: "unit", Reason: scope.Unaffected}}) {
+		t.Fatalf("skipped = %+v, want unit", run.Skipped)
+	}
+	if len(run.Tests) != 1 || run.Tests[0].Name != "lint" || run.Tests[0].Command != "lint-cmd" || !run.Tests[0].Narrowed || run.Tests[0].Result != "passed" {
+		t.Fatalf("tests = %+v, want lint narrowed to lint-cmd and passed", run.Tests)
+	}
+	want := evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Partial}}
+	if run.Result != evidence.Passed || !reflect.DeepEqual(run.Verdict, want) {
+		t.Fatalf("result %q verdict %+v, want passed but %+v", run.Result, run.Verdict, want)
+	}
+	if !reflect.DeepEqual(h.store.changed[run.ID], []string{"docs/a.md"}) {
+		t.Fatalf("changed files = %v, want docs/a.md", h.store.changed[run.ID])
+	}
+	wantEnv := []string{"PATH=/bin", "REDPACT_BASE=b4se", "REDPACT_CHANGED_FILES=/data/runs/" + run.ID + "/changed.txt", "REDPACT_SCOPE=change"}
+	if !reflect.DeepEqual(h.executor.envs, [][]string{wantEnv}) {
+		t.Fatalf("envs = %v, want %v", h.executor.envs, wantEnv)
+	}
+}
+
+func TestExecuteRunsAChangeRunThatSkippedEverything(t *testing.T) {
+	h := newHarness(t)
+	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	  "unit": {"mode": "in-process", "command": "unit-cmd", "paths": ["svc/**"]}
+	}}`))
+	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{}}
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	if len(run.Tests) != 0 || len(h.executor.envs) != 0 || run.Result != evidence.Passed || run.Verdict.State != verdict.Unverified {
+		t.Fatalf("run = %+v tests %+v, want nothing run, passed and unverified", run.Info, run.Tests)
+	}
+}
+
+type fakeChanges struct {
+	base  string
+	files []string
+}
+
+func (c fakeChanges) Changes(context.Context, string) (string, []string, error) {
+	return c.base, c.files, nil
+}
+
+func TestTestRejectsBeforeRecording(t *testing.T) {
+	h := newHarness(t)
+	_, err := h.service.Test(context.Background(), Request{Dir: root, Names: []string{"nope"}})
+	var rerr *runner.Error
+	if !errors.As(err, &rerr) || rerr.Code != runner.NoTestsMatched {
+		t.Fatalf("err = %v, want %s", err, runner.NoTestsMatched)
+	}
+	if len(h.store.saved) != 0 {
+		t.Fatalf("saved %d records for a rejected request, want none", len(h.store.saved))
+	}
+}
+
+func TestLogEventsCarryWholeLines(t *testing.T) {
+	pub := &fakePublisher{}
+	r := &recorder{events: pub, clock: &fakeClock{now: start}, store: newFakeStore(), durations: map[string]int64{}}
+	r.TestStarted("unit", "cmd")
+	r.TestOutput("unit", []byte("one\ntw"))
+	r.TestOutput("unit", []byte("o\nthree"))
+	r.TestFinished(runner.TestRun{Name: "unit"})
+	var texts []string
+	for _, e := range pub.list {
+		if e.Type == evidence.TestLog {
+			texts = append(texts, e.Text)
+		}
+	}
+	want := []string{"one\n", "two\n", "three"}
+	if !reflect.DeepEqual(texts, want) {
+		t.Fatalf("log texts = %q, want %q", texts, want)
+	}
+}
+
+func TestExecuteFinishesWhenSettingsBrokeAfterQueueing(t *testing.T) {
+	h := newHarness(t)
+	run, err := h.service.Queue(context.Background(), Request{Dir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.files.write(root+"/"+runner.SettingsPath, []byte("{"))
+	got, err := h.service.Execute(context.Background(), run, nil)
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got.Status != evidence.Finished || got.Result != evidence.Failed || len(got.Warnings) == 0 {
+		t.Fatalf("run = %+v, want finished and failed with a warning", got.Info)
+	}
+	if last := h.events.list[len(h.events.list)-1]; last.Type != evidence.RunFinished {
+		t.Fatalf("last event = %s, want run.finished", last.Type)
+	}
+}
+
+func TestTestOfLimitsText(t *testing.T) {
+	long := string(bytes.Repeat([]byte("e"), evidence.MaxText+1))
+	tests := []struct {
+		name string
+		text string
+		want string
+	}{
+		{name: "short text is kept", text: "boom", want: "boom"},
+		{name: "long text keeps its end", text: long, want: evidence.Clip(long)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := testOf(runner.TestRun{Name: "unit", Status: runner.RunnerFailed, Detail: tt.text}, 1)
+			if got.Detail != tt.want {
+				t.Fatalf("detail is %d bytes, want %d", len(got.Detail), len(tt.want))
+			}
+		})
+	}
+}
+
+type harness struct {
+	service  Service
+	files    *fakeFiles
+	events   *fakePublisher
+	worktree *fakeWorktree
+	executor *fakeExecutor
+	store    *fakeStore
+}
+
+func newHarness(t *testing.T) *harness {
+	files := &fakeFiles{data: map[string][]byte{root + "/" + runner.SettingsPath: []byte(settings)}}
+	exec := &fakeExecutor{files: files}
+	clock := &fakeClock{now: start}
+	exec.clock = clock
+	h := &harness{
+		files:    files,
+		events:   &fakePublisher{},
+		worktree: &fakeWorktree{},
+		executor: exec,
+		store:    newFakeStore(),
+	}
+	h.service = Service{
+		Runner: runner.Service{
+			Worktree: h.worktree,
+			Files:    files,
+			Executor: exec,
+		},
+		Worktree: h.worktree,
+		Store:    h.store,
+		Clock:    clock,
+		Random:   bytes.NewReader([]byte{0x0a, 0x0b, 0x0c, 0x0d}),
+		Events:   h.events,
+	}
+	return h
+}
+
+type sourceState struct{ commit, changes, tree string }
+
+type fakeWorktree struct {
+	states []sourceState
+}
+
+func (w *fakeWorktree) Root(context.Context, string) (string, error) { return root, nil }
+
+func (w *fakeWorktree) Source(_ context.Context, dir string) (evidence.SourceState, error) {
+	if dir != root {
+		return evidence.SourceState{}, fmt.Errorf("source of %s, want %s", dir, root)
+	}
+	if len(w.states) == 0 {
+		return evidence.SourceState{}, nil
+	}
+	s := w.states[0]
+	w.states = w.states[1:]
+	return evidence.SourceState{Commit: s.commit, Changes: s.changes, Tree: s.tree}, nil
+}
+
+type fakeFiles struct {
+	mu   sync.Mutex
+	data map[string][]byte
+}
+
+func (f *fakeFiles) ReadFile(path string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	data, ok := f.data[path]
+	if !ok {
+		return nil, fmt.Errorf("open %s: %w", path, fs.ErrNotExist)
+	}
+	return data, nil
+}
+
+func (f *fakeFiles) write(path string, data []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.data[path] = data
+}
+
+// fakeExecutor fails unit, passes lint and moves the clock on by a second
+// per command.
+type fakeExecutor struct {
+	files *fakeFiles
+	clock *fakeClock
+	envs  [][]string
+}
+
+func (e *fakeExecutor) Run(_ context.Context, dir, line string, env []string, out io.Writer) (int, error) {
+	e.envs = append(e.envs, env)
+	e.clock.advance(time.Second)
+	switch line {
+	case "unit-cmd":
+		fmt.Fprintln(out, "unit output")
+		e.clock.advance(time.Second)
+		return 1, nil
+	case "lint-cmd":
+		return 0, nil
+	}
+	return 127, nil
+}
+
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+type fakeStore struct {
+	mu       sync.Mutex
+	failSave error
+	saved    []evidence.Run
+	logs     map[string]*bytes.Buffer
+	changed  map[string][]string
+}
+
+func (s *fakeStore) SaveChanged(id string, files []string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.changed == nil {
+		s.changed = map[string][]string{}
+	}
+	s.changed[id] = files
+	return "/data/runs/" + id + "/changed.txt", nil
+}
+
+func newFakeStore() *fakeStore {
+	return &fakeStore{logs: map[string]*bytes.Buffer{}}
+}
+
+func (s *fakeStore) SaveRun(run evidence.Run) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failSave != nil {
+		return s.failSave
+	}
+	s.saved = append(s.saved, run)
+	return nil
+}
+
+func (s *fakeStore) CreateLog(_, test string) (io.WriteCloser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := &bytes.Buffer{}
+	s.logs[test] = b
+	return nopCloser{b}, nil
+}
+
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
+
+type fakePublisher struct {
+	mu   sync.Mutex
+	list []evidence.Event
+}
+
+func (p *fakePublisher) Publish(e evidence.Event) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.list = append(p.list, e)
+}
+
+func TestTestComparesFailuresWithTheBase(t *testing.T) {
+	ref := baseline.Ref{Repo: "/main", Branch: "main", Commit: "b1b1b1b1b1", Tree: "base-tree"}
+	passedBefore := evidence.Run{
+		Info:  evidence.Info{Source: &evidence.Source{Start: &evidence.SourceState{Tree: "t1"}, End: &evidence.SourceState{Tree: "t1"}}},
+		Tests: []evidence.Test{{Name: "unit", Command: "unit-cmd", Result: "passed"}},
+	}
+	tests := []struct {
+		name        string
+		ref         baseline.Ref
+		tree        string
+		endChanges  string
+		base        runner.Status
+		baseErr     error
+		history     []evidence.Run
+		wantVerdict evidence.Verdict
+		wantState   verdict.TestState
+		wantBase    string
+		wantRuns    int
+		wantCalls   int
+		wantWarning string
+	}{
+		{
+			name: "passes on the base: a new failure", ref: ref, tree: "t1", base: runner.Passed,
+			wantVerdict: evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}},
+			wantState:   verdict.NewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
+		},
+		{
+			name: "fails on the base too", ref: ref, tree: "t1", base: runner.Failed,
+			wantVerdict: evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+			wantState:   verdict.BrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
+			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
+		},
+		{
+			name: "the base run did not finish", ref: ref, tree: "t1", base: runner.RunnerFailed,
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantState:   verdict.Uncompared, wantBase: "runner_failed", wantRuns: 1, wantCalls: 1,
+		},
+		{
+			name: "the base worktree cannot be made", ref: ref, tree: "t1", baseErr: errors.New("disk full"),
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantState:   verdict.Uncompared, wantRuns: 1, wantCalls: 1,
+			wantWarning: "cannot compare failures with main: disk full",
+		},
+		{
+			name: "the worktree holds the base's own code", ref: ref, tree: "base-tree",
+			wantVerdict: evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+			wantState:   verdict.BrokenOnBase, wantBase: "failed", wantRuns: 1,
+			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
+		},
+		{
+			name: "no base branch", tree: "t1",
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantState:   verdict.Uncompared, wantRuns: 1,
+		},
+		{
+			name: "passed before on the same code", ref: ref, tree: "t1", base: runner.Passed, history: []evidence.Run{passedBefore},
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Flaky}},
+			wantState:   verdict.FlakyTest, wantBase: "passed", wantRuns: 2, wantCalls: 1,
+			wantWarning: "unit failed, but passed 1 of 2 times on this same code.",
+		},
+		{
+			name: "the code changed under the run", ref: ref, tree: "t1", endChanges: "edited",
+			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.NotCompared}},
+			wantState:   verdict.Uncompared, wantRuns: 1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			endTree := tt.tree
+			if tt.endChanges != "" {
+				endTree = "other"
+			}
+			h.worktree.states = []sourceState{{commit: "c1", tree: tt.tree}, {commit: "c1", changes: tt.endChanges, tree: endTree}}
+			base := &fakeBaseline{ref: tt.ref, status: tt.base, err: tt.baseErr}
+			h.service.Base = base
+			h.service.Records = fakeRecords(tt.history)
+			run, err := h.service.Test(context.Background(), Request{Dir: root, Env: []string{"PATH=/bin"}})
+			if err != nil {
+				t.Fatalf("Test: %v", err)
+			}
+			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) {
+				t.Fatalf("verdict = %+v, want %+v", run.Verdict, tt.wantVerdict)
+			}
+			if run.Result != evidence.Failed {
+				t.Fatalf("result = %s, want failed: the command still failed here", run.Result)
+			}
+			if tt.ref.Commit == "" {
+				if run.Base != nil {
+					t.Fatalf("base = %+v, want none", run.Base)
+				}
+			} else if run.Base == nil || *run.Base != (evidence.BaseRef{Branch: "main", Commit: "b1b1b1b1b1"}) {
+				t.Fatalf("base = %+v, want main at b1b1b1b1b1", run.Base)
+			}
+
+			lint, unit := run.Tests[0], run.Tests[1]
+			if lint.State != verdict.Healthy || lint.Runs != 1 || lint.Base != nil {
+				t.Fatalf("lint = %+v, want healthy after one run and no base result", lint)
+			}
+			if unit.State != tt.wantState || unit.Runs != tt.wantRuns {
+				t.Fatalf("unit = %+v, want %s after %d runs", unit, tt.wantState, tt.wantRuns)
+			}
+			switch {
+			case tt.wantBase == "" && unit.Base != nil:
+				t.Fatalf("unit base = %+v, want none", unit.Base)
+			case tt.wantBase != "" && (unit.Base == nil || unit.Base.Result != tt.wantBase):
+				t.Fatalf("unit base = %+v, want %s", unit.Base, tt.wantBase)
+			}
+
+			if len(base.calls) != tt.wantCalls {
+				t.Fatalf("base ran %d times, want %d", len(base.calls), tt.wantCalls)
+			}
+			if tt.wantCalls == 1 {
+				call := base.calls[0]
+				if len(call.defs) != 1 || call.defs[0].Name != "unit" || call.defs[0].Dir != "svc" || !reflect.DeepEqual(call.env, []string{"PATH=/bin"}) {
+					t.Fatalf("base call = %+v, want only the failed unit test with the request env", call)
+				}
+			}
+			if tt.wantCalls == 1 && tt.baseErr == nil {
+				if got := h.store.logs["unit@base"].String(); got != "base output\n" {
+					t.Fatalf("base log = %q", got)
+				}
+				if unit.Base.DurationMs == nil {
+					t.Fatal("base duration missing, want the time of the base run")
+				}
+				var seen []string
+				for _, e := range h.events.list {
+					if e.Test == "unit@base" {
+						seen = append(seen, string(e.Type))
+					}
+				}
+				if want := []string{"test.started", "test.log", "test.finished"}; !reflect.DeepEqual(seen, want) {
+					t.Fatalf("base events = %q, want %q", seen, want)
+				}
+			}
+
+			var warnings []string
+			if tt.wantWarning != "" {
+				warnings = []string{tt.wantWarning}
+			}
+			if !reflect.DeepEqual(run.Warnings, warnings) {
+				t.Fatalf("warnings = %q, want %q", run.Warnings, warnings)
+			}
+		})
+	}
+}
+
+// A narrowed command picks its cases from this branch's changes, so its
+// failure is not run on the base branch (decision 0016).
+func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
+	h := newHarness(t)
+	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	  "unit": {"mode": "in-process", "command": "full-unit", "changeCommand": "unit-cmd", "paths": ["svc/**"]}
+	}}`))
+	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"svc/a.go"}}
+	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
+	base := &fakeBaseline{ref: baseline.Ref{Repo: "/main", Branch: "main", Commit: "b1", Tree: "bt"}, status: runner.Passed}
+	h.service.Base = base
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	if len(base.calls) != 0 {
+		t.Fatalf("base ran %+v, want nothing", base.calls)
+	}
+	want := evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared, verdict.Partial}}
+	if unit := run.Tests[0]; !unit.Narrowed || unit.State != verdict.Uncompared || !reflect.DeepEqual(run.Verdict, want) {
+		t.Fatalf("unit = %+v verdict %+v, want narrowed, not compared and %+v", unit, run.Verdict, want)
+	}
+}
+
+// A command that passes now but failed before on the same code is flaky,
+// which warns without changing a ready verdict.
+func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
+	h := newHarness(t)
+	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
+	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
+	h.service.Records = fakeRecords{{
+		Info:  evidence.Info{Source: &evidence.Source{Start: &evidence.SourceState{Tree: "t1"}, End: &evidence.SourceState{Tree: "t1"}}},
+		Tests: []evidence.Test{{Name: "lint", Command: "lint-cmd", Result: "failed"}},
+	}}
+	run, err := h.service.Test(context.Background(), Request{Dir: root})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	if run.Verdict.State != verdict.Ready || run.Result != evidence.Passed {
+		t.Fatalf("run = %+v, want passed and ready", run.Info)
+	}
+	if lint := run.Tests[0]; lint.State != verdict.FlakyTest || lint.Runs != 2 {
+		t.Fatalf("lint = %+v, want flaky after 2 runs", lint)
+	}
+	if want := []string{"lint passed, but failed 1 of 2 times on this same code."}; !reflect.DeepEqual(run.Warnings, want) {
+		t.Fatalf("warnings = %q, want %q", run.Warnings, want)
+	}
+}
+
+type fakeRecords []evidence.Run
+
+func (r fakeRecords) Latest(string, int) []evidence.Run { return r }
+
+type baseCall struct {
+	defs []testdef.Def
+	env  []string
+}
+
+// fakeBaseline gives every command the same status.
+type fakeBaseline struct {
+	ref    baseline.Ref
+	status runner.Status
+	err    error
+	calls  []baseCall
+	// conflicts is what merging into the base would conflict in.
+	conflicts   []string
+	conflictErr error
+	merged      []baseline.Ref
+	// cases are every command's cases on the base, read when casesRead.
+	cases     []evidence.Case
+	casesRead bool
+	// resultsNote says why the base's results could not be read.
+	resultsNote string
+}
+
+func (b *fakeBaseline) Ref(context.Context, string) (baseline.Ref, error) { return b.ref, nil }
+
+func (b *fakeBaseline) Conflicts(_ context.Context, _ string, ref baseline.Ref) ([]string, error) {
+	b.merged = append(b.merged, ref)
+	return b.conflicts, b.conflictErr
+}
+
+func (b *fakeBaseline) Run(_ context.Context, _ baseline.Ref, defs []testdef.Def, env []string, obs runner.Observer) ([]runner.TestRun, error) {
+	b.calls = append(b.calls, baseCall{defs: defs, env: env})
+	if b.err != nil {
+		return nil, b.err
+	}
+	var out []runner.TestRun
+	for _, def := range defs {
+		run := runner.TestRun{Name: def.Name, Command: def.Command, Status: b.status, Cases: b.cases, CasesRead: b.casesRead, ResultsNote: b.resultsNote}
+		if b.status == runner.Failed {
+			run.ExitCode = 1
+		}
+		obs.TestStarted(def.Name, def.Command)
+		obs.TestOutput(def.Name, []byte("base output\n"))
+		obs.TestFinished(run)
+		out = append(out, run)
+	}
+	return out, nil
+}
+
+// Whoever reads the run.finished event must find the run already noted, or
+// a checkout would briefly show the verdict of its run before.
+func TestFinishedRunIsHandedOverBeforeItsEvent(t *testing.T) {
+	h := newHarness(t)
+	var eventsSeen []int
+	h.service.Finished = func(run evidence.Run) {
+		if run.Status != evidence.Finished {
+			t.Errorf("handed over a %s run, want finished", run.Status)
+		}
+		eventsSeen = append(eventsSeen, len(h.events.list))
+	}
+	run, err := h.service.Test(context.Background(), Request{Dir: root})
+	if err != nil {
+		t.Fatalf("Test: %v", err)
+	}
+	last := h.events.list[len(h.events.list)-1]
+	if last.Type != evidence.RunFinished || last.RunID != run.ID {
+		t.Fatalf("last event = %+v, want run.finished", last)
+	}
+	if want := []int{len(h.events.list) - 1}; !reflect.DeepEqual(eventsSeen, want) {
+		t.Fatalf("handed over after %v events, want once, before the last of %d", eventsSeen, len(h.events.list))
+	}
+}
+
+func TestRecorderTellsItsRunID(t *testing.T) {
+	rec := &recorder{id: "20261204-abc"}
+	for _, obs := range []runner.Observer{rec, baseObserver{rec}} {
+		r, ok := obs.(runner.RunIDer)
+		if !ok || r.RunID() != "20261204-abc" {
+			t.Fatalf("%T does not tell the run's ID; containers of the run could not be told apart by the sweep", obs)
+		}
+	}
+}

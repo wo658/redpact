@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/run.schema.json",
+  "title": "Redpact run",
+  "description": "One `redpact test` request in one checkout. See docs/decisions/0001-json-and-run-model.md. Fields marked with a milestone are absent until then.",
+  "$ref": "#/$defs/run",
+  "$defs": {
+    "run": {
+      "type": "object",
+      "required": ["worktree", "status", "verdict", "tests"],
+      "properties": {
+        "id": { "type": "string", "description": "YYYYMMDD-HHMMSS-xxxxxx (M1 item 3)." },
+        "checkoutId": { "type": "string", "description": "12 hex characters (M1 item 3)." },
+        "worktree": { "type": "string", "description": "Absolute path of the worktree root." },
+        "purpose": { "const": "merge", "description": "Present on a run the merge manager made on merged code (0015): `worktree` is then its merge worktree, `checkoutId` the checkout being delivered, and the run is not that checkout's last run or verdict. Absent on every other run." },
+        "status": { "enum": ["queued", "running", "finished", "canceled"] },
+        "result": { "enum": ["passed", "failed"], "description": "Set when status is finished." },
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "startedAt": { "type": "string", "format": "date-time", "description": "M1 item 3." },
+        "finishedAt": { "type": "string", "format": "date-time", "description": "M1 item 3." },
+        "source": { "$ref": "#/$defs/source" },
+        "scope": {
+          "enum": ["change", "full", "named"],
+          "description": "What the run covered (0016). change: the default tests the changes touch, narrowed by changeCommand where set. full: every default test, whole; only a full run may be ready. named: the tests asked for by name, whole. Absent in runs recorded before scopes."
+        },
+        "escalated": {
+          "enum": ["settings_changed", "unmatched_change", "no_base"],
+          "description": "Why a change run became a full run (0016)."
+        },
+        "mergeBase": { "type": "string", "description": "The commit the changes were counted from, as REDPACT_BASE gave it (0016). Absent when there is none." },
+        "skipped": {
+          "type": "array",
+          "description": "Default tests a change run left out (0016).",
+          "items": {
+            "type": "object",
+            "required": ["name", "reason"],
+            "properties": {
+              "name": { "type": "string" },
+              "reason": { "enum": ["unaffected"], "description": "No changed file matched the test's paths." }
+            }
+          }
+        },
+        "base": {
+          "type": "object",
+          "description": "The repository's base branch as it was when the run started (0013); absent when the repository has none.",
+          "required": ["branch", "commit"],
+          "properties": {
+            "branch": { "type": "string" },
+            "commit": { "type": "string" }
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Paths that conflict when the worktree's HEAD is merged into `base.commit` (0014); absent when the merge is clean or was not checked. Any conflict makes the verdict blocked: conflict."
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Settings that work but should change, and problems recording the run. Same as the CLI output's warnings."
+        },
+        "tests": { "type": "array", "items": { "$ref": "#/$defs/testRun" } }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["state", "reasons"],
+      "properties": {
+        "state": { "enum": ["ready", "blocked", "stale", "unverified"] },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "new_failures", "conflict", "schema_conflict", "perf_regression",
+              "base_moved", "source_changed", "not_run", "not_compared", "flaky", "partial"
+            ]
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Code the run used, at its start and end (M1 item 3). Ignored files do not count, so build output a project ignores never looks like a change.",
+      "properties": {
+        "start": { "$ref": "#/$defs/sourceState" },
+        "end": { "$ref": "#/$defs/sourceState" }
+      }
+    },
+    "sourceState": {
+      "type": "object",
+      "required": ["commit", "changes"],
+      "properties": {
+        "commit": { "type": "string" },
+        "changes": { "type": "string", "description": "SHA-256 (hex) of the diff against HEAD plus untracked, not ignored files; empty when clean." },
+        "tree": { "type": "string", "description": "Git tree of everything in the worktree that is not ignored: the tree a commit of it all would have (0013). Absent in records made before it existed." }
+      }
+    },
+    "testRun": {
+      "type": "object",
+      "required": ["name", "mode", "command", "status"],
+      "properties": {
+        "name": { "type": "string" },
+        "mode": { "enum": ["in-process", "out-of-process"] },
+        "command": { "type": "string", "description": "The command that ran: changeCommand when narrowed." },
+        "narrowed": { "type": "boolean", "description": "True when command is the test's changeCommand (0016)." },
+        "status": { "enum": ["queued", "running", "finished", "canceled"] },
+        "result": { "enum": ["passed", "failed", "runner_failed"], "description": "Set when status is finished. passed: exit code 0. failed: any other exit code; the log says why. runner_failed: the command did not run to its end (could not start, the shell exited 126 or 127, timed out or was canceled)." },
+        "exitCode": { "type": "integer", "description": "Set when the test has run." },
+        "detail": { "type": "string", "description": "Why the result is runner_failed. At most the last 16 KiB, after a truncation marker (0001)." },
+        "durationMs": { "type": "integer", "minimum": 0, "description": "M1 item 3." },
+        "state": {
+          "enum": ["healthy", "new_failure", "broken_on_base", "flaky", "not_compared"],
+          "description": "What the result means next to the base branch (0013); set when the command ran to its end. healthy: passed. new_failure: fails here, passes on the base. broken_on_base: fails on both. flaky: both passed and failed on this same code. not_compared: failed with no result on the base."
+        },
+        "runs": { "type": "integer", "minimum": 1, "description": "How many times this command ran to its end on this same code, this run included." },
+        "base": {
+          "type": "object",
+          "description": "The same command's result on the base branch, set when a failure was compared. Its log is the test named <name>@base.",
+          "required": ["result"],
+          "properties": {
+            "result": { "enum": ["passed", "failed", "runner_failed"] },
+            "exitCode": { "type": "integer" },
+            "detail": { "type": "string" },
+            "durationMs": { "type": "integer", "minimum": 0, "description": "Absent when the result was remembered from an earlier run on the same base commit." }
+          }
+        },
+        "caseCounts": {
+          "type": "object",
+          "description": "Cases the test's results name, by status (0020). Absent when the test has no results setting or none of them could be read; a run warning then says why. Results read in part are counted as far as they were read, with the same warning.",
+          "required": ["passed", "failed", "skipped"],
+          "properties": {
+            "passed": { "type": "integer", "minimum": 0 },
+            "failed": { "type": "integer", "minimum": 0 },
+            "skipped": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "cases": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "The failed cases, at most 100, in the order the results name them (0020). A client names a case by its index here. Cases refine result; the exit code still decides it.",
+          "items": { "$ref": "#/$defs/case" }
+        },
+        "newFailures": { "type": "integer", "minimum": 0, "description": "Failed cases the base branch passes or does not have, over all failed cases, not only those in cases. Present, zero included, exactly when the cases were compared with the base branch." },
+        "baseFailures": { "type": "integer", "minimum": 0, "description": "Failed cases that fail on the base branch too, over all failed cases, not only those in cases. Present, zero included, exactly when the cases were compared with the base branch." }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["name", "status"],
+      "properties": {
+        "suite": { "type": "string", "description": "JUnit classname, Go package or Vitest file relative to the test's folder." },
+        "name": { "type": "string", "description": "The case's name; (package) for a Go package and (file) for a Vitest file that failed without a failed case." },
+        "status": { "enum": ["passed", "failed", "skipped"] },
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "message": { "type": "string", "description": "The failure's first words, at most 2 KiB." },
+        "log": {
+          "type": "object",
+          "description": "Lines of the test's log that hold the case's output, 1-based and inclusive. Redpact writes them after the command's own output. GET /api/runs/<id>/logs/<test>?case=<index> serves them.",
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "integer", "minimum": 1 },
+            "to": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "state": {
+          "enum": ["new_failure", "broken_on_base"],
+          "description": "Set when the case was compared with the same command's cases on the base branch, matched by suite and name. new_failure: the base branch passes, skips or does not have it. broken_on_base: it fails there too."
+        }
+      }
+    }
+  }
+}

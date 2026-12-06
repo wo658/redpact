@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Layer order before any stylesheet: in dev the SDK's component styles load ahead of index.css, and the first layer named would rank lowest. -->
+    <style>
+      @layer theme, base, components, utilities, app, fixes;
+    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Sign in · Redpact</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/signin.tsx"></script>
+  </body>
+</html>

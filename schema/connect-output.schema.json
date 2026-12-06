@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/connect-output.schema.json",
+  "title": "redpact connect output",
+  "description": "The JSON object `redpact connect` prints on stdout. See docs/decisions/0010-connect.md.",
+  "type": "object",
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean", "description": "True when the skill was installed." },
+    "repo": { "type": "string", "description": "The worktree root that was connected." },
+    "settings": {
+      "type": "object",
+      "required": ["path", "found"],
+      "description": "Whether the repository already has settings. Connect never writes them.",
+      "properties": {
+        "path": { "type": "string" },
+        "found": { "type": "boolean" }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "required": ["path", "action"],
+      "description": "The connector skill installed into the repository.",
+      "properties": {
+        "path": { "type": "string" },
+        "action": { "enum": ["created", "updated", "unchanged"] }
+      }
+    },
+    "next": { "type": "string", "description": "The next action." },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "enum": ["no_worktree", "skill_conflict", "internal"] },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "if": { "properties": { "ok": { "const": false } } },
+  "then": { "required": ["error"] }
+}

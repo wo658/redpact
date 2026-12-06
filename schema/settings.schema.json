@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/settings.schema.json",
+  "title": "Redpact settings",
+  "description": "Repository settings in .redpact/settings.json. Unknown keys are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tests"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Location of this schema, for editors. Redpact ignores it."
+    },
+    "tests": {
+      "type": "object",
+      "description": "Test commands by name. The name is a label for people and agents.",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/test" }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How work reports are written for the person who reviews them. Keys set here win over the machine's config.json; leave it out of a shared repository to let each reader choose. See docs/decisions/0024-report-language-and-format.md.",
+      "properties": {
+        "language": {
+          "type": "string",
+          "pattern": "^([a-z]{2,3}|x)(-[A-Za-z0-9]{1,8})*$",
+          "description": "BCP 47 tag of the language agents write reports in, such as ko or en. Without it the agent chooses.",
+          "examples": ["ko", "en", "ja"]
+        },
+        "format": {
+          "enum": ["html", "markdown", "any"],
+          "default": "html",
+          "description": "html: one HTML page. markdown: one Markdown file. any: the agent picks per report. `redpact result` refuses a summary in another format."
+        },
+        "style": {
+          "type": "string",
+          "pattern": "^[^/\\\\].*\\.md$",
+          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style. See docs/decisions/0028-report-made-like-an-artifact.md.",
+          "examples": [".redpact/report-style.md"]
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How approved work reaches its base branch. Keys set here win over the machine's config.json. See docs/decisions/0025-pull-request-delivery.md.",
+      "properties": {
+        "how": {
+          "enum": ["merge", "pr"],
+          "default": "merge",
+          "description": "Which way the web UI offers first. merge: the merge manager merges locally. pr: Redpact pushes the branch and opens a pull request on GitHub with the signed-in gh CLI."
+        }
+      }
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "description": "How Redpact builds and starts this repository's app, for a test that names it with uses (docs/decisions/0019-project-service-list.md).",
+      "properties": {
+        "build": { "type": "string", "minLength": 1, "description": "Runs before command, in the same folder. For another repository's tests a commit is built once." },
+        "command": { "type": "string", "minLength": 1, "description": "Starts the app. It must listen on the port Redpact gives it in PORT, or through env." },
+        "dir": { "type": "string", "description": "Folder to run in, relative to the repository root." },
+        "env": {
+          "type": "object",
+          "description": "Set for build and command; {host} and {port} are filled in, as in \"SERVER_PORT\": \"{port}\".",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "additionalProperties": { "type": "string" }
+        },
+        "ready": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": { "type": "string", "pattern": "^/", "description": "HTTP path that must answer below 400. Without it Redpact waits for the port to accept connections." },
+            "timeout": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$", "default": "60s" }
+          }
+        }
+      }
+    },
+    "workspace": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["image"],
+      "description": "Runs the tests in containers, on a workspace volume that lives as long as the worktree and is synced by diff. The containers stay up between runs until the work is merged unless keep is run. New setup fills in an omitted workspace with the checked container image. Explicit null selects the host. Previously saved files without workspace use the host (docs/decisions/0028-container-runs.md, 0029-workspace-sessions.md).",
+      "properties": {
+        "image": { "type": "string", "minLength": 1, "description": "The image the tests run in, such as eclipse-temurin:21-jdk. It needs sh, tar, xargs and the project's toolchain. Redpact pulls it but never builds it." },
+        "cache": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^/" }, "description": "Absolute paths in the container, outside /workspace, kept in a volume the project's worktrees share, such as /root/.gradle." },
+        "include": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Paths Git ignores that the tests still need, relative to the repository root, copied in every run. Keep secrets in local values instead." },
+        "docker": { "type": "boolean", "default": false, "description": "Mounts the Docker engine's socket, for tests that start containers themselves." },
+        "keep": { "enum": ["session", "run"], "default": "session", "description": "session: the worktree's workspace and service containers stay running between runs, for a person to review, until the work is merged into its base branch; a full run makes them anew. run: they are removed when each run ends (docs/decisions/0029-workspace-sessions.md)." },
+        "idle": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$", "default": "30m", "description": "How long a session waits without a run before its containers stop; the next run starts them again. Only keep: session reads it." }
+      }
+    },
+    "default": {
+      "type": "array",
+      "description": "Tests a run covers when no names are given: all of them for `redpact test --full`, the ones the changes touch for `redpact test`. Without it, every in-process test is a default test.",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "mode": {
+          "enum": ["in-process", "out-of-process"],
+          "description": "in-process: the tests call the app code directly. out-of-process: Redpact starts the app and the tests reach it from outside. Defaults to in-process with a warning; always write it."
+        },
+        "dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Folder the command runs in, relative to the worktree root. Defaults to the worktree root."
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shell command run in dir (the worktree root by default). Exit code 0 means passed; any other code means failed. Write it so a failure exits non-zero: avoid `|| true`, and a pipe such as `| tee` reports only its last command."
+        },
+        "changeCommand": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Replaces command in a change run (`redpact test`), so the project's own tool can run only the cases the changes touch, such as `npx vitest --changed $REDPACT_BASE`. It gets REDPACT_SCOPE, REDPACT_BASE (the merge base's commit) and REDPACT_CHANGED_FILES (a file listing the changed paths). It must exit 0 when it selects no cases. A full run always uses command."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Globs, relative to the worktree root and slash-separated, of the files the test checks: `*` within a folder name, `**` for any number of folders. A change run skips the test when no changed file matches. Without it, the test runs for every change. A changed file that matches no test's paths makes the run a full run.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["format"],
+          "description": "Where the command writes per-case results (docs/decisions/0020-per-case-results.md). Redpact reads them after the command to name failed cases, compare them with the base branch and point at their lines in the log. The exit code still decides the test; results that cannot be read only add a warning.",
+          "properties": {
+            "format": {
+              "enum": ["junit", "go-json", "vitest-json"],
+              "description": "junit: JUnit XML (Gradle, Maven Surefire and others). go-json: the events of `go test -json`. vitest-json: Vitest's json reporter."
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Glob of the result files, relative to the test's dir, such as `build/test-results/test/*.xml`; `**` matches any number of folders. Files older than the command's start are left out. Required for junit; without it go-json and vitest-json read the command's output."
+            }
+          }
+        },
+        "uses": {
+          "type": "array",
+          "description": "Services the test needs from the project's service list (docs/decisions/0019-project-service-list.md), as `name` or `name=variant`. Naming an app also brings the services it uses. `redpact test` starts them before the command, passes what they export, and stops them after.",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*(=[a-z0-9][a-z0-9_-]*)?$" },
+          "uniqueItems": true
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "default": "30m",
+          "description": "Go duration such as \"10m\" or \"1h30m\". When it passes, the command and every process it started are stopped (SIGTERM, then SIGKILL after 5 seconds) and the test is runner_failed."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Environment beyond the built-in allow list (PATH, HOME, LANG, LC_*, tool homes such as JAVA_HOME or GOPATH). Names that look like secrets are never taken from the caller unless listed in passthrough. Values a person keeps on their machine with `redpact env set` are added to every test after passthrough and before set (docs/decisions/0017-local-values.md).",
+          "properties": {
+            "passthrough": {
+              "type": "array",
+              "description": "Extra variables taken from the environment of the caller of `redpact test`.",
+              "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+              "uniqueItems": true
+            },
+            "set": {
+              "type": "object",
+              "description": "Fixed values, applied over the caller's.",
+              "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

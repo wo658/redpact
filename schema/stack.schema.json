@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/stack.schema.json",
+  "title": "Redpact project service list",
+  "description": "A project: its repositories and the one list of services their tests name with uses. Kept on this machine by `redpact project apply`, or committed as .redpact/stack.json by `redpact project save`. See docs/decisions/0019-project-service-list.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "repos", "services"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "$ref": "#/$defs/name", "description": "The project's name." },
+    "repos": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Each repository's name and where it is: the root's path in a list on this machine, the origin remote URL in a committed one.",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "services": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+    "env": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Exactly one of provider, from or app.",
+      "oneOf": [
+        { "required": ["provider"] },
+        { "required": ["from"] },
+        { "required": ["app"] }
+      ],
+      "properties": {
+        "provider": {
+          "enum": ["container", "process", "external"],
+          "description": "container needs image; process needs command; external is an address Redpact does not start."
+        },
+        "image": { "type": "string", "minLength": 1 },
+        "command": { "type": "string", "minLength": 1 },
+        "snapshot": {
+          "type": "object", "additionalProperties": false, "required": ["volume", "prepare"],
+          "properties": {
+            "volume": {"type": "string", "pattern": "^/.+", "description": "Data directory inside the service container."},
+            "prepare": {"type": "string", "minLength": 1, "description": "Repository-relative shell script executed inside a fresh service to seed the volume."}
+          }
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*/.+$",
+          "description": "<repository>/<path> of a Compose file. Redpact reads it with `docker compose config`."
+        },
+        "service": { "type": "string", "minLength": 1, "description": "The Compose service to read, when its name differs from this entry's." },
+        "app": { "$ref": "#/$defs/name", "description": "A repository whose app this service is." },
+        "source": {
+          "type": "string",
+          "pattern": "^(base|pin:.+)$",
+          "default": "base",
+          "description": "Which code of the app a test of another repository runs. A test in the app's own repository runs its worktree's code."
+        },
+        "uses": {
+          "type": "array",
+          "description": "An app's services, as name or name=variant. They may not form a cycle.",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*(=[a-z0-9][a-z0-9_-]*)?$" },
+          "uniqueItems": true
+        },
+        "env": { "$ref": "#/$defs/env", "description": "The service's own environment, on top of what its source gives: the container's, the process's, or added to an app's. An external service exports its env." },
+        "ports": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 }, "description": "Container ports an inline container publishes, each on a random port of 127.0.0.1." },
+        "ready": { "type": "string", "minLength": 1, "description": "An inline container's readiness command, run in it with sh -c until it exits 0. A Compose service uses its healthcheck." },
+        "exports": { "$ref": "#/$defs/env", "description": "What tests and apps that use the service get, with {host}, {port} and {port:N} filled in. <NAME>_HOST, <NAME>_PORT, <NAME>_PORT_<N> and, for an app or process, <NAME>_URL come anyway." },
+        "variants": {
+          "type": "object",
+          "description": "An external service's alternatives, such as mock and api.",
+          "propertyNames": { "$ref": "#/$defs/name" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "env": { "$ref": "#/$defs/env" },
+              "secrets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

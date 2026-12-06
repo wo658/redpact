@@ -1,0 +1,28 @@
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Web
+web/node_modules
+web/dist/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code personal overrides
+.claude/settings.local.json
+
+# Agent worktrees created by Claude Code
+.claude/worktrees/
+
+# Local development files
+/notes/
+/.worktrees/
+.env.*
+.env
+.claude/settings.local.json

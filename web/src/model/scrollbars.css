@@ -1,0 +1,43 @@
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    /* Standard properties from the SDK otherwise suppress custom thumbs. */
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-color: color-mix(in srgb, var(--scroll-thumb-ink, CanvasText) 18%, transparent);
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      border-width: 1px;
+      background-color: color-mix(in srgb, var(--scroll-thumb-ink, CanvasText) 55%, transparent);
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--scroll-thumb-ink, CanvasText) 18%, transparent) transparent;
+    }
+
+    *:hover {
+      scrollbar-color: color-mix(in srgb, var(--scroll-thumb-ink, CanvasText) 55%, transparent) transparent;
+    }
+  }
+}

@@ -1,0 +1,226 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+import type { Client } from "./api/client";
+import { ClientProvider } from "./api/provider";
+import { createMockClient } from "./mock/client";
+
+function mount(client: Client = createMockClient({ stepMs: 200 })) {
+  return render(
+    // Each step outlasts the pause live updates wait for, so every state shows.
+    <ClientProvider client={client}>
+      <App />
+    </ClientProvider>,
+  );
+}
+
+const sidebar = () => screen.getByRole("navigation", { name: "Workspace" });
+
+// go opens a page by its URL hash, as a link or the address bar would.
+async function go(hash: string) {
+  await act(async () => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+}
+
+async function openWork(checkout: string, tab: "report" | "tests" | "changes") {
+  await go(`#/work/${checkout}/${tab}`);
+  return screen.findByRole("tabpanel");
+}
+
+describe("App", () => {
+  afterEach(async () => {
+    cleanup();
+    vi.unstubAllGlobals();
+    window.location.hash = "";
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("keeps the report open until the reviewer follows the merge notification", async () => {
+    mount();
+    await openWork("co-1", "report");
+    const reportHash = window.location.hash;
+    fireEvent.click(await screen.findByRole("button", { name: /^Merge$/ }));
+    const action = await screen.findByRole("link", { name: "View in graph" }, { timeout: 4000 });
+    expect(window.location.hash).toBe(reportHash);
+    const href = action.getAttribute("href")!;
+    await go(href);
+    expect(await screen.findByLabelText(`Selected commit ${href.split("/").at(-1)!.slice(0, 7)}`)).toBeTruthy();
+  });
+
+  it("remembers a collapsed workspace across visits", async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    const first = mount();
+    await screen.findByRole("heading", { name: "History" });
+    const switcher = within(sidebar()).getByRole("button", { name: /switch project/ });
+    const close = within(sidebar()).getByRole("button", { name: "Close sidebar" });
+    expect(switcher.nextElementSibling).toBe(close);
+    fireEvent.click(close);
+    expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
+    first.unmount();
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    expect(sidebar()).toBeTruthy();
+  });
+
+  it("lays out the sidebar: project, pages, then worktree status groups", async () => {
+    mount();
+    const nav = await screen.findByRole("navigation", { name: "Workspace" });
+    const review = await within(nav).findByRole("region", { name: "Needs you" });
+    expect(within(review).getByTitle("feat/order-refund").getAttribute("href")).toBe("#/work/co-1/report");
+    expect(
+      within(nav)
+        .getAllByRole("region")
+        .map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["Needs you", "Blocked", "In progress"]);
+    const links = within(nav).getAllByRole("link");
+    const setup = within(nav).getByRole("link", { name: /Set up/ });
+    expect(links[links.indexOf(setup) + 1]).toBe(within(review).getAllByRole("link")[0]);
+    expect(within(nav).queryByRole("link", { name: /Review inbox/i })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "History" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).queryByRole("link", { name: /awaiting review/ })).toBeNull();
+    expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
+    // Set up counts the repositories that have no settings yet.
+    expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
+    expect(await within(nav).findByText("0.1.0")).toBeTruthy();
+  });
+
+  it("switches projects from the top of the sidebar", async () => {
+    mount();
+    const nav = await screen.findByRole("navigation", { name: "Workspace" });
+    const switcher = await within(nav).findByRole("button", { name: /Project Commerce/ });
+    expect(switcher.textContent).toContain("3 repositories");
+    fireEvent.keyDown(switcher, { key: "Enter" });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitem", { name: /Ledger/ }));
+    });
+    expect(await within(nav).findByRole("button", { name: /Project Ledger/ })).toBeTruthy();
+    await waitFor(() => expect(within(nav).queryAllByRole("region")).toHaveLength(0));
+    expect(within(nav).queryByRole("link", { name: /awaiting review/ })).toBeNull();
+  });
+
+  it("says the runtime is unreachable, and tries again", async () => {
+    const client = createMockClient();
+    let down = true;
+    mount({ ...client, getHealth: () => (down ? Promise.reject(new Error("fetch failed")) : client.getHealth()) });
+    expect(await screen.findByRole("heading", { level: 1, name: "Can't reach the Redpact runtime" })).toBeTruthy();
+    expect(within(sidebar()).getByText("runtime unreachable")).toBeTruthy();
+    expect(within(sidebar()).queryByRole("region", { name: "Needs you" })).toBeNull();
+    down = false;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+  });
+
+  it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {
+    mount();
+    expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+    await go("#/history/commit/a1c4e9f02b7d/worktree/co-1");
+    const review = await screen.findByRole("link", { name: "Open the review" });
+    await go(review.getAttribute("href")!);
+    expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
+    expect(screen.getByText("Ready")).toBeTruthy();
+    const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Changes5"]);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
+    // Merging starts from the report; there is no Deliver tab.
+    expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
+    // The More actions menu copies the branch and the worktree path.
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
+  });
+
+  it("shows the last run's new failures in the Tests tab", async () => {
+    mount();
+    const panel = await openWork("co-2", "tests");
+    expect(await within(panel).findByRole("heading", { name: "2 new failures vs main" })).toBeTruthy();
+    expect(within(panel).getByRole("region", { name: "capture_is_idempotent" })).toBeTruthy();
+  });
+
+  it("gives Changes and Report the whole window and keeps Tests in a column", async () => {
+    mount();
+    for (const tab of ["changes", "report"] as const) {
+      const page = (await openWork("co-1", tab)).closest(".page")!;
+      expect(page.classList.contains("page-wide")).toBe(true);
+      expect(page.classList.contains("page-fill")).toBe(true);
+    }
+    const tests = await openWork("co-1", "tests");
+    expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
+  });
+
+  it("shows the branch's changes in Changes as a unified diff, with no view to pick", async () => {
+    mount();
+    const panel = await openWork("co-1", "changes");
+    expect(await within(panel).findByRole("tree", { name: "Changed files" })).toBeTruthy();
+    expect(within(panel).queryByRole("radiogroup", { name: "View" })).toBeNull();
+    expect(within(panel).getAllByText(/^@@ -\d+,\d+ \+\d+,\d+ @@$/).length).toBeGreaterThan(0);
+  });
+
+  it("keeps the commit list above the selected commit on wide screens", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    mount();
+    await go("#/history/commit");
+    expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+    const commits = await screen.findByRole("list", { name: "Commits" });
+    expect(screen.getByRole("separator", { name: "Resize commit list" }).getAttribute("aria-orientation")).toBe("horizontal");
+    const row = within(commits).getByRole("button", { name: /Export orders as CSV/ });
+    await act(async () => {
+      fireEvent.click(row);
+    });
+    expect(row.getAttribute("aria-pressed")).toBe("true");
+    expect((await screen.findByRole("heading", { level: 2, name: "Export orders as CSV" })).tagName).toBe("H2");
+    expect(
+      within(screen.getByRole("tablist", { name: "Commit" }))
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["Commit", "Changes", "File tree"]);
+    await go("#/history/tree");
+    expect(await screen.findByRole("tree", { name: /^Files at / })).toBeTruthy();
+  });
+
+  it("says when no agent works in a repository yet", async () => {
+    mount();
+    await go("#/history/commit");
+    const picker = await screen.findByRole("group", { name: "Repository" });
+    await act(async () => {
+      fireEvent.click(within(picker).getByRole("button", { name: "billing-api" }));
+    });
+    expect(await screen.findByRole("heading", { name: "No agent works in billing-api yet" })).toBeTruthy();
+  });
+
+  it("keeps settings at the bottom of the sidebar, text size among them", async () => {
+    mount();
+    await go("#/settings/app");
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(within(sidebar()).getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
+    const sizes = screen.getByRole("radiogroup", { name: "Text size" });
+    expect(within(sizes).getByRole("radio", { checked: true }).textContent).toBe("100%");
+    await act(async () => {
+      fireEvent.click(within(sizes).getByRole("radio", { name: "113%" }));
+    });
+    expect(document.documentElement.style.fontSize).toBe("18px");
+    expect(
+      within(await screen.findByRole("listitem", { name: "claude" })).getByText("redpact skills install --target claude --scope user"),
+    ).toBeTruthy();
+    await go("#/settings/repository");
+    expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();
+  });
+
+  it("shows Infra's services and Agents' tabs", async () => {
+    mount();
+    await go("#/infra/services");
+    expect(await screen.findByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
+    expect(await screen.findByText("postgres")).toBeTruthy();
+    await go("#/agents/skills");
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Skills");
+    await go("#/setup");
+    expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
+  });
+});

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://redpact.dev/schema/settings.schema.json",
+  "workspace": {
+    "image": "redpact-dev:go1.26.5-node24",
+    "keep": "session",
+    "cache": ["/go/pkg/mod", "/root/.cache/go-build", "/root/.npm"]
+  },
+  "tests": {
+    "vet": {"mode": "in-process", "command": "go vet ./..."},
+    "unit": {"mode": "in-process", "command": "setpriv --bounding-set=-dac_override,-dac_read_search go test ./..."},
+    "lint": {"mode": "in-process", "command": "go tool -modfile=tools/go.mod golangci-lint run ./..."},
+    "web": {"mode": "in-process", "dir": "web", "command": "npm ci --no-audit --no-fund && npm run --silent check"}
+  },
+  "default": ["vet", "unit", "lint", "web"]
+}

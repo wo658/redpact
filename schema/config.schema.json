@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/config.schema.json",
+  "title": "Redpact machine settings",
+  "description": "Settings of this machine in config.json in the data folder ($REDPACT_HOME or ~/.redpact). The runtime reads it when it starts. Unknown keys are rejected. See docs/decisions/0002-data-folder.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Location of this schema, for editors. Redpact ignores it."
+    },
+    "docker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "pattern": "^(unix|tcp)://",
+          "description": "The only Docker engine Redpact uses, e.g. unix:///var/run/docker.sock or tcp://build:2375. Without it Redpact looks where the Docker CLI does: DOCKER_HOST, the current docker context, then the usual Docker and Podman sockets.",
+          "examples": ["unix:///var/run/docker.sock", "tcp://build:2375"]
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "description": "Values by name that stay out of repositories. CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`, signs in the Claude agents Redpact starts when the user's login is not reachable. See docs/decisions/0011-agent-launch.md.",
+      "propertyNames": {"pattern": "^[A-Z_][A-Z0-9_]*$"},
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How work reports are written for the person who reviews them. The keys a repository's .redpact/settings.json sets win over these. See docs/decisions/0024-report-language-and-format.md.",
+      "properties": {
+        "language": {
+          "type": "string",
+          "pattern": "^([a-z]{2,3}|x)(-[A-Za-z0-9]{1,8})*$",
+          "description": "BCP 47 tag of the language agents write reports in, such as ko or en. Without it the agent chooses.",
+          "examples": ["ko", "en", "ja"]
+        },
+        "format": {
+          "enum": ["html", "markdown", "any"],
+          "default": "html",
+          "description": "html: one HTML page. markdown: one Markdown file. any: the agent picks per report. `redpact result` refuses a summary in another format."
+        },
+        "style": {
+          "type": "string",
+          "pattern": "^[^/\\\\].*\\.md$",
+          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style. See docs/decisions/0028-report-made-like-an-artifact.md.",
+          "examples": [".redpact/report-style.md"]
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How approved work reaches its base branch. The key a repository's .redpact/settings.json sets wins over this. See docs/decisions/0025-pull-request-delivery.md.",
+      "properties": {
+        "how": {
+          "enum": ["merge", "pr"],
+          "default": "merge",
+          "description": "Which way the web UI offers first: merge locally, or push and open a pull request."
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 23357,
+          "description": "Port on 127.0.0.1 for the runtime and its web UI. Without it Redpact uses 23357 and takes a free port when 23357 is in use; a port set here that is in use stops the runtime instead. See docs/decisions/0003-runtime-api.md."
+        }
+      }
+    }
+  }
+}

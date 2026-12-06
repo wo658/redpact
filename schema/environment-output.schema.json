@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/environment-output.schema.json",
+  "title": "Runtime environment state",
+  "description": "What GET /api/environment answers: the machine's state as the web UI's banner shows it. The checks are `redpact doctor`'s machine-wide ones; a state is answered again for 10 seconds unless `?fresh=1` asks for a new check. See docs/decisions/0012-doctor.md.",
+  "type": "object",
+  "required": ["ok", "checkedAt", "runtime", "docker", "checks", "next", "unset"],
+  "properties": {
+    "ok": { "type": "boolean", "description": "True when nothing needs attention: no check is an error, Docker answers and every known repository is set up." },
+    "checkedAt": { "type": "string", "format": "date-time", "description": "When the machine was checked." },
+    "runtime": {
+      "type": "object",
+      "required": ["version", "os", "arch", "pid", "startedAt"],
+      "properties": {
+        "version": { "type": "string" },
+        "os": { "type": "string", "description": "Go's GOOS, such as darwin or linux." },
+        "arch": { "type": "string", "description": "Go's GOARCH, such as arm64 or amd64." },
+        "pid": { "type": "integer" },
+        "startedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "docker": {
+      "type": "object",
+      "description": "The docker check, read for a banner. GET /api/docker has the engine's source and port host.",
+      "required": ["reachable", "addr", "reason", "fix"],
+      "properties": {
+        "reachable": { "type": "boolean" },
+        "addr": { "type": "string", "description": "The engine that answered; empty when none did." },
+        "reason": { "type": "string", "description": "Why no engine answered; empty when one did." },
+        "fix": { "type": "string", "description": "How to install or start an engine on this machine; Redpact never runs it." }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "git, docker and agent: the checks of schema/doctor-output.schema.json that need no worktree. Test programs are checked per worktree by `redpact doctor`.",
+      "items": { "$ref": "https://redpact.dev/schema/doctor-output.schema.json#/properties/checks/items" }
+    },
+    "next": { "type": "string", "description": "The doctor's next action; empty when there is none." },
+    "unset": {
+      "type": "array",
+      "description": "Known repositories whose main worktree has no .redpact/settings.json, most recently used first. A repository whose folder is gone is left out.",
+      "items": {
+        "type": "object",
+        "required": ["repoId", "name", "path"],
+        "properties": {
+          "repoId": { "type": "string" },
+          "name": { "type": "string", "description": "The main worktree's folder name." },
+          "path": { "type": "string", "description": "The main worktree's path." }
+        }
+      }
+    }
+  }
+}

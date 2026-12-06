@@ -1,0 +1,182 @@
+import scrollbars from "./scrollbars.css?raw";
+import { marked } from "marked";
+import type { FileChange, ReportFacts, ReportState } from "../api/types";
+import { type Hunk, lineDiff } from "./diff";
+import { installBridge } from "./reportBridge";
+
+// reportDocument builds the page a work report is shown in (decision 0026,
+// which builds on 0024). The page is the agent's: it runs its own scripts, in
+// a frame with an origin of its own, so it reaches nothing of the app. Like a
+// Claude artifact it may load libraries and fonts from a few hosts and send
+// nothing out; what could frame other pages, send forms or replace the
+// policy is taken out here. Redpact adds its
+// bridge, which hands the page the report's data and carries the only
+// messages the app takes from it.
+
+export type ReportFormat = "html" | "markdown";
+
+// One changed file, as the page sees it: its hunks rather than whole files.
+export interface ReportChange {
+  path: string;
+  status: FileChange["status"];
+  additions: number;
+  deletions: number;
+  hunks: Hunk[];
+}
+
+// ReportData is window.redpact in the page. changes is null when the
+// changes could not be read.
+export interface ReportData {
+  version: number;
+  state: ReportState;
+  facts: ReportFacts | null;
+  changes: ReportChange[] | null;
+}
+
+// What a Claude artifact may load: inline code, libraries from a few CDNs and
+// Google Fonts. Nothing else, so the page has no way to send what it holds:
+// no remote images or media, no fetch.
+const SCRIPT_HOSTS = [
+  "https://cdnjs.cloudflare.com",
+  "https://cdn.jsdelivr.net/npm/",
+  "https://cdn.jsdelivr.net/pyodide/",
+  "https://cdn.jsdelivr.net/gh/python-visualization/",
+  "https://unpkg.com",
+  "https://cdn.tailwindcss.com",
+  "https://code.jquery.com",
+  "https://cdn.plot.ly",
+];
+export const REPORT_CSP = [
+  "default-src 'none'",
+  `script-src 'unsafe-inline' 'unsafe-eval' ${SCRIPT_HOSTS.join(" ")}`,
+  "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src data: https://fonts.gstatic.com",
+  "img-src data: blob:",
+  "media-src data: blob:",
+].join("; ");
+
+// Elements that frame other pages, send forms, or would replace the policy
+// (meta) or where links lead (base). link stays for stylesheets and fonts.
+const DROPPED = "iframe, frame, frameset, object, embed, applet, portal, form, meta, base";
+
+// Colours the page can use (var(--rp-fg)) in the app's light or dark theme,
+// <rp-diff>'s look, and a quiet start the page builds on. Markdown, which
+// brings no styles of its own, also gets a readable column (rp-prose).
+const BASE_STYLE = `
+:root { color-scheme: light; --rp-bg: #ffffff; --rp-fg: #1f2328; --rp-muted: #59636e; --rp-line: #d1d9e0; --rp-soft: #f6f8fa; --rp-accent: #0969da;
+  --rp-add: #1a7f37; --rp-add-bg: #dafbe1; --rp-del: #cf222e; --rp-del-bg: #ffebe9; --rp-warn: #9a6700; --rp-warn-bg: #fff8c5;
+  --rp-sans: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; --rp-mono: ui-monospace, "SF Mono", Menlo, monospace; }
+:root[data-theme="dark"] { color-scheme: dark; --rp-bg: #0d1117; --rp-fg: #e6edf3; --rp-muted: #9198a1; --rp-line: #3d444d; --rp-soft: #151b23; --rp-accent: #4493f8;
+  --rp-add: #3fb950; --rp-add-bg: rgba(46,160,67,.15); --rp-del: #f85149; --rp-del-bg: rgba(248,81,73,.15); --rp-warn: #d29922; --rp-warn-bg: rgba(187,128,9,.15); }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--rp-bg); }
+html:not([data-expanded="true"]) { max-width: 720px; margin-inline: auto; }
+body { margin: 0; padding: 24px 28px; color: var(--rp-fg); font: 16px/1.6 var(--rp-sans); overflow-wrap: anywhere; }
+/* Korean may break between any two syllables, which splits words across
+   lines; break it between words, as Korean is set in print. */
+:lang(ko) { word-break: keep-all; line-break: strict; }
+a { color: var(--rp-accent); cursor: pointer; }
+code, pre, kbd { font-family: var(--rp-mono); font-size: 0.9em; }
+img, svg, video, canvas { max-width: 100%; }
+img { height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+rp-diff { display: block; margin: 0 0 1em; border: 1px solid var(--rp-line); border-radius: 8px; overflow: hidden; font: 12.5px/1.5 var(--rp-mono); }
+rp-diff .rp-diff-file { display: block; padding: 6px 10px; background: var(--rp-soft); border-bottom: 1px solid var(--rp-line); color: var(--rp-fg); text-decoration: none; }
+rp-diff .rp-diff-file:hover { color: var(--rp-accent); }
+rp-diff .rp-diff-none { margin: 0; padding: 8px 10px; color: var(--rp-muted); }
+rp-diff table { border-collapse: collapse; width: 100%; }
+rp-diff td { padding: 0 8px; border: 0; vertical-align: top; }
+rp-diff td:not(.rp-code) { width: 1%; white-space: nowrap; color: var(--rp-muted); text-align: right; user-select: none; }
+rp-diff .rp-code { white-space: pre-wrap; }
+rp-diff .rp-add { background: var(--rp-add-bg); } rp-diff .rp-del { background: var(--rp-del-bg); }
+rp-diff .rp-gap td { color: var(--rp-muted); text-align: center; background: var(--rp-soft); }
+.rp-prose h1, .rp-prose h2, .rp-prose h3, .rp-prose h4 { line-height: 1.3; margin: 1.4em 0 0.5em; }
+.rp-prose h1 { font-size: 1.6em; } .rp-prose h2 { font-size: 1.3em; } .rp-prose h3 { font-size: 1.1em; }
+.rp-prose > :first-child { margin-top: 0; }
+.rp-prose p, .rp-prose ul, .rp-prose ol, .rp-prose table, .rp-prose pre, .rp-prose blockquote { margin: 0 0 1em; }
+.rp-prose code { background: var(--rp-soft); padding: 0.1em 0.3em; border-radius: 4px; }
+.rp-prose pre { background: var(--rp-soft); padding: 12px; border-radius: 8px; overflow-x: auto; }
+.rp-prose pre code { background: none; padding: 0; }
+.rp-prose table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
+.rp-prose th, .rp-prose td { border: 1px solid var(--rp-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.rp-prose th { background: var(--rp-soft); }
+.rp-prose blockquote { border-left: 3px solid var(--rp-line); padding-left: 12px; color: var(--rp-muted); }
+.rp-prose hr { border: 0; border-top: 1px solid var(--rp-line); margin: 1.5em 0; }
+/* The frame can be as wide as the window: prose keeps a line one can read,
+   while tables, code and images use the whole width. */
+.rp-prose h1, .rp-prose h2, .rp-prose h3, .rp-prose h4, .rp-prose p, .rp-prose ul, .rp-prose ol, .rp-prose blockquote { max-width: 80ch; }
+`;
+
+// reportChanges turns the worktree's changed files into what the page sees.
+export function reportChanges(files: FileChange[]): ReportChange[] {
+  return files.map((f) => {
+    const hunks = lineDiff(f.old, f.new);
+    const count = (kind: "add" | "del") => hunks.reduce((n, h) => n + h.lines.filter((l) => l.kind === kind).length, 0);
+    return { path: f.path, status: f.status, additions: count("add"), deletions: count("del"), hunks };
+  });
+}
+
+// pageLanguage is the language the page says it is in; a page that says
+// none but is written in Hangul is taken as Korean, so Markdown, which
+// cannot say, still breaks Korean well.
+function pageLanguage(page: Document, text: string): string {
+  const said = page.documentElement.getAttribute("lang")?.trim();
+  if (said) {
+    return said;
+  }
+  return /[\uAC00-\uD7A3]/.test(text) ? "ko" : "";
+}
+
+export function reportDocument(text: string, format: ReportFormat, theme: string, data: ReportData): string {
+  const body = format === "markdown" ? marked.parse(text, { async: false, gfm: true }) : text;
+  const agent = new DOMParser().parseFromString(body, "text/html");
+  for (const el of agent.querySelectorAll(DROPPED)) {
+    el.remove();
+  }
+
+  const out = document.implementation.createHTMLDocument("");
+  const lang = pageLanguage(agent, text);
+  if (lang) {
+    out.documentElement.lang = lang;
+  }
+  const dir = agent.documentElement.getAttribute("dir");
+  if (dir) {
+    out.documentElement.dir = dir;
+  }
+  out.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+  const head = out.head;
+  // A policy in the agent's page could only narrow this one, and it is
+  // dropped above anyway.
+  const csp = out.createElement("meta");
+  csp.httpEquiv = "Content-Security-Policy";
+  csp.content = REPORT_CSP;
+  head.prepend(csp);
+  const charset = out.createElement("meta");
+  charset.setAttribute("charset", "utf-8");
+  head.append(charset);
+  const style = out.createElement("style");
+  style.dataset.redpact = "";
+  style.textContent = BASE_STYLE + "\n:root { --scroll-thumb-ink: var(--rp-fg); }\n" + scrollbars;
+  head.append(style);
+  // The bridge runs before any of the page's scripts, so window.redpact is
+  // there when they start. < is escaped so the data cannot end the script.
+  const bridge = out.createElement("script");
+  bridge.dataset.redpact = "";
+  bridge.textContent = `(${installBridge.toString()})(window, ${JSON.stringify(data).replace(/</g, "\\u003c")});`;
+  head.append(bridge);
+  // The agent's head comes after Redpact's, so its styles win.
+  for (const node of agent.head.childNodes) {
+    head.append(out.importNode(node, true));
+  }
+  for (const attr of agent.body.attributes) {
+    out.body.setAttribute(attr.name, attr.value);
+  }
+  if (format === "markdown") {
+    out.body.classList.add("rp-prose");
+  }
+  for (const node of agent.body.childNodes) {
+    out.body.append(out.importNode(node, true));
+  }
+  return "<!doctype html>" + out.documentElement.outerHTML;
+}

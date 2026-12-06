@@ -1,0 +1,32 @@
+{"Time":"2026-12-03T23:58:49.123743+09:00","Action":"start","Package":"example.com/gp"}
+{"Time":"2026-12-03T23:58:49.22033+09:00","Action":"run","Package":"example.com/gp","Test":"TestA"}
+{"Time":"2026-12-03T23:58:49.220387+09:00","Action":"output","Package":"example.com/gp","Test":"TestA","Output":"=== RUN   TestA\n"}
+{"Time":"2026-12-03T23:58:49.220422+09:00","Action":"output","Package":"example.com/gp","Test":"TestA","Output":"=== PAUSE TestA\n"}
+{"Time":"2026-12-03T23:58:49.220427+09:00","Action":"pause","Package":"example.com/gp","Test":"TestA"}
+{"Time":"2026-12-03T23:58:49.220431+09:00","Action":"run","Package":"example.com/gp","Test":"TestB"}
+{"Time":"2026-12-03T23:58:49.220434+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"=== RUN   TestB\n"}
+{"Time":"2026-12-03T23:58:49.220438+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"=== PAUSE TestB\n"}
+{"Time":"2026-12-03T23:58:49.220441+09:00","Action":"pause","Package":"example.com/gp","Test":"TestB"}
+{"Time":"2026-12-03T23:58:49.220444+09:00","Action":"cont","Package":"example.com/gp","Test":"TestA"}
+{"Time":"2026-12-03T23:58:49.220447+09:00","Action":"output","Package":"example.com/gp","Test":"TestA","Output":"=== CONT  TestA\n"}
+{"Time":"2026-12-03T23:58:49.22045+09:00","Action":"cont","Package":"example.com/gp","Test":"TestB"}
+{"Time":"2026-12-03T23:58:49.220454+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"=== CONT  TestB\n"}
+{"Time":"2026-12-03T23:58:49.232473+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"--- FAIL: TestB (0.01s)\n"}
+{"Time":"2026-12-03T23:58:49.235036+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"panic: boom [recovered, repanicked]\n"}
+{"Time":"2026-12-03T23:58:49.235065+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\n"}
+{"Time":"2026-12-03T23:58:49.235072+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"goroutine 20 [running]:\n"}
+{"Time":"2026-12-03T23:58:49.235098+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"testing.tRunner.func1.2({0x104955a60, 0x104988a60})\n"}
+{"Time":"2026-12-03T23:58:49.23511+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/usr/local/go/src/testing/testing.go:1974 +0x1a0\n"}
+{"Time":"2026-12-03T23:58:49.235125+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"testing.tRunner.func1()\n"}
+{"Time":"2026-12-03T23:58:49.235151+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/usr/local/go/src/testing/testing.go:1977 +0x318\n"}
+{"Time":"2026-12-03T23:58:49.23517+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"panic({0x104955a60?, 0x104988a60?})\n"}
+{"Time":"2026-12-03T23:58:49.235176+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/usr/local/go/src/runtime/panic.go:860 +0x12c\n"}
+{"Time":"2026-12-03T23:58:49.235181+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"example.com/gp.TestB(0xaeb91160488?)\n"}
+{"Time":"2026-12-03T23:58:49.235185+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/src/gp/p_test.go:16 +0x3c\n"}
+{"Time":"2026-12-03T23:58:49.23519+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"testing.tRunner(0xaeb91160488, 0x104987f00)\n"}
+{"Time":"2026-12-03T23:58:49.235194+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/usr/local/go/src/testing/testing.go:2036 +0xc4\n"}
+{"Time":"2026-12-03T23:58:49.235199+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-12-03T23:58:49.235202+09:00","Action":"output","Package":"example.com/gp","Test":"TestB","Output":"\t/usr/local/go/src/testing/testing.go:2101 +0x3a8\n"}
+{"Time":"2026-12-03T23:58:49.235676+09:00","Action":"fail","Package":"example.com/gp","Test":"TestB","Elapsed":0.01}
+{"Time":"2026-12-03T23:58:49.235691+09:00","Action":"output","Package":"example.com/gp","Output":"FAIL\texample.com/gp\t0.112s\n"}
+{"Time":"2026-12-03T23:58:49.235699+09:00","Action":"fail","Package":"example.com/gp","Elapsed":0.112}

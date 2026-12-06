@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/test-output.schema.json",
+  "title": "redpact test output",
+  "description": "The JSON object `redpact test` prints on stdout. See docs/decisions/0001-json-and-run-model.md.",
+  "type": "object",
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean", "description": "False when the request could not run; `error` says why." },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "next": { "type": "string", "description": "The next action for the agent." },
+    "link": { "type": "string", "description": "Web page for this run (M1 item 4)." },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "no_worktree", "git_missing", "not_setup", "settings_invalid", "no_tests_matched", "not_supported",
+            "docker_unavailable", "runtime_mismatch", "internal", "interrupted"
+          ]
+        },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "if": { "properties": { "ok": { "const": true } } },
+  "then": { "$ref": "run.schema.json" },
+  "else": { "required": ["error"] }
+}

@@ -1,0 +1,9 @@
+{
+  "tests": {
+    "web": {
+      "mode": "in-process",
+      "dir": "web",
+      "command": "./node_modules/.bin/vitest run"
+    }
+  }
+}

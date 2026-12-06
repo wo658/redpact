@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/setup-output.schema.json",
+  "title": "redpact setup output",
+  "description": "The JSON object `redpact setup scan`, `check` and `apply` print on stdout. See docs/decisions/0010-connect.md.",
+  "type": "object",
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean", "description": "False when the request could not be done; then `error` says why. A check whose tests failed is still ok." },
+    "repo": { "type": "string", "description": "scan and check: the worktree root." },
+    "settings": {
+      "type": "object",
+      "required": ["path", "found"],
+      "description": "scan: whether the repository already has settings.",
+      "properties": { "path": { "type": "string" }, "found": { "type": "boolean" } }
+    },
+    "candidates": {
+      "type": "array",
+      "description": "scan: test commands guessed from the build files.",
+      "items": { "$ref": "#/$defs/test" }
+    },
+    "state": {
+      "enum": ["passed", "failing", "broken"],
+      "description": "check: passed when every command exited 0; failing when every command ran and some exited non-zero; broken when a command could not run."
+    },
+    "tests": {
+      "type": "array",
+      "description": "check: one entry per proposed test, sorted by name.",
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/test" }],
+        "required": ["result", "exitCode", "logTail"],
+        "properties": {
+          "result": { "enum": ["passed", "failed", "runner_failed"] },
+          "exitCode": { "type": "integer" },
+          "detail": { "type": "string", "description": "Why a runner_failed command did not finish." },
+          "logTail": { "type": "string", "description": "The last 4 KiB of the command's output." }
+        }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "path": { "type": "string", "description": "apply: the settings file written." },
+    "action": { "enum": ["created", "replaced"], "description": "apply: what was done to the settings file." },
+    "next": { "type": "string", "description": "The next action for the agent." },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "enum": ["no_worktree", "settings_invalid", "not_supported", "not_checked", "check_failed", "settings_exist", "proposal_unreadable", "internal"] },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "test": {
+      "type": "object",
+      "required": ["name", "command"],
+      "properties": {
+        "name": { "type": "string" },
+        "dir": { "type": "string", "description": "Folder the command runs in, relative to the root. Missing for the root." },
+        "command": { "type": "string" }
+      }
+    }
+  },
+  "if": { "properties": { "ok": { "const": false } } },
+  "then": { "required": ["error"] }
+}

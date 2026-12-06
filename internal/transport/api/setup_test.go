@@ -1,0 +1,131 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/wo658/redpact/internal/app/ask"
+	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/app/setup"
+	"github.com/wo658/redpact/internal/domain/agent"
+)
+
+func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message string) (agent.Record, error) {
+	f.calls = append(f.calls, "setup "+checkoutID+" "+session+" "+message)
+	if f.err != nil {
+		return agent.Record{}, f.err
+	}
+	return agent.Record{ID: "20261203-090000-000002", Checkout: checkoutID, Role: agent.Setup, State: agent.Running, Session: "s2", Message: message}, nil
+}
+
+// fakeSetup remembers what it was asked and answers with err.
+type fakeSetup struct {
+	calls []string
+	err   error
+}
+
+func (f *fakeSetup) Check(_ context.Context, req setup.CheckRequest) (setup.CheckResult, error) {
+	f.calls = append(f.calls, "check "+req.Dir+" "+string(req.Content)+" "+reqEnv(req.Env))
+	if f.err != nil {
+		return setup.CheckResult{}, f.err
+	}
+	return setup.CheckResult{Root: req.Dir, State: setup.Failing, Tests: []setup.Checked{
+		{Name: "unit", Command: "go test ./...", Status: runner.Status("failed"), ExitCode: 1, LogTail: "FAIL"},
+	}}, nil
+}
+
+func (f *fakeSetup) Apply(_ context.Context, req setup.ApplyRequest) (setup.ApplyResult, error) {
+	call := "apply " + req.Dir + " " + string(req.Content)
+	if req.AcceptFailed {
+		call += " accept-failed"
+	}
+	if req.Replace {
+		call += " replace"
+	}
+	f.calls = append(f.calls, call)
+	if f.err != nil {
+		return setup.ApplyResult{}, f.err
+	}
+	return setup.ApplyResult{Path: req.Dir + "/.redpact/settings.json", Action: setup.Created}, nil
+}
+
+var askError = ask.Error{Code: "agent_running", Err: errors.New("busy")}
+
+func reqEnv(env []string) string {
+	if len(env) == 0 {
+		return "no-env"
+	}
+	return env[0]
+}
+
+func TestSetupRoutes(t *testing.T) {
+	const id = "aaaaaaaaaaaa"
+	refusedSetup := func(code setup.Code) error { return &setup.Error{Code: code, Err: errors.New("why")} }
+	tests := []struct {
+		name      string
+		path      string
+		body      string
+		err       error
+		want      int
+		wantCode  string
+		wantCall  string
+		wantBody  string
+		wantAgent bool
+	}{
+		{name: "ask the setup agent", path: "/api/checkouts/" + id + "/setup-questions", body: `{"message": "set it up"}`, want: 202, wantAgent: true, wantCall: "setup " + id + "  set it up",
+			wantBody: `{"id":"20261203-090000-000002","checkoutId":"aaaaaaaaaaaa","role":"setup","cli":"","signIn":"","state":"running","startedAt":"0001-01-01T00:00:00Z","endedAt":null,"exitCode":null,"session":"s2","message":"set it up"}`},
+		{name: "follow up", path: "/api/checkouts/" + id + "/setup-questions", body: `{"message": "and?", "session": "s2"}`, want: 202, wantAgent: true, wantCall: "setup " + id + " s2 and?"},
+		{name: "setup agent running", path: "/api/checkouts/" + id + "/setup-questions", body: `{"message": "q"}`, err: &askError, want: 409, wantAgent: true, wantCode: "agent_running", wantCall: "setup " + id + "  q"},
+		{name: "check", path: "/api/checkouts/" + id + "/setup/check", body: `{"settings": "{\"tests\":[]}"}`, want: 200, wantCall: "check /wt/a {\"tests\":[]} PATH=/bin",
+			wantBody: `{"state":"failing","tests":[{"name":"unit","command":"go test ./...","result":"failed","exitCode":1,"logTail":"FAIL"}],"warnings":[]}`},
+		{name: "check an unknown checkout", path: "/api/checkouts/bbbbbbbbbbbb/setup/check", body: `{"settings": "{}"}`, want: 404, wantCode: "not_found"},
+		{name: "check without settings", path: "/api/checkouts/" + id + "/setup/check", body: `{"settings": " "}`, want: 400, wantCode: "invalid_request"},
+		{name: "check invalid settings", path: "/api/checkouts/" + id + "/setup/check", body: `{"settings": "{"}`, err: refusedSetup(setup.SettingsInvalid), want: 400, wantCode: "settings_invalid", wantCall: "check /wt/a { PATH=/bin"},
+		{name: "apply", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}", "acceptFailed": true}`, want: 200, wantCall: "apply /wt/a {} accept-failed",
+			wantBody: `{"path":"/wt/a/.redpact/settings.json","action":"created"}`},
+		{name: "apply replacing", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}", "replace": true}`, want: 200, wantCall: "apply /wt/a {} replace"},
+		{name: "apply unchecked", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}"}`, err: refusedSetup(setup.NotChecked), want: 409, wantCode: "not_checked", wantCall: "apply /wt/a {}"},
+		{name: "apply over settings", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}"}`, err: refusedSetup(setup.SettingsExist), want: 409, wantCode: "settings_exist", wantCall: "apply /wt/a {}"},
+		{name: "apply after a failed check", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}"}`, err: refusedSetup(setup.CheckFailed), want: 409, wantCode: "check_failed", wantCall: "apply /wt/a {}"},
+		{name: "apply with a broken disk", path: "/api/checkouts/" + id + "/setup/apply", body: `{"settings": "{}"}`, err: errors.New("disk"), want: 500, wantCode: "internal", wantCall: "apply /wt/a {}"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			calls := &s.setup.calls
+			if tt.wantAgent {
+				s.questions.err = tt.err
+				calls = &s.questions.calls
+			} else {
+				s.setup.err = tt.err
+			}
+			resp := s.do(t, "POST", tt.path, tt.body, nil)
+			body := readBody(t, resp)
+			if resp.StatusCode != tt.want {
+				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)
+			}
+			var wantCalls []string
+			if tt.wantCall != "" {
+				wantCalls = []string{tt.wantCall}
+			}
+			if !reflect.DeepEqual(*calls, wantCalls) {
+				t.Fatalf("service calls = %q, want %q", *calls, wantCalls)
+			}
+			if tt.wantCode != "" {
+				var out struct {
+					Error struct{ Code, Message string }
+				}
+				if err := json.Unmarshal([]byte(body), &out); err != nil || out.Error.Code != tt.wantCode || out.Error.Message == "" {
+					t.Fatalf("error body = %s, want code %s with a message", body, tt.wantCode)
+				}
+				return
+			}
+			if tt.wantBody != "" && body != tt.wantBody+"\n" {
+				t.Fatalf("body =\n%s\nwant\n%s", body, tt.wantBody)
+			}
+		})
+	}
+}

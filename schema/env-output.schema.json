@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://redpact.dev/schema/env-output.schema.json",
+  "title": "redpact env output",
+  "description": "The JSON object `redpact env set`, `list` and `unset` print on stdout. It names local values but never shows them. See docs/decisions/0017-local-values.md.",
+  "type": "object",
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "repo": { "type": "string", "description": "The repository's main worktree; its worktrees share these values." },
+    "names": { "type": "array", "items": { "type": "string" }, "description": "Names of the repository's local values after the command, sorted." },
+    "next": { "type": "string" },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "enum": ["no_worktree", "invalid_name", "empty_value", "internal"] },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "if": { "properties": { "ok": { "const": true } } },
+  "then": { "required": ["repo", "names"] },
+  "else": { "required": ["error"] }
+}

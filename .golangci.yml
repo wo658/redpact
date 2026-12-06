@@ -1,0 +1,44 @@
+# golangci-lint v2, pinned in tools/go.mod. Run it with scripts/check.sh.
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck and unused.
+  default: standard
+  enable:
+    - depguard
+  settings:
+    # The layering in AGENTS.md: transport -> app -> domain, with infra wired
+    # in from cmd/redpact. Tests are held to the same rules.
+    depguard:
+      rules:
+        domain:
+          list-mode: strict
+          files:
+            - "**/internal/domain/**"
+          allow:
+            - $gostd
+            - github.com/wo658/redpact/internal/domain/
+        app:
+          files:
+            - "**/internal/app/**"
+          deny:
+            - pkg: github.com/wo658/redpact/internal/infra
+              desc: app declares the interfaces it needs; cmd/redpact wires infra
+            - pkg: github.com/wo658/redpact/internal/transport
+              desc: transport calls app, never the other way
+        infra:
+          files:
+            - "**/internal/infra/**"
+          deny:
+            - pkg: github.com/wo658/redpact/internal/app
+              desc: infra implements interfaces app declares, without importing app
+            - pkg: github.com/wo658/redpact/internal/transport
+              desc: infra talks to the outside world, not to entry points
+  exclusions:
+    # Unchecked Close, Flush, os.Remove and print calls are best effort.
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
