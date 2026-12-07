@@ -43,9 +43,9 @@ func updateCommand(ctx context.Context, args []string, env Env) int {
 	case checkOnly:
 		fmt.Fprintf(env.Stdout, "%s is available (running %s). Run `redpact update` to install it.\n", st.Latest, st.Current)
 	default:
-		// The CLI replaces a runtime of another version when it next
-		// connects, after the runtime's runs end.
-		fmt.Fprintf(env.Stdout, "Updated redpact %s → %s. The runtime switches to it the next time a redpact command starts it.\n", st.Current, st.Latest)
+		// The runtime, if one is running, is restarted on the new binary
+		// after its runs end, and says so on stderr.
+		fmt.Fprintf(env.Stdout, "Updated redpact %s → %s.\n", st.Current, st.Latest)
 	}
 	return ExitPassed
 }

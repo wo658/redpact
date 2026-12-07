@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wo658/redpact/internal/app/architecture"
@@ -27,6 +28,7 @@ import (
 	"github.com/wo658/redpact/internal/app/report"
 	"github.com/wo658/redpact/internal/app/repos"
 	"github.com/wo658/redpact/internal/app/scheduler"
+	"github.com/wo658/redpact/internal/app/update"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/daemon"
@@ -50,9 +52,23 @@ const keptEvents = 10000
 // to stop.
 const lockWait = 5 * time.Second
 
+// updateCheckEvery is how often the runtime asks whether a new day began;
+// the check itself runs once a local day.
+const updateCheckEvery = time.Hour
+
 // serve runs the runtime until it is asked to stop (finishing its runs) or
-// gets a signal (stopping its runs).
+// gets a signal (stopping its runs). After an update from the web UI it
+// starts a runtime on the new binary once it has let go of the data folder.
 func serve(ctx context.Context, home string, stderr io.Writer) error {
+	var restart atomic.Bool
+	if err := runRuntime(ctx, home, stderr, &restart); err != nil || !restart.Load() {
+		return err
+	}
+	fmt.Fprintln(stderr, "redpact: restarting on the updated binary")
+	return daemon.Spawner(home)()
+}
+
+func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *atomic.Bool) error {
 	release, err := lock(ctx, home)
 	if errors.Is(err, daemon.ErrLocked) {
 		return fmt.Errorf("another runtime is running; see %s", filepath.Join(home, "runtime.json"))
@@ -208,6 +224,14 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 
 	shutdown := make(chan struct{})
 	var once sync.Once
+	stop := func() { once.Do(func() { close(shutdown) }) }
+	updates := updateWatch(home, func() {
+		restart.Store(true)
+		stop()
+	})
+	updateTicker := time.NewTicker(updateCheckEvery)
+	defer updateTicker.Stop()
+	go watchUpdates(runCtx, updates, updateTicker.C, stderr)
 	streamsDone := make(chan struct{})
 	srv := &http.Server{
 		Handler: api.New(api.Config{
@@ -229,7 +253,8 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 			Environment:  environment,
 			Setup:        setupService(home, nil),
 			Environ:      os.Environ(),
-			Shutdown:     func() { once.Do(func() { close(shutdown) }) },
+			Shutdown:     stop,
+			Updates:      updates,
 			Web:          web.FS(),
 			Done:         streamsDone,
 			Docker:       findDocker,
@@ -310,6 +335,29 @@ func lock(ctx context.Context, home string) (func(), error) {
 		case <-time.After(50 * time.Millisecond):
 		case <-ctx.Done():
 			return nil, ctx.Err()
+		}
+	}
+}
+
+// updateWatch checks the published builds once a local day; a build from
+// source never asks.
+func updateWatch(home string, restart func()) *update.Watch {
+	svc, ok := updateService()
+	if !ok {
+		svc = update.Service{Current: currentVersion(), FromSource: true}
+	}
+	return &update.Watch{Service: svc, Memory: store.New(home).UpdateChecks(), Now: time.Now, Restart: restart}
+}
+
+func watchUpdates(ctx context.Context, w *update.Watch, every <-chan time.Time, log io.Writer) {
+	for {
+		if err := w.Tick(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(log, "redpact: update check: %v\n", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-every:
 		}
 	}
 }

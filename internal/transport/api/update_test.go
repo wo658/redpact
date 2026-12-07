@@ -1,0 +1,75 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/wo658/redpact/internal/app/update"
+)
+
+type fakeUpdates struct {
+	view    update.View
+	err     error
+	applied int
+}
+
+func (f *fakeUpdates) View() update.View { return f.view }
+
+func (f *fakeUpdates) Apply(context.Context) (update.View, error) {
+	f.applied++
+	if f.err != nil {
+		return f.view, f.err
+	}
+	f.view.Updating = f.view.Available
+	return f.view, nil
+}
+
+func TestUpdates(t *testing.T) {
+	newer := update.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true}
+	tests := []struct {
+		name       string
+		method     string
+		view       update.View
+		err        error
+		wantStatus int
+		wantCode   string
+		wantView   update.View
+		wantApply  int
+	}{
+		{name: "shows the last check", method: "GET", view: newer, wantStatus: http.StatusOK, wantView: newer},
+		{name: "installs the newer build", method: "POST", view: newer, wantStatus: http.StatusAccepted, wantView: update.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true}, wantApply: 1},
+		{name: "a source build is not updated", method: "POST", view: update.View{Current: "dev", FromSource: true}, err: update.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source", wantApply: 1},
+		{name: "an update is already waiting", method: "POST", view: newer, err: update.ErrUpdating, wantStatus: http.StatusConflict, wantCode: "updating", wantApply: 1},
+		{name: "the download fails", method: "POST", view: newer, err: errors.New("download: 404"), wantStatus: http.StatusBadGateway, wantCode: "update_failed", wantApply: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			s.updates.view, s.updates.err = tt.view, tt.err
+			resp := s.do(t, tt.method, "/api/update", "", nil)
+			defer resp.Body.Close()
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
+			if s.updates.applied != tt.wantApply {
+				t.Fatalf("applied %d times, want %d", s.updates.applied, tt.wantApply)
+			}
+			if tt.wantCode != "" {
+				var body struct {
+					Error struct{ Code string } `json:"error"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Error.Code != tt.wantCode {
+					t.Fatalf("error %+v (%v), want code %q", body, err, tt.wantCode)
+				}
+				return
+			}
+			var got update.View
+			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil || got != tt.wantView {
+				t.Fatalf("view %+v (%v), want %+v", got, err, tt.wantView)
+			}
+		})
+	}
+}

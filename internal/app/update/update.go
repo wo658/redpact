@@ -1,15 +1,16 @@
 // Package update replaces the running redpact binary with the newest
-// published build.
+// release.
 //
-// Redpact publishes no stable releases yet: every push to main is built
-// and published as the rolling `edge` prerelease, and that is what a
-// published binary follows. A stable channel can be added once releases
-// are cut.
+// CI cuts a vMAJOR.MINOR.PATCH release from every push to main that holds a
+// feat, fix or perf commit (scripts/next-version.sh), and a published
+// binary follows the newest one.
 package update
 
 import (
 	"context"
 	"errors"
+
+	"github.com/wo658/redpact/internal/domain/release"
 )
 
 // ErrFromSource is returned for a binary built from a checkout: the
@@ -18,7 +19,7 @@ var ErrFromSource = errors.New("this redpact was built from source; pull and reb
 
 // Source is where published builds are.
 type Source interface {
-	// Latest returns the version of the newest build.
+	// Latest returns the version of the newest release.
 	Latest(ctx context.Context) (string, error)
 	// Fetch downloads the newest build for this system, checked against
 	// its published checksum, and returns the redpact binary.
@@ -56,9 +57,7 @@ func (s Service) Check(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	// Builds are named after their commit, so any other name is newer:
-	// main only moves forward.
-	return Status{Current: s.Current, Latest: latest, Available: latest != s.Current}, nil
+	return Status{Current: s.Current, Latest: latest, Available: release.Newer(latest, s.Current)}, nil
 }
 
 // Apply installs the newest build when it differs from the running one.

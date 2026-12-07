@@ -21,6 +21,7 @@ export function Sidebar({
   infra,
   setup,
   version,
+  update,
   sample,
   offline,
   showStart,
@@ -35,6 +36,8 @@ export function Sidebar({
   infra: { word: string; tone: string } | null;
   setup: { word: string; tone: string } | null;
   version: string | undefined;
+  // update names a newer release, when there is one to install.
+  update?: string;
   // The client is the mock: the page shows sample data, not a runtime's.
   sample?: boolean;
   offline: boolean;
@@ -118,6 +121,10 @@ export function Sidebar({
           <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
             Sample data
           </span>
+        ) : update ? (
+          <a className="side-foot-link tone-info" href={routeHref({ page: "settings", tab: "app" })}>
+            {update} available
+          </a>
         ) : (
           <span>{version}</span>
         )}

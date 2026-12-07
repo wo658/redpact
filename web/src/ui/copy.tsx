@@ -160,6 +160,15 @@ export const uiCopy = {
     dockerEngine: "The only engine Redpact uses",
     dockerLookup: "DOCKER_HOST, the docker context, then the usual sockets",
     runtimeScope: "One runtime per user serves the CLI and this app.",
+    updateChecked: (when: string) => `Checks once a day for a new release · last checked ${when}`,
+    updateNotChecked: "Checks once a day for a new release · not checked yet",
+    releaseNotes: (version: string) => `What's new in ${version}`,
+    updateFromSource: (
+      <>
+        Built from source: pull and rebuild the checkout, or install a release with <code>install.sh</code>.
+      </>
+    ),
+    updateRestarting: (version: string) => `Restarting on ${version} once the current runs end…`,
     secretsHelp: "Kept in config.json and named here only.",
     noSecrets: "No secrets stored. Agents sign in with your claude login.",
     hiddenValue: "Value hidden",

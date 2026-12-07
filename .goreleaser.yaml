@@ -19,10 +19,11 @@ builds:
       - -trimpath
     tags:
       - webdist
-    # A snapshot is the edge build of main (.github/workflows/ci.yml),
-    # named after its commit so `redpact update` can tell builds apart.
+    # A release reports its tag (v0.2.0), the name `redpact update` compares
+    # with version.txt. A local snapshot reports 0.2.1-SNAPSHOT-<commit>,
+    # which is no release and is never offered.
     ldflags:
-      - -s -w -X main.version={{ if .IsSnapshot }}main-{{ .ShortCommit }}{{ else }}{{ .Version }}{{ end }}
+      - -s -w -X main.version={{ if .IsSnapshot }}{{ .Version }}{{ else }}{{ .Tag }}{{ end }}
     goos: [darwin, linux]
     goarch: [amd64, arm64]
 
@@ -39,8 +40,8 @@ archives:
 checksum:
   name_template: checksums.txt
 
-# The rolling edge tag is not a release; release notes start from the last
-# v* tag.
+# The old edge tag of main builds is not a release; release notes start from
+# the last v* tag.
 git:
   ignore_tags:
     - edge

@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Client } from "../../api/client";
 import { ClientProvider } from "../../api/provider";
 import { createMockClient } from "../../mock/client";
 import { mockProjects, mockRepos } from "../../mock/projects";
@@ -14,9 +15,9 @@ function SignIn() {
   return <section aria-label="Sign-in" />;
 }
 
-function mount(tab: SettingsTab = "repository") {
+function mount(tab: SettingsTab = "repository", client: Client = createMockClient()) {
   render(
-    <ClientProvider client={createMockClient()}>
+    <ClientProvider client={client}>
       <SettingsPage project={commerce} repos={repos} tab={tab} signIn={SignIn} />
     </ClientProvider>,
   );
@@ -25,6 +26,7 @@ function mount(tab: SettingsTab = "repository") {
 describe("SettingsPage", () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     delete document.documentElement.dataset.theme;
   });
 
@@ -81,6 +83,53 @@ describe("SettingsPage", () => {
   it("shows the runtime's version", async () => {
     mount("app");
     const runtime = await screen.findByRole("region", { name: "Runtime" });
-    expect(await within(runtime).findByText("main-d61dc2c")).toBeTruthy();
+    expect(await within(runtime).findByText("v0.1.0")).toBeTruthy();
+  });
+
+  it("installs a newer build from the Version row and reloads once the runtime runs it", async () => {
+    const mock = createMockClient();
+    let running = "v0.1.0";
+    let applied = 0;
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    mount("app", {
+      ...mock,
+      getHealth: async () => ({ version: running }),
+      getUpdate: async () => ({
+        current: "v0.1.0",
+        latest: "v0.2.0",
+        available: true,
+        checkedAt: "2026-12-07T00:05:00Z",
+        fromSource: false,
+        updating: applied > 0,
+      }),
+      applyUpdate: async () => {
+        applied++;
+        return { current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: true };
+      },
+    });
+    const version = await screen.findByRole("listitem", { name: "Version" });
+    expect(within(version).getByText(/Checks once a day for a new release/)).toBeTruthy();
+    const notes = within(version).getByRole("link", { name: "What's new in v0.2.0" });
+    expect(notes.getAttribute("href")).toBe("https://github.com/wo658/redpact/releases/tag/v0.2.0");
+    await act(async () => {
+      fireEvent.click(await within(version).findByRole("button", { name: "Update to v0.2.0" }));
+    });
+    expect(applied).toBe(1);
+    expect(await within(version).findByText(/Restarting on v0.2.0/)).toBeTruthy();
+    // The runtime comes back on the new build; the page reloads to run it.
+    running = "v0.2.0";
+    await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });
+  });
+
+  it("does not offer updates to a build from source", async () => {
+    const mock = createMockClient();
+    mount("app", {
+      ...mock,
+      getUpdate: async () => ({ current: "dev+abc", available: false, fromSource: true, updating: false }),
+    });
+    const version = await screen.findByRole("listitem", { name: "Version" });
+    expect(await within(version).findByText(/Built from source/)).toBeTruthy();
+    expect(within(version).queryByRole("button")).toBeNull();
   });
 });

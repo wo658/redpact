@@ -121,6 +121,8 @@ type Config struct {
 	// LocalNames lists the names of a repository's local values, by
 	// repository ID; never their values.
 	LocalNames func(repoID string) ([]string, error)
+	// Updates checks for and installs newer published builds.
+	Updates Updates
 }
 
 // DockerHost is the Docker engine the runtime uses and where published
@@ -159,6 +161,8 @@ func New(cfg Config, port int) http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/health", h.health)
 	api.HandleFunc("POST /api/shutdown", h.shutdown)
+	api.HandleFunc("GET /api/update", h.updateView)
+	api.HandleFunc("POST /api/update", h.applyUpdate)
 	api.HandleFunc("POST /api/sign-in-codes", h.signInCode)
 	api.HandleFunc("POST /api/runs", h.createRun)
 	api.HandleFunc("GET /api/runs", h.listRuns)

@@ -3,14 +3,13 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
 #
-# REDPACT_VERSION picks a release tag (default: edge, the newest build of
-# main; `latest` is the newest stable release once there is one).
+# REDPACT_VERSION picks a release tag (default: latest, the newest release).
 # REDPACT_INSTALL_DIR picks the folder (default: $HOME/.local/bin).
 # REDPACT_DOWNLOAD_URL replaces the release download folder (mirrors, tests).
 set -eu
 
 repo="wo658/redpact"
-version="${REDPACT_VERSION:-edge}"
+version="${REDPACT_VERSION:-latest}"
 install_dir="${REDPACT_INSTALL_DIR:-$HOME/.local/bin}"
 
 fail() {
