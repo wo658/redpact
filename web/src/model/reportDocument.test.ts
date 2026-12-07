@@ -101,6 +101,27 @@ describe("reportDocument", () => {
     expect(doc.body.classList.contains("rp-prose")).toBe(false);
   });
 
+  // The report pane is often as wide as the window. An HTML page lays out
+  // that width itself; only Markdown, which has no layout of its own, gets
+  // a centred column with a gutter.
+  it.each([
+    { format: "html" as const, text: "<main>x</main>", page: "none", body: "none", padding: "0px" },
+    { format: "markdown" as const, text: "x", page: "none", body: "720px", padding: "28px" },
+  ])("gives a $format report the width $body", (tc) => {
+    const doc = parse(reportDocument(tc.text, tc.format, "light", data));
+    document.head.innerHTML = doc.head.innerHTML;
+    document.body.innerHTML = doc.body.innerHTML;
+    document.body.className = doc.body.className;
+    const page = getComputedStyle(document.documentElement);
+    const body = getComputedStyle(document.body);
+    expect(page.maxWidth).toBe(tc.page);
+    expect(body.maxWidth).toBe(tc.body);
+    expect(body.paddingLeft).toBe(tc.padding);
+    document.head.innerHTML = "";
+    document.body.innerHTML = "";
+    document.body.className = "";
+  });
+
   it("puts the policy first, then Redpact's styles and bridge, then the agent's styles", () => {
     const doc = parse(reportDocument("<style>p{}</style><p>x</p>", "html", "dark", data));
     const head = [...doc.head.children];

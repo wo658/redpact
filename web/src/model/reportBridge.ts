@@ -20,7 +20,7 @@ export type BridgeWindow = Window & { redpact?: BridgeApi };
 
 // Messages the bridge sends to the app, and the one it takes from it.
 export type BridgeMessage = { redpact: "open-file"; path: string } | { redpact: "open-link"; url: string };
-export type AppMessage = { redpact: "theme"; theme: string; expanded: boolean; data?: ReportData };
+export type AppMessage = { redpact: "theme"; theme: string; data?: ReportData };
 
 export function installBridge(win: BridgeWindow, data: ReportData): void {
   const doc = win.document;
@@ -38,7 +38,6 @@ export function installBridge(win: BridgeWindow, data: ReportData): void {
         Object.assign(api, data);
         api.drawDiffs();
       }
-      doc.documentElement.dataset.expanded = String(msg.expanded === true);
       doc.documentElement.dataset.theme = msg.theme === "dark" ? "dark" : "light";
     }
   });

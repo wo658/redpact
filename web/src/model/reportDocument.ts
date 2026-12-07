@@ -71,8 +71,10 @@ const BASE_STYLE = `
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--rp-bg); }
-html:not([data-expanded="true"]) { max-width: 720px; margin-inline: auto; }
-body { margin: 0; padding: 24px 28px; color: var(--rp-fg); font: 16px/1.6 var(--rp-sans); overflow-wrap: anywhere; }
+body { margin: 0; color: var(--rp-fg); font: 16px/1.6 var(--rp-sans); overflow-wrap: anywhere; }
+/* An HTML page lays out the pane's width itself; Markdown has no layout,
+   so it reads in a centred column. */
+body.rp-prose { max-width: 720px; margin-inline: auto; padding: 24px 28px; }
 /* Korean may break between any two syllables, which splits words across
    lines; break it between words, as Korean is set in print. */
 :lang(ko) { word-break: keep-all; line-break: strict; }
