@@ -323,9 +323,31 @@ func (w *Watcher) heard(e fsnotify.Event) {
 			w.addTree(e.Name, t.repo)
 		}
 		w.later(Change{Repo: t.repo})
+		w.checkedOut(t.repo, e.Name)
 	case worktrees:
 		w.addWorktrees(t.repo)
 		w.later(Change{Repo: t.repo})
+	}
+}
+
+// checkedOut reports each worktree of repo that has the branch at path
+// checked out. Recent git moves only the branch on a commit in a linked
+// worktree, leaving that worktree's HEAD and index as they were, so the
+// branch is what says the worktree changed. w.mu is held.
+func (w *Watcher) checkedOut(repo, path string) {
+	name, err := filepath.Rel(filepath.Join(repo, ".git"), path)
+	if err != nil {
+		return
+	}
+	ref := "ref: " + filepath.ToSlash(name)
+	for dir, t := range w.targets {
+		if t.repo != repo || (t.kind != common && t.kind != gitdir) {
+			continue
+		}
+		head, err := os.ReadFile(filepath.Join(dir, "HEAD"))
+		if err == nil && strings.TrimSpace(string(head)) == ref {
+			w.later(Change{Repo: repo, Worktree: t.worktree})
+		}
 	}
 }
 
