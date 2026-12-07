@@ -85,11 +85,16 @@ func (c CLI) BranchFiles(ctx context.Context, dir, base string, limit int) ([]bo
 	if err != nil {
 		return nil, err
 	}
-	fork, err := output(ctx, root, "merge-base", "--end-of-options", base, "HEAD")
+	return branchFiles(ctx, root, base, "HEAD", limit)
+}
+
+// branchFiles is BranchFiles for the commit tip names instead of HEAD.
+func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]board.ChangedFile, error) {
+	fork, err := output(ctx, root, "merge-base", "--end-of-options", base, tip)
 	if err != nil {
 		return nil, err
 	}
-	out, err := output(ctx, root, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", strings.TrimSpace(fork), "HEAD", "--")
+	out, err := output(ctx, root, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", strings.TrimSpace(fork), tip, "--")
 	if err != nil {
 		return nil, err
 	}

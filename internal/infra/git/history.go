@@ -337,7 +337,12 @@ func (CLI) File(ctx context.Context, repo, sha, path string) ([]string, bool, er
 // Log returns up to limit commits on HEAD in dir that base does not have,
 // newest first.
 func (CLI) Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error) {
-	out, err := output(ctx, dir, "log", "-z", logFormat, "-n", strconv.Itoa(limit), "--end-of-options", base+"..HEAD", "--")
+	return logRange(ctx, dir, base, "HEAD", limit)
+}
+
+// logRange is Log up to the commit tip names instead of HEAD.
+func logRange(ctx context.Context, dir, base, tip string, limit int) ([]history.Commit, error) {
+	out, err := output(ctx, dir, "log", "-z", logFormat, "-n", strconv.Itoa(limit), "--end-of-options", base+".."+tip, "--")
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +352,12 @@ func (CLI) Log(ctx context.Context, dir, base string, limit int) ([]history.Comm
 // Divergence counts the commits HEAD in dir has that base lacks (ahead) and
 // the reverse (behind).
 func (CLI) Divergence(ctx context.Context, dir, base string) (int, int, error) {
-	out, err := output(ctx, dir, "rev-list", "--left-right", "--count", "--end-of-options", base+"...HEAD", "--")
+	return divergence(ctx, dir, base, "HEAD")
+}
+
+// divergence is Divergence for the commit tip names instead of HEAD.
+func divergence(ctx context.Context, dir, base, tip string) (int, int, error) {
+	out, err := output(ctx, dir, "rev-list", "--left-right", "--count", "--end-of-options", base+"..."+tip, "--")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -592,6 +602,12 @@ func (CLI) Worktrees(ctx context.Context, repo string) ([]history.Worktree, erro
 	if err != nil {
 		return nil, err
 	}
+	return present(parseWorktrees(out)), nil
+}
+
+// parseWorktrees reads "git worktree list --porcelain -z", leaving out bare
+// and prunable worktrees.
+func parseWorktrees(out string) []history.Worktree {
 	var list []history.Worktree
 	// Records end with an empty field; fields are "<name>[ <value>]".
 	for _, rec := range strings.Split(out, "\x00\x00") {
@@ -611,15 +627,24 @@ func (CLI) Worktrees(ctx context.Context, repo string) ([]history.Worktree, erro
 		if w.Path == "" || skip {
 			continue
 		}
+		list = append(list, w)
+	}
+	return list
+}
+
+// present resolves the worktrees' folders, leaving out those that are gone
+// though git has not noticed yet.
+func present(list []history.Worktree) []history.Worktree {
+	var out []history.Worktree
+	for _, w := range list {
 		resolved, err := filepath.EvalSymlinks(w.Path)
 		if err != nil {
-			// The folder is gone though git has not noticed yet.
 			continue
 		}
 		w.Path = resolved
-		list = append(list, w)
+		out = append(out, w)
 	}
-	return list, nil
+	return out
 }
 
 // Changes returns the commit where the worktree's branch left the

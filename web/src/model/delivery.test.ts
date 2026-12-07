@@ -59,6 +59,7 @@ describe("deliveryReasonText", () => {
     { reason: "agent_failed", want: /merge agent did not finish/ },
     { reason: "agent_overreach", want: /files that did not conflict/ },
     { reason: "canceled", want: /Redpact stopped/ },
+    { reason: "base_not_merged", want: /does not hold origin\/main/ },
   ];
   for (const tc of cases) {
     it(`says ${tc.reason} in plain words`, () => {

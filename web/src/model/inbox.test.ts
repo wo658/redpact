@@ -35,6 +35,13 @@ describe("workState", () => {
     ],
     ["a stale verdict", row("in_progress", { kind: "base_moved", count: 2 }), { label: "Stale", tone: "warn", note: "", tab: "tests" }],
     ["merged work", row("done", { kind: "merged" }), { label: "Merged", tone: "idle", note: "", tab: "report" }],
+    ["an open pull request", row("done", { kind: "pr_open" }), { label: "PR open", tone: "idle", note: "", tab: "report" }],
+    // Commits Redpact never tested or heard a report on: its changes are all there is to read.
+    [
+      "work nobody submitted",
+      row("unsubmitted", { kind: "unsubmitted", count: 3 }),
+      { label: "Not submitted", tone: "idle", note: "", tab: "changes" },
+    ],
     ["a row without reasons", row("idle"), { label: "Not tested", tone: "idle", note: "", tab: "tests" }],
   ])("reads %s", (_, r, want) => {
     expect(workState(r)).toEqual(want);
@@ -42,16 +49,19 @@ describe("workState", () => {
 });
 
 describe("workGroups", () => {
-  it("keeps the sidebar's three groups, in order, and drops empty ones", () => {
+  it("keeps the sidebar's groups, in order, with work nobody submitted last, and drops empty ones", () => {
     const rows = [
+      { checkoutId: "e", group: "unsubmitted" as const },
       { checkoutId: "a", group: "in_progress" as const },
       { checkoutId: "b", group: "needs_you" as const },
       { checkoutId: "c", group: "done" as const },
+      { checkoutId: "f", group: "idle" as const },
       { checkoutId: "d", group: "needs_you" as const },
     ];
     expect(workGroups(rows).map((g) => [g.title, g.rows.map((r) => r.checkoutId)])).toEqual([
       ["Needs you", ["b", "d"]],
       ["In progress", ["a"]],
+      ["Not submitted", ["e"]],
     ]);
   });
 });

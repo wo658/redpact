@@ -49,7 +49,7 @@
         "how": {
           "enum": ["merge", "pr"],
           "default": "merge",
-          "description": "Which way the web UI offers first. merge: the merge manager merges locally. pr: Redpact pushes the branch and opens a pull request on GitHub with the signed-in gh CLI."
+          "description": "Which way the web UI offers first. merge: the merge manager merges locally. pr: Redpact pushes the branch, which must already hold origin's target branch, and opens a pull request on GitHub with the signed-in gh CLI."
         }
       }
     },

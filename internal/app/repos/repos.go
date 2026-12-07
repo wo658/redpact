@@ -44,6 +44,9 @@ type Git interface {
 	WorkingFile(ctx context.Context, dir, path string) ([]string, bool, error)
 	// Checkout returns the main worktree of the repository dir is in.
 	Checkout(ctx context.Context, dir string) (repo, branch string, err error)
+	// Start returns the commit the branch in dir was made at, "" when not
+	// known, and the commit at HEAD.
+	Start(ctx context.Context, dir string) (start, tip string, err error)
 }
 
 // Files reads a repository's settings file.

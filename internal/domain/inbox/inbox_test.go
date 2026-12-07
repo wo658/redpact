@@ -69,6 +69,20 @@ func TestClassify(t *testing.T) {
 			reasons: []Kind{Merged},
 		},
 		{
+			name:    "pushing for a pull request",
+			item:    board.Item{Delivery: delivery(evidence.DeliveryPushing), Verdict: verdictOf(verdict.Ready), Report: report("pushing")},
+			group:   InProgress,
+			reasons: []Kind{Delivering},
+		},
+		{
+			// An open pull request is as far as Redpact takes the work:
+			// what is left is for people on GitHub.
+			name:    "pull request open",
+			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryPROpen, URL: "https://github.com/acme/shop/pull/1"}, Verdict: verdictOf(verdict.Ready), Report: report("pr_open")},
+			group:   Done,
+			reasons: []Kind{PROpen},
+		},
+		{
 			name:    "merge conflict",
 			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryConflict, Conflicts: []string{"a.go"}}},
 			group:   Blocked,
@@ -149,6 +163,51 @@ func TestClassify(t *testing.T) {
 			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: report("merge_failed")},
 			group:   Blocked,
 			reasons: []Kind{DeliveryFailed},
+		},
+		// Work is followed by git: a branch's own commits that reached the
+		// base are merged, whoever merged them; a branch with work of its
+		// own that Redpact has neither tested nor heard about is listed apart.
+		{
+			name:    "merged outside Redpact",
+			item:    board.Item{Ahead: ptr(0), Landed: true},
+			group:   Done,
+			reasons: []Kind{Merged},
+		},
+		{
+			name:    "merged outside Redpact after its report was submitted",
+			item:    board.Item{Ahead: ptr(0), Landed: true, Verdict: verdictOf(verdict.Ready), Report: report("review")},
+			group:   Done,
+			reasons: []Kind{Merged},
+		},
+		{
+			name:    "commits nobody tested or reported",
+			item:    board.Item{Ahead: ptr(2)},
+			group:   Unsubmitted,
+			reasons: []Kind{UnsubmittedWork},
+		},
+		{
+			name:    "only uncommitted changes nobody tested",
+			item:    board.Item{Ahead: ptr(0), Uncommitted: &board.Uncommitted{Files: 1}},
+			group:   Unsubmitted,
+			reasons: []Kind{UnsubmittedWork, Uncommitted},
+		},
+		{
+			name:    "unsubmitted work an agent is writing",
+			item:    board.Item{Ahead: ptr(1), AgentState: board.Editing},
+			group:   InProgress,
+			reasons: []Kind{UnsubmittedWork, AgentActive},
+		},
+		{
+			name:    "a worktree with nothing of its own",
+			item:    board.Item{Ahead: ptr(0)},
+			group:   Idle,
+			reasons: []Kind{NotTested},
+		},
+		{
+			name:    "tested work with no report stays in progress",
+			item:    board.Item{Ahead: ptr(2), Verdict: verdictOf(verdict.Ready)},
+			group:   InProgress,
+			reasons: []Kind{NoReport},
 		},
 	}
 	for _, tt := range tests {
@@ -237,5 +296,23 @@ func TestDeliveringCount(t *testing.T) {
 				t.Fatalf("reasons = %+v, want delivering with count %d", reasons, tt.want)
 			}
 		})
+	}
+}
+
+// Unsubmitted work is open, so it comes before idle and merged work but
+// after everything Redpact is asked about.
+func TestSortPutsUnsubmittedAfterWorkInProgress(t *testing.T) {
+	rows := []Row{{Group: Done}, {Group: Idle}, {Group: Unsubmitted}, {Group: InProgress}, {Group: NeedsYou}}
+	Sort(rows)
+	var got []Group
+	for _, r := range rows {
+		got = append(got, r.Group)
+	}
+	want := []Group{NeedsYou, InProgress, Unsubmitted, Idle, Done}
+	if !slices.Equal(got, want) {
+		t.Fatalf("order = %v, want %v", got, want)
+	}
+	if n := New("p", rows).Counts[Unsubmitted]; n != 1 {
+		t.Fatalf("unsubmitted count = %d, want 1", n)
 	}
 }

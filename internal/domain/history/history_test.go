@@ -122,3 +122,28 @@ func TestChangeStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestLanded(t *testing.T) {
+	zero, two := 0, 2
+	tests := []struct {
+		name       string
+		start, tip string
+		ahead      *int
+		want       bool
+	}{
+		{name: "its commits are on the base", start: "s1", tip: "t1", ahead: &zero, want: true},
+		{name: "it has commits the base lacks", start: "s1", tip: "t1", ahead: &two, want: false},
+		// A branch still where it was made has no work of its own, though
+		// the base holds its tip too.
+		{name: "no commit since it was made", start: "s1", tip: "s1", ahead: &zero, want: false},
+		{name: "where it was made is not known", start: "", tip: "t1", ahead: &zero, want: false},
+		{name: "how far it is from the base is not known", start: "s1", tip: "t1", ahead: nil, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Landed(tt.start, tt.tip, tt.ahead); got != tt.want {
+				t.Fatalf("Landed = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

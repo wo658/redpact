@@ -80,7 +80,8 @@ export interface Client {
   // Answers the queued delivery. Refused with not_reviewable,
   // version_mismatch, already_delivering, pr_unavailable or remote_changed
   // (409) and invalid_request (400). autoResolve sends a conflict straight
-  // to a merge agent instead of back to the worktree's agent. A pull
+  // to a merge agent instead of back to the worktree's agent; a local
+  // merge only, as a pull request's branch is merged by its own agent. A pull
   // request names origin's URL as the person confirmed it in `remote`.
   deliver(
     checkoutId: string,
@@ -334,7 +335,7 @@ function whole(r: Report): Report {
 // wholeInbox fills in the lists and counts the runtime may leave out, and
 // each row's delivery as a work board item's.
 function wholeInbox(i: Partial<Inbox>): Inbox {
-  const counts = { needs_you: 0, blocked: 0, in_progress: 0, idle: 0, done: 0, ...i.counts };
+  const counts = { needs_you: 0, blocked: 0, in_progress: 0, unsubmitted: 0, idle: 0, done: 0, ...i.counts };
   const rows = (i.rows ?? []).map((r) => ({
     ...r,
     reasons: r.reasons ?? [],
@@ -342,6 +343,7 @@ function wholeInbox(i: Partial<Inbox>): Inbox {
     files: r.files ?? [],
     activity: r.activity ?? [],
     delivery: wholeDelivery(r.delivery),
+    landed: r.landed ?? false,
   }));
   return { projectId: i.projectId ?? "", counts, rows, warnings: i.warnings ?? [] };
 }

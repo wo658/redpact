@@ -533,6 +533,19 @@ func TestFix(t *testing.T) {
 		}
 	})
 
+	t.Run("a pull request's conflict stays with the checkout's own agent", func(t *testing.T) {
+		h := newHarness(t)
+		r := reviewed(codeA)
+		r.Delivery = &evidence.Delivery{State: evidence.DeliveryConflict, How: "pr", Into: "main", Head: "h1", Conflicts: []string{"a.txt"}, Version: 1}
+		h.reports.reports[id] = r
+		if _, err := h.Fix(ctx, id); code(err) != NoConflict {
+			t.Fatalf("Fix = %v, want %s", err, NoConflict)
+		}
+		if starts := h.agents.starts(); len(starts) != 0 {
+			t.Fatalf("agents = %+v, want none", starts)
+		}
+	})
+
 	conflicted := func(t *testing.T) *harness {
 		h := newHarness(t)
 		h.git.conflicts = []string{"a.txt"}

@@ -270,28 +270,19 @@ func TestBroken(t *testing.T) {
 	}
 }
 
-func TestCarried(t *testing.T) {
-	// The merge agent resolved a conflict with the base on the branch: the
-	// worktree now holds the resolution commit, clean.
-	resolved := evidence.SourceState{Commit: "m", Tree: "tm"}
-	r := delivered(reviewed(), evidence.DeliveryPushing, "")
-	if Holds(r, *r.Delivery, resolved) {
-		t.Fatal("the delivery holds on the resolution before it is carried")
+func TestStandingOfADeliveredVersionIgnoresTheCode(t *testing.T) {
+	const url = "https://github.com/acme/shop/pull/1"
+	codes := []evidence.SourceState{
+		{},
+		{Commit: "h1", Tree: "t1"},
+		{Commit: "h9", Tree: "t9", Changes: "dirty"},
 	}
-	got := Carried(r, "m", t3)
-	if !Holds(got, *got.Delivery, resolved) {
-		t.Fatalf("delivery = %+v, want it to hold on the resolution commit", got.Delivery)
-	}
-	if Holds(got, *got.Delivery, codeB) {
-		t.Fatal("the carried delivery holds on other code")
-	}
-	if r.Delivery.Head != codeA.Commit {
-		t.Fatal("Carried changed the report it was given")
-	}
-	if got.UpdatedAt != t3 {
-		t.Fatalf("updated = %v, want %v", got.UpdatedAt, t3)
-	}
-	if none := Carried(Report{Version: 1}, "m", t3); none.Delivery != nil {
-		t.Fatal("Carried made a delivery")
+	for _, state := range []evidence.DeliveryState{evidence.DeliveryPROpen, evidence.DeliveryMerged} {
+		r := Report{Version: 2, Delivery: &evidence.Delivery{State: state, Head: "h1", URL: url, Version: 2}}
+		for _, now := range codes {
+			if got := Standing(r, now); got.State != state {
+				t.Errorf("Standing(%s) on %+v = %s, want it to stand", state, now, got.State)
+			}
+		}
 	}
 }

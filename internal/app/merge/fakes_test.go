@@ -211,6 +211,12 @@ func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evide
 	return f.reports[id], f.git.sourceOf(f.paths[id]), nil
 }
 
+func (f *fakeReports) Saved(id string) (report.Report, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reports[id], nil
+}
+
 func (f *fakeReports) Delivering() ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

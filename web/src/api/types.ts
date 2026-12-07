@@ -229,6 +229,7 @@ export type DeliveryReason =
   | "agent_failed"
   | "agent_overreach"
   | "remote_diverged"
+  | "base_not_merged"
   | "push_failed"
   | "gh_failed"
   | "pr_closed"
@@ -299,6 +300,8 @@ export interface WorkItem {
   forkedAt: string;
   ahead: number;
   behind: number;
+  // The branch's own commits are on its base: merged, through Redpact or not.
+  landed: boolean;
   verdict: Verdict | null;
   report: ReportRef | null;
   queuePosition: number | null;
@@ -312,7 +315,7 @@ export interface WorkItem {
 
 // The review inbox (GET /api/projects/{project}/inbox): a project's work,
 // grouped by what it needs from a person, the groups in this order.
-export type InboxGroup = "needs_you" | "blocked" | "in_progress" | "idle" | "done";
+export type InboxGroup = "needs_you" | "blocked" | "in_progress" | "unsubmitted" | "idle" | "done";
 
 export type InboxReasonKind =
   | VerdictReason
@@ -323,11 +326,16 @@ export type InboxReasonKind =
   | "delivering"
   | "delivery_failed"
   | "merged"
+  // Redpact opened a pull request; detail is its URL.
+  | "pr_open"
   | "review"
   | "changes_requested"
   | "no_report"
   | "not_tested"
-  | "agent_active";
+  | "agent_active"
+  // Commits or changes of the branch's own that no run tested and no
+  // report covers; count is the commits ahead.
+  | "unsubmitted";
 
 // Why a row is in its group. count counts tests (or paths, files, commits,
 // requests); cases the failed test cases behind new_failures and

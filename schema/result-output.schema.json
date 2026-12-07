@@ -97,8 +97,8 @@
         "commit": { "type": "string", "description": "The merge commit once merged; empty when the branch was already contained in `into`." },
         "runId": { "type": "string", "description": "The run on the merged code, once it started; such a run has purpose merge." },
         "reason": {
-          "enum": ["", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"],
-          "description": "Why a conflict or failed delivery landed nothing. stale: while it waited, the worktree's commit or the report's version changed, or a person asked for changes. remote_diverged, push_failed, gh_failed, pr_closed: a pull request was not opened, or was closed without merging. internal: Git or the runtime failed; `detail` says how."
+          "enum": ["", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "base_not_merged", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"],
+          "description": "Why a conflict or failed delivery landed nothing. stale: while it waited, the worktree's commit or the report's version changed, or a person asked for changes. base_not_merged: the branch does not hold origin's target branch, which its own agent merges in before a pull request is opened. remote_diverged, push_failed, gh_failed, pr_closed: a pull request was not opened, or was closed without merging. internal: Git or the runtime failed; `detail` says how."
         },
         "detail": { "type": "string", "description": "The reason in words; may be empty." },
         "conflicts": { "type": "array", "items": { "type": "string" }, "description": "The paths that conflicted, also after a merge agent resolved them." },

@@ -4,7 +4,7 @@ import type { Inbox, InboxGroup, InboxReason, InboxRow, InboxRun, Repo, Run, Wor
 // enough to place the mock's work in the groups the screens show, with the
 // reasons in the runtime's order.
 
-const order: InboxGroup[] = ["needs_you", "blocked", "in_progress", "idle", "done"];
+const order: InboxGroup[] = ["needs_you", "blocked", "in_progress", "unsubmitted", "idle", "done"];
 
 function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
   const d = w.delivery;
@@ -15,19 +15,25 @@ function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
   if (w.queuePosition !== null) {
     busy.push({ kind: "queued", count: w.queuePosition });
   }
-  if (d.state === "queued" || d.state === "merging" || d.state === "resolving") {
+  if (d.state === "queued" || d.state === "merging" || d.state === "resolving" || d.state === "pushing") {
     busy.push({ kind: "delivering", detail: d.state });
   }
   if (busy.length > 0) {
     return ["in_progress", busy];
   }
-  if (d.state === "merged") {
+  if (d.state === "merged" || w.landed) {
     return ["done", [{ kind: "merged" }]];
+  }
+  if (d.state === "pr_open") {
+    return ["done", [{ kind: "pr_open", detail: d.url }]];
   }
   if (d.state === "conflict" || d.state === "failed") {
     return ["blocked", [{ kind: "delivery_failed", paths: d.conflicts, count: d.conflicts.length }]];
   }
   if (!w.verdict) {
+    if (!w.report && (w.ahead > 0 || (w.uncommitted?.files ?? 0) > 0)) {
+      return ["unsubmitted", [{ kind: "unsubmitted", count: w.ahead }]];
+    }
     return ["idle", [{ kind: "not_tested" }]];
   }
   const why = w.verdict.reasons.map((kind): InboxReason => {
@@ -77,7 +83,7 @@ export function mockInbox(
         // Work nobody tested yet is under way while an agent writes it.
         if (group !== "done" && w.agentState !== "idle") {
           reasons.push({ kind: "agent_active", detail: w.agentState });
-          group = group === "idle" ? "in_progress" : group;
+          group = group === "idle" || group === "unsubmitted" ? "in_progress" : group;
         }
         const active = run?.status === "running" ? progress(run) : null;
         return { ...w, repoId: repo.id, repo: repo.name, group, reasons, run: active };

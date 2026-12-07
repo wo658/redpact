@@ -58,8 +58,7 @@ func (s *Service) deliver(j job) {
 		end = run.failed(evidence.ReasonCanceled, "the runtime stopped during the delivery")
 	}
 	if end.State != evidence.DeliveryMerged && run.prepared {
-		// A failed attempt, or a pull request's trial merge, leaves nothing
-		// behind. Best effort: the next delivery resets the worktree anyway.
+		// A failed attempt leaves nothing behind. Best effort: the next delivery resets the worktree anyway.
 		_ = s.deps.Git.CleanMerge(keep, repo, run.path)
 	}
 
@@ -68,14 +67,13 @@ func (s *Service) deliver(j job) {
 		case evidence.DeliveryMerged, evidence.DeliveryPROpen:
 			return report.Landed(r, end, at), nil
 		case evidence.DeliveryConflict:
-			body := conflictRequest(j.into, end.Conflicts)
-			if j.how == evidence.HowPR {
-				body = pullRequestConflict(j.into, end.Conflicts)
-			}
-			return report.Conflicted(r, end, body, at), nil
+			return report.Conflicted(r, end, conflictRequest(j.into, end.Conflicts), at), nil
 		}
-		if end.Reason == evidence.ReasonTestsFailed {
+		switch end.Reason {
+		case evidence.ReasonTestsFailed:
 			return report.Conflicted(r, end, testsRequest(j.into, run.broken), at), nil
+		case evidence.ReasonBaseNotMerged:
+			return report.Conflicted(r, end, baseRequest(j.into, run.base), at), nil
 		}
 		return report.SetDelivery(r, end, at), nil
 	})
@@ -106,6 +104,8 @@ type delivery struct {
 	d evidence.Delivery
 	// prepared is true once the merge worktree was touched.
 	prepared bool
+	// base is origin's target a pull request's head was checked against.
+	base string
 	// broken are the tests the merge broke in the last run on merged code;
 	// notes what a merged delivery's detail says about that run.
 	broken []string
@@ -477,16 +477,10 @@ func (s *Service) agentRequest(ctx context.Context, j job, conflicts []string) (
 	if err != nil {
 		return launch.Request{}, err
 	}
-	// A pull request merges origin's branch into the work; a local merge
-	// the work into the branch.
-	incoming, target := j.checkout.Branch, j.into
-	if j.how == evidence.HowPR {
-		incoming, target = "origin/"+j.into, j.checkout.Branch
-	}
 	return launch.Request{
 		Checkout: j.checkout.ID,
 		Spec:     agent.Spec{Role: agent.Merge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir},
-		Prompt:   agentPrompt(incoming, target, conflicts),
+		Prompt:   agentPrompt(j.checkout.Branch, j.into, conflicts),
 	}, nil
 }
 

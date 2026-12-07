@@ -63,9 +63,12 @@ type Item struct {
 	// is none when nothing was asked.
 	Delivery evidence.Delivery `json:"delivery"`
 	// ForkedFrom is the base commit the branch left from, when known.
-	ForkedFrom    string              `json:"forkedFrom"`
-	ForkedAt      *time.Time          `json:"forkedAt"`
-	Ahead         *int                `json:"ahead"`
+	ForkedFrom string     `json:"forkedFrom"`
+	ForkedAt   *time.Time `json:"forkedAt"`
+	Ahead      *int       `json:"ahead"`
+	// Landed: the branch's own commits are on its base (history.Landed),
+	// merged through Redpact or not.
+	Landed        bool                `json:"landed"`
 	Behind        *int                `json:"behind"`
 	Verdict       *evidence.Verdict   `json:"verdict"`
 	Report        *evidence.ReportRef `json:"report"`

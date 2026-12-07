@@ -52,6 +52,9 @@ const (
 	// ReasonRemoteDiverged: the remote branch holds commits the delivered
 	// head does not.
 	ReasonRemoteDiverged DeliveryReason = "remote_diverged"
+	// ReasonBaseNotMerged: the head a pull request would push does not
+	// hold origin's target, which the branch's own agent merges in first.
+	ReasonBaseNotMerged DeliveryReason = "base_not_merged"
 	// ReasonPushFailed and ReasonGHFailed: git push or the gh CLI failed.
 	ReasonPushFailed DeliveryReason = "push_failed"
 	ReasonGHFailed   DeliveryReason = "gh_failed"

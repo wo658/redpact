@@ -506,6 +506,7 @@ function seedData() {
       forkedAt: activity[0].at,
       ahead: s.commits.length,
       behind,
+      landed: false,
       verdict: s.verdict,
       report,
       queuePosition: s.queue,
@@ -812,6 +813,19 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     // A pull request is pushed and opened; GitHub is not part of the demo.
     if (itemOf(job.checkoutId)!.delivery.how === "pr") {
       setDelivery(job.checkoutId, { state: "pushing" });
+      // A branch with conflicts stands for one that lacks origin's
+      // target: its own agent merges it in first.
+      const w = itemOf(job.checkoutId)!;
+      if ((seeds.find((s) => s.branch === w.branch)?.conflicts ?? []).length > 0) {
+        const into = w.delivery.into;
+        conflictRequest(
+          db.reports.get(job.checkoutId)!,
+          `A pull request is opened only from a branch that holds origin/${into}. Fetch origin, merge origin/${into} into this branch, resolve any conflicts, commit, run \`redpact test --full\` and submit a new summary.`,
+          now(),
+        );
+        later(() => finish(job, { state: "failed", reason: "base_not_merged", detail: `the branch does not hold origin/${into}` }));
+        return;
+      }
       mergeSeq += 1;
       later(() => finish(job, { state: "pr_open", url: `https://github.com/acme/shop/pull/${40 + mergeSeq}` }));
       return;
@@ -1031,7 +1045,8 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       }
       w.delivery = noDelivery();
       const queued = setDelivery(checkoutId, { state: "queued", how, into, head: db.graphs.get(checkoutId)?.[0]?.sha ?? "" });
-      queue.push({ checkoutId, autoResolve, fix: false });
+      // The merge agent has no part in a pull request.
+      queue.push({ checkoutId, autoResolve: how === "merge" && autoResolve, fix: false });
       next();
       return queued;
     },

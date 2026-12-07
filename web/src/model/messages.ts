@@ -25,6 +25,8 @@ export const messages = {
     dirtyWorktree: "The worktree has changes that are not committed. Only committed work is merged.",
     unresolvedConflict: "The merge agent did not finish, or left conflicts behind.",
     unrelatedChanges: "The merge agent changed files that did not conflict, so its work was refused.",
+    baseNotMerged: (branch: string) =>
+      `The branch does not hold origin/${branch}, so nothing was pushed. Its agent merges origin/${branch} in, runs the tests and submits a new summary.`,
     remoteAhead: "The branch on origin has commits this worktree lacks, so nothing was pushed.",
     pushFailed: "Git could not push the branch to origin.",
     pullRequestFailed: "The GitHub CLI could not open the pull request.",

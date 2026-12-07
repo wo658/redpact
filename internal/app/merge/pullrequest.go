@@ -89,7 +89,8 @@ func (s *Service) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (
 	if base == "" {
 		return evidence.Delivery{}, refuse(Invalid, "origin has no branch %q", ask.Into)
 	}
-	j := job{checkout: c, how: evidence.HowPR, into: ask.Into, autoResolve: ask.AutoResolve}
+	// The merge agent has no part in a pull request.
+	j := job{checkout: c, how: evidence.HowPR, into: ask.Into}
 	version := ask.Version
 	return s.accept(ctx, j, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
 		want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowPR, Into: ask.Into}
@@ -97,15 +98,17 @@ func (s *Service) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (
 	})
 }
 
-// pullRequestConflict is the change request a conflict with origin's
-// branch leaves for the checkout's own agent.
-func pullRequestConflict(into string, paths []string) string {
-	return fmt.Sprintf("Merging origin/%[1]s into this branch conflicts in: %[2]s. Fetch origin, merge origin/%[1]s into this branch, resolve the conflicts, commit, run `redpact test --full` and submit a new summary; a person then decides on it again.", into, strings.Join(paths, ", "))
+// baseRequest is the change request a branch without origin's target
+// leaves for the checkout's own agent.
+func baseRequest(into, base string) string {
+	return fmt.Sprintf("A pull request is opened only from a branch that holds origin/%[1]s (%[2]s). Fetch origin, merge origin/%[1]s into this branch, resolve any conflicts, commit, run `redpact test --full` and submit a new summary; a person then decides on it again.", into, shortSHA(base))
 }
 
-// pullRequest runs the pull request steps: check the request holds, try
-// origin's branch against the work, resolve a conflict on the branch,
-// push and open or update the pull request.
+// pullRequest runs the pull request steps: check the request holds and
+// that the head already holds origin's branch, push it and open or update
+// the pull request. Redpact merges nothing here: the branch's own agent
+// merges origin's branch in where its tests run, so the pushed head is the
+// code the work report stands for.
 func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	git, c, into := r.deps.Git, r.job.checkout, r.job.into
 
@@ -115,7 +118,7 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	}
 	head := r.d.Head
 
-	// 2. Try origin's branch against the work in the merge worktree.
+	// 2. The head must hold origin's branch as it is now.
 	base, err := git.Fetch(ctx, c.Repo, into)
 	if err != nil {
 		return r.failed(evidence.ReasonPushFailed, "git fetch origin %s: %v", into, err)
@@ -123,32 +126,14 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	if base == "" {
 		return r.failed(evidence.ReasonInternal, "origin has no branch %s any more", into)
 	}
-	r.prepared = true
-	if err := git.MergeWorktree(ctx, c.Repo, r.path, head); err != nil {
+	r.base = base
+	if has, err := git.IsAncestor(ctx, c.Repo, base, head); err != nil {
 		return r.internal(err)
-	}
-	conflicts, err := git.Merge(ctx, c.Repo, r.path, base)
-	if err != nil {
-		return r.internal(err)
+	} else if !has {
+		return r.failed(evidence.ReasonBaseNotMerged, "%s does not hold origin/%s at %s", shortSHA(head), into, shortSHA(base))
 	}
 
-	// 3. A conflict is resolved on the branch before anything is pushed.
-	if len(conflicts) > 0 {
-		r.d.Conflicts = conflicts
-		if !r.job.autoResolve {
-			stopped := r.d
-			stopped.State, stopped.Reason = evidence.DeliveryConflict, evidence.ReasonConflict
-			return stopped
-		}
-		resolved, refused := r.resolveOnBranch(ctx, conflicts)
-		if refused != nil {
-			return *refused
-		}
-		head = resolved
-		r.d.Head = head
-	}
-
-	// 4. Push, never forced: a remote branch with commits the head lacks
+	// 3. Push, never forced: a remote branch with commits the head lacks
 	// is for a person to sort out.
 	remote, err := git.Fetch(ctx, c.Repo, c.Branch)
 	if err != nil {
@@ -165,7 +150,7 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 		return r.failed(evidence.ReasonPushFailed, "%v", err)
 	}
 
-	// 5. Open the pull request, or tell the open one about this version.
+	// 4. Open the pull request, or tell the open one about this version.
 	url, err := r.openPR(ctx, base, head)
 	if err != nil {
 		return r.failed(evidence.ReasonGHFailed, "%v", err)
@@ -173,43 +158,6 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	done := r.d
 	done.State, done.URL, done.Commit = evidence.DeliveryPROpen, url, ""
 	return done
-}
-
-// resolveOnBranch lets the merge agent resolve the conflicts, commits the
-// merge on the work and moves the checkout's worktree to it, which carries
-// the delivery along. It returns the new head, or why it
-// was refused.
-func (r *delivery) resolveOnBranch(ctx context.Context, conflicts []string) (string, *evidence.Delivery) {
-	git, c, into := r.deps.Git, r.job.checkout, r.job.into
-	fail := func(reason evidence.DeliveryReason, format string, args ...any) (string, *evidence.Delivery) {
-		refused := r.failed(reason, format, args...)
-		return "", &refused
-	}
-	if refused := r.resolve(ctx, conflicts); refused != nil {
-		return "", refused
-	}
-	// The worktree takes the resolution by a fast-forward, which changes
-	// nobody's uncommitted work.
-	dirty, err := git.Dirty(ctx, c.Path)
-	if err != nil {
-		return fail(evidence.ReasonInternal, "%v", err)
-	}
-	if dirty {
-		return fail(evidence.ReasonTargetDirty, "%s has uncommitted changes, so it cannot take the resolved merge with origin/%s", c.Path, into)
-	}
-	commit, err := git.CommitMerge(ctx, c.Repo, r.path, fmt.Sprintf("Merge remote-tracking branch 'origin/%s' into %s", into, c.Branch))
-	if err != nil {
-		return fail(evidence.ReasonInternal, "%v", err)
-	}
-	if err := git.FastForward(ctx, c.Path, commit); err != nil {
-		return fail(evidence.ReasonTargetDirty, "%s could not be fast-forwarded to the resolved merge: %v", c.Path, err)
-	}
-	if _, err := r.store(context.WithoutCancel(ctx), c.ID, func(rep report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
-		return report.Carried(rep, commit, at), nil
-	}); err != nil {
-		return fail(evidence.ReasonInternal, "%v", err)
-	}
-	return commit, nil
 }
 
 // openPR opens the pull request for the branch, or comments on the open
@@ -245,11 +193,14 @@ func (s *Service) Follow(ctx context.Context) {
 		if c.Repo == "" {
 			continue
 		}
-		stored, now, err := s.deps.Reports.Stored(ctx, c.ID)
+		// It runs every minute, so it reads no worktree: an open pull
+		// request stands for the version it delivered whatever the
+		// worktree holds now.
+		stored, err := s.deps.Reports.Saved(c.ID)
 		if err != nil {
 			continue
 		}
-		d := report.Standing(stored, now)
+		d := report.Standing(stored, evidence.SourceState{})
 		if d.State != evidence.DeliveryPROpen || d.URL == "" {
 			continue
 		}

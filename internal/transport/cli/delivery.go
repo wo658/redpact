@@ -114,6 +114,9 @@ func pullRequestFailed(d evidence.Delivery, redpact []string) string {
 	switch d.Reason {
 	case evidence.ReasonConflict:
 		return join(fmt.Sprintf("Merging origin/%s into this branch stopped on a conflict; nothing was pushed.", d.Into), strings.Join(redpact, " "), "Never push this branch yourself.")
+	case evidence.ReasonBaseNotMerged:
+		// The change request Redpact opened says what to do.
+		return join(fmt.Sprintf("No pull request was opened: %s.", d.Detail), strings.Join(redpact, " "), "Never push this branch yourself.")
 	case evidence.ReasonRemoteDiverged:
 		return fmt.Sprintf("Nothing was pushed: %s. Tell the user; never push or force-push the branch yourself.", d.Detail)
 	case evidence.ReasonPushFailed, evidence.ReasonGHFailed:
