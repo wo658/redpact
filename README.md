@@ -15,7 +15,13 @@
 
 </div>
 
-<!-- TODO: dashboard screenshot (Git graph with a work report open), stored under docs/images/. -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.gif">
+    <img src="docs/images/dashboard-light.gif" alt="The Redpact dashboard: the Git graph of agent worktrees, a ready branch's work report, its passing tests and its changes" width="880">
+  </picture>
+</p>
+<p align="center"><sub>The dashboard on its built-in sample data.</sub></p>
 
 Redpact runs each agent worktree’s existing test commands against isolated
 dependencies. It compares failures with the base branch and records the logs
