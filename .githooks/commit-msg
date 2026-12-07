@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit message the release number cannot be read from.
+# Enabled with the pre-commit hook: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/check-commits.sh" --file "$1"

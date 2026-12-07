@@ -613,8 +613,11 @@ func (h *handler) signInHelp(w http.ResponseWriter) {
 func notBuilt(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, `<!doctype html><title>Redpact</title>
-<p>The runtime is running, but this binary has no web UI.</p>
-<p>Build it with <code>npm --prefix web run build</code> and then
+<p>The runtime is running, but this binary has no web UI. Builds from
+<code>go install</code> leave it out.</p>
+<p>Install a release binary, which includes it:<br>
+<code>curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh</code></p>
+<p>Or, from a checkout, build it with <code>npm --prefix web run build</code> and then
 <code>go build -tags webdist ./cmd/redpact</code>.</p>
 `)
 }

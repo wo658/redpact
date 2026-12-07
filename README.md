@@ -5,10 +5,47 @@ dependencies. It compares failures with the base branch and records the logs
 and verdict in a work report. Review the report on the Git graph, then request
 a merge to have a Redpact-managed agent integrate the branch.
 
-## Install the CLI and dashboard
+## Install
 
-From a macOS or Linux terminal, use Git, Go 1.26.5 and Node.js 24 with npm.
-Start Docker before running tests that use a container workspace or services.
+Redpact runs on macOS and Linux. Start Docker before running tests that use a
+container workspace or services.
+
+### Ask your coding agent
+
+Paste this into Claude Code or Codex, opened in the repository you want to
+test:
+
+```text
+Install Redpact and set it up for this repository.
+1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
+   Put the folder it reports on PATH if needed and check with `redpact version`.
+2. Install the skill in this repository: `redpact connect` for Claude Code, or
+   `redpact skills install --target codex --scope repo` for Codex.
+3. Read `redpact guide setup` and follow it. Ask me before applying the settings.
+```
+
+The agent proposes the test commands, Redpact runs each one once to check
+it, and the agent asks you before Redpact writes `.redpact/settings.json`.
+
+### Install it yourself
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
+redpact version
+redpact open
+```
+
+The script downloads the latest [release](https://github.com/wo658/redpact/releases)
+for your system, checks it against `checksums.txt` and installs it to
+`~/.local/bin`. Set `REDPACT_INSTALL_DIR` to install elsewhere and
+`REDPACT_VERSION` (for example `v0.1.0`) to pick a release. `redpact open`
+opens the dashboard in your browser.
+
+With Go 1.26.5 or later you can also run
+`go install github.com/wo658/redpact/cmd/redpact@latest`. That build has the
+CLI but no dashboard.
+
+To build from source with the dashboard, use Git, Go and Node.js 24 with npm:
 
 ```sh
 git clone https://github.com/wo658/redpact.git
@@ -17,19 +54,8 @@ cd redpact
 go install -tags webdist ./cmd/redpact
 ```
 
-The web build creates the dashboard assets. The `webdist` tag embeds them
-in the installed binary. To put that binary first on your shell's search path:
-
-```sh
-redpact_bin_dir="$(go env GOBIN)"
-export PATH="${redpact_bin_dir:-$(go env GOPATH)/bin}:$PATH"
-command -v redpact
-redpact version
-redpact open
-```
-
-The last command connects to the local runtime and opens the dashboard in
-your browser. Keep the Go install directory on your PATH in future shells.
+Releases follow SemVer from `v0.1.0`; before 1.0 a minor release may change
+commands or settings.
 
 ## Try the Kotlin demo
 
@@ -38,7 +64,7 @@ It provisions a MySQL service and runs a migration check using the project's Gra
 
 ## Connect your own repository
 
-From the checkout you want to test, install the skill for your agent.
+Skip this if your agent already did it. From the checkout you want to test, install the skill for your agent.
 
 | Agent | Command | Installed directory |
 | --- | --- | --- |

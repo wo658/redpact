@@ -1,0 +1,92 @@
+name: Release
+
+# Run it from the Actions tab: the version comes from the commit messages
+# since the last release (scripts/next-version.sh). Pushing a vX.Y.Z tag by
+# hand, for example a v0.2.0-rc.1 prerelease, still works.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Settle the tag before the checks spend any time on it.
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            if [ "$REF" != refs/heads/main ]; then
+              echo "::error::Run the release from main, not $REF_NAME"
+              exit 1
+            fi
+            tag="$(scripts/next-version.sh)"
+            if [ -z "$tag" ]; then
+              echo "::error::No feat, fix, perf or breaking commit since the last release; nothing to release"
+              exit 1
+            fi
+          else
+            tag="$REF_NAME"
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
+            echo "::error::$tag is not a release tag; use vMAJOR.MINOR.PATCH, for example v0.1.0 or v0.2.0-rc.1"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag" >> "$GITHUB_STEP_SUMMARY"
+      # Releases are cut from main only.
+      - name: Require the commit on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+  check:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: [tag, check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A tag pushed with this workflow's token starts no other workflow, so
+      # the release continues here.
+      - name: Create the tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          git tag "$TAG"
+          git push origin "$TAG"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

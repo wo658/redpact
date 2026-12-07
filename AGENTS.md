@@ -54,6 +54,9 @@ Rules:
 ## Language
 
 Write code, comments, documentation, commit messages and UI copy in English.
+Commit subjects follow Conventional Commits (`feat: …`, `fix(runner): …`):
+the release number is read from them. CONTRIBUTING.md lists the types and
+what each one releases.
 This repository is public open source.
 
 The local `notes/` folder may contain private planning documents. It is

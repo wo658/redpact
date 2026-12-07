@@ -22,6 +22,48 @@ Run `redpact test` from the worktree during development and
 workflow, submit the passing result with `redpact result --summary "…"`.
 The equivalent standalone checks are in `scripts/check.sh`.
 
+## Commit messages
+
+The release number is read from commit messages, so every commit subject
+follows Conventional Commits:
+
+```text
+<type>[(<scope>)][!]: <description>
+```
+
+| Type | Use it for | Release |
+| --- | --- | --- |
+| `feat` | a new capability for users | minor |
+| `fix` | a bug fix | patch |
+| `perf` | a faster or lighter path with the same behavior | patch |
+| `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert` | everything else | none |
+
+Mark a breaking change with `!` after the type or scope, or with a
+`BREAKING CHANGE: <what breaks>` line in the body. It raises the major
+version from 1.0 on, and the minor version before 1.0. The scope is a lower
+case word such as `runner` or `web`. Merge and revert subjects that Git
+writes are accepted as they are. When a pull request is squashed, its title
+becomes the subject, so give the title the same form.
+
+The `commit-msg` hook in `.githooks/` checks each message, and CI checks the
+commits of every pull request and push to `main` with
+`scripts/check-commits.sh`.
+
+## Cut a release
+
+Run the Release workflow from the Actions tab on `main`.
+`scripts/next-version.sh` reads the commits since the last release and picks
+the next version; with no `feat`, `fix`, `perf` or breaking commit there is
+nothing to release and the workflow stops. Run the script locally to see the
+number first. The workflow tags the commit, runs the checks, builds the
+binaries with GoReleaser (`.goreleaser.yaml`) and publishes them with
+`checksums.txt` and `install.sh` to a GitHub Release.
+
+For a prerelease, push a `vMAJOR.MINOR.PATCH-rc.N` tag on a `main` commit by
+hand. The workflow refuses any tag that is not SemVer or not on `main`.
+Check the GoReleaser configuration locally with
+`goreleaser release --snapshot --clean`.
+
 ## Submit a pull request
 
 Explain the change, why it is needed and which checks you ran. Include a
