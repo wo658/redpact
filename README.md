@@ -18,7 +18,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.gif">
-    <img src="docs/images/dashboard-light.gif" alt="The Redpact dashboard: the Git graph of agent worktrees, a ready branch's work report with the Ask chat beside it, its passing tests and its changes" width="880">
+    <img src="docs/images/dashboard-light.gif" alt="The Redpact dashboard: the Git graph of agent worktrees, a ready branch's work report and its Ask chat, its passing tests and changes, and the Agents page" width="880">
   </picture>
 </p>
 <p align="center"><sub>The dashboard on its built-in sample data.</sub></p>
