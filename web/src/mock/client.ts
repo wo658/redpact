@@ -1424,7 +1424,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
         projectId,
         updatedAt: d.updatedAt,
         bytes: new TextEncoder().encode(d.page).length,
-        url: "data:text/html;charset=utf-8," + encodeURIComponent(d.page),
+        url: d.url,
       };
     },
 

@@ -1,6 +1,8 @@
 import type { Environment, Project, Repo, Stack, StackInstance } from "../api/types";
 import commercePage from "./diagrams/commerce.html?raw";
+import commerceUrl from "./diagrams/commerce.html?url";
 import ledgerPage from "./diagrams/ledger.html?raw";
+import ledgerUrl from "./diagrams/ledger.html?url";
 
 // Mock projects. Like the runtime, a project's id is the id of the
 // repository that owns its stack. Only shop-api has commits and worktrees.
@@ -108,11 +110,12 @@ export const mockStacks: Stack[] = [
 ];
 
 // What an agent drew for each project with `redpact project diagram`: one
-// self-contained page, inline SVG and CSS, no script. The mock has no runtime
-// to serve them, so each diagram's url is the page itself as a data: URL.
-export const mockDiagramPages: Record<string, { page: string; updatedAt: string }> = {
-  a1c4e9f02b7d: { page: commercePage, updatedAt: "2026-12-03T16:40:00Z" },
-  "9b3a6d2e1f47": { page: ledgerPage, updatedAt: "2026-12-04T10:15:00Z" },
+// self-contained page, inline SVG and CSS, no script. The app frames only
+// its own origin's pages (frame-src 'self'), so each page is a file the
+// app's server serves, as the runtime serves real ones, not a data: URL.
+export const mockDiagramPages: Record<string, { page: string; url: string; updatedAt: string }> = {
+  a1c4e9f02b7d: { page: commercePage, url: commerceUrl, updatedAt: "2026-12-03T16:40:00Z" },
+  "9b3a6d2e1f47": { page: ledgerPage, url: ledgerUrl, updatedAt: "2026-12-04T10:15:00Z" },
 };
 
 // The machine has every tool and a running Docker engine.

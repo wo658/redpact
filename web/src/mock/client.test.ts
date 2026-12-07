@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeEvent, SkillsOverview } from "../api/types";
 import { createMockClient } from "./client";
-import { mockRepos } from "./projects";
+import { mockDiagramPages, mockRepos } from "./projects";
 import { lineDiff } from "../model/diff";
 import { remoteStatus } from "../model/remote";
 
@@ -684,14 +684,15 @@ describe("mock architecture diagrams", () => {
     const d = (await api.getDiagram(commerce.id))!;
     expect(d.projectId).toBe(commerce.id);
     expect(Number.isNaN(Date.parse(d.updatedAt))).toBe(false);
-    // The page opens in a sandboxed frame without a runtime behind it.
-    expect(d.url.startsWith("data:text/html;charset=utf-8,")).toBe(true);
-    const page = decodeURIComponent(d.url.slice(d.url.indexOf(",") + 1));
-    expect(page).toContain("<svg");
-    expect(page).not.toContain("<script");
-    expect(d.bytes).toBe(new TextEncoder().encode(page).length);
-    const drawn = decodeURIComponent((await api.getDiagram(ledger.id))!.url);
-    expect(drawn).toContain("mock-bank");
-    expect(drawn).not.toContain("<script");
+    // The app frames only its own origin's pages, so the page is a file
+    // the app's server serves; a data: URL would be blocked.
+    expect(d.url).toMatch(/^\/.*commerce.*\.html/);
+    expect(d.bytes).toBe(new TextEncoder().encode(mockDiagramPages[commerce.id].page).length);
+    expect((await api.getDiagram(ledger.id))!.url).toMatch(/^\/.*ledger.*\.html/);
+    for (const { page } of Object.values(mockDiagramPages)) {
+      expect(page).toContain("<svg");
+      expect(page).not.toContain("<script");
+    }
+    expect(mockDiagramPages[ledger.id].page).toContain("mock-bank");
   });
 });

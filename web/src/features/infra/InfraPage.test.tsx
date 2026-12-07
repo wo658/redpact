@@ -61,7 +61,7 @@ describe("InfraPage", () => {
     const frame = (await screen.findByTitle("Commerce architecture")) as HTMLIFrameElement;
     expect(frame.tagName).toBe("IFRAME");
     expect(frame.getAttribute("sandbox")).toBe("");
-    expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+    expect(frame.getAttribute("src")).toMatch(/commerce.*\.html/);
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });
 
