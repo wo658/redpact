@@ -4,6 +4,7 @@ import { mockFileChange } from "./files";
 import { mockInbox } from "./inbox";
 import { mockDiagramPages, mockEnvironment, mockProjects, mockRepos, mockStacks } from "./projects";
 import { mockSkills } from "./skills";
+import { mockSummaries } from "./summaries";
 import { checkMerge, conflictRequest, emptyReport, mergeFor, reportState, requestChanges, seedReport, type StoredReport } from "./reports";
 import type {
   AgentLogin,
@@ -41,10 +42,11 @@ interface Seed {
   report: ReportState | null;
   // A change request the agent's first summary got; the summary is its second.
   sentBack?: string;
+  // A change request still open on the summary: the report is a draft again.
+  asking?: string;
   queue: number | null;
-  summary: string;
-  // How the summary is written; text when left out.
-  format?: "html" | "markdown";
+  // How the summary in mockSummaries is written.
+  format: "html" | "markdown";
   commits: [string, string][];
   failures: string[];
   // Why the api command did not run to its end (runner_failed).
@@ -61,40 +63,6 @@ const seeds: Seed[] = [
     report: "review",
     queue: null,
     format: "html",
-    summary: [
-      // A report made as a page: the change first, switchable, then
-      // the diff that carries it, a checklist and what is left.
-      "<style>",
-      "body{padding:0}.hero{padding:28px 32px 24px;background:var(--rp-soft);border-bottom:1px solid var(--rp-line)}",
-      "h1{margin:0 0 6px;font-size:22px}.lead{margin:0 0 18px;color:var(--rp-muted)}",
-      ".switch{display:inline-flex;border:1px solid var(--rp-line);border-radius:999px;padding:2px;margin-bottom:14px}",
-      ".switch button{border:0;background:none;padding:4px 14px;border-radius:999px;cursor:pointer}.switch button[aria-pressed=true]{background:var(--rp-bg);box-shadow:0 1px 2px rgba(0,0,0,.15)}",
-      ".call{display:grid;grid-template-columns:1fr 1fr;gap:12px}.call pre{margin:0;padding:12px 14px;border-radius:10px;background:var(--rp-bg);border:1px solid var(--rp-line);white-space:pre-wrap}",
-      ".ok{color:var(--rp-add)}.no{color:var(--rp-del)}section{padding:20px 32px;border-bottom:1px solid var(--rp-line)}h2{font-size:15px;margin:0 0 12px}",
-      ".try label{display:flex;gap:8px;padding:4px 0}.try input:checked+span{color:var(--rp-muted);text-decoration:line-through}",
-      ".grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid div{padding:10px 12px;border:1px solid var(--rp-line);border-radius:8px}.grid b{display:block;font-size:12px;color:var(--rp-muted);font-weight:500}",
-      ".risk{background:var(--rp-warn-bg);color:var(--rp-fg);border-left:3px solid var(--rp-warn);padding:10px 14px;border-radius:6px}",
-      "</style>",
-      "<div class='hero'><h1>Orders can be partly refunded</h1>",
-      "<p class='lead'>Support can refund part of an order through the API, and never more than was captured.</p>",
-      "<div class='switch' role='group' aria-label='Compare'><button aria-pressed='false' data-show='before'>Before</button><button aria-pressed='true' data-show='after'>After</button></div>",
-      "<div class='call' data-when='before' hidden><pre>POST /orders/481/refunds\n{ \"amount\": 10.00 }</pre><pre class='no'>404 Not Found\n\nFull refunds only, by hand\nin the payment console.</pre></div>",
-      "<div class='call' data-when='after'><pre>POST /orders/481/refunds\n{ \"amount\": 10.00 }\n\nPOST /orders/481/refunds\n{ \"amount\": 25.00 }</pre><pre><span class='ok'>201 Created</span>  refunded 10.00 of 30.00\n\n<span class='no'>422 Unprocessable</span>\n\"only 20.00 is left to refund\"</pre></div></div>",
-      "<section><h2>Where the limit is enforced</h2><rp-diff file='src/orders/OrderController.kt'></rp-diff>",
-      "<p>The amount is checked against captures in <a data-file='src/orders/RefundService.kt'>RefundService.kt</a>, not in the controller, so jobs that refund get the same rule.</p></section>",
-      "<section class='try'><h2>Try it by hand <span id='done' class='lead'></span></h2>",
-      "<label><input type='checkbox'><span>Place an order of 30.00 and capture it.</span></label>",
-      "<label><input type='checkbox'><span>Refund 10.00: answered 201.</span></label>",
-      "<label><input type='checkbox'><span>Refund 25.00: refused with 422, nothing moves.</span></label></section>",
-      "<section><h2>Decided</h2><div class='grid'><div><b>Chosen</b>Refunds are a table of their own</div><div><b>Left out</b>Negative order lines, which would change every order total report</div></div></section>",
-      "<section><h2>Left</h2><p class='risk'>The payment mock does not cover chargebacks: a chargeback after a partial refund is not tested.</p></section>",
-      "<script>",
-      "document.querySelectorAll('.switch button').forEach(function(b){b.onclick=function(){document.querySelectorAll('.switch button').forEach(function(o){o.setAttribute('aria-pressed',String(o===b))});",
-      "document.querySelectorAll('[data-when]').forEach(function(c){c.hidden=c.dataset.when!==b.dataset.show})}});",
-      "var boxes=document.querySelectorAll('.try input');function count(){var n=0;boxes.forEach(function(x){if(x.checked)n++});document.getElementById('done').textContent=n+' of '+boxes.length}",
-      "boxes.forEach(function(x){x.onchange=count});count();",
-      "</script>",
-    ].join(""),
     commits: [
       ["Add refund table migration", "claude"],
       ["Validate refund amount against captures", "claude"],
@@ -112,20 +80,6 @@ const seeds: Seed[] = [
     sentBack: "Say what happens when the gateway answers after the retry.",
     queue: null,
     format: "markdown",
-    summary: [
-      "## Payments survive a slow gateway",
-      "",
-      "Raises the payment client timeout and **retries once** on 504.",
-      "",
-      "| | Before | After |",
-      "|---|---|---|",
-      "| Timeout | 5 s | 15 s |",
-      "| On 504 | fail | retry once |",
-      "",
-      "### Risks left",
-      "",
-      "- Retries may double-charge without an idempotency key.",
-    ].join("\n"),
     commits: [
       ["Retry payment capture once on 504", "codex"],
       ["Raise payment client timeout to 10s", "codex"],
@@ -137,9 +91,11 @@ const seeds: Seed[] = [
   {
     branch: "feat/search-index",
     verdict: { state: "unverified", reasons: ["source_changed"] },
-    report: null,
+    // Back with the agent: a person asked for a change it is making now.
+    report: "draft",
+    asking: 'Fall back to a prefix search when the query is shorter than three letters: "tv" finds nothing.',
     queue: null,
-    summary: "Work in progress: product search backed by a trigram index.",
+    format: "html",
     commits: [
       ["Add trigram index on product name", "claude"],
       ["Search endpoint with pagination", "claude"],
@@ -155,7 +111,7 @@ const seeds: Seed[] = [
     // In review all the same: its merge is the one that conflicts.
     report: "review",
     queue: null,
-    summary: "Upgrades Spring Boot to 4.0 and replaces deprecated security config.",
+    format: "html",
     commits: [
       ["Bump Spring Boot to 4.0", "codex"],
       ["Replace WebSecurityConfigurerAdapter", "codex"],
@@ -171,7 +127,7 @@ const seeds: Seed[] = [
     verdict: { state: "ready", reasons: [] },
     report: "review",
     queue: 1,
-    summary: "Coupon CRUD and apply-at-checkout. Decision: coupons stack only when marked stackable.",
+    format: "html",
     commits: [
       ["Coupon entity and repository", "claude"],
       ["Apply coupon at checkout", "claude"],
@@ -185,7 +141,7 @@ const seeds: Seed[] = [
     verdict: { state: "stale", reasons: ["base_moved"] },
     report: "review",
     queue: null,
-    summary: "Splits UserRepository into read and write repositories.",
+    format: "html",
     commits: [
       ["Split user repository", "codex"],
       ["Move queries to UserReadRepository", "codex"],
@@ -197,9 +153,10 @@ const seeds: Seed[] = [
   {
     branch: "feat/stock-alerts",
     verdict: { state: "unverified", reasons: ["not_run"] },
-    report: null,
+    // Reported although the api tests did not run; the page says so.
+    report: "review",
     queue: null,
-    summary: "Emails a customer when a watched product is back in stock.",
+    format: "html",
     commits: [
       ["Stock alert subscriptions", "claude"],
       ["Send back-in-stock emails", "claude"],
@@ -259,7 +216,10 @@ const work: Record<
       ["src/search/Ranking.kt", 64, 4],
       ["src/catalog/ProductRepository.kt", 26, 0],
     ],
-    events: [],
+    events: [
+      [7, "report", "Report submitted for review"],
+      [5, "change_request", "Change requested: prefix search for short queries"],
+    ],
   },
   "chore/upgrade-spring": {
     agent: "codex",
@@ -301,7 +261,7 @@ const work: Record<
       ["src/alerts/StockAlertService.kt", 61, 0],
       ["src/catalog/ProductRepository.kt", 8, 2],
     ],
-    events: [],
+    events: [[13, "report", "Report submitted for review"]],
   },
 };
 
@@ -508,7 +468,9 @@ function seedData() {
     }
 
     // Every checkout has a report; one without a summary is an empty draft.
-    const stored = s.report ? seedReport(s.report, s.summary, ago(s.minutesAgo + 5), s.sentBack ?? null, s.format) : emptyReport();
+    const stored = s.report
+      ? seedReport(s.report, mockSummaries[s.branch], ago(s.minutesAgo + 5), s.sentBack ?? null, s.format, s.asking ?? null)
+      : emptyReport();
     reports.set(id, stored);
     const report = reportRef(id, stored);
 
@@ -1409,7 +1371,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
           readyTimeout: "1m0s",
         },
         workspace: { image: "eclipse-temurin:21-jdk", cache: ["/root/.gradle"], include: [".env.test"], docker: true },
-        report: { language: "ko", style: ".redpact/report-style.md" },
+        report: { language: "en", style: ".redpact/report-style.md" },
       };
     },
     getLocalValues: async (repoId) => (repo(repoId).name === "shop-api" ? ["DATABASE_URL", "OPENAI_API_KEY"] : []),

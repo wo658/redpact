@@ -75,7 +75,7 @@ describe("work header and report", () => {
     // origin of its own, and gets the work's changed files.
     const page = within(report).getByTitle("Report") as HTMLIFrameElement;
     expect(page.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(page.srcdoc).toContain("Orders can be partly refunded");
+    expect(page.srcdoc).toContain("Support can refund part of an order");
     expect(page.srcdoc).toContain("src/orders/RefundService.kt");
     expect(screen.getByText("v1")).toBeTruthy();
     // One version: nothing to switch between, and no dates in the bar.
@@ -142,7 +142,7 @@ describe("work header and report", () => {
     const latest = (within(within(panel).getByRole("region", { name: "Report, version 2" })).getByTitle("Report") as HTMLIFrameElement)
       .srcdoc;
     expect(latest).toContain("Raises the payment client timeout");
-    expect(latest).toContain("double-charge");
+    expect(latest).toContain("charges B");
     fireEvent.pointerDown(picker, { button: 0, pointerType: "mouse" });
     const options = await screen.findAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual([expect.stringMatching(/^v2 · latest/), expect.stringMatching(/^v1/)]);
@@ -151,8 +151,8 @@ describe("work header and report", () => {
     });
     const report = within(panel).getByRole("region", { name: "Report, version 1" });
     const text = report.querySelector(".report-text")?.textContent ?? "";
-    expect(text).toContain("Raises the payment client timeout and retries once on 504.");
-    expect(text).not.toContain("double-charge");
+    expect(text).toContain("Raises the payment client timeout from 5 s to 10 s and retries a capture once when the gateway answers 504.");
+    expect(text).not.toContain("charges B");
   });
 
   it("asks for changes in a dialog, and sends nothing while it is empty", async () => {
@@ -319,7 +319,13 @@ describe("work header and report", () => {
   });
 
   it("shows no report yet, with only More actions, while the agent has not reported", async () => {
-    mount();
+    // Every sample worktree has reported, so this one is made not to have.
+    const client = createMockClient({ stepMs: 50 });
+    const getReport = client.getReport;
+    mount({
+      ...client,
+      getReport: async (id) => ({ ...(await getReport(id)), version: 0, state: "draft", summary: null, changeRequests: [] }),
+    });
     const panel = await openReport("feat/search-index");
     expect(await within(panel).findByText("No report yet")).toBeTruthy();
     expect(within(panel).queryByRole("region", { name: "Ask" })).toBeNull();

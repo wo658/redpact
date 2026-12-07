@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ledger architecture</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: #1f2328;
+        font:
+          14px/1.4 -apple-system,
+          "Segoe UI",
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px 28px;
+        overflow-x: auto;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        max-width: 900px;
+        min-width: 640px;
+        height: auto;
+      }
+      .node {
+        fill: #f6f8fa;
+        stroke: #8c959f;
+        stroke-width: 1.5;
+      }
+      .repo {
+        fill: #fff;
+        stroke: #57606a;
+      }
+      .process {
+        fill: #fff8c5;
+        stroke: #9a6700;
+      }
+      .name {
+        font-weight: 600;
+        font-size: 15px;
+        fill: #1f2328;
+      }
+      .note,
+      .heading {
+        font-size: 13px;
+        fill: #59636e;
+      }
+      .uses {
+        stroke: #6e7781;
+        stroke-width: 1.5;
+        fill: none;
+        marker-end: url(#head);
+      }
+      .key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        color: #59636e;
+        font-size: 13px;
+      }
+      .key span::before {
+        content: "";
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 6px;
+        vertical-align: -2px;
+        border: 1.5px solid #8c959f;
+        border-radius: 3px;
+        background: #f6f8fa;
+      }
+      .key .k-process::before {
+        border-color: #9a6700;
+        background: #fff8c5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg
+        viewBox="0 0 720 230"
+        role="img"
+        aria-label="Tests in ledger use postgres and mock-bank. postgres is a postgres:16 container and mock-bank a process on this machine, and each worktree gets its own copy of both."
+      >
+        <defs>
+          <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="#6e7781" />
+          </marker>
+        </defs>
+        <text class="heading" x="20" y="16">Tests in</text>
+        <text class="heading" x="480" y="16">Services</text>
+        <rect class="node repo" x="20" y="92" width="150" height="44" rx="10" />
+        <text class="name" x="36" y="120">ledger</text>
+        <rect class="node" x="480" y="40" width="220" height="60" rx="10" />
+        <text class="name" x="496" y="64">postgres</text>
+        <text class="note" x="496" y="84">postgres:16 · per worktree</text>
+        <rect class="node process" x="480" y="138" width="220" height="60" rx="10" />
+        <text class="name" x="496" y="162">mock-bank</text>
+        <text class="note" x="496" y="182">process · per worktree</text>
+        <path class="uses" d="M170 108 C320 108 330 70 478 70" />
+        <path class="uses" d="M170 120 C320 120 330 168 478 168" />
+      </svg>
+      <div class="key"><span>Container</span><span class="k-process">Process</span></div>
+    </main>
+  </body>
+</html>
