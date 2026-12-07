@@ -94,6 +94,9 @@ type Env struct {
 	Releaser Releaser
 	// Vault keeps the local values of each repository.
 	Vault Vault
+	// Updater installs newer published builds; nil when this build has
+	// none to follow.
+	Updater Updater
 	// ReadSecret reads one value from standard input, asking for it with
 	// echo off on a terminal.
 	ReadSecret func(prompt string) (string, error)
@@ -162,6 +165,8 @@ commands:
                    install a skill that tells agents to run redpact guide
   open             open the web UI in a browser
   serve            run the runtime (started for you by test and open)
+  update [--check] install the newest build of main, or with --check only
+                   say whether there is one
   version          print the version`
 
 // Run runs one command and returns the process exit code.
@@ -206,6 +211,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return envCommand(ctx, args[1:], env)
 	case "release":
 		return release(ctx, args[1:], env)
+	case "update":
+		return updateCommand(ctx, args[1:], env)
 	case "serve", "open":
 		return service(ctx, args, env)
 	case "help", "-h", "--help":

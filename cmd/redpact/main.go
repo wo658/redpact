@@ -7,12 +7,14 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/connector"
@@ -20,11 +22,13 @@ import (
 	"github.com/wo658/redpact/internal/app/record"
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/app/setup"
+	"github.com/wo658/redpact/internal/app/update"
 	"github.com/wo658/redpact/internal/app/vault"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/environ"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
+	"github.com/wo658/redpact/internal/infra/channel"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/compose"
 	"github.com/wo658/redpact/internal/infra/daemon"
@@ -81,6 +85,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ReadSecret: func(prompt string) (string, error) {
 			return term.ReadSecret(os.Stdin, stderr, prompt)
 		},
+		Updater: updater(),
 	}
 	// Only the commands that record or reach the runtime need the data
 	// folder, so status, guide and skills still work without one.
@@ -123,6 +128,30 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Serve = func(ctx context.Context) error { return serve(ctx, home, stderr) }
 	env.Open = func(ctx context.Context) error { return open(ctx, home, stderr) }
 	return cli.Run(ctx, args, env)
+}
+
+// updater follows the edge build of main. REDPACT_DOWNLOAD_URL, which
+// install.sh also reads, points it at a mirror.
+func updater() cli.Updater {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	base := os.Getenv("REDPACT_DOWNLOAD_URL")
+	if base == "" {
+		base = channel.EdgeURL
+	}
+	return update.Service{
+		Current:    currentVersion(),
+		FromSource: version == devVersion,
+		Source: channel.Channel{
+			BaseURL: base,
+			OS:      runtime.GOOS,
+			Arch:    runtime.GOARCH,
+			Client:  &http.Client{Timeout: 5 * time.Minute},
+		},
+		Binary: channel.Executable{Path: exe},
+	}
 }
 
 // setupService checks proposed settings and keeps the checks in the data

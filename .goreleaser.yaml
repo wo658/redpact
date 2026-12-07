@@ -19,16 +19,18 @@ builds:
       - -trimpath
     tags:
       - webdist
+    # A snapshot is the edge build of main (.github/workflows/ci.yml),
+    # named after its commit so `redpact update` can tell builds apart.
     ldflags:
-      - -s -w -X main.version={{ .Version }}
+      - -s -w -X main.version={{ if .IsSnapshot }}main-{{ .ShortCommit }}{{ else }}{{ .Version }}{{ end }}
     goos: [darwin, linux]
     goarch: [amd64, arm64]
 
 archives:
   - id: redpact
     formats: [tar.gz]
-    # No version in the name, so install.sh can download
-    # releases/latest/download/redpact_<os>_<arch>.tar.gz.
+    # No version in the name, so install.sh and `redpact update` can
+    # download <release>/redpact_<os>_<arch>.tar.gz of any release.
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE
@@ -36,6 +38,12 @@ archives:
 
 checksum:
   name_template: checksums.txt
+
+# The rolling edge tag is not a release; release notes start from the last
+# v* tag.
+git:
+  ignore_tags:
+    - edge
 
 changelog:
   use: github
