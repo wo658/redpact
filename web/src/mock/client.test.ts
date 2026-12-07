@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeEvent, SkillsOverview } from "../api/types";
 import { createMockClient } from "./client";
-import { mockRepos } from "./projects";
+import { mockDiagramPages, mockRepos } from "./projects";
 import { lineDiff } from "../model/diff";
 import { remoteStatus } from "../model/remote";
 
@@ -474,12 +474,19 @@ describe("mock reports", () => {
     expect(r.changeRequests).toMatchObject([{ id: 1, open: false }]);
   });
 
-  it("answers a draft at version 0 for a checkout without a summary", async () => {
+  it("gives every sample worktree a summary, and keeps one draft waiting on a change request", async () => {
     const api = createMockClient();
+    for (const c of (await api.listCheckouts()).filter((x) => x.repoId === SHOP)) {
+      const r = await api.getReport(c.id);
+      expect(r.summary?.text.length, c.branch).toBeGreaterThan(400);
+      // Reports leave code diffs to the Changes tab.
+      expect(r.summary?.text, c.branch).not.toContain("<rp-diff");
+    }
     const id = await idOf(api, "feat/search-index");
     const r = await api.getReport(id);
-    expect(r).toMatchObject({ id, version: 0, state: "draft", summary: null, changeRequests: [] });
-    expect((await api.getCheckout(id)).report).toBeNull();
+    expect(r).toMatchObject({ id, version: 1, state: "draft" });
+    expect(r.changeRequests).toMatchObject([{ id: 1, open: true }]);
+    expect((await api.getCheckout(id)).report?.state).toBe("draft");
     await expect(api.getReport("no-such")).rejects.toMatchObject({ code: "not_found", status: 404 });
   });
 
@@ -499,7 +506,7 @@ describe("mock reports", () => {
       "chore/upgrade-spring": "review",
       "feat/coupon-api": "review",
       "refactor/user-repository": "review",
-      "feat/stock-alerts": "draft",
+      "feat/stock-alerts": "review",
     });
     const spring = await api.getReport(await idOf(api, "chore/upgrade-spring"));
     expect(spring.facts.conflicts).toEqual(["build.gradle.kts", "src/main/kotlin/config/SecurityConfig.kt"]);
@@ -669,7 +676,7 @@ describe("mock agent sign-in", () => {
 });
 
 describe("mock architecture diagrams", () => {
-  it("serves a drawn page for a project that has one and null for one that has none", async () => {
+  it("serves the page drawn for each project", async () => {
     const api = createMockClient();
     const { projects } = await api.listProjects();
     const commerce = projects.find((p) => p.name === "Commerce")!;
@@ -677,12 +684,15 @@ describe("mock architecture diagrams", () => {
     const d = (await api.getDiagram(commerce.id))!;
     expect(d.projectId).toBe(commerce.id);
     expect(Number.isNaN(Date.parse(d.updatedAt))).toBe(false);
-    // The page opens in a sandboxed frame without a runtime behind it.
-    expect(d.url.startsWith("data:text/html;charset=utf-8,")).toBe(true);
-    const page = decodeURIComponent(d.url.slice(d.url.indexOf(",") + 1));
-    expect(page).toContain("<svg");
-    expect(page).not.toContain("<script");
-    expect(d.bytes).toBe(new TextEncoder().encode(page).length);
-    expect(await api.getDiagram(ledger.id)).toBeNull();
+    // The app frames only its own origin's pages, so the page is a file
+    // the app's server serves; a data: URL would be blocked.
+    expect(d.url).toMatch(/^\/.*commerce.*\.html/);
+    expect(d.bytes).toBe(new TextEncoder().encode(mockDiagramPages[commerce.id].page).length);
+    expect((await api.getDiagram(ledger.id))!.url).toMatch(/^\/.*ledger.*\.html/);
+    for (const { page } of Object.values(mockDiagramPages)) {
+      expect(page).toContain("<svg");
+      expect(page).not.toContain("<script");
+    }
+    expect(mockDiagramPages[ledger.id].page).toContain("mock-bank");
   });
 });

@@ -28,12 +28,14 @@ export function emptyReport(): StoredReport {
 // seedReport stores what led to a state: each seeded checkout shows one.
 // `sentBack` is a change request the first summary got; the summary shown is
 // then the second, which closed it; the first was its opening sentence.
+// `asking` is a change request still open on the summary shown.
 export function seedReport(
   state: ReportState,
   text: string,
   at: string,
   sentBack: string | null,
   format: "html" | "markdown" | "text" = "text",
+  asking: string | null = null,
 ): StoredReport {
   const r = emptyReport();
   r.version = sentBack ? 2 : 1;
@@ -51,6 +53,9 @@ export function seedReport(
     r.versions.push({ version: 1, head: "", submittedAt: at, summary: plain });
   }
   r.versions.push({ version: r.version, head: "", submittedAt: at, summary: text });
+  if (asking) {
+    r.changeRequests.push({ id: r.changeRequests.length + 1, body: asking, at, open: true });
+  }
   if (state === "merging" || state === "merged" || state === "merge_failed") {
     r.merge = state;
   }

@@ -61,12 +61,14 @@ describe("InfraPage", () => {
     const frame = (await screen.findByTitle("Commerce architecture")) as HTMLIFrameElement;
     expect(frame.tagName).toBe("IFRAME");
     expect(frame.getAttribute("sandbox")).toBe("");
-    expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+    expect(frame.getAttribute("src")).toMatch(/commerce.*\.html/);
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });
 
   it("says how an agent hands a diagram in when there is none", async () => {
-    mount(ledger, "architecture");
+    const client = createMockClient();
+    vi.spyOn(client, "getDiagram").mockResolvedValue(null);
+    mount(ledger, "architecture", client);
     expect(await screen.findByText("No architecture diagram yet")).toBeTruthy();
     expect(screen.getByText("redpact project diagram <file.html>")).toBeTruthy();
     expect(screen.getByText("Ask your coding agent to draw one.").previousElementSibling?.tagName).toBe("BR");
