@@ -12,7 +12,7 @@ import (
 )
 
 // Setup lets an agent propose settings that Redpact checks before writing
-// them (decision 0010).
+// them.
 type Setup interface {
 	Scan(ctx context.Context, dir string) (setup.ScanResult, error)
 	Check(ctx context.Context, req setup.CheckRequest) (setup.CheckResult, error)

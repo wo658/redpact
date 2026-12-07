@@ -2,7 +2,7 @@ import { messages } from "./messages";
 import type { Delivery, DeliveryState, RepoGraph, ReportState } from "../api/types";
 import type { Tone } from "./report";
 
-// The rules of merging (decisions 0015 and 0025): what a report's state lets
+// The rules of merging: what a report's state lets
 // a person ask for, and the words for where a delivery stands. Asking to
 // merge, or to open a pull request, is the person's decision on the work;
 // there is no approval apart from it.

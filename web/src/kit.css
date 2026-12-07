@@ -1627,7 +1627,7 @@
   .setup-repo-line > .t-meta {
     flex: none;
   }
-  /* Get started: the steps beside the open step (decision 0023). */
+  /* Get started: the steps beside the open step. */
   .start {
     display: grid;
     grid-template-columns: 232px minmax(0, 1fr);

@@ -62,7 +62,7 @@ type Clock interface {
 	Now() time.Time
 }
 
-// Lists sets projects up (decision 0019): an agent proposes a list, Redpact
+// Lists sets projects up: an agent proposes a list, Redpact
 // checks it, and only a list that passed is kept, after the user agreed.
 // Every field is required.
 type Lists struct {
@@ -158,7 +158,7 @@ type CheckedTest struct {
 }
 
 // CheckResult is what a check found. Services are not started: that comes
-// with the dependency stack (decision 0008).
+// with the dependency stack.
 type CheckResult struct {
 	Name     string
 	State    ListState

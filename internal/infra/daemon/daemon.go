@@ -1,5 +1,4 @@
-// Package daemon finds, starts and talks to the per-user runtime
-// (decision 0003).
+// Package daemon finds, starts and talks to the per-user runtime.
 package daemon
 
 import (
@@ -100,7 +99,7 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Message }
 
-// ErrorCode returns the 0001 error code.
+// ErrorCode returns the error code of the run model.
 func (e *Error) ErrorCode() string { return e.Code }
 
 // Client talks to one runtime.
@@ -133,7 +132,7 @@ func (c Client) Link(runID string) string {
 
 // OpenURL signs the browser in and shows the web UI. It carries a one-time
 // code rather than the token, so the token stays out of browser history and
-// process lists (decision 0003).
+// process lists.
 func (c Client) OpenURL(ctx context.Context) (string, error) {
 	var out struct {
 		Code string `json:"code"`

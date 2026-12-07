@@ -21,7 +21,7 @@ import { StateMessage } from "../../ui/StateMessage";
 import { RedpactMark } from "../../ui/RedpactMark";
 import { Status } from "../../ui/status";
 
-// SetupPage gets a project's repositories ready for Redpact (decision 0021):
+// SetupPage gets a project's repositories ready for Redpact:
 // the repositories and whether each has settings, beside a conversation with
 // an agent that reads one of them and proposes settings. The agent changes
 // nothing; the person checks a proposal, which runs each test once, and

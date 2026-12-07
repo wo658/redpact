@@ -9,8 +9,8 @@ import (
 	"github.com/wo658/redpact/internal/app/setup"
 )
 
-// Setup checks and writes a worktree's proposed settings (decisions 0010
-// and 0021); internal/app/setup satisfies it.
+// Setup checks and writes a worktree's proposed settings; internal/app/setup
+// satisfies it.
 type Setup interface {
 	Check(ctx context.Context, req setup.CheckRequest) (setup.CheckResult, error)
 	Apply(ctx context.Context, req setup.ApplyRequest) (setup.ApplyResult, error)
@@ -112,7 +112,7 @@ func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, setupApplyOut{Path: res.Path, Action: string(res.Action)})
 }
 
-// writeSetupError maps setup's refusals to 0021's statuses.
+// writeSetupError maps setup's refusals to HTTP statuses.
 func writeSetupError(w http.ResponseWriter, err error) {
 	var refused *setup.Error
 	if !errors.As(err, &refused) {

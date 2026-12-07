@@ -14,7 +14,7 @@ import (
 )
 
 // remoteReporter reads and submits work reports through the runtime,
-// starting it when needed (decision 0014).
+// starting it when needed.
 type remoteReporter struct {
 	home string
 }

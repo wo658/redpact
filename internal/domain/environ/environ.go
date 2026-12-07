@@ -1,5 +1,4 @@
-// Package environ decides which environment variables reach test commands
-// (decision 0003).
+// Package environ decides which environment variables reach test commands.
 package environ
 
 import (
@@ -99,7 +98,7 @@ func Apply(env []string, set map[string]string) []string {
 
 // Pick keeps only the named variables of env, in env's order. A test that
 // runs in a container gets this instead of Filter: the host's PATH, HOME
-// and tool folders mean nothing there (decision 0028). The result is never
+// and tool folders mean nothing there. The result is never
 // nil.
 func Pick(env, names []string) []string {
 	out := []string{}

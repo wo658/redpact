@@ -1,5 +1,5 @@
 // Package scope decides which tests a run covers: the ones a worktree's
-// changes touch, or every default test (decision 0016).
+// changes touch, or every default test.
 package scope
 
 import (

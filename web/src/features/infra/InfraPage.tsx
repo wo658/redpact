@@ -19,9 +19,9 @@ const tabLabels: Record<InfraTab, string> = { services: "Services", architecture
 const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "fail" };
 const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "Starting", down: "Down" };
 
-// InfraPage: the project's services (decision 0019) and an agent-drawn
-// diagram of how they fit together (0022). Worktree copies of services wait
-// for leases (0008), so the page does not list them yet.
+// InfraPage: the project's services and an agent-drawn
+// diagram of how they fit together. Worktree copies of services wait
+// for leases, so the page does not list them yet.
 export function InfraPage({ project, tab }: { project: Project; tab: InfraTab }) {
   return (
     <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page"}>

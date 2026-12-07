@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 )
 
-// MaxText is how many bytes of a test's detail a run keeps (decision 0001).
+// MaxText is how many bytes of a test's detail a run keeps.
 // Every copy of the run (record, list, CLI output) carries it.
 const MaxText = 16 << 10
 

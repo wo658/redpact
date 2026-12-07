@@ -1,7 +1,7 @@
 import { ApiError } from "../api/client";
 import type { ChangeRequest, DeliveryState, ReportState, ReportVersion } from "../api/types";
 
-// The stored part of a work report and the rules of decision 0014 the screens
+// The stored part of a work report and the rules the screens
 // can be clicked through with. The runtime compares source states; the mock
 // keeps a flag that stands for what such a comparison finds.
 
@@ -57,7 +57,7 @@ export function seedReport(
   return r;
 }
 
-// mergeFor is what a delivery's state makes of the report (decision 0015).
+// mergeFor is what a delivery's state makes of the report.
 export function mergeFor(state: DeliveryState): StoredReport["merge"] {
   switch (state) {
     case "none":
@@ -117,7 +117,7 @@ export function requestChanges(r: StoredReport, body: string, at: string): void 
 }
 
 // conflictRequest is the change request the merge manager adds after a
-// conflict (decision 0015). Unlike a person's it keeps the failed merge
+// conflict. Unlike a person's it keeps the failed merge
 // standing.
 export function conflictRequest(r: StoredReport, body: string, at: string): void {
   r.changeRequests.push({ id: r.changeRequests.length + 1, body, at, open: true, by: "redpact" });

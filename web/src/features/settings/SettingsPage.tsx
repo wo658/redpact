@@ -610,7 +610,7 @@ function Layout() {
   );
 }
 
-// PullRequests: where this browser said yes to pushing (0025). Forgetting
+// PullRequests: where this browser said yes to pushing. Forgetting
 // one makes its next pull request ask again.
 function PullRequests({ repos }: { repos: Repo[] }) {
   const [list, setList] = useState(pushConsents);

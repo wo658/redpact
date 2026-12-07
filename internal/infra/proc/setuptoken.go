@@ -12,7 +12,7 @@ import (
 )
 
 // SetupToken runs `claude setup-token` on a pseudo-terminal for a sign-in
-// from the browser (decision 0011): without a terminal the CLI shows no
+// from the browser: without a terminal the CLI shows no
 // sign-in screen.
 type SetupToken struct {
 	// Env is the CLI's whole environment.

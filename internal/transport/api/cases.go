@@ -18,7 +18,7 @@ func notFoundf(format string, args ...any) error {
 }
 
 // getLog serves a test's log, or part of it: ?case=<index> gives the lines
-// of one failed case, ?from=<line>&to=<line> any lines (decision 0020).
+// of one failed case, ?from=<line>&to=<line> any lines.
 func (h *handler) getLog(w http.ResponseWriter, r *http.Request) {
 	id, test := r.PathValue("id"), r.PathValue("test")
 	lines, ok := h.logRange(w, r, id, test)

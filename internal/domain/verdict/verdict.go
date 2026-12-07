@@ -1,5 +1,4 @@
-// Package verdict turns test facts into a rule-based merge verdict
-// (decision 0013).
+// Package verdict turns test facts into a rule-based merge verdict.
 package verdict
 
 // State is the overall verdict.
@@ -31,7 +30,7 @@ const (
 	// Flaky: a command failed that has also passed on the same code.
 	Flaky Reason = "flaky"
 	// Partial: the run left default tests out or narrowed them, so it is
-	// not evidence for a merge (decision 0016).
+	// not evidence for a merge.
 	Partial Reason = "partial"
 )
 

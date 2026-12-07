@@ -31,7 +31,7 @@ const (
 // rank orders the groups as the inbox shows them.
 var rank = map[Group]int{NeedsYou: 0, Blocked: 1, InProgress: 2, Idle: 3, Done: 4}
 
-// Kind names a reason. The verdict's reasons (decision 0013) keep their own
+// Kind names a reason. The verdict's reasons keep their own
 // names: new_failures, conflict, base_moved, source_changed, not_run,
 // not_compared, flaky and partial.
 type Kind string
@@ -70,7 +70,7 @@ type Reason struct {
 	Kind  Kind `json:"kind"`
 	Count int  `json:"count,omitempty"`
 	// Cases counts the failed test cases behind new_failures and
-	// base_failures, when the tests' results were read (decision 0020).
+	// base_failures, when the tests' results were read.
 	Cases  int      `json:"cases,omitempty"`
 	Tests  []string `json:"tests,omitempty"`
 	Paths  []string `json:"paths,omitempty"`
@@ -227,7 +227,7 @@ func verdictReasons(it board.Item, full *evidence.Run) []Reason {
 		out = append(out, reason)
 	}
 	// The verdict judges commands; a command that also fails on the base
-	// can still hold cases that fail only here (decision 0020).
+	// can still hold cases that fail only here.
 	if !slices.ContainsFunc(out, func(r Reason) bool { return r.Kind == NewFailures }) {
 		if cases := casesIn(full, func(t evidence.Test) int { return t.NewFailures }); cases > 0 {
 			var tests []string

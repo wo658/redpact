@@ -15,7 +15,7 @@ import (
 	"github.com/wo658/redpact/web"
 )
 
-// Diagrams keeps each project's architecture diagram (decision 0022).
+// Diagrams keeps each project's architecture diagram.
 type Diagrams interface {
 	Submit(ctx context.Context, dir string, page []byte) (diagram.Diagram, error)
 	Get(projectID string) (diagram.Diagram, error)

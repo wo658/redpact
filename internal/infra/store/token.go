@@ -13,7 +13,7 @@ const tokenBytes = 32
 
 // Token returns the runtime token kept in the data folder, making one from
 // random when there is none or the file is not a token. Keeping it lets a
-// browser stay signed in when the runtime restarts (decision 0003).
+// browser stay signed in when the runtime restarts.
 func (s Store) Token(random io.Reader) (string, error) {
 	path := filepath.Join(s.Dir, "token")
 	if data, err := os.ReadFile(path); err == nil {

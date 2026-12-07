@@ -26,5 +26,4 @@ The equivalent standalone checks are in `scripts/check.sh`.
 
 Explain the change, why it is needed and which checks you ran. Include a
 screenshot for visible dashboard changes. See [AGENTS.md](AGENTS.md) for
-package boundaries and [design decisions](docs/decisions/README.md) for
-the reasoning behind the current implementation.
+package boundaries and the rules the code must keep.

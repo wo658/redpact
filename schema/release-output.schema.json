@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/release-output.schema.json",
   "title": "redpact release output",
-  "description": "The JSON object `redpact release` prints on stdout after removing the worktree's containers and workspace volume. A partial release has ok false, error code partial, and lists what it removed and what failed. See docs/decisions/0028-container-runs.md, Cleanup.",
+  "description": "The JSON object `redpact release` prints on stdout after removing the worktree's containers and workspace volume. A partial release has ok false, error code partial, and lists what it removed and what failed.",
   "type": "object",
   "required": ["ok"],
   "properties": {

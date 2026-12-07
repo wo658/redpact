@@ -105,8 +105,8 @@ export const mockStacks: Stack[] = [
   },
 ];
 
-// What an agent drew for the Commerce project with `redpact project diagram`
-// (decision 0022): one self-contained page, inline SVG and CSS, no script.
+// What an agent drew for the Commerce project with `redpact project diagram`:
+// one self-contained page, inline SVG and CSS, no script.
 // Ledger has none yet.
 const commerceArchitecture = `<!doctype html>
 <html lang="en">

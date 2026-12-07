@@ -116,7 +116,7 @@ export function WorkPage({
     setDialog({ kind: "changes", text });
   };
 
-  // The ways of delivering (decision 0025). The settings pick the first;
+  // The ways of delivering. The settings pick the first;
   // a pick in the menu lasts for this page. A pull request is offered only
   // when the runtime can open one.
   const pr = options.data?.pr;

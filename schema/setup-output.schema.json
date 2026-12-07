@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/setup-output.schema.json",
   "title": "redpact setup output",
-  "description": "The JSON object `redpact setup scan`, `check` and `apply` print on stdout. See docs/decisions/0010-connect.md.",
+  "description": "The JSON object `redpact setup scan`, `check` and `apply` print on stdout.",
   "type": "object",
   "required": ["ok"],
   "properties": {

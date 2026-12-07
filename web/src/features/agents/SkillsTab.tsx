@@ -10,7 +10,7 @@ import { Status } from "../../ui/status";
 
 const keyOf = (target: SkillTarget, p: SkillPlace) => `${target}:${p.scope}:${p.repoId ?? ""}`;
 
-// SkillsTab: where the connector skill is installed (decision 0010), by
+// SkillsTab: where the connector skill is installed, by
 // coding agent, with Install or Update where Redpact may write. A file
 // Redpact did not write is never overwritten.
 export function SkillsTab({ project }: { project: Project }) {

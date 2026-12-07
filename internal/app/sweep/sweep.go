@@ -1,6 +1,6 @@
 // Package sweep removes what container runs leave on the engine, and
-// releases a worktree's workspace volume when its agent is done (decision
-// 0028, Cleanup). It finds resources only by their labels, always within
+// releases a worktree's workspace volume when its agent is done. It finds
+// resources only by their labels, always within
 // one data folder.
 package sweep
 

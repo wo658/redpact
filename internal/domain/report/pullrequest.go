@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// PullRequestBody is the description of the pull request that delivers r
-// (decision 0025): the summary, then which version a person asked for. An
+// PullRequestBody is the description of the pull request that delivers r:
+// the summary, then which version a person asked for. An
 // HTML summary goes in as its text, since GitHub shows Markdown.
 func PullRequestBody(r Report) string {
 	var b strings.Builder

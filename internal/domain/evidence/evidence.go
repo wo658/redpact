@@ -1,4 +1,4 @@
-// Package evidence is the run model of decision 0001 as it appears in CLI
+// Package evidence is the run model as it appears in CLI
 // output, the runtime API, events and stored records
 // (schema/run.schema.json).
 package evidence
@@ -40,8 +40,8 @@ type Info struct {
 	CheckoutID string `json:"checkoutId,omitempty"`
 	Worktree   string `json:"worktree"`
 	Status     Status `json:"status"`
-	// Purpose is PurposeMerge for the merge manager's run on merged code
-	// (decision 0015); empty for a run of the worktree itself.
+	// Purpose is PurposeMerge for the merge manager's run on merged code;
+	// empty for a run of the worktree itself.
 	Purpose    string    `json:"purpose,omitempty"`
 	Result     Result    `json:"result,omitempty"`
 	Verdict    Verdict   `json:"verdict"`
@@ -52,9 +52,9 @@ type Info struct {
 	// repository has none.
 	Base *BaseRef `json:"base,omitempty"`
 	// Conflicts lists the paths that conflict when the worktree's HEAD is
-	// merged into Base (decision 0014).
+	// merged into Base.
 	Conflicts []string `json:"conflicts,omitempty"`
-	// Scope is what the run covered (decision 0016); empty in records made
+	// Scope is what the run covered; empty in records made
 	// before scopes, which ran whole default lists or named tests.
 	Scope scope.Scope `json:"scope,omitempty"`
 	// Escalated says why a change run became a full run.
@@ -97,7 +97,7 @@ type Test struct {
 	// CaseCounts counts the cases the test's results name; nil when it has
 	// no results setting or none of them could be read. Results read in
 	// part, such as some of several files, are counted as far as they were
-	// read (decision 0020).
+	// read.
 	CaseCounts *CaseCounts `json:"caseCounts,omitempty"`
 	// Cases are the failed cases, at most MaxCases. A client names one by
 	// its index here.

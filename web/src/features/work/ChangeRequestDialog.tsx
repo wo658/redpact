@@ -5,9 +5,9 @@ import { Textarea } from "@openai/apps-sdk-ui/components/Textarea";
 import { useId, useState } from "react";
 import { defaultCases, type FixTarget } from "../../model/review";
 
-// ChangeRequestDialog asks the worktree's agent for changes (decision 0014).
+// ChangeRequestDialog asks the worktree's agent for changes.
 // For a fix it also offers the failed cases of the last run: the runtime adds
-// their names, messages and log lines to the request (0020).
+// their names, messages and log lines to the request.
 export function ChangeRequestDialog({
   title,
   initial = "",

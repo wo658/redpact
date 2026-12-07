@@ -8,8 +8,8 @@ import { Status } from "../../ui/status";
 import { LoginDialog } from "./LoginDialog";
 import { TokenDialog, type TokenAction } from "./TokenDialog";
 
-// PermissionsTab: what each agent Redpact starts may do (0007), read from
-// the runtime and fixed by it, and how those agents sign in (0011).
+// PermissionsTab: what each agent Redpact starts may do, read from
+// the runtime and fixed by it, and how those agents sign in.
 export function PermissionsTab() {
   return (
     <>

@@ -21,8 +21,8 @@ type LineRange struct {
 	To   int `json:"to"`
 }
 
-// Case is one test case a command's result files or output name
-// (decision 0020). It refines a failed command; the exit code still
+// Case is one test case a command's result files or output name.
+// It refines a failed command; the exit code still
 // decides the command.
 type Case struct {
 	Suite      string     `json:"suite,omitempty"`

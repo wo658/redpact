@@ -20,7 +20,7 @@ import (
 type ResultRequest struct {
 	Dir     string
 	Summary string
-	// Format is the summary's, html or markdown (decision 0024).
+	// Format is the summary's, html or markdown.
 	Format string
 	Submit bool
 }
@@ -31,8 +31,8 @@ type Reported struct {
 	Link   string
 }
 
-// Reporter reads and submits work reports through the runtime (decision
-// 0014). Errors with an ErrorCode method, or a *runner.Error, name a code
+// Reporter reads and submits work reports through the runtime. Errors with an
+// ErrorCode method, or a *runner.Error, name a code
 // of schema/result-output.schema.json.
 type Reporter interface {
 	Result(ctx context.Context, req ResultRequest) (Reported, error)
@@ -44,7 +44,7 @@ type StatusReport struct {
 	Version int          `json:"version"`
 	// ChangeRequests holds the open requests' bodies; never null.
 	ChangeRequests []string `json:"changeRequests"`
-	// Delivery is the delivery that still stands (decision 0015); nil
+	// Delivery is the delivery that still stands; nil
 	// when there is none.
 	Delivery *evidence.Delivery `json:"delivery,omitempty"`
 	// redpact holds the bodies of the open requests the merge manager
@@ -158,7 +158,7 @@ func result(ctx context.Context, args []string, env Env) int {
 }
 
 // withStyle ends a next that asks for a summary with how to write the
-// report: the agent reads it at the moment it writes one (decision 0024).
+// report: the agent reads it at the moment it writes one.
 func withStyle(next string, style config.Report) string {
 	if !strings.Contains(next, summaryHint) {
 		return next

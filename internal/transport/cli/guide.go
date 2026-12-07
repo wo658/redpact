@@ -37,7 +37,7 @@ func guide(ctx context.Context, args []string, env Env) int {
 		fmt.Fprintf(env.Stdout, "\n## Writing the report here\n\n%s It comes from `report` in .redpact/settings.json or in the machine's config.json, and `next` repeats it.\n", env.reportStyle(ctx).Instruction())
 	}
 	// The person's own instructions come after the built-in text, never
-	// in its place (decision 0025).
+	// in its place.
 	if env.Instructions != nil {
 		_, _ = io.WriteString(env.Stdout, env.Instructions(ctx, env.Dir))
 	}

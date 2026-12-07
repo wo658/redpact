@@ -1,7 +1,7 @@
 import type { ReportData } from "./reportDocument";
 
-// The bridge is the one script Redpact puts in a work report's page
-// (decision 0026). The page runs in a frame with an origin of its own, so it
+// The bridge is the one script Redpact puts in a work report's page.
+// The page runs in a frame with an origin of its own, so it
 // reaches the app only through the messages sent here: open a
 // changed file in the Changes tab, open a web link after a click. It also
 // hands the page Redpact's data as window.redpact and draws <rp-diff>.

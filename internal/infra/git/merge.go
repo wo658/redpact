@@ -17,7 +17,7 @@ import (
 
 // Conflicts returns the paths that conflict when head is merged into base
 // in the repository that contains dir, in path order; none when the merge
-// is clean (decision 0014). Nothing is checked out, and the merged tree's
+// is clean. Nothing is checked out, and the merged tree's
 // objects go to a temporary folder, so the repository is left untouched.
 // It needs Git 2.38 or newer.
 func (CLI) Conflicts(ctx context.Context, dir, base, head string) ([]string, error) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Formats of a work report (decision 0024). FormatAny lets the agent pick
+// Formats of a work report. FormatAny lets the agent pick
 // per report; summaries themselves are only ever html or markdown.
 const (
 	FormatHTML     = "html"
@@ -21,8 +21,7 @@ type Report struct {
 	Language string
 	Format   string
 	// Style is a .md file in the repository that describes the project's
-	// own look for report pages; empty leaves the look to the agent
-	// (decision 0028).
+	// own look for report pages; empty leaves the look to the agent.
 	Style string
 }
 
@@ -117,7 +116,7 @@ func (r Report) Instruction() string {
 	case FormatAny:
 		file = "one HTML page that helps a person understand the work, or one Markdown file; a page " + r.pageClause()
 	default:
-		// A page made the way a Claude artifact is: decision 0028.
+		// A page made the way a Claude artifact is.
 		file = "one HTML page that helps a person understand the work, " + r.pageClause()
 	}
 	return r.lead() + file + "."

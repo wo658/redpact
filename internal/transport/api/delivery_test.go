@@ -110,7 +110,7 @@ func TestDeliveryRoutes(t *testing.T) {
 				}
 				return
 			}
-			// The body is the delivery as decision 0015 writes it.
+			// The body is the delivery as the merge manager writes it.
 			var got map[string]any
 			if err := json.Unmarshal([]byte(body), &got); err != nil {
 				t.Fatal(err)

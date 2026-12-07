@@ -6,7 +6,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/agent"
 )
 
-// EventType names an event of decision 0003.
+// EventType names a runtime event.
 type EventType string
 
 const (
@@ -16,20 +16,19 @@ const (
 	TestLog      EventType = "test.log"
 	TestFinished EventType = "test.finished"
 	RunFinished  EventType = "run.finished"
-	// ReportUpdated: a checkout's work report changed (decision 0014).
+	// ReportUpdated: a checkout's work report changed.
 	ReportUpdated EventType = "report.updated"
-	// MergeState: a checkout's delivery changed (decision 0015).
+	// MergeState: a checkout's delivery changed.
 	MergeState EventType = "merge.state"
 	// AgentStarted, AgentOutput and AgentFinished follow an agent Redpact
-	// started (decision 0018).
+	// started.
 	AgentStarted  EventType = "agent.started"
 	AgentOutput   EventType = "agent.output"
 	AgentFinished EventType = "agent.finished"
-	// StackChanged: a project's running services changed (decision 0008,
-	// API); ProjectID names it.
+	// StackChanged: a project's running services changed; ProjectID names it.
 	StackChanged EventType = "stack.changed"
-	// DiagramUpdated: an agent handed in a project's architecture diagram
-	// (decision 0022); ProjectID names it.
+	// DiagramUpdated: an agent handed in a project's architecture diagram;
+	// ProjectID names it.
 	DiagramUpdated EventType = "diagram.updated"
 	// CheckoutChanged: git state of a checkout moved outside a run, such
 	// as a commit, a branch switch or staged files; CheckoutID names it,
@@ -67,7 +66,7 @@ type Event struct {
 type Checkout struct {
 	ID string `json:"id"`
 	// ProjectID is the project whose service list names the checkout's
-	// repository, or RepoID for a repository in no list (decision 0019).
+	// repository, or RepoID for a repository in no list.
 	ProjectID string  `json:"projectId"`
 	RepoID    string  `json:"repoId"`
 	Repo      string  `json:"repo"`
@@ -78,19 +77,18 @@ type Checkout struct {
 	Behind    *int    `json:"behind"`
 	LastRunID *string `json:"lastRunId"`
 	// LastFullRunID is the latest finished full run, the one Verdict comes
-	// from (decision 0016).
+	// from.
 	LastFullRunID *string    `json:"lastFullRunId"`
 	Verdict       *Verdict   `json:"verdict"`
 	Report        *ReportRef `json:"report"`
-	// Delivery is the delivery that still stands (decision 0015). It is
+	// Delivery is the delivery that still stands. It is
 	// worked out when the checkout is read and never cached.
 	Delivery      *Delivery `json:"delivery,omitempty"`
 	QueuePosition *int      `json:"queuePosition"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
-// ReportRef points at a checkout's work report once a summary was submitted
-// (decision 0014).
+// ReportRef points at a checkout's work report once a summary was submitted.
 type ReportRef struct {
 	ID          string    `json:"id"`
 	State       string    `json:"state"`

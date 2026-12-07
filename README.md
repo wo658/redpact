@@ -92,8 +92,7 @@ language to write in, put Markdown files in:
 
 They are added after Redpact's own text, the repository's after yours, and
 win over it on how to work and write. They never replace Redpact's rules on
-testing, approving and merging. See
-[decision 0025](docs/decisions/0025-instruction-layers.md).
+testing and merging.
 
 ## Contributing
 

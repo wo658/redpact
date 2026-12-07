@@ -1,5 +1,5 @@
 // Package diagram holds the rules for a project's architecture diagram: one
-// self-contained HTML page an agent draws (decision 0022). Redpact keeps and
+// self-contained HTML page an agent draws. Redpact keeps and
 // serves the page; it never reads, renders or checks what the page says.
 package diagram
 

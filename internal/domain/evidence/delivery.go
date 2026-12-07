@@ -2,8 +2,7 @@ package evidence
 
 import "time"
 
-// DeliveryState is where the merge manager stands with a checkout's work
-// (decisions 0015 and 0025).
+// DeliveryState is where the merge manager stands with a checkout's work.
 type DeliveryState string
 
 const (

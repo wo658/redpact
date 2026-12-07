@@ -11,7 +11,7 @@ export default defineConfig({
   css: {
     modules: { generateScopedName: sdkClassName },
   },
-  // The runtime serves the app with this policy (decision 0026): a report's
+  // The runtime serves the app with this policy: a report's
   // frame may hold only this origin's pages. The dev server matches it.
   server: { headers: { "Content-Security-Policy": "frame-src 'self'; frame-ancestors 'self'" } },
   test: {

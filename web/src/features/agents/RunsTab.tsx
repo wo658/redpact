@@ -12,7 +12,7 @@ import { StateBadge } from "../../ui/StateBadge";
 import { StateMessage } from "../../ui/StateMessage";
 import { Status } from "../../ui/status";
 
-// The limit 0011 sets, until the runtime's limits answer.
+// The runtime's default limit, until the runtime's limits answer.
 const defaultTimeout = 30;
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -27,7 +27,7 @@ function useNow(ms: number): string {
   return now;
 }
 
-// RunsTab: every agent Redpact started for the project's worktrees (0011),
+// RunsTab: every agent Redpact started for the project's worktrees,
 // newest first, and what the picked one said.
 export function RunsTab({ project }: { project: Project }) {
   const checkouts = useCheckouts();

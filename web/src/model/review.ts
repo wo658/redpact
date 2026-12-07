@@ -1,8 +1,8 @@
 import type { AgentItem, ReportState, Run, VerdictState, VersionDiff } from "../api/types";
 
 // The rules of the Report tab and the work header: which actions a piece of
-// work offers (decisions 0014, 0015), what a fix request is built from
-// (0020), and the short lines the review shows.
+// work offers, what a fix request is built from,
+// and the short lines the review shows.
 
 // HeaderKind picks the work header's buttons. "none" leaves only the More
 // actions menu: tests are running, a merge stands, or there is nothing to
@@ -34,7 +34,7 @@ export function headerKind(w: { report: { state: ReportState } | null; verdict: 
 }
 
 // DeliveryMode is what the header's main action does with the work: merge
-// it here (0015) or push it with a pull request (0025).
+// it here or push it with a pull request.
 export type DeliveryMode = "merge" | "pr";
 
 export const deliveryModeLabels: Record<DeliveryMode, string> = { merge: "Merge", pr: "Open PR" };
@@ -45,7 +45,7 @@ export function deliveryTitle(mode: DeliveryMode, version: number, into: string)
   return mode === "pr" ? `Open a pull request for v${version} into origin/${into}` : `Merge v${version} into ${into}`;
 }
 
-// A failed test whose failed cases can go into a change request (0020): the
+// A failed test whose failed cases can go into a change request: the
 // runtime takes one test of a run and the cases' indexes in it.
 export interface FixTarget {
   test: string;

@@ -4,7 +4,7 @@ import type { AppMessage, BridgeMessage } from "../../model/reportBridge";
 import { type ReportData, type ReportFormat, reportDocument } from "../../model/reportDocument";
 
 // ReportFrame shows a work report as the page the agent made, the way a Claude
-// artifact is shown (decision 0026): it fills the report's pane and scrolls
+// artifact is shown: it fills the report's pane and scrolls
 // on its own. The page runs its scripts, but the sandbox gives it an origin
 // of its own, no forms, no windows and no way to move the app; the app's
 // frame-src keeps the frame itself on this origin. The page reaches the app

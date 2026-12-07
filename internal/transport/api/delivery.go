@@ -10,8 +10,8 @@ import (
 	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
-// Deliveries lands work through the merge manager (decisions 0015 and
-// 0025). Asking for a delivery is the person's decision on the report's
+// Deliveries lands work through the merge manager. Asking for a delivery is
+// the person's decision on the report's
 // version.
 type Deliveries interface {
 	Request(ctx context.Context, checkoutID string, ask merge.Ask) (evidence.Delivery, error)

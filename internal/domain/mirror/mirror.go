@@ -1,5 +1,5 @@
 // Package mirror decides how to bring a workspace volume up to date with a
-// worktree: which paths to delete and which to copy (decision 0028).
+// worktree: which paths to delete and which to copy.
 package mirror
 
 import (

@@ -1,6 +1,6 @@
 // Package vault keeps the local values of a repository: environment values
 // every test of the repository gets, stored on this machine and never in
-// the repository (decision 0017).
+// the repository.
 package vault
 
 import (

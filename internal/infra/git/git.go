@@ -215,7 +215,7 @@ func outputEnv(ctx context.Context, dir string, env []string, args ...string) (s
 
 // MissingError means git is not on PATH, or is macOS's placeholder that only
 // offers to install the developer tools. Its code tells the runner it is not
-// an ordinary failure (decision 0012).
+// an ordinary failure.
 type MissingError struct {
 	Err error
 }
@@ -224,7 +224,7 @@ func (e *MissingError) Error() string { return "git cannot run: " + e.Err.Error(
 
 func (e *MissingError) Unwrap() error { return e.Err }
 
-// ErrorCode is the 0001 error code.
+// ErrorCode is the error code of the run model.
 func (e *MissingError) ErrorCode() string { return "git_missing" }
 
 // failure wraps a failed git call, marking one where git itself cannot run.

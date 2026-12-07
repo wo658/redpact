@@ -10,7 +10,7 @@ import (
 )
 
 // remoteDiagrams hands architecture diagrams to the runtime, which alone
-// writes them, starting it when needed (decision 0022).
+// writes them, starting it when needed.
 type remoteDiagrams struct {
 	home string
 }

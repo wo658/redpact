@@ -12,7 +12,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/ident"
 )
 
-// LoadEnv returns the local values of a repository (decision 0017), empty
+// LoadEnv returns the local values of a repository, empty
 // when it has none.
 func (s Store) LoadEnv(repoID string) (map[string]string, error) {
 	path, err := s.envPath(repoID)

@@ -95,7 +95,7 @@ describe("mock repo graph", () => {
     expect(log).toContain("BUILD FAILED");
   });
 
-  it("names a new failure's cases and their lines in the log (0020)", async () => {
+  it("names a new failure's cases and their lines in the log", async () => {
     const api = createMockClient();
     const c = (await api.listCheckouts()).find((x) => x.branch === "fix/payment-timeout")!;
     const run = await api.getRun(c.lastRunId!);
@@ -185,7 +185,8 @@ describe("mock work board", () => {
     for (const w of board.items) {
       const at = board.baseCommits.findIndex((c) => c.sha === w.forkedFrom);
       expect(at, w.branch).toBeGreaterThanOrEqual(0);
-      // baseCommits is newest first, so the commits before the fork are the ones it is behind.
+      // baseCommits is newest first, so the commits before the fork are the
+      // ones it is behind.
       expect(at, w.branch).toBe(w.behind);
     }
   });
@@ -266,7 +267,7 @@ describe("mock delivery", () => {
   const item = async (api: ReturnType<typeof createMockClient>, branch: string) =>
     (await api.getWork("r1")).items.find((w) => w.branch === branch)!;
 
-  // The mock merge manager takes one step per STEP of time (decision 0015).
+  // The mock merge manager takes one step per STEP of time.
   const STEP = 100;
   const step = () => vi.advanceTimersByTimeAsync(STEP);
   const stateOf = async (api: ReturnType<typeof createMockClient>, branch: string) => (await item(api, branch)).delivery.state;
@@ -324,13 +325,13 @@ describe("mock delivery", () => {
     expect(events.filter((e) => e.type === "report.updated")).toHaveLength(3);
   });
 
-  it("refuses what decision 0015 refuses", async () => {
+  it("refuses what the merge manager refuses", async () => {
     const api = createMockClient({ stepMs: STEP });
     const draft = (await item(api, "feat/search-index")).checkoutId;
     const review = (await item(api, "feat/coupon-api")).checkoutId;
     await expect(api.deliver(draft, 0, "merge", "main")).rejects.toMatchObject({ code: "not_reviewable", status: 409 });
     await expect(api.deliver(review, 7, "merge", "main")).rejects.toMatchObject({ code: "version_mismatch", status: 409 });
-    // A pull request names the origin the person confirmed (decision 0025).
+    // A pull request names the origin the person confirmed.
     await expect(api.deliver(review, 1, "pr", "main", true, "git@github.com:someone/else.git")).rejects.toMatchObject({
       code: "remote_changed",
       status: 409,
@@ -386,7 +387,8 @@ describe("mock delivery", () => {
     const request = report.changeRequests.find((c) => c.open)!;
     expect(request.body).toContain("build.gradle.kts");
     expect(request.body).toContain("src/main/kotlin/config/SecurityConfig.kt");
-    // Redpact's own request keeps the failed merge standing, so the merge agent can still be asked (0015).
+    // Redpact's own request keeps the failed merge standing, so the merge
+    // agent can still be asked.
     expect(request.by).toBe("redpact");
 
     const fixing = await api.spawnFix(w.checkoutId);
@@ -448,7 +450,7 @@ describe("mock delivery", () => {
   });
 });
 
-// The report rules of decision 0014, as far as the screens need them.
+// The report rules, as far as the screens need them.
 describe("mock reports", () => {
   const idOf = async (api: ReturnType<typeof createMockClient>, branch: string) =>
     (await api.listCheckouts()).find((c) => c.branch === branch)!.id;
@@ -565,7 +567,7 @@ describe("mock client", () => {
     const run = await api.retest(lane.id);
 
     stop();
-    // A run waits in the queue first (0003): queued, then running.
+    // A run waits in the queue first: queued, then running.
     expect(run.status).toBe("queued");
     expect(run.verdict.reasons).toEqual(["not_run"]);
     expect(events).toContain("run.queued");

@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-// IdleSpec is a container that waits for commands (decision 0028).
+// IdleSpec is a container that waits for commands.
 type IdleSpec struct {
 	// Name names the container; empty picks a random one.
 	Name    string

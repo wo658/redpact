@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Formats of a summary (decision 0024). Text is how summaries stored
+// Formats of a summary. Text is how summaries stored
 // before formats were kept read.
 const (
 	HTML     = "html"

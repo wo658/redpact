@@ -10,7 +10,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/prereq"
 )
 
-// settingsPath is where a repository keeps its settings (decision 0004).
+// settingsPath is where a repository keeps its settings.
 const settingsPath = ".redpact/settings.json"
 
 // Machine runs the machine-wide checks; Service is one.

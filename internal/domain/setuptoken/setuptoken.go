@@ -1,6 +1,6 @@
 // Package setuptoken reads the output of `claude setup-token` run on a
 // terminal: the sign-in URL it shows, whether it waits for the code from the
-// browser, and the token it prints at the end (decision 0011). It never
+// browser, and the token it prints at the end. It never
 // returns or quotes anything else from the output.
 package setuptoken
 

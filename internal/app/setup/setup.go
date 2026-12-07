@@ -1,7 +1,7 @@
 // Package setup lets the user's coding agent set a repository up: the agent
 // proposes settings, Redpact runs every proposed test once to check them, and
 // only settings that passed that check are written, after the user agreed in
-// the conversation (decision 0010).
+// the conversation.
 package setup
 
 import (

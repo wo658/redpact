@@ -13,7 +13,7 @@ describe("report state", () => {
     }
     expect(reportStateLabels.review).toBe("In review");
     expect(reportStateTones.merge_failed).toBe("bad");
-    // The merge manager's states (0015), as the chips and dots in the lists read.
+    // The merge manager's states, as the chips and dots in the lists read.
     expect([reportStateLabels.merging, reportStateLabels.merged, reportStateLabels.merge_failed]).toEqual([
       "Merging",
       "Merged",

@@ -1,5 +1,5 @@
 // Package github runs the gh CLI, signed in as the user, to open and
-// follow pull requests (decision 0025). Redpact holds no GitHub token of
+// follow pull requests. Redpact holds no GitHub token of
 // its own.
 package github
 

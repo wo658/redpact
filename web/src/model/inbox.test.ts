@@ -12,7 +12,7 @@ describe("workState", () => {
       { label: "Blocked", tone: "fail", note: "", tab: "tests" },
     ],
     ["a conflict", row("blocked", { kind: "conflict" }), { label: "Blocked", tone: "fail", note: "", tab: "tests" }],
-    // An unverified verdict (decision 0013) is blocked too, but proves nothing either way.
+    // An unverified verdict is blocked too, but proves nothing either way.
     ["a test that did not finish", row("blocked", { kind: "not_run" }), { label: "Unverified", tone: "info", note: "", tab: "tests" }],
     [
       "code that changed during the run",

@@ -11,14 +11,14 @@ import (
 // costs the length of the list rather than a read of every run.json. The
 // records stay the source of truth: Load rebuilds the index from them, and
 // nothing of it is written to disk, so there is nothing to go stale or to
-// delete (decision 0002). Only runs saved through the index update it.
+// delete. Only runs saved through the index update it.
 type Index struct {
 	Store
 
 	mu   sync.Mutex
 	runs map[string]evidence.Run
 	// ids and byCheckout hold run IDs in ascending order, which is start
-	// time order (decision 0002).
+	// time order.
 	ids        []string
 	byCheckout map[string][]string
 }

@@ -15,8 +15,8 @@ import (
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
-// deliver works one accepted delivery through the steps of decision 0015
-// and stores how it ended.
+// deliver works one accepted delivery through its steps and stores
+// how it ended.
 func (s *Service) deliver(j job) {
 	if j.how == evidence.HowMerge && s.ctx.Err() != nil {
 		return // Leave waiting requests in their original queue order.
@@ -256,7 +256,7 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 }
 
 // test runs the default tests on the merged code and, when the merge broke
-// some, lets the merge agent fix them once (decision 0015). It returns the
+// some, lets the merge agent fix them once. It returns the
 // failed delivery, or nil when the merge may land.
 func (r *delivery) test(ctx context.Context, tip string) *evidence.Delivery {
 	tested, refused := r.runTests(ctx, tip)
@@ -399,8 +399,8 @@ func (r *delivery) targetDirty(ctx context.Context) *evidence.Delivery {
 }
 
 // resolve lets one merge agent work on the conflicted paths, then checks
-// the worktree itself and stages what the agent could not (decisions 0007
-// and 0015). It returns the failed delivery, or nil when the merge is ready
+// the worktree itself and stages what the agent could not. It returns the
+// failed delivery, or nil when the merge is ready
 // to be committed.
 func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.Delivery {
 	git, repo := r.deps.Git, r.job.checkout.Repo

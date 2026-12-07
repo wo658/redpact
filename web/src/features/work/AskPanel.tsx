@@ -13,7 +13,7 @@ import { Conversation, ConversationEmptyState, Message, MessageContent, MessageR
 import { RedpactMark } from "../../ui/RedpactMark";
 import { Status } from "../../ui/status";
 
-// AskPanel sits beside the report (decision 0018): the person asks, an agent
+// AskPanel sits beside the report: the person asks, an agent
 // Redpact starts reads the worktree and answers. That agent only reads. A
 // conversation reviews the report version it started on; a newer summary
 // starts a new one.

@@ -1,5 +1,5 @@
-// Package ask lets a person review a checkout's work report (decision 0018)
-// or set the checkout up (decision 0021) together with a read-only agent in
+// Package ask lets a person review a checkout's work report
+// or set the checkout up together with a read-only agent in
 // the web UI, and reads back what any agent Redpact started said and did.
 package ask
 
@@ -60,7 +60,7 @@ type Reports interface {
 	Stored(ctx context.Context, checkoutID string) (report.Report, evidence.SourceState, error)
 }
 
-// Records reads and saves agent records and logs (decision 0011).
+// Records reads and saves agent records and logs.
 type Records interface {
 	ListAgents() ([]agent.Record, error)
 	LoadAgent(id string) (agent.Record, error)
@@ -90,7 +90,7 @@ type Deps struct {
 	Clock     Clock
 	// Random supplies session IDs.
 	Random io.Reader
-	// Home and DataDir are the folders the agent may not read (0007).
+	// Home and DataDir are the folders the agent may not read.
 	Home    string
 	DataDir string
 }

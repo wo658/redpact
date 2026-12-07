@@ -1,7 +1,7 @@
 // Package merge is the merge manager: it lands the work a person asked it
 // to deliver on a local branch, testing the merged code when the branch it
-// lands on moved (decision 0015), or pushes it and opens a pull request
-// (decision 0025), one delivery per repository at a time, working in a
+// lands on moved, or pushes it and opens a pull request,
+// one delivery per repository at a time, working in a
 // worktree of its own.
 package merge
 
@@ -76,7 +76,7 @@ func refuse(code Code, format string, args ...any) *Error {
 
 // Git is what the steps do to a repository. The merge worktree is named by
 // the repository and its path, so every call can check it is still the
-// repository's own (decision 0007).
+// repository's own.
 type Git interface {
 	// LocalBranch returns the commit of a local branch, or "" when the
 	// repository has no branch of that name.
@@ -121,7 +121,7 @@ type Git interface {
 	FirstSubject(ctx context.Context, repo, base, head string) (string, error)
 }
 
-// GitHub is the gh CLI, signed in as the user (decision 0025). Every call
+// GitHub is the gh CLI, signed in as the user. Every call
 // runs in the repository, which names the GitHub repository by its origin.
 type GitHub interface {
 	// Ready returns why gh cannot be used, or nil.
@@ -202,8 +202,8 @@ type Deps struct {
 	Reports     Reports
 	Checkouts   Checkouts
 	Agents      Agents
-	// Recorder tests the merged code when the target moved (decision
-	// 0015), and Env is the environment of that run, filtered per test by
+	// Recorder tests the merged code when the target moved, and Env is the
+	// environment of that run, filtered per test by
 	// the runner.
 	Recorder Recorder
 	Env      []string
@@ -217,7 +217,7 @@ type Deps struct {
 	Harness agent.Harness
 	Home    string
 	// DataDir is Redpact's data folder, which holds local values the agent
-	// may not read (decision 0017).
+	// may not read.
 	DataDir string
 }
 

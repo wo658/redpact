@@ -64,7 +64,7 @@ func TestReportRoundTrip(t *testing.T) {
 		t.Fatalf("LoadReport = %+v, %v, %v; want %+v", got, found, err, want)
 	}
 
-	// The record is {"format": 1, "report": {...}} where 0014 says.
+	// The record is {"format": 1, "report": {...}}.
 	path := filepath.Join(s.Dir, "reports", checkoutID, "report.json")
 	data, err := os.ReadFile(path)
 	if err != nil {

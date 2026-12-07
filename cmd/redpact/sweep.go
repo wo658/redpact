@@ -20,7 +20,7 @@ import (
 	"github.com/wo658/redpact/internal/infra/store"
 )
 
-// sweepEvery is how often the runtime sweeps (decision 0028).
+// sweepEvery is how often the runtime sweeps.
 const sweepEvery = 10 * time.Minute
 
 // workspaceUses records when each checkout's workspace volume was last

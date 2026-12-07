@@ -15,7 +15,7 @@ type Diagram struct {
 }
 
 // SubmitDiagram keeps page as the architecture diagram of the project of
-// the repository that holds dir (decision 0022).
+// the repository that holds dir.
 func (c Client) SubmitDiagram(ctx context.Context, dir string, page []byte) (Diagram, error) {
 	var out struct {
 		diagram.Diagram

@@ -47,7 +47,7 @@ func TestDiagramRoundTrip(t *testing.T) {
 				t.Fatalf("DiagramPage = %q, %v", kept, err)
 			}
 			if _, err := os.Stat(filepath.Join(s.Dir, "diagrams", tt.folder, "diagram.html")); err != nil {
-				t.Fatalf("the page is not where decision 0022 keeps it: %v", err)
+				t.Fatalf("the page is not where the store keeps it: %v", err)
 			}
 		})
 	}

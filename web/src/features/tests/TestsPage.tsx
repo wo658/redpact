@@ -15,7 +15,7 @@ import { Status } from "../../ui/status";
 const fullLogStyle = { maxHeight: 480 };
 
 // TestsPage is a piece of work's Tests tab: the checkout's last run read
-// against the base branch (decision 0013). New failures come first, one card
+// against the base branch. New failures come first, one card
 // each with the lines that say why; otherwise every test of the run, with
 // its progress while it runs and why it did not finish when it broke.
 export function TestsPage({ checkoutId, projectId, runId }: { runId?: string; checkoutId: string; projectId: string | undefined }) {

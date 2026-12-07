@@ -90,7 +90,7 @@ export function useSkills(projectId: string | undefined): Loaded<SkillsOverview>
 }
 
 // How agents sign in; `set` keeps the state a store or remove answered.
-// The answer never holds the token (0011).
+// The answer never holds the token.
 export function useAgentSignIn(): Loaded<AgentSignIn> & { set: (s: AgentSignIn) => void } {
   const client = useClient();
   const r = useSWR(["agent-sign-in"], () => client.getAgentSignIn());
@@ -112,7 +112,7 @@ export function useEnvironment(): Loaded<Environment> & { refresh: () => void } 
   return { ...loaded(r), refresh: () => void r.mutate(client.getEnvironment(true)) };
 }
 
-// The agents' limits are fixed by the runtime's build (0007).
+// The agents' limits are fixed by the runtime's build.
 export function useAgentLimits(): Loaded<AgentLimits> {
   const client = useClient();
   return loaded(useSWR(["agent-limits"], () => client.getAgentLimits()));
@@ -153,7 +153,7 @@ export function useRepoTests(repo: string | undefined): Loaded<RepoTests> {
   return loaded(useSWR(repo ? ["repo-tests", repo] : null, () => client.getTests(repo!)));
 }
 
-// The names of a repository's local values (0017).
+// The names of a repository's local values.
 export function useLocalValues(repo: string | undefined): Loaded<string[]> {
   const client = useClient();
   return loaded(useSWR(repo ? ["local-values", repo] : null, () => client.getLocalValues(repo!)));

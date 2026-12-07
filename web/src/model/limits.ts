@@ -1,6 +1,6 @@
 import type { RoleLimits } from "../api/types";
 
-// One row of the read-only limits matrix (decision 0007), in words. The
+// One row of the read-only limits matrix, in words. The
 // values come from the command line the runtime builds; this only names them.
 
 export interface ToolPart {
@@ -11,7 +11,7 @@ export interface ToolPart {
 export interface LimitsRow {
   writes: string;
   tools: ToolPart[];
-  // Redpact commits what the agent wrote; the agent cannot (0007).
+  // Redpact commits what the agent wrote; the agent cannot.
   commits: boolean;
   network: string;
   time: string;

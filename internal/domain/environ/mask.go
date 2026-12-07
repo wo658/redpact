@@ -7,7 +7,7 @@ import (
 )
 
 // MinMasked is the shortest value a Masker hides; masking shorter values
-// such as "1" or "dev" would ruin every log (decision 0017).
+// such as "1" or "dev" would ruin every log.
 const MinMasked = 4
 
 // Mask replaces a hidden value in output.

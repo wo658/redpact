@@ -1,5 +1,5 @@
 // Package events fans runtime events out to subscribers and keeps recent
-// ones so clients can resume with Last-Event-ID (decision 0003).
+// ones so clients can resume with Last-Event-ID.
 package events
 
 import (

@@ -24,7 +24,7 @@ export const verdictTones: Record<VerdictState, Tone> = {
   unverified: "info",
 };
 
-// A work report's states (decision 0014), in the words a reviewer reads.
+// A work report's states, in the words a reviewer reads.
 export const reportStateLabels: Record<ReportState, string> = {
   draft: "Draft",
   review: "In review",

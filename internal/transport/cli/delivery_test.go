@@ -17,7 +17,7 @@ import (
 )
 
 // `redpact result` and `redpact status` tell the agent the same thing about
-// a delivery (decision 0015): never to merge, and what a failure asks.
+// a delivery: never to merge, and what a failure asks.
 func TestDeliveryNext(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}

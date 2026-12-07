@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/version-diff-output.schema.json",
   "title": "Work report version diff",
-  "description": "What GET /api/reports/{id}/versions/{n}/diff answers: what changed from version n-1 to version n of a work report, for a person who reads a newer version. Uncommitted changes take no part. See docs/decisions/0014-work-report.md.",
+  "description": "What GET /api/reports/{id}/versions/{n}/diff answers: what changed from version n-1 to version n of a work report, for a person who reads a newer version. Uncommitted changes take no part.",
   "type": "object",
   "required": ["reportId", "version", "from", "to", "rewritten", "commits", "commitsTruncated", "files", "filesTruncated", "totals", "base", "changeRequests"],
   "$defs": {

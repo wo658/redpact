@@ -1,4 +1,4 @@
-// Package ident builds the run and checkout IDs of decision 0002.
+// Package ident builds the run and checkout IDs.
 package ident
 
 import (

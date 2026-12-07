@@ -158,7 +158,7 @@ export function AppShell() {
       </div>
     );
   } else if (route.page === "start" || !project) {
-    // A machine with no repository yet starts here (decision 0023).
+    // A machine with no repository yet starts here.
     content = <GetStartedPage signIn={LoginDialog} />;
   } else {
     content = (

@@ -1,5 +1,5 @@
 // Package resource names what Redpact creates on the container engine and
-// the labels it finds them by again (decisions 0012 and 0028).
+// the labels it finds them by again.
 package resource
 
 import (
@@ -19,7 +19,7 @@ const (
 	LabelRepo     = "redpact.repo"
 	// LabelRun marks what lives for one run: the run's containers.
 	LabelRun = "redpact.run"
-	// LabelKeep marks a worktree's session containers (decision 0029).
+	// LabelKeep marks a worktree's session containers.
 	LabelKeep = "redpact.keep"
 	// LabelIdle records the workspace session idle timeout.
 	LabelIdle = "redpact.idle"
@@ -46,8 +46,8 @@ func WorkspaceVolume(home, checkout string) string {
 	return "redpact-" + home + "-" + checkout + "-ws"
 }
 
-// WorkspaceContainer is a worktree's session workspace container
-// (decision 0029). Containers and volumes have names of their own, so it
+// WorkspaceContainer is a worktree's session workspace container.
+// Containers and volumes have names of their own, so it
 // shares the workspace volume's.
 func WorkspaceContainer(home, checkout string) string {
 	return "redpact-" + home + "-" + checkout + "-ws"

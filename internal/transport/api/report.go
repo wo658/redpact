@@ -12,7 +12,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
-// Reports reads and changes work reports (decision 0014).
+// Reports reads and changes work reports.
 type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
 	Submit(ctx context.Context, dir, summary, format string) (report.View, error)
@@ -73,8 +73,7 @@ func (h *handler) submitReport(w http.ResponseWriter, r *http.Request) {
 func (h *handler) requestChanges(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Body string `json:"body"`
-		// Failures adds a text that asks to fix chosen failed cases
-		// (decision 0020).
+		// Failures adds a text that asks to fix chosen failed cases.
 		Failures *failureChoice `json:"failures"`
 	}
 	if !decode(w, r, &req) {

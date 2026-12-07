@@ -42,7 +42,7 @@ import (
 var version = devVersion
 
 // noRuntimeEnv makes `redpact test` run in its own process instead of the
-// runtime. Tests and debugging use it (decision 0003).
+// runtime. Tests and debugging use it.
 const noRuntimeEnv = "REDPACT_NO_RUNTIME"
 
 func main() {
@@ -177,7 +177,7 @@ func (f failChecks) SaveCheck(string, []byte) error   { return f.err }
 func (f failChecks) LoadCheck(string) ([]byte, error) { return nil, f.err }
 
 // testRunner runs tests; with a data folder, they also get the
-// repository's local values (decision 0017).
+// repository's local values.
 func testRunner(home string) runner.Service {
 	s := runner.Service{
 		Worktree: git.CLI{},
@@ -220,7 +220,7 @@ func recorder(home string) record.Service {
 		Store:    store.New(home),
 		Clock:    clock.System{},
 		Random:   rand.Reader,
-		// Base worktrees are a cache: they can be made again (0013).
+		// Base worktrees are a cache: they can be made again.
 		Base: baseline.New(git.CLI{}, testRunner(home), filepath.Join(home, "state", "base")),
 	}
 }

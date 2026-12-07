@@ -41,7 +41,7 @@ var releaseNext = map[sweep.Code]string{
 	sweep.EngineFailed: "Ask the user to start Docker, then run `redpact release` again.",
 }
 
-// release removes the worktree's workspace volume (decision 0028): the
+// release removes the worktree's workspace volume: the
 // agent says it is done, so the disk is freed now rather than after 7 days.
 func release(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {

@@ -1,6 +1,6 @@
 // Package report keeps each checkout's work report: it stores what agents
 // and people say, reads the facts Redpact knows and joins both into the
-// report the API and the CLI show (decision 0014).
+// report the API and the CLI show.
 package report
 
 import (
@@ -180,7 +180,7 @@ func (s *Service) Ref(id string, now func() evidence.SourceState) (*evidence.Rep
 
 // Change applies one transition to a known checkout's report, saves it and
 // announces it, like the changes above. The merge manager moves a report's
-// delivery through it (decision 0015); apply's error comes back as it is.
+// delivery through it; apply's error comes back as it is.
 // now is zero when the worktree cannot be read.
 func (s *Service) Change(ctx context.Context, id string, apply func(r domain.Report, now evidence.SourceState, at time.Time) (domain.Report, error)) (domain.View, error) {
 	c, err := s.checkout(id)

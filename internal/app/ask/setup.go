@@ -17,8 +17,8 @@ import (
 // settingsBytes bounds the settings file in the first prompt.
 const settingsBytes = 8000
 
-// Setup starts a setup agent on a question about setting a checkout up
-// (decision 0021). An empty session starts a conversation; otherwise the
+// Setup starts a setup agent on a question about setting a checkout up.
+// An empty session starts a conversation; otherwise the
 // question follows that conversation, which must be one of the checkout's
 // setup conversations.
 func (s *Service) Setup(ctx context.Context, checkoutID, session, message string) (agent.Record, error) {

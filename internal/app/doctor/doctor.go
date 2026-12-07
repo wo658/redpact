@@ -1,5 +1,5 @@
 // Package doctor checks the machine for what Redpact and the worktree's
-// tests need (decision 0012).
+// tests need.
 package doctor
 
 import (

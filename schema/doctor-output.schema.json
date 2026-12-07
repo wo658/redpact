@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/doctor-output.schema.json",
   "title": "redpact doctor output",
-  "description": "The JSON object `redpact doctor --json` prints on stdout. See docs/decisions/0012-doctor.md.",
+  "description": "The JSON object `redpact doctor --json` prints on stdout.",
   "type": "object",
   "required": ["ok", "checks"],
   "properties": {

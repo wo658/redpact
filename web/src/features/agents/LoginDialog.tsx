@@ -22,7 +22,7 @@ function refusal(code: string): string {
 }
 
 // LoginDialog signs the agents Redpact starts in to Claude through the
-// browser (0011): the runtime runs `claude setup-token`, the person signs in
+// browser: the runtime runs `claude setup-token`, the person signs in
 // on the page it opens and pastes the code that page shows, and the runtime
 // stores the token without ever showing it.
 export function LoginDialog({ onClose, onDone }: { onClose: () => void; onDone: (s: AgentSignIn) => void }) {

@@ -24,7 +24,7 @@ func (f *fakeReportReader) Report(_ context.Context, root string) (*StatusReport
 }
 
 // Status shows the stored report without the runtime; open change requests
-// come first in next (decision 0014).
+// come first in next.
 func TestStatusReport(t *testing.T) {
 	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]testdef.Def{"unit": {}}}}
 	settings := `"settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]}`

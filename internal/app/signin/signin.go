@@ -1,5 +1,5 @@
 // Package signin keeps how the agents Redpact starts sign in to Claude: the
-// CLI's own login or a stored setup token (decision 0011).
+// CLI's own login or a stored setup token.
 package signin
 
 import (

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/connect-output.schema.json",
   "title": "redpact connect output",
-  "description": "The JSON object `redpact connect` prints on stdout. See docs/decisions/0010-connect.md.",
+  "description": "The JSON object `redpact connect` prints on stdout.",
   "type": "object",
   "required": ["ok"],
   "properties": {

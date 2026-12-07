@@ -1,5 +1,5 @@
 // Package prereq decides whether this machine has what Redpact and a
-// worktree's tests need, and how to install what is missing (decision 0012).
+// worktree's tests need, and how to install what is missing.
 package prereq
 
 import (

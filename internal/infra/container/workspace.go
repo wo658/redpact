@@ -18,7 +18,7 @@ import (
 )
 
 // Workspace is a workspace volume, reached through a running container
-// that mounts it at Dir (decision 0028). The container's image needs sh,
+// that mounts it at Dir. The container's image needs sh,
 // cat, rm, xargs and tar, as every common base image has.
 type Workspace struct {
 	ID  string

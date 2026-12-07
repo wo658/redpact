@@ -1,5 +1,5 @@
 // The first pull request from a repository to an origin URL needs a
-// person's yes, since pushing publishes the branch (decision 0025). The yes
+// person's yes, since pushing publishes the branch. The yes
 // is kept in this browser per repository and URL: a changed origin asks
 // again. The runtime checks the URL itself through the request's `remote`.
 

@@ -3,14 +3,29 @@
 ## Product
 
 Redpact is a local tool for agent worktrees. It leases isolated copies of
-dependencies (container snapshots), starts the app under test when a test is
-`out-of-process`, runs the project's own test commands in the worktree, judges
+dependencies (container snapshots), starts the services and the app a test
+names in `uses`, runs the project's own test commands in the worktree, judges
 each by its exit code, keeps its log as evidence, compares failures with the
 base branch and produces a rule-based verdict. Humans review work reports on the Git graph
 and merge the branch from there; a Redpact-spawned merge agent integrates it.
 
 Out of scope: MCP servers, API-key LLM calls (Redpact only runs the user's
 logged-in `claude` or `codex` CLI), test DSLs, CI SaaS.
+
+Rules not to undo (change the line here in the same commit if you must):
+
+- A test passes or fails by its exit code alone. Never judge it by parsing its
+  log; result files only describe failed cases.
+- There is no separate approval step: asking Redpact to merge is the decision.
+- Only a full run can make the verdict `ready`.
+- Redpact never gives the agents it starts a sandbox bypass flag, and only
+  Redpact writes to Git on their behalf.
+- A person's local values and tokens never reach agents, the repository or
+  logs.
+- HTML an agent writes is shown only in a sandboxed iframe under a CSP.
+- Keep no design documents or copies of the current spec. Code, `schema/`
+  descriptions, tests and `skills/` are the source of truth; write the why in
+  comments, commit messages and pull requests.
 
 ## Layout
 

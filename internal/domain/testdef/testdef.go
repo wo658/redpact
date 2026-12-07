@@ -43,15 +43,15 @@ type Def struct {
 	// test when no changed file matches one. Empty means every file.
 	Paths []string
 	// ChangeCommand replaces Command in a change run; the project's own tool
-	// narrows the cases with it (decision 0016).
+	// narrows the cases with it.
 	ChangeCommand string
-	// Uses names the services the test needs from the project's list
-	// (decision 0019), as "name" or "name=variant".
+	// Uses names the services the test needs from the project's list,
+	// as "name" or "name=variant".
 	Uses []string
 	// Narrowed is true when Command is the change command.
 	Narrowed bool
 	// Results says where the command writes per-case results; nil when it
-	// does not (decision 0020).
+	// does not.
 	Results *Results
 }
 

@@ -90,7 +90,7 @@ func TestWorkspaceRun(t *testing.T) {
 		t.Fatalf("the host's PATH reached the container:\n%s", out)
 	}
 	// The session's container stays up for review and the second run
-	// used it (decision 0029).
+	// used it.
 	if strings.Contains(out, "starting the workspace container") {
 		t.Fatalf("second run started a container instead of using the session's:\n%s", out)
 	}

@@ -20,7 +20,7 @@ type View struct {
 	// Versions are the versions whose code is on record, oldest first.
 	Versions []VersionView `json:"versions"`
 	// Delivery is the delivery that still stands for the code and version;
-	// its state is none when there is no such delivery (decision 0015).
+	// its state is none when there is no such delivery.
 	Delivery    evidence.Delivery `json:"delivery"`
 	SubmittedAt *time.Time        `json:"submittedAt"`
 	UpdatedAt   *time.Time        `json:"updatedAt"`

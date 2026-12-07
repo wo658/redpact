@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/project-output.schema.json",
   "title": "redpact project output",
-  "description": "The JSON object `redpact project scan`, `check`, `apply`, `save` and `diagram` print on stdout. See docs/decisions/0019-project-service-list.md and, for `diagram`, docs/decisions/0022-architecture-diagram.md.",
+  "description": "The JSON object `redpact project scan`, `check`, `apply`, `save` and `diagram` print on stdout.",
   "type": "object",
   "required": ["ok"],
   "properties": {

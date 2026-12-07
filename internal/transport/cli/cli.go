@@ -46,7 +46,8 @@ type Tested struct {
 }
 
 // Tester runs tests as a recorded run, in the runtime or in this process.
-// Errors with an ErrorCode method, or a *runner.Error, name a 0001 code.
+// Errors with an ErrorCode method, or a *runner.Error, name an error code of
+// schema/run.schema.json.
 type Tester interface {
 	Test(ctx context.Context, req TestRequest) (Tested, error)
 }
@@ -67,10 +68,10 @@ type Env struct {
 	Installer       Installer
 	Connector       Connector
 	Setup           Setup
-	// Projects sets up projects' service lists (decision 0019).
+	// Projects sets up projects' service lists.
 	Projects Projects
-	// Diagrams hands projects' architecture diagrams to the runtime
-	// (decision 0022); nil when this machine has no data folder.
+	// Diagrams hands projects' architecture diagrams to the runtime;
+	// nil when this machine has no data folder.
 	Diagrams Diagrammer
 	// ReadFile reads a file the user named on the command line.
 	ReadFile func(path string) ([]byte, error)
@@ -88,20 +89,20 @@ type Env struct {
 	Reporter Reporter
 	// Reports reads stored reports for status; nil shows none.
 	Reports ReportReader
-	// Releaser removes a worktree's workspace volume (decision 0028); nil
+	// Releaser removes a worktree's workspace volume; nil
 	// when this machine has no data folder.
 	Releaser Releaser
-	// Vault keeps the local values of each repository (decision 0017).
+	// Vault keeps the local values of each repository.
 	Vault Vault
 	// ReadSecret reads one value from standard input, asking for it with
 	// echo off on a terminal.
 	ReadSecret func(prompt string) (string, error)
 	// ReportStyle returns how work reports are written for the worktree
-	// containing dir, the repository's settings over the machine's
-	// (decision 0024); nil means the defaults.
+	// containing dir, the repository's settings over the machine's;
+	// nil means the defaults.
 	ReportStyle func(ctx context.Context, dir string) config.Report
 	// Instructions returns the person's instructions for the worktree
-	// containing dir, as the text the guide ends with (decision 0025); nil
+	// containing dir, as the text the guide ends with; nil
 	// adds nothing.
 	Instructions func(ctx context.Context, dir string) string
 }
@@ -290,7 +291,7 @@ type errorOut struct {
 }
 
 // runOutput reads a finished run into output. A passing full run is the
-// moment the agent writes its report, so its next says how (decision 0024).
+// moment the agent writes its report, so its next says how.
 func runOutput(run evidence.Run, style config.Report) output {
 	out := output{OK: true, Info: &run.Info, Tests: run.Tests}
 	var runnerFailed, fresh, flaky, uncompared, onBase []string
@@ -395,7 +396,7 @@ func exitFor(code runner.Code) int {
 }
 
 // interruptedOutput reports a Ctrl-C while waiting for the runtime. The run
-// belongs to the runtime and goes on (decision 0003), so the output says
+// belongs to the runtime and goes on, so the output says
 // where its result will be rather than cancel it.
 func interruptedOutput(tested Tested) output {
 	if tested.Run.ID == "" || tested.Link == "" {

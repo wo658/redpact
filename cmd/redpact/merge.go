@@ -38,7 +38,7 @@ type mergeParts struct {
 	Agents merge.Agents
 }
 
-// mergeManager wires the merge manager (decision 0015) over the data
+// mergeManager wires the merge manager over the data
 // folder. Its merge worktrees are a cache beside it (mergeDir): they can be
 // made again.
 func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service {
@@ -69,7 +69,7 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service
 	})
 }
 
-// ghCLI is the gh CLI as the merge manager asks it (decision 0025).
+// ghCLI is the gh CLI as the merge manager asks it.
 type ghCLI struct{ github.CLI }
 
 func (g ghCLI) View(ctx context.Context, repo, url string) (merge.PRStatus, error) {
@@ -108,7 +108,7 @@ func follow(ctx context.Context, deliveries *merge.Service) {
 	}
 }
 
-// launcher starts the agent CLIs, sandboxed (decisions 0007 and 0011). The
+// launcher starts the agent CLIs, sandboxed. The
 // runtime keeps one, so one agent runs per checkout whatever its role, and
 // events hears each agent when it is set.
 func launcher(home string, events launch.Publisher) *launch.Service {
@@ -120,13 +120,12 @@ func launcher(home string, events launch.Publisher) *launch.Service {
 		Env:    os.Environ(),
 		Token:  signIns(home).Token,
 		Events: events,
-		// The person's instructions end every agent's first prompt
-		// (decision 0025).
+		// The person's instructions end every agent's first prompt.
 		Instructions: agentInstructions(home),
 	}
 }
 
-// questions wires the ask agents (decision 0018) over the runtime's
+// questions wires the ask agents over the runtime's
 // launcher.
 func questions(ctx context.Context, home string, agents *launch.Service, p ask.Deps) *ask.Service {
 	userHome, _ := os.UserHomeDir()
@@ -143,8 +142,7 @@ func questions(ctx context.Context, home string, agents *launch.Service, p ask.D
 	return ask.New(ctx, p)
 }
 
-// signIns reads and changes the agents' stored setup token in config.json
-// (decision 0011).
+// signIns reads and changes the agents' stored setup token in config.json.
 func signIns(home string) *signin.Service {
 	return &signin.Service{Secrets: store.New(home), Terminal: setupTokenTerminal{}, Auth: claudeAuth{}}
 }
@@ -186,7 +184,7 @@ func (setupTokenTerminal) Start(ctx context.Context) (signin.Session, error) {
 // absDir makes a REDPACT_HOME given as a relative path absolute, as an
 // agent's sandbox needs; it is left as it is when that fails.
 // mergeDir holds the merge worktrees beside the data folder, not in it: the
-// merge agent works in them and may not read the data folder (0017).
+// merge agent works in them and may not read the data folder.
 func mergeDir(home string) string {
 	return absDir(home) + "-merge"
 }

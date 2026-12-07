@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// This file holds what a pull request needs of origin (decision 0025). Git
+// This file holds what a pull request needs of origin. Git
 // talks to origin with the user's own credentials, but never asks for them
 // on a terminal nobody watches.
 

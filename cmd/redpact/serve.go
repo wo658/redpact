@@ -128,7 +128,7 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 	})
 	checkouts.UseQueue(runs)
 	// Container runs leave containers when a runtime dies and volumes that
-	// outlive their worktree (0028). No run is live yet, so the first sweep
+	// outlive their worktree. No run is live yet, so the first sweep
 	// removes what a crashed runtime left.
 	sweepCtx, stopSweep := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSweep()
@@ -143,7 +143,7 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 	}
 	cleanup := sweeper(home, live, stderr)
 	go sweepLoop(sweepCtx, cleanup.Sweep, sweepTicker.C, stderr)
-	// Commits carry the verdict of the run that tested their tree (0014).
+	// Commits carry the verdict of the run that tested their tree.
 	verdicts := repos.Verdicts{Git: git.CLI{}, Runs: index}
 	reports := report.New(report.Deps{
 		Git:       git.CLI{},
@@ -156,7 +156,7 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 	})
 	checkouts.UseReports(reports)
 	// One launcher for every agent the runtime starts, so one runs per
-	// checkout whatever its role (0011, 0018).
+	// checkout whatever its role.
 	agents := launcher(home, bus)
 	var merging merge.Agents = agents
 	if mergeAgents != nil {
@@ -179,7 +179,7 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 	deliveries.Recover(ctx)
 	// Work merged outside Redpact while it was stopped closes its report.
 	deliveries.Settle(ctx)
-	// Pull requests are merged or closed on GitHub, not here (0025).
+	// Pull requests are merged or closed on GitHub, not here.
 	go follow(runCtx, deliveries)
 	// Commits, branch switches and new worktrees, as they happen.
 	go watchGit(runCtx, checkouts, bus, stderr)
@@ -317,7 +317,7 @@ func lock(ctx context.Context, home string) (func(), error) {
 // listen takes the runtime's port. When the default port is taken, by
 // another data folder's runtime or another program, the runtime takes any
 // free port and says so; a port the user chose in config.json is not
-// replaced (decision 0003).
+// replaced.
 func listen(port int, fixed bool, warn io.Writer) (net.Listener, error) {
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err == nil || fixed {

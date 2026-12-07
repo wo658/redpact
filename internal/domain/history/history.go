@@ -1,5 +1,5 @@
 // Package history holds the rules and shapes for reading a repository's
-// Git history through the runtime API (decision 0003).
+// Git history through the runtime API.
 package history
 
 import (
@@ -11,7 +11,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
-// Limits of decision 0003.
+// Limits on the run history kept per checkout.
 const (
 	// MaxCommits caps a commit graph or list, newest first.
 	MaxCommits = 500
@@ -35,8 +35,8 @@ type Repo struct {
 	Base string `json:"base"`
 }
 
-// Project is the repositories that share one service list (decisions 0003
-// and 0019). A repository in no list is a project of its own.
+// Project is the repositories that share one service list. A repository in no
+// list is a project of its own.
 type Project struct {
 	// ID is the list's name, or the repository's ID for a repository in no
 	// list.
@@ -62,7 +62,7 @@ type ProjectRepo struct {
 	Known bool `json:"known"`
 }
 
-// Stack is a project's services (decisions 0008 and 0019) and the
+// Stack is a project's services and the
 // instances of them that are running now.
 type Stack struct {
 	ProjectID string         `json:"projectId"`

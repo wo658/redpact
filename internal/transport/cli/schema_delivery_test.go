@@ -24,7 +24,7 @@ func asObject(t *testing.T, v any) map[string]any {
 	return out
 }
 
-// The delivery of decision 0015 is declared wherever an output carries it,
+// A delivery is declared wherever an output carries it,
 // with every state and reason the merge manager can store.
 func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

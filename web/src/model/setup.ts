@@ -11,9 +11,8 @@ export function setupStatus(tests: { found: boolean }[]): { word: string; tone: 
   return { word: missing === 1 ? "1 repo" : `${missing} repos`, tone: "warn" };
 }
 
-// setupCheckout is the worktree a repository is set up in (decision 0021
-// works on a checkout): its own folder, else one on its base branch, else
-// any the runtime knows.
+// setupCheckout is the worktree a repository is set up in: its own folder,
+// else one on its base branch, else any the runtime knows.
 export function setupCheckout(repo: Repo, checkouts: Checkout[]): Checkout | undefined {
   const own = checkouts.filter((c) => c.repoId === repo.id);
   return own.find((c) => c.path === repo.path) ?? own.find((c) => c.branch === repo.base) ?? own[0];

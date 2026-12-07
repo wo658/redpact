@@ -260,7 +260,7 @@ func TestRuntime(t *testing.T) {
 	}
 	t.Chdir(filepath.Join(dir, "calc"))
 	var stdout, stderr bytes.Buffer
-	// Only a full run can be ready (decision 0016).
+	// Only a full run can be ready.
 	if code := run([]string{"test", "--full"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}

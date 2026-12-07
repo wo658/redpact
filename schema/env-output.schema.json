@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/env-output.schema.json",
   "title": "redpact env output",
-  "description": "The JSON object `redpact env set`, `list` and `unset` print on stdout. It names local values but never shows them. See docs/decisions/0017-local-values.md.",
+  "description": "The JSON object `redpact env set`, `list` and `unset` print on stdout. It names local values but never shows them.",
   "type": "object",
   "required": ["ok"],
   "properties": {

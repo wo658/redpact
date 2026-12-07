@@ -1,5 +1,5 @@
 // Package registry keeps the checkouts Redpact knows, learned from their
-// runs without a registration step (decision 0002).
+// runs without a registration step.
 package registry
 
 import (
@@ -134,7 +134,7 @@ func (r *Registry) Load(ctx context.Context, runs []evidence.Run) {
 
 // Note records a run's state for its checkout. The merge manager's runs
 // are left out: they carry a checkout's ID but ran on merged code in
-// another worktree, so they say nothing about the checkout (decision 0015).
+// another worktree, so they say nothing about the checkout.
 func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 	if run.Purpose == evidence.PurposeMerge {
 		return
@@ -161,14 +161,14 @@ func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 }
 
 // countsAsFull reports whether a run may set its checkout's verdict: a
-// finished full run, or a run from before scopes (decision 0016).
+// finished full run, or a run from before scopes.
 func countsAsFull(run evidence.Run) bool {
 	return run.Status == evidence.Finished && (run.Scope == scope.Full || run.Scope == "")
 }
 
 // current brings a cached checkout up to now: where it stands against the
 // base branch, and whether its verdict still holds for the code in the
-// worktree and the base branch as they are (decision 0013). What cannot be
+// worktree and the base branch as they are. What cannot be
 // read, such as a worktree that is gone, stays as the last run left it. It
 // must be called without r.mu held, since it runs git.
 func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Reports) evidence.Checkout {
@@ -237,7 +237,7 @@ func (r *Registry) describeAt(ctx context.Context, id, path string) evidence.Che
 	if err == nil {
 		c.Repo, c.Branch = repo, branch
 		c.RepoID = ident.Repo(repo)
-		// Until projects arrive, a repository is its own project (decision 0003).
+		// Until projects arrive, a repository is its own project.
 		c.ProjectID = c.RepoID
 		r.diverge(ctx, r.git, &c)
 	}
@@ -438,7 +438,7 @@ func (r *Registry) Get(id string) (evidence.Checkout, bool) {
 }
 
 // UseProjects sets how a repository's project is found: by its main
-// worktree, "" for a repository in no project list (decision 0019).
+// worktree, "" for a repository in no project list.
 func (r *Registry) UseProjects(projectOf func(repo string) string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

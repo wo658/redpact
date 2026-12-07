@@ -10,7 +10,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/instruction"
 )
 
-// Instructions reads the .md files of dir in name order (decision 0025);
+// Instructions reads the .md files of dir in name order;
 // a missing folder has none. Folders and other files are skipped.
 func (FS) Instructions(dir string) ([]instruction.File, error) {
 	entries, err := os.ReadDir(dir)

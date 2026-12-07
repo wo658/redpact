@@ -72,7 +72,7 @@ describe("work header and report", () => {
     expect(await headerButtons("Merge")).toEqual(["Fix", "Merge", "Delivery options", "More actions"]);
     const report = within(panel).getByRole("region", { name: "Report, version 1" });
     // An HTML summary is its own page: it runs its scripts in a frame with an
-    // origin of its own (0026), and gets the work's changed files.
+    // origin of its own, and gets the work's changed files.
     const page = within(report).getByTitle("Report") as HTMLIFrameElement;
     expect(page.getAttribute("sandbox")).toBe("allow-scripts");
     expect(page.srcdoc).toContain("Orders can be partly refunded");
@@ -137,8 +137,8 @@ describe("work header and report", () => {
     expect(screen.queryByRole("button", { name: /expand.*report/i })).toBeNull();
     expect(screen.queryByText(/^Since v1:/)).toBeNull();
     expect(picker.textContent).toContain("v2");
-    // The latest version is Markdown, drawn as a page in a frame in its format
-    // (0024); only its format is on record, so an earlier version shows as text.
+    // The latest version is Markdown, drawn as a page in a frame in its format;
+    // only its format is on record, so an earlier version shows as text.
     const latest = (within(within(panel).getByRole("region", { name: "Report, version 2" })).getByTitle("Report") as HTMLIFrameElement)
       .srcdoc;
     expect(latest).toContain("Raises the payment client timeout");
@@ -360,7 +360,8 @@ describe("work header and report", () => {
     // The conversation is a log that follows its newest message.
     const log = within(ask).getByRole("log", { name: "Conversation" });
     expect(await within(log).findByText("Does it cover chargebacks?")).toBeTruthy();
-    // The mock seeds an earlier conversation on this work, so wait for the new answer and use its button.
+    // The mock seeds an earlier conversation on this work, so wait for the new
+    // answer and use its button.
     const answer = (await within(ask).findByText(/demo runtime/, {}, { timeout: 3000 })).closest("article") as HTMLElement;
     // The Redpact mark marks the agent's side of the conversation.
     expect(answer.querySelector("svg.ask-avatar")).toBeTruthy();

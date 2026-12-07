@@ -53,8 +53,8 @@ func openRequests(requests []report.ChangeRequest) (people, redpact []string) {
 	return people, redpact
 }
 
-// mergeNext tells the agent what a delivery asks of it (decisions 0015 and
-// 0025), or returns "" when the report is in no merge state. Merging or
+// mergeNext tells the agent what a delivery asks of it, or returns "" when the
+// report is in no merge state. Merging or
 // opening a pull request is a person's decision, and agents never merge or
 // push the work themselves, so no text asks for that.
 func mergeNext(state report.State, d evidence.Delivery, people, redpact []string) string {

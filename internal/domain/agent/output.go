@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Kind is what an output item holds (decision 0018).
+// Kind is what an output item holds.
 type Kind string
 
 const (

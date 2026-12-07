@@ -163,7 +163,7 @@ func (s *Service) Live(id string) bool {
 }
 
 // Retest runs a known checkout's default tests again, whole: a person who
-// asks wants evidence (decision 0016).
+// asks wants evidence.
 func (s *Service) Retest(ctx context.Context, checkoutID string) (evidence.Run, error) {
 	c, ok := s.deps.Checkouts.Get(checkoutID)
 	if !ok {

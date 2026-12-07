@@ -10,7 +10,7 @@ import (
 )
 
 // Questions answers questions about a checkout through an ask or setup
-// agent and reads back the agents Redpact started (decisions 0018, 0021).
+// agent and reads back the agents Redpact started.
 type Questions interface {
 	Ask(ctx context.Context, checkoutID, session, message string) (agent.Record, error)
 	Setup(ctx context.Context, checkoutID, session, message string) (agent.Record, error)

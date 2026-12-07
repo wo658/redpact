@@ -3,7 +3,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { useId } from "react";
 
 // PushDialog asks once per repository and origin before Redpact pushes a
-// branch and opens a pull request (decision 0025).
+// branch and opens a pull request.
 export function PushDialog({
   remote,
   branch,

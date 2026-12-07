@@ -28,11 +28,10 @@ const (
 	Merge Role = "merge"
 	// Infra fixes the shared dependency stack definition.
 	Infra Role = "infra"
-	// Ask answers a person's question about a checkout and changes nothing
-	// (decision 0018).
+	// Ask answers a person's question about a checkout and changes nothing.
 	Ask Role = "ask"
 	// Setup helps a person set a worktree up: it reads and proposes settings
-	// and changes nothing (decision 0021).
+	// and changes nothing.
 	Setup Role = "setup"
 )
 
@@ -64,8 +63,8 @@ type Spec struct {
 	// Home is the user's home folder, whose credential folders the agent may
 	// not read. Required for Claude.
 	Home string
-	// DataDir is Redpact's data folder, which holds local values
-	// (decision 0017); the agent may not read it. Empty skips the rule.
+	// DataDir is Redpact's data folder, which holds local values;
+	// the agent may not read it. Empty skips the rule.
 	DataDir string
 	// Socket is the Redpact daemon socket an infra agent asks to check a
 	// stack through; a merge agent has none.
@@ -275,7 +274,7 @@ var loginDirs = []string{"CODEX_HOME", "CLAUDE_CONFIG_DIR"}
 // test command may get (environ.Filter), the CLIs' login folders, and Git set
 // to skip optional locks and never prompt. Agent sockets, tokens and API keys
 // in env are left out, so a CLI cannot fall back to an API key. A Claude
-// agent gets token, the stored setup token, when it is set (decision 0011).
+// agent gets token, the stored setup token, when it is set.
 func Env(env []string, h Harness, token string) []string {
 	set := map[string]string{
 		"GIT_OPTIONAL_LOCKS":  "0",
@@ -287,7 +286,7 @@ func Env(env []string, h Harness, token string) []string {
 	return environ.Apply(environ.Filter(env, loginDirs), set)
 }
 
-// SignIn is how an agent's CLI signs in to its model (decision 0011).
+// SignIn is how an agent's CLI signs in to its model.
 type SignIn string
 
 const (
@@ -335,7 +334,7 @@ type Exit struct {
 var loginAsks = []string{"Please run /login", "Not logged in", "Invalid API key", "OAuth token has expired", "authentication_error"}
 
 // Judge returns the state an ended agent leaves. It says nothing about the
-// work: the caller checks the worktree itself (decision 0007).
+// work: the caller checks the worktree itself.
 func Judge(e Exit) State {
 	switch {
 	case !e.Started:
@@ -354,7 +353,7 @@ func Judge(e Exit) State {
 }
 
 // Record is what Redpact keeps about one agent start, in
-// agents/<id>/agent.json (decision 0011). It never holds the token.
+// agents/<id>/agent.json. It never holds the token.
 type Record struct {
 	ID        string     `json:"id"`
 	Checkout  string     `json:"checkoutId"`
@@ -368,7 +367,7 @@ type Record struct {
 	ExitCode *int `json:"exitCode"`
 	// Session is the CLI session an ask agent works in, Message the
 	// person's question and ReportVersion the work report version under
-	// review (decision 0018); all empty for other roles.
+	// review; all empty for other roles.
 	Session       string `json:"session,omitempty"`
 	Message       string `json:"message,omitempty"`
 	ReportVersion int    `json:"reportVersion,omitempty"`

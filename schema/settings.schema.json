@@ -20,7 +20,7 @@
     "report": {
       "type": "object",
       "additionalProperties": false,
-      "description": "How work reports are written for the person who reviews them. Keys set here win over the machine's config.json; leave it out of a shared repository to let each reader choose. See docs/decisions/0024-report-language-and-format.md.",
+      "description": "How work reports are written for the person who reviews them. Keys set here win over the machine's config.json; leave it out of a shared repository to let each reader choose.",
       "properties": {
         "language": {
           "type": "string",
@@ -36,7 +36,7 @@
         "style": {
           "type": "string",
           "pattern": "^[^/\\\\].*\\.md$",
-          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style. See docs/decisions/0028-report-made-like-an-artifact.md.",
+          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style.",
           "examples": [".redpact/report-style.md"]
         }
       }
@@ -44,7 +44,7 @@
     "delivery": {
       "type": "object",
       "additionalProperties": false,
-      "description": "How approved work reaches its base branch. Keys set here win over the machine's config.json. See docs/decisions/0025-pull-request-delivery.md.",
+      "description": "How approved work reaches its base branch. Keys set here win over the machine's config.json.",
       "properties": {
         "how": {
           "enum": ["merge", "pr"],
@@ -57,7 +57,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["command"],
-      "description": "How Redpact builds and starts this repository's app, for a test that names it with uses (docs/decisions/0019-project-service-list.md).",
+      "description": "How Redpact builds and starts this repository's app, for a test that names it with uses.",
       "properties": {
         "build": { "type": "string", "minLength": 1, "description": "Runs before command, in the same folder. For another repository's tests a commit is built once." },
         "command": { "type": "string", "minLength": 1, "description": "Starts the app. It must listen on the port Redpact gives it in PORT, or through env." },
@@ -82,13 +82,13 @@
       "type": ["object", "null"],
       "additionalProperties": false,
       "required": ["image"],
-      "description": "Runs the tests in containers, on a workspace volume that lives as long as the worktree and is synced by diff. The containers stay up between runs until the work is merged unless keep is run. New setup fills in an omitted workspace with the checked container image. Explicit null selects the host. Previously saved files without workspace use the host (docs/decisions/0028-container-runs.md, 0029-workspace-sessions.md).",
+      "description": "Runs the tests in containers, on a workspace volume that lives as long as the worktree and is synced by diff. The containers stay up between runs until the work is merged unless keep is run. New setup fills in an omitted workspace with the checked container image. Explicit null selects the host. Previously saved files without workspace use the host.",
       "properties": {
         "image": { "type": "string", "minLength": 1, "description": "The image the tests run in, such as eclipse-temurin:21-jdk. It needs sh, tar, xargs and the project's toolchain. Redpact pulls it but never builds it." },
         "cache": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^/" }, "description": "Absolute paths in the container, outside /workspace, kept in a volume the project's worktrees share, such as /root/.gradle." },
         "include": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Paths Git ignores that the tests still need, relative to the repository root, copied in every run. Keep secrets in local values instead." },
         "docker": { "type": "boolean", "default": false, "description": "Mounts the Docker engine's socket, for tests that start containers themselves." },
-        "keep": { "enum": ["session", "run"], "default": "session", "description": "session: the worktree's workspace and service containers stay running between runs, for a person to review, until the work is merged into its base branch; a full run makes them anew. run: they are removed when each run ends (docs/decisions/0029-workspace-sessions.md)." },
+        "keep": { "enum": ["session", "run"], "default": "session", "description": "session: the worktree's workspace and service containers stay running between runs, for a person to review, until the work is merged into its base branch; a full run makes them anew. run: they are removed when each run ends." },
         "idle": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$", "default": "30m", "description": "How long a session waits without a run before its containers stop; the next run starts them again. Only keep: session reads it." }
       }
     },
@@ -135,7 +135,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["format"],
-          "description": "Where the command writes per-case results (docs/decisions/0020-per-case-results.md). Redpact reads them after the command to name failed cases, compare them with the base branch and point at their lines in the log. The exit code still decides the test; results that cannot be read only add a warning.",
+          "description": "Where the command writes per-case results. Redpact reads them after the command to name failed cases, compare them with the base branch and point at their lines in the log. The exit code still decides the test; results that cannot be read only add a warning.",
           "properties": {
             "format": {
               "enum": ["junit", "go-json", "vitest-json"],
@@ -150,7 +150,7 @@
         },
         "uses": {
           "type": "array",
-          "description": "Services the test needs from the project's service list (docs/decisions/0019-project-service-list.md), as `name` or `name=variant`. Naming an app also brings the services it uses. `redpact test` starts them before the command, passes what they export, and stops them after.",
+          "description": "Services the test needs from the project's service list, as `name` or `name=variant`. Naming an app also brings the services it uses. `redpact test` starts them before the command, passes what they export, and stops them after.",
           "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*(=[a-z0-9][a-z0-9_-]*)?$" },
           "uniqueItems": true
         },
@@ -163,7 +163,7 @@
         "env": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Environment beyond the built-in allow list (PATH, HOME, LANG, LC_*, tool homes such as JAVA_HOME or GOPATH). Names that look like secrets are never taken from the caller unless listed in passthrough. Values a person keeps on their machine with `redpact env set` are added to every test after passthrough and before set (docs/decisions/0017-local-values.md).",
+          "description": "Environment beyond the built-in allow list (PATH, HOME, LANG, LC_*, tool homes such as JAVA_HOME or GOPATH). Names that look like secrets are never taken from the caller unless listed in passthrough. Values a person keeps on their machine with `redpact env set` are added to every test after passthrough and before set.",
           "properties": {
             "passthrough": {
               "type": "array",

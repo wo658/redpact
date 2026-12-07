@@ -42,7 +42,7 @@ export function VerdictChip({ verdict }: { verdict: Verdict | null }) {
   );
 }
 
-// CommitVerdict: the verdict of the run that tested a commit's code (0014).
+// CommitVerdict: the verdict of the run that tested a commit's code.
 export function CommitVerdict({ state }: { state: VerdictState }) {
   return (
     <Chip t={verdictTones[state]} title={uiCopy.chips.verdictOfTheRunOnThisCommits}>
@@ -51,7 +51,7 @@ export function CommitVerdict({ state }: { state: VerdictState }) {
   );
 }
 
-// ReportChip: where a work report stands (0014), next to a verdict.
+// ReportChip: where a work report stands, next to a verdict.
 export function ReportChip({ state }: { state: ReportState }) {
   return (
     <Chip t={reportStateTones[state]} title={uiCopy.chips.workReport}>

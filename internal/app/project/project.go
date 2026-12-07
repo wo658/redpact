@@ -1,7 +1,7 @@
 // Package project connects a repository to Redpact by installing the
 // connector skill inside it, so every clone and worktree gets the skill. The
 // settings are then written with the user's coding agent through
-// `redpact setup` (decision 0010).
+// `redpact setup`.
 package project
 
 import (

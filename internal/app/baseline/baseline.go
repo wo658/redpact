@@ -1,6 +1,6 @@
 // Package baseline runs commands on a repository's base branch, in a
 // worktree Redpact keeps for that purpose, so a failure in a checkout can be
-// told from one the base branch already has (decision 0013).
+// told from one the base branch already has.
 package baseline
 
 import (
@@ -96,7 +96,7 @@ func (s *Service) Ref(ctx context.Context, root string) (Ref, error) {
 }
 
 // Conflicts previews merging the HEAD of the worktree at root into ref's
-// commit and returns the paths that conflict (decision 0014). The base
+// commit and returns the paths that conflict. The base
 // branch's own checkout and a repository without a base have nothing to
 // merge into, so they are not checked.
 func (s *Service) Conflicts(ctx context.Context, root string, ref Ref) ([]string, error) {
@@ -148,7 +148,7 @@ func (s *Service) Run(ctx context.Context, ref Ref, defs []testdef.Def, env []st
 	if err := s.git.Detached(ctx, ref.Repo, path, ref.Commit); err != nil {
 		return nil, err
 	}
-	// The base branch runs whole commands only (decision 0016).
+	// The base branch runs whole commands only.
 	runs := s.runner.Run(ctx, path, todo, env, runner.Vars(scope.Full, "", ""), obs)
 	s.mu.Lock()
 	defer s.mu.Unlock()

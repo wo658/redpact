@@ -1,5 +1,5 @@
 // Package instruction joins a person's instruction files into the text
-// added after the built-in guide and agent prompts (decision 0025).
+// added after the built-in guide and agent prompts.
 package instruction
 
 import (

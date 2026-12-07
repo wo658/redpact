@@ -12,7 +12,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/agent"
 )
 
-// SignIns keeps how the agents Redpact starts sign in (decision 0011).
+// SignIns keeps how the agents Redpact starts sign in.
 // Nothing it returns holds the token.
 type SignIns interface {
 	State() (signin.State, error)
@@ -117,7 +117,7 @@ func (h *handler) cancelLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.SignIns.CancelLogin())
 }
 
-// limitsView is the fixed permissions matrix of decision 0007, read from
+// limitsView is the fixed permissions matrix, read from
 // what agent.Build passes to the CLI.
 type limitsView struct {
 	Harness        agent.Harness `json:"harness"`

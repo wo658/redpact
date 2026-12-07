@@ -54,13 +54,13 @@ type Observer interface {
 }
 
 // Locals gives the values this machine keeps for the repository of a
-// worktree (decision 0017).
+// worktree.
 type Locals interface {
 	Values(ctx context.Context, root string) (map[string]string, error)
 }
 
 // Services starts the services a test names with uses and returns what they
-// export, with a function that stops them (decision 0019).
+// export, with a function that stops them.
 type Services interface {
 	Start(ctx context.Context, req ServiceRequest) (map[string]string, func(), error)
 }
@@ -74,13 +74,13 @@ type ServiceRequest struct {
 	Locals map[string]string
 	Out    io.Writer
 	// Network is the workspace container's network when the test runs in
-	// one (decision 0028); Run is the run's ID, empty when unknown.
+	// one; Run is the run's ID, empty when unknown.
 	Network, Run string
 	Keep         bool
 }
 
 // Containers opens the container a run's tests run in when the worktree's
-// settings have a workspace (decision 0028).
+// settings have a workspace.
 type Containers interface {
 	Open(ctx context.Context, root string, ws config.Workspace, o OpenOptions, out io.Writer) (Session, error)
 }
@@ -112,7 +112,7 @@ type RunIDer interface {
 	RunID() string
 }
 
-// Results reads a test's per-case results (decision 0020). Start is called
+// Results reads a test's per-case results. Start is called
 // before the command runs, in the folder it runs in; the function it
 // returns reads the results after the command, from files or from output,
 // which is what the command printed.
@@ -148,7 +148,7 @@ type Request struct {
 	// Observer receives progress; nil means nobody is watching.
 	Observer Observer
 	// Env is the caller's environment. Each test gets the allowed part of
-	// it plus its own env settings (decision 0003); nil inherits the
+	// it plus its own env settings; nil inherits the
 	// executor's environment unchanged.
 	Env []string
 }
@@ -203,7 +203,7 @@ type Code string
 const (
 	NoWorktree Code = "no_worktree"
 	// GitMissing means git is not on PATH or will not run, so no worktree
-	// can be found; it is an environment problem (decision 0012).
+	// can be found; it is an environment problem.
 	GitMissing      Code = "git_missing"
 	NotSetup        Code = "not_setup"
 	SettingsInvalid Code = "settings_invalid"
@@ -272,7 +272,7 @@ func (s Service) Resume(ctx context.Context, dir string, picks []Pick) (Plan, er
 	return plan, nil
 }
 
-// Vars are the variables every test command gets (decision 0016).
+// Vars are the variables every test command gets.
 func Vars(sc scope.Scope, base, changedFiles string) map[string]string {
 	return map[string]string{
 		"REDPACT_SCOPE":         string(sc),
@@ -438,7 +438,7 @@ func (s Service) run(ctx context.Context, root string, def testdef.Def, env []st
 		exports = got
 	}
 	// A nil env inherits the executor's, so local values only join an
-	// environment the caller passed (decision 0017). The test's own env
+	// environment the caller passed. The test's own env
 	// settings come after what its services export, so it can override
 	// them.
 	switch {
@@ -515,7 +515,7 @@ func (s Service) run(ctx context.Context, root string, def testdef.Def, env []st
 }
 
 // container opens a run's workspace container once, for its first test,
-// when the worktree's settings have a workspace (decision 0028).
+// when the worktree's settings have a workspace.
 type container struct {
 	open  func(out io.Writer) (Session, error)
 	close func()

@@ -12,7 +12,7 @@ import (
 )
 
 // orderedVariants keeps the variants in the order the file lists them, since
-// the first is the default (decision 0008).
+// the first is the default.
 type orderedVariants struct {
 	m     map[string]fileVariant
 	order []string

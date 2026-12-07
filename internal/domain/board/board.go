@@ -1,5 +1,5 @@
 // Package board shapes the work board: each agent checkout seen against its
-// base branch, for the web's home and graph screens (decision 0003).
+// base branch, for the web's home and graph screens.
 package board
 
 import (
@@ -60,7 +60,7 @@ type Item struct {
 	// Session stays null until agent hooks report one.
 	Session *struct{} `json:"session"`
 	// Delivery is where the merge manager stands with the work; its state
-	// is none when nothing was asked (decision 0015).
+	// is none when nothing was asked.
 	Delivery evidence.Delivery `json:"delivery"`
 	// ForkedFrom is the base commit the branch left from, when known.
 	ForkedFrom    string              `json:"forkedFrom"`

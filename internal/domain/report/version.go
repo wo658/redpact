@@ -110,7 +110,7 @@ type BaseMove struct {
 }
 
 // VersionDiff is what changed between version n-1 and version n, for a
-// person who reads a newer version (decision 0014).
+// person who reads a newer version.
 type VersionDiff struct {
 	ReportID         string       `json:"reportId"`
 	Version          int          `json:"version"`

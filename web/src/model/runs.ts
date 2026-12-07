@@ -2,7 +2,7 @@ import { messages } from "./messages";
 import type { AgentItem, AgentRecord, AgentRunState } from "../api/types";
 import type { StateTone } from "./inbox";
 
-// The agents Redpact started (decision 0011), as the Agents page lists them.
+// The agents Redpact started, as the Agents page lists them.
 
 const badges: Record<AgentRunState, { label: string; tone: StateTone }> = {
   running: { label: "Running", tone: "run" },
@@ -45,7 +45,7 @@ export function elapsed(fromIso: string, toIso: string): string {
 }
 
 // stopsBy is when Redpact stops a running agent: every agent runs for at
-// most the time limit (0011).
+// most the time limit.
 export function stopsBy(r: AgentRecord, timeoutMinutes: number): string {
   return new Date(Date.parse(r.startedAt) + timeoutMinutes * 60_000).toISOString();
 }

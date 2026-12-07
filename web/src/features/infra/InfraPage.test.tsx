@@ -36,7 +36,7 @@ describe("InfraPage", () => {
     expect(within(app).getByText("Ready")).toBeTruthy();
     expect(app.textContent).toContain("App of shop-api · Uses postgres, redis · 1 running");
     expect(within(list).getByRole("listitem", { name: "llm" }).textContent).toContain("external · Variants mock, api");
-    // Worktree copies have no backing yet (0008).
+    // Worktree copies have no backing yet.
     expect(screen.queryByText("Worktree copies")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

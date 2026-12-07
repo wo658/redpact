@@ -1,8 +1,8 @@
 import type { Run, TestCase, TestRun } from "../api/types";
 import type { StateTone } from "./inbox";
 
-// What the Tests tab says about a run: its failures next to the base branch
-// (decision 0013), refined by the failed cases a test's results name (0020).
+// What the Tests tab says about a run: its failures next to the base branch,
+// refined by the failed cases a test's results name.
 // The exit code decides a test; cases only point at the lines to read.
 
 // ago says how long ago a time was, in the largest whole unit.

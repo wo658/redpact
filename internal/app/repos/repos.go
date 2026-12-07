@@ -1,5 +1,5 @@
 // Package repos reads the Git history of repositories and checkouts Redpact
-// knows (decision 0003, M4).
+// knows.
 package repos
 
 import (
@@ -51,7 +51,7 @@ type Files interface {
 	ReadFile(name string) ([]byte, error)
 }
 
-// settingsPath is where a repository keeps its settings (decision 0004).
+// settingsPath is where a repository keeps its settings.
 const settingsPath = ".redpact/settings.json"
 
 // Checkouts lists the known checkouts, most recently updated first.

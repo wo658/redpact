@@ -18,8 +18,7 @@ type Trees interface {
 	Trees(ctx context.Context, dir string, shas []string) (map[string]string, error)
 }
 
-// Verdicts gives commits the verdict of the run that tested their tree
-// (decision 0014).
+// Verdicts gives commits the verdict of the run that tested their tree.
 type Verdicts struct {
 	Git  Trees
 	Runs Runs

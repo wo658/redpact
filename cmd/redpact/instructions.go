@@ -11,7 +11,7 @@ import (
 )
 
 // repoInstructions is where a repository keeps its layer, relative to its
-// root (decision 0025).
+// root.
 var repoInstructions = filepath.Join(".redpact", "instructions")
 
 // guideInstructions returns what `redpact guide` ends with in dir: this

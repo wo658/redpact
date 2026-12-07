@@ -9,7 +9,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/agent"
 )
 
-// Agents runs the agent CLIs Redpact starts (decision 0011).
+// Agents runs the agent CLIs Redpact starts.
 type Agents struct {
 	Shell Shell
 }

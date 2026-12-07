@@ -8,7 +8,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
-// Report returns the work report of a checkout (decision 0014).
+// Report returns the work report of a checkout.
 func (c Client) Report(ctx context.Context, checkoutID string) (report.View, error) {
 	var v report.View
 	err := c.call(ctx, http.MethodGet, "/api/reports/"+url.PathEscape(checkoutID), nil, &v)

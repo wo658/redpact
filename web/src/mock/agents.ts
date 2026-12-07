@@ -58,8 +58,8 @@ export function seedAgentRuns(ago: (min: number) => string): { records: AgentRec
 const gitReads = ["Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)"];
 const fileTools = ["Read", "Grep", "Glob", "Edit", "Write", ...gitReads];
 
-// What GET /api/agents/limits answers: agent.LimitsOf for every role, which
-// decision 0007 fixes.
+// What GET /api/agents/limits answers: agent.LimitsOf for every role, fixed
+// by the build.
 export const mockAgentLimits: AgentLimits = {
   harness: "claude",
   timeoutMinutes: 30,

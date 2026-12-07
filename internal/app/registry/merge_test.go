@@ -19,7 +19,7 @@ func mergeRun(id, checkout string) evidence.Run {
 }
 
 // A merge run is evidence for the delivery, never the checkout's last run
-// or verdict (decision 0015).
+// or verdict.
 func TestMergeRunsAreNotTheCheckoutsRuns(t *testing.T) {
 	ctx := context.Background()
 	own := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0)

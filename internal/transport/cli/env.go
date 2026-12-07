@@ -30,7 +30,7 @@ const envUsage = `usage: redpact env set <name>     (the value is read from stan
        redpact env list
        redpact env unset <name>`
 
-// envCommand changes the local values of a repository (decision 0017). The
+// envCommand changes the local values of a repository. The
 // person runs it, not an agent; values never reach stdout.
 func envCommand(ctx context.Context, args []string, env Env) int {
 	if len(args) == 0 {

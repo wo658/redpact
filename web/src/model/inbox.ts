@@ -29,7 +29,7 @@ const states: Partial<Record<InboxReasonKind, WorkState>> = {
 };
 
 const blocked: WorkState = { label: "Blocked", tone: "fail", note: "", tab: "tests" };
-// Blocked work whose verdict is unverified (decision 0013): the run proves
+// Blocked work whose verdict is unverified: the run proves
 // nothing either way, so it is not a failure. The verdict puts these reasons
 // first, and has no new failure or conflict among them.
 const unverified: WorkState = { label: "Unverified", tone: "info", note: "", tab: "tests" };

@@ -1,6 +1,6 @@
 // Package compose reads services from a Compose file through
 // `docker compose config`, which resolves interpolation, extends and
-// relative paths the way Compose itself does (decision 0019).
+// relative paths the way Compose itself does.
 package compose
 
 import (

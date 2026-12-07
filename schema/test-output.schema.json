@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/test-output.schema.json",
   "title": "redpact test output",
-  "description": "The JSON object `redpact test` prints on stdout. See docs/decisions/0001-json-and-run-model.md.",
+  "description": "The JSON object `redpact test` prints on stdout.",
   "type": "object",
   "required": ["ok"],
   "properties": {

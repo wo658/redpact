@@ -9,7 +9,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
-// Errors that refuse a delivery request (decision 0015).
+// Errors that refuse a delivery request.
 var (
 	// ErrDelivering: a delivery of the checkout is queued or running.
 	ErrDelivering = errors.New("a delivery of this checkout is already queued or running")
@@ -128,7 +128,7 @@ func Landed(r Report, d evidence.Delivery, at time.Time) Report {
 }
 
 // Carried moves the delivery to commit, a merge of the base into the
-// delivered code that a merge agent resolved before a push (decision 0025):
+// delivered code that a merge agent resolved before a push:
 // like a local merge, a resolution inside conflicted files needs no second
 // request, so the delivery keeps holding on the worktree's new commit. A
 // report without a delivery is returned as it is.
@@ -168,7 +168,7 @@ func Overreach(changed, conflicted []string) []string {
 	return extra
 }
 
-// Broken splits the tests of a run on merged code (decision 0015): broken
+// Broken splits the tests of a run on merged code: broken
 // are those the merge broke, unverified those that did not run to their end.
 // A failure the target branch has too, or a flaky one, was not caused by
 // the merge; a test that could not start says nothing about the code.

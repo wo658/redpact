@@ -42,7 +42,7 @@ const (
 )
 
 // connect installs the connector skill inside the repository. Settings are
-// left to the user's coding agent and `redpact setup` (decision 0010).
+// left to the user's coding agent and `redpact setup`.
 func connect(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
 		fmt.Fprintf(env.Stderr, "redpact connect: unexpected argument %q\n%s\n", args[0], usage)

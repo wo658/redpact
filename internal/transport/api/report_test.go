@@ -98,7 +98,7 @@ func TestReportRoutes(t *testing.T) {
 				}
 				return
 			}
-			// The body is the report as decision 0014 writes it.
+			// The body is the report as the store writes it.
 			var got map[string]any
 			if err := json.Unmarshal([]byte(body), &got); err != nil {
 				t.Fatal(err)

@@ -13,7 +13,7 @@ import (
 )
 
 // A run previews the merge into the base commit it started with; a conflict
-// blocks even when every command passed (decision 0014).
+// blocks even when every command passed.
 func TestTestRecordsConflicts(t *testing.T) {
 	ref := baseline.Ref{Repo: "/main", Branch: "main", Commit: "b1b1b1b1b1", Tree: "base-tree"}
 	same := []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}

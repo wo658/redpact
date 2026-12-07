@@ -9,7 +9,7 @@ import (
 const MaxTokenLen = 4096
 
 // CheckToken checks only the shape of a setup token from `claude
-// setup-token`: Redpact never calls an API to try it (decision 0011). The
+// setup-token`: Redpact never calls an API to try it. The
 // error never repeats the token.
 func CheckToken(token string) error {
 	if token == "" {

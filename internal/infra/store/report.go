@@ -21,7 +21,7 @@ type reportRecord struct {
 }
 
 // SaveReport writes reports/<checkout-id>/report.json. It is a record, kept
-// like the runs (decision 0014).
+// like the runs.
 func (s Store) SaveReport(checkoutID string, r report.Report) error {
 	path, err := s.reportPath(checkoutID)
 	if err != nil {

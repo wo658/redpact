@@ -1,5 +1,5 @@
 // Package architecture keeps the architecture diagram an agent draws for a
-// project and hands to Redpact (decision 0022).
+// project and hands to Redpact.
 package architecture
 
 import (
@@ -50,7 +50,7 @@ type Publisher interface {
 type Deps struct {
 	Git Git
 	// ProjectOf names the project whose list has the repository, "" for a
-	// repository in no list (decision 0019).
+	// repository in no list.
 	ProjectOf func(ctx context.Context, repo string) string
 	Store     Store
 	Clock     Clock

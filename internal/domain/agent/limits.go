@@ -23,8 +23,8 @@ const (
 // Roles are the roles Redpact starts agents for.
 var Roles = []Role{Merge, Infra, Ask, Setup}
 
-// Limits are what an agent of one role may do on Claude Code (decision
-// 0007). Build passes exactly these to the CLI; no setting widens them.
+// Limits are what an agent of one role may do on Claude Code. Build passes
+// exactly these to the CLI; no setting widens them.
 type Limits struct {
 	Role   Role   `json:"role"`
 	Writes Writes `json:"writes"`

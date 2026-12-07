@@ -32,7 +32,7 @@ import type {
 } from "./types";
 
 // Failed cases of one test of a checkout's run, by their index in the test's
-// cases (decision 0020).
+// cases.
 export interface FailureChoice {
   run: string;
   test: string;
@@ -63,19 +63,19 @@ export interface Client {
   listRuns(checkoutId: string): Promise<Run[]>;
   getRun(id: string): Promise<Run>;
   retest(checkoutId: string): Promise<Run>;
-  // A checkout's work report (0014); its id is the checkout's. A checkout
+  // A checkout's work report; its id is the checkout's. A checkout
   // without a summary answers a draft at version 0.
   getReport(checkoutId: string): Promise<Report>;
   // Ask the agent for changes; an empty body is refused (400). `failures`
   // adds a text the runtime builds from those failed cases, after the body.
   requestChanges(checkoutId: string, body: string, failures?: FailureChoice): Promise<Report>;
-  // What changed from version n-1 to n (0014). Version
+  // What changed from version n-1 to n. Version
   // 1 is refused with first_version (422), an unknown one with
   // unknown_version (404).
   getVersionDiff(checkoutId: string, version: number): Promise<VersionDiff>;
   // Ask the merge manager to land a worktree's branch on the local branch
-  // `into` (0015), or to push it and open a pull request on origin's `into`
-  // (0025): the person's decision on the report `version` they read.
+  // `into`, or to push it and open a pull request on origin's `into`:
+  // the person's decision on the report `version` they read.
   // Answers the queued delivery. Refused with not_reviewable,
   // version_mismatch, already_delivering, pr_unavailable or remote_changed
   // (409) and invalid_request (400). autoResolve sends a conflict straight
@@ -89,19 +89,19 @@ export interface Client {
     autoResolve?: boolean,
     remote?: string,
   ): Promise<Delivery>;
-  // Which ways of delivering the worktree's work can be offered (0025).
+  // Which ways of delivering the worktree's work can be offered.
   getDeliveryOptions(checkoutId: string): Promise<DeliveryOptions>;
-  // Start a merge agent on a delivery that stopped on a conflict (0015);
+  // Start a merge agent on a delivery that stopped on a conflict;
   // answers the delivery, now resolving. Refused with no_conflict (409) and
   // the agent launch errors agent_running and not_supported.
   spawnFix(checkoutId: string): Promise<Delivery>;
-  // Ask an ask agent about a worktree (0018); without session a
+  // Ask an ask agent about a worktree; without session a
   // conversation starts, with it the question follows that conversation.
   // Answers at once with the agent's record; its answer arrives as events.
   ask(checkoutId: string, message: string, session?: string): Promise<AgentRecord>;
-  // Ask a setup agent about setting a worktree up (0021), as ask does.
+  // Ask a setup agent about setting a worktree up, as ask does.
   askSetup(checkoutId: string, message: string, session?: string): Promise<AgentRecord>;
-  // Run every test of proposed settings once in the worktree (0021); answers
+  // Run every test of proposed settings once in the worktree; answers
   // when they end. Refused with settings_invalid or not_supported (400).
   checkSetup(checkoutId: string, settings: string): Promise<SetupCheck>;
   // Write checked settings to .redpact/settings.json. Refused with
@@ -112,7 +112,7 @@ export interface Client {
   // What an agent said and did so far.
   getAgentOutput(agentId: string): Promise<AgentItem[]>;
   stopAgent(agentId: string): Promise<void>;
-  // How agents sign in to Claude (0011). Storing checks only the token's
+  // How agents sign in to Claude. Storing checks only the token's
   // shape and answers the new state, never the token: refused with
   // invalid_token (400), or config_error (500) when config.json cannot be
   // read or written.
@@ -125,9 +125,9 @@ export interface Client {
   startAgentLogin(): Promise<AgentLogin>;
   submitAgentLoginCode(code: string): Promise<AgentLogin>;
   cancelAgentLogin(): Promise<AgentLogin>;
-  // The fixed limits of every agent role (0007).
+  // The fixed limits of every agent role.
   getAgentLimits(): Promise<AgentLimits>;
-  // One test's log of a run, as plain text (0003).
+  // One test's log of a run, as plain text.
   getRunLog(runId: string, test: string): Promise<string>;
   // Show the worktree's folder in the file manager of the runtime's machine.
   reveal(checkoutId: string): Promise<void>;
@@ -140,7 +140,7 @@ export interface Client {
   // The machine's tools and Docker engine; fresh skips the cached answer.
   getEnvironment(fresh: boolean): Promise<Environment>;
   // Adds the worktree that holds dir (absolute, or under ~), so its
-  // repository shows before its first run (0023): refused with
+  // repository shows before its first run: refused with
   // not_repository (400).
   addCheckout(dir: string): Promise<Checkout>;
   // Forgets a worktree added by path that no run named: refused with
@@ -161,7 +161,7 @@ export interface Client {
   // which is never overwritten; not_supported (501) for unknown targets;
   // invalid_request (400); not_found (404); no_worktree (422).
   installSkill(req: SkillInstallRequest): Promise<SkillInstall>;
-  // A project's architecture diagram (0022), or null when no agent drew one.
+  // A project's architecture diagram, or null when no agent drew one.
   getDiagram(projectId: string): Promise<Diagram | null>;
   subscribe(onEvent: (e: RuntimeEvent) => void): () => void;
 }
@@ -191,7 +191,7 @@ export function createHttpClient(base = ""): Client {
   }
   const id = encodeURIComponent;
   // A commit lives under its repository; "wip:<checkout>" is not a commit
-  // but a worktree as it is now, which lives under its checkout (0003).
+  // but a worktree as it is now, which lives under its checkout.
   const at = (r: string, sha: string) =>
     sha.startsWith("wip:") ? `/api/checkouts/${id(sha.slice(4))}` : `/api/repos/${id(r)}/commits/${id(sha)}`;
 

@@ -638,7 +638,7 @@ func TestSettleClosesWorkAlreadyOnItsBase(t *testing.T) {
 }
 
 // The merged code is tested only when it is not the code that was tested
-// and read, and only the delivered checkout's tests run (decision 0015).
+// and read, and only the delivered checkout's tests run.
 func TestMergedCodeIsTested(t *testing.T) {
 	moved := func(h *harness) { h.git.held = map[string]bool{} }
 	tests := []struct {

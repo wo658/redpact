@@ -17,7 +17,7 @@ import (
 )
 
 // workspaceRunner opens the containers that tests of a worktree with a
-// workspace run in (decision 0028).
+// workspace run in.
 func workspaceRunner(home string) containerRunner {
 	return containerRunner{home: home, o: &workspace.Opener{
 		Engine:  workspaceEngine{},
@@ -28,7 +28,7 @@ func workspaceRunner(home string) containerRunner {
 			return repo, err
 		},
 		Home: ident.Repo(home),
-		// The sweep keeps a volume a run used in the last 7 days (0028).
+		// The sweep keeps a volume a run used in the last 7 days.
 		// Best effort: a use not recorded only lets the volume go sooner.
 		OnUse: func(checkout string) { _ = workspaceUses(home).Touch(checkout) },
 	}}

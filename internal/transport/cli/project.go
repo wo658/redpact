@@ -13,7 +13,7 @@ import (
 )
 
 // Projects lets an agent propose a project's service list that Redpact
-// checks before keeping it (decision 0019).
+// checks before keeping it.
 type Projects interface {
 	Scan(ctx context.Context, dirs []string) (project.ScanResult, error)
 	Check(ctx context.Context, content []byte) (project.CheckResult, error)
@@ -64,8 +64,7 @@ type projectOutput struct {
 	Started *bool  `json:"started,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Action  string `json:"action,omitempty"`
-	// UpdatedAt, Bytes and Link describe a diagram just kept (decision
-	// 0022).
+	// UpdatedAt, Bytes and Link describe a diagram just kept.
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 	Bytes     int        `json:"bytes,omitempty"`
 	Link      string     `json:"link,omitempty"`

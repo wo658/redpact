@@ -1,7 +1,7 @@
-// Package report holds the work report of decision 0014: what an agent says
+// Package report holds the work report: what an agent says
 // about a checkout's work, the changes a person asked for, and the rule
 // that turns both into a state. Merging the work is the person's decision:
-// there is no approval apart from it (decision 0015).
+// there is no approval apart from it.
 package report
 
 import (
@@ -50,7 +50,7 @@ type Report struct {
 	Summary        *Summary        `json:"summary,omitempty"`
 	ChangeRequests []ChangeRequest `json:"changeRequests,omitempty"`
 	// Delivery is what the merge manager did with the work; nil until a
-	// delivery was asked for (decision 0015).
+	// delivery was asked for.
 	Delivery *evidence.Delivery `json:"delivery,omitempty"`
 	// Submissions are the code each version was written on, oldest first.
 	// Reports stored before they were kept start later than version 1.
@@ -65,7 +65,7 @@ type Report struct {
 type Summary struct {
 	Text string `json:"text"`
 	// Format is html or markdown; empty for summaries stored before formats
-	// were kept (decision 0024).
+	// were kept.
 	Format string               `json:"format,omitempty"`
 	At     time.Time            `json:"at"`
 	Source evidence.SourceState `json:"source"`

@@ -28,8 +28,7 @@ type Volume struct {
 	CreatedAt time.Time
 }
 
-// errNoHome keeps a list from reaching another data folder's resources
-// (decision 0012).
+// errNoHome keeps a list from reaching another data folder's resources.
 var errNoHome = errors.New("listing engine resources needs the " + resource.LabelHome + " label")
 
 // Containers lists the containers, running or not, that carry every label.

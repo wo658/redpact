@@ -1,5 +1,5 @@
 // Package stack parses a project's service list and resolves the services a
-// test names (decision 0019).
+// test names.
 package stack
 
 import (
@@ -17,7 +17,7 @@ import (
 type Kind string
 
 const (
-	// Inline services are defined in the list itself (decision 0008).
+	// Inline services are defined in the list itself.
 	Inline Kind = "inline"
 	// Compose services are read from a Compose file in a repository.
 	Compose Kind = "compose"

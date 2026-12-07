@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/config.schema.json",
   "title": "Redpact machine settings",
-  "description": "Settings of this machine in config.json in the data folder ($REDPACT_HOME or ~/.redpact). The runtime reads it when it starts. Unknown keys are rejected. See docs/decisions/0002-data-folder.md.",
+  "description": "Settings of this machine in config.json in the data folder ($REDPACT_HOME or ~/.redpact). The runtime reads it when it starts. Unknown keys are rejected.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -24,14 +24,14 @@
     },
     "secrets": {
       "type": "object",
-      "description": "Values by name that stay out of repositories. CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`, signs in the Claude agents Redpact starts when the user's login is not reachable. See docs/decisions/0011-agent-launch.md.",
+      "description": "Values by name that stay out of repositories. CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`, signs in the Claude agents Redpact starts when the user's login is not reachable.",
       "propertyNames": {"pattern": "^[A-Z_][A-Z0-9_]*$"},
       "additionalProperties": {"type": "string", "minLength": 1}
     },
     "report": {
       "type": "object",
       "additionalProperties": false,
-      "description": "How work reports are written for the person who reviews them. The keys a repository's .redpact/settings.json sets win over these. See docs/decisions/0024-report-language-and-format.md.",
+      "description": "How work reports are written for the person who reviews them. The keys a repository's .redpact/settings.json sets win over these.",
       "properties": {
         "language": {
           "type": "string",
@@ -47,7 +47,7 @@
         "style": {
           "type": "string",
           "pattern": "^[^/\\\\].*\\.md$",
-          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style. See docs/decisions/0028-report-made-like-an-artifact.md.",
+          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style.",
           "examples": [".redpact/report-style.md"]
         }
       }
@@ -55,7 +55,7 @@
     "delivery": {
       "type": "object",
       "additionalProperties": false,
-      "description": "How approved work reaches its base branch. The key a repository's .redpact/settings.json sets wins over this. See docs/decisions/0025-pull-request-delivery.md.",
+      "description": "How approved work reaches its base branch. The key a repository's .redpact/settings.json sets wins over this.",
       "properties": {
         "how": {
           "enum": ["merge", "pr"],
@@ -73,7 +73,7 @@
           "minimum": 1,
           "maximum": 65535,
           "default": 23357,
-          "description": "Port on 127.0.0.1 for the runtime and its web UI. Without it Redpact uses 23357 and takes a free port when 23357 is in use; a port set here that is in use stops the runtime instead. See docs/decisions/0003-runtime-api.md."
+          "description": "Port on 127.0.0.1 for the runtime and its web UI. Without it Redpact uses 23357 and takes a free port when 23357 is in use; a port set here that is in use stops the runtime instead."
         }
       }
     }

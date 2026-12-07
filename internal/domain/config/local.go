@@ -9,20 +9,20 @@ import (
 )
 
 // Local is the validated content of config.json in the data folder: settings
-// of this machine rather than of a repository (decision 0002).
+// of this machine rather than of a repository.
 type Local struct {
 	// DockerHost, when set, is the only Docker engine Redpact uses.
 	DockerHost string
-	// Secrets are values by name, such as the agent token (decision 0011).
+	// Secrets are values by name, such as the agent token.
 	// Nil when config.json has none.
 	Secrets map[string]string
 	// RuntimePort is runtime.port; zero when config.json does not set it.
 	RuntimePort int
 	// Report is this person's choice of how work reports are written;
-	// a repository's settings win over it (decision 0024).
+	// a repository's settings win over it.
 	Report Report
 	// Delivery is this person's choice of the way of delivering offered
-	// first; a repository's settings win over it (decision 0025).
+	// first; a repository's settings win over it.
 	Delivery Delivery
 }
 
@@ -47,7 +47,7 @@ type fileDocker struct {
 // sets runtime.port. It is unassigned by IANA with no assigned port within
 // 20 of it, unused by common development servers and databases, and below
 // Kubernetes NodePorts (30000) and the ephemeral ranges of Linux (32768) and
-// macOS (49152), so outgoing connections never take it (decision 0003).
+// macOS (49152), so outgoing connections never take it.
 const DefaultPort = 23357
 
 // ListenPort returns the port the runtime listens on and whether the user

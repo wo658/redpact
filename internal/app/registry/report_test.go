@@ -29,8 +29,7 @@ func (g *sourceCounter) Source(ctx context.Context, dir string) (evidence.Source
 	return g.fakeGit.Source(ctx, dir)
 }
 
-// A checkout carries its report as of the code its worktree holds now
-// (decision 0014).
+// A checkout carries its report as of the code its worktree holds now.
 func TestReportFollowsTheWorktree(t *testing.T) {
 	tests := []struct {
 		name      string

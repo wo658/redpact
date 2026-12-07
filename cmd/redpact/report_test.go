@@ -69,7 +69,7 @@ func TestResultInRuntime(t *testing.T) {
 }
 
 // reportFlow walks a checkout's work report through its states against a
-// real runtime (decision 0014). The folder is the checkout's worktree,
+// real runtime. The folder is the checkout's worktree,
 // whose default tests passed once.
 func reportFlow(t *testing.T, info daemon.Info, checkoutID string) {
 	t.Helper()
@@ -126,7 +126,7 @@ func reportFlow(t *testing.T, info daemon.Info, checkoutID string) {
 		t.Fatalf("empty summary: %+v, want invalid_request", empty)
 	}
 
-	// Without report settings reports are HTML (decision 0024).
+	// Without report settings reports are HTML.
 	if markdown := result(2, "--summary", "Added the env test."); markdown.Error.Code != "invalid_request" || !strings.Contains(markdown.Next, "one HTML page that helps a person understand the work") {
 		t.Fatalf("markdown summary: %+v, want invalid_request asking for HTML", markdown)
 	}

@@ -1,5 +1,5 @@
 // Package container starts and removes the containers of a test's services
-// through the docker command (decision 0019).
+// through the docker command.
 package container
 
 import (

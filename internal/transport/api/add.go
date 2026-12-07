@@ -10,7 +10,7 @@ import (
 )
 
 // addCheckout adds the worktree that holds a folder, so a repository shows
-// before its first run (decision 0023).
+// before its first run.
 func (h *handler) addCheckout(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Dir string `json:"dir"`
@@ -45,7 +45,7 @@ func (h *handler) signInCheck(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, check)
 }
 
-// removeCheckout forgets a worktree added by path (decision 0023).
+// removeCheckout forgets a worktree added by path.
 func (h *handler) removeCheckout(w http.ResponseWriter, r *http.Request) {
 	err := h.Adder.Remove(r.PathValue("id"))
 	switch {

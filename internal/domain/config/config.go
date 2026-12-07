@@ -23,16 +23,14 @@ type Settings struct {
 	Tests   map[string]testdef.Def
 	Default []string
 	// App is how the repository's app is built and started, nil when the
-	// settings do not say (decision 0019).
+	// settings do not say.
 	App *App
-	// Report is how work reports are written; zero when unset (decision
-	// 0024).
+	// Report is how work reports are written; zero when unset.
 	Report Report
 	// Delivery is which way of delivering is offered first; zero when
-	// unset (decision 0025).
+	// unset.
 	Delivery Delivery
-	// Workspace runs the tests in a container; nil runs them on the host
-	// (decision 0028).
+	// Workspace runs the tests in a container; nil runs them on the host.
 	Workspace *Workspace
 }
 
@@ -42,7 +40,7 @@ type Workspace struct {
 	Cache   []string
 	Include []string
 	Docker  bool
-	// Keep says how long the containers live (decision 0029).
+	// Keep says how long the containers live.
 	Keep Keep
 	// Idle is how long a session waits without a run before it stops.
 	Idle time.Duration
@@ -107,12 +105,12 @@ type fileTest struct {
 	Command string  `json:"command"`
 	Env     fileEnv `json:"env"`
 	Timeout string  `json:"timeout"`
-	// Paths and ChangeCommand shape change runs (decision 0016).
+	// Paths and ChangeCommand shape change runs.
 	Paths         []string `json:"paths"`
 	ChangeCommand string   `json:"changeCommand"`
-	// Uses names services of the project's list (decision 0019).
+	// Uses names services of the project's list.
 	Uses []string `json:"uses"`
-	// Results says where per-case results are (decision 0020).
+	// Results says where per-case results are.
 	Results *fileResults `json:"results"`
 }
 

@@ -1,5 +1,5 @@
 // Package result reads per-case test results: JUnit XML files, `go test
-// -json` events and Vitest's JSON report (decision 0020).
+// -json` events and Vitest's JSON report.
 package result
 
 import (

@@ -12,8 +12,7 @@ import (
 )
 
 // The merge manager's run happens in its own worktree but belongs to the
-// checkout it delivers, and is compared with the branch it merges into
-// (decision 0015).
+// checkout it delivers, and is compared with the branch it merges into.
 func TestMergeRunBelongsToTheDeliveringCheckout(t *testing.T) {
 	h := newHarness(t)
 	h.worktree.states = []sourceState{{commit: "c1", tree: "merged"}, {commit: "c1", tree: "merged"}}

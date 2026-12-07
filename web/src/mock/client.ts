@@ -43,11 +43,11 @@ interface Seed {
   sentBack?: string;
   queue: number | null;
   summary: string;
-  // How the summary is written (0024); text when left out.
+  // How the summary is written; text when left out.
   format?: "html" | "markdown";
   commits: [string, string][];
   failures: string[];
-  // Why the api command did not run to its end (runner_failed, 0009).
+  // Why the api command did not run to its end (runner_failed).
   broken?: string;
   conflicts?: string[];
   result: "passed" | "failed" | "running";
@@ -62,7 +62,7 @@ const seeds: Seed[] = [
     queue: null,
     format: "html",
     summary: [
-      // A report made as a page (0026): the change first, switchable, then
+      // A report made as a page: the change first, switchable, then
       // the diff that carries it, a checklist and what is left.
       "<style>",
       "body{padding:0}.hero{padding:28px 32px 24px;background:var(--rp-soft);border-bottom:1px solid var(--rp-line)}",
@@ -324,7 +324,7 @@ const hash = (n: number) =>
 
 // buildTests makes a seed's two test commands, as settings.json would name
 // them: in-process unit tests and out-of-process API tests, which carry the
-// seed's failures. The API tests write JUnit results (0020), so each failure
+// seed's failures. The API tests write JUnit results, so each failure
 // is a case whose output Redpact appended to the log. A running seed's unit
 // tests are done and its API tests still run; a broken seed's API tests did
 // not run to their end.
@@ -381,7 +381,7 @@ function buildTests(s: Seed): { tests: TestRun[]; logs: Record<string, string> }
     result: failed ? "failed" : "passed",
     exitCode: failed ? 1 : 0,
     durationMs: 128_000,
-    // The seeds' failures pass on the base branch (0013).
+    // The seeds' failures pass on the base branch.
     state: failed ? "new_failure" : "healthy",
     runs: 1,
     caseCounts: { passed: 14, failed: cases.length, skipped: 0 },
@@ -438,7 +438,7 @@ function baseGraph(): GraphCommit[] {
     message,
     author,
     at: ago(mainAgo[k]),
-    // No run ended on a base commit's code, so it has no verdict (0014).
+    // No run ended on a base commit's code, so it has no verdict.
     verdict: null,
     parents: k === 0 ? [] : [hash(900 + k - 1)],
   }));
@@ -475,7 +475,7 @@ function seedData() {
       message,
       author,
       at: ago(s.minutesAgo + (s.commits.length - j) * 20),
-      // A commit's verdict is that of the finished run on its code (0014):
+      // A commit's verdict is that of the finished run on its code:
       // the seed's run tested the head. A stale verdict is how the checkout
       // reads a ready run after the base moved.
       verdict: j === s.commits.length - 1 ? headVerdict(s) : null,
@@ -610,8 +610,7 @@ function seedData() {
       .toReversed(),
     items,
   };
-  // web has no settings yet; its own folder is the worktree it is set up in
-  // (decision 0021).
+  // web has no settings yet; its own folder is the worktree it is set up in.
   const web = mockRepos.find((r) => r.name === "web")!;
   checkouts.push({
     id: "7e0c5a91d2b4",
@@ -633,7 +632,7 @@ function seedData() {
   return { checkouts, runs, logs, graphs, reports, repo, board };
 }
 
-// reportRef is a checkout's `report`: set once a summary was submitted (0014).
+// reportRef is a checkout's `report`: set once a summary was submitted.
 function reportRef(checkoutId: string, r: StoredReport): ReportRef | null {
   return r.submittedAt ? { id: checkoutId, state: reportState(r), submittedAt: r.submittedAt } : null;
 }
@@ -716,7 +715,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
   const emit = (e: RuntimeEvent) => listeners.forEach((l) => l(e));
   let runSeq = db.runs.size;
   let mergeSeq = 0;
-  // Ask agents (decision 0018): their records, newest first, what each said,
+  // Ask agents: their records, newest first, what each said,
   // and how to stop the ones still answering.
   // Agent times follow the clock, so a running one shows how long it has run.
   const seeded = seedAgentRuns((min) => new Date(Date.now() - min * 60_000).toISOString());
@@ -758,7 +757,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
   };
 
   // report joins a checkout's stored report with its facts, worked out on
-  // every read as the runtime does (0014).
+  // every read as the runtime does.
   const report = (checkoutId: string): Report => {
     const c = checkout(checkoutId);
     const stored = db.reports.get(checkoutId)!;
@@ -772,7 +771,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       checkoutId,
       ...rest,
       state: reportState(stored),
-      // A delivery stands only while the report's state comes from it (0015).
+      // A delivery stands only while the report's state comes from it.
       delivery: stored.merge ? w.delivery : noDelivery(),
       facts: {
         branch: c.branch,
@@ -801,7 +800,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     return report(checkoutId);
   };
 
-  // The merge manager of decision 0015, as far as the screens can be clicked
+  // The merge manager, as far as the screens can be clicked
   // through with: one delivery at a time, each step after stepMs. A seed's
   // conflicts are what its merge hits; uncommitted changes stay behind.
   type Job = { checkoutId: string; autoResolve: boolean; fix: boolean };
@@ -901,7 +900,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     finish(job, { state: "merged", commit });
   };
 
-  // failureText is the text the runtime adds for chosen failed cases (0020):
+  // failureText is the text the runtime adds for chosen failed cases:
   // each case's name, state and message.
   const failureText = (f: FailureChoice): string => {
     const test = db.runs.get(f.run)?.tests.find((t) => t.name === f.test);
@@ -966,7 +965,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     stops.set(rec.id, () => end("failed", null));
     return clone(rec);
   };
-  // The settings each worktree last checked and those written (0021).
+  // The settings each worktree last checked and those written.
   const checked = new Map<string, { settings: string; state: SetupCheck["state"] }>();
   // Repositories whose settings were written here.
   const applied = new Set<string>();
@@ -1041,7 +1040,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     },
 
     // An accepted delivery is queued; the merge manager above takes it from
-    // there. Refusals are those of decision 0015.
+    // there. Refusals are the merge manager's.
     async deliver(checkoutId, version, how, into, autoResolve = true, remote) {
       const w = itemOf(checkoutId);
       if (!w) {
@@ -1104,7 +1103,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       ]);
     },
 
-    // A setup agent reads web and proposes settings (0021). Its first
+    // A setup agent reads web and proposes settings. Its first
     // proposal leaves Playwright on its own port, so the check fails; sent
     // the result, it proposes settings that pass.
     async askSetup(checkoutId, message, session) {
@@ -1303,7 +1302,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       };
       db.runs.set(run.id, run);
       c.lastRunId = run.id;
-      // Its place among all waiting runs (0003), unless one already waits.
+      // Its place among all waiting runs, unless one already waits.
       if (c.queuePosition === null) {
         c.queuePosition = db.checkouts.filter((o) => o.queuePosition !== null).length + 1;
         const item = db.board.items.find((i) => i.checkoutId === checkoutId);

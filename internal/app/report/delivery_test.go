@@ -99,7 +99,7 @@ func TestRefCarriesTheStandingDelivery(t *testing.T) {
 }
 
 // The merge manager's run carries the checkout's ID, but the facts are
-// about the checkout's own code (decision 0015).
+// about the checkout's own code.
 func TestFactsLeaveOutMergeRuns(t *testing.T) {
 	h := newHarness()
 	merge := evidence.Run{Info: evidence.Info{ID: "merge-run", Status: evidence.Finished, Purpose: evidence.PurposeMerge, Conflicts: []string{"x"}}}

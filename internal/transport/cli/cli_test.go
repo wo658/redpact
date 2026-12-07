@@ -279,7 +279,7 @@ func passedRun() evidence.Run {
 	}
 }
 
-// Ctrl-C stops waiting for the runtime; the run goes on there (0003).
+// Ctrl-C stops waiting for the runtime; the run goes on there.
 func TestRunTestInterrupted(t *testing.T) {
 	const link = "http://127.0.0.1:1/#/runs/20261201-153045-a1b2c3"
 	queued := evidence.Run{Info: evidence.Info{ID: "20261201-153045-a1b2c3", Status: evidence.Queued}}

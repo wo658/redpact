@@ -129,7 +129,7 @@ describe("delivery state", () => {
   }
 });
 
-// A conflict or failure stands only for the code it was tried on (0015): the
+// A conflict or failure stands only for the code it was tried on: the
 // report leaves merge_failed once the code or the summary changes.
 describe("standingDelivery", () => {
   const conflict = delivery({ state: "conflict", reason: "conflict", conflicts: ["a.go"] });

@@ -26,7 +26,7 @@ function refusal(code: string): string {
 }
 
 // TokenDialog stores, replaces or removes the setup token agents sign in
-// with (0011). The token stays in the password field, never in React state,
+// with. The token stays in the password field, never in React state,
 // and the field is emptied as soon as the request ends; the runtime never
 // answers it back. Replacing and removing ask once more, since an agent
 // started afterwards signs in differently.

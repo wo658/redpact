@@ -1,5 +1,5 @@
 // Package store keeps run records, logs and result copies in the data
-// folder (decision 0002).
+// folder.
 package store
 
 import (
@@ -197,7 +197,7 @@ func WriteFileAtomic(path string, data []byte, perm fs.FileMode) error {
 }
 
 // SaveChanged writes the files a run's changes cover to changed.txt in the
-// run's folder, one path per line, and returns its path (decision 0016).
+// run's folder, one path per line, and returns its path.
 func (s Store) SaveChanged(id string, files []string) (string, error) {
 	dir, err := s.runDir(id)
 	if err != nil {

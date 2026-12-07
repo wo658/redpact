@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/stack.schema.json",
   "title": "Redpact project service list",
-  "description": "A project: its repositories and the one list of services their tests name with uses. Kept on this machine by `redpact project apply`, or committed as .redpact/stack.json by `redpact project save`. See docs/decisions/0019-project-service-list.md.",
+  "description": "A project: its repositories and the one list of services their tests name with uses. Kept on this machine by `redpact project apply`, or committed as .redpact/stack.json by `redpact project save`.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "repos", "services"],

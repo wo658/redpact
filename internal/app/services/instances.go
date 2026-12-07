@@ -25,8 +25,8 @@ const (
 const MaxFailures = 20
 
 // instances remembers what this runtime started and has not stopped, and
-// the last failure per worktree, so the web can show a project's services
-// (decision 0008, API). It forgets everything when the runtime stops, like
+// the last failure per worktree, so the web can show a project's services.
+// It forgets everything when the runtime stops, like
 // the services themselves.
 type instances struct {
 	mu   sync.Mutex

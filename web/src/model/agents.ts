@@ -1,15 +1,15 @@
 import { messages } from "./messages";
 import type { AgentRecord, AgentRole } from "../api/types";
 
-// A conversation with an ask agent (decision 0018): the questions of one
+// A conversation with an ask agent: the questions of one
 // session, oldest first. Each question is one agent start.
 export interface Conversation {
   session: string;
   turns: AgentRecord[];
 }
 
-// conversations groups a worktree's agents of role, ask (0018) or setup
-// (0021), by session, the newest conversation first. Other roles are left
+// conversations groups a worktree's agents of role, ask or setup,
+// by session, the newest conversation first. Other roles are left
 // out.
 export function conversations(records: AgentRecord[], role: AgentRole = "ask"): Conversation[] {
   const bySession = new Map<string, AgentRecord[]>();
@@ -28,7 +28,7 @@ export function conversations(records: AgentRecord[], role: AgentRole = "ask"): 
 }
 
 // working is the agent of a worktree that is still running, of any role:
-// one runs per worktree at a time (0011).
+// one runs per worktree at a time.
 export function working(records: AgentRecord[]): AgentRecord | undefined {
   return records.find((r) => r.state === "running");
 }

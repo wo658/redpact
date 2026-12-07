@@ -591,7 +591,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 }
 
 // A narrowed command picks its cases from this branch's changes, so its
-// failure is not run on the base branch (decision 0016).
+// failure is not run on the base branch.
 func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 	h := newHarness(t)
 	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {

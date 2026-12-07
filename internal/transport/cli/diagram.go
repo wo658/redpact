@@ -18,8 +18,8 @@ type SubmittedDiagram struct {
 	Link    string
 }
 
-// Diagrammer hands a project's architecture diagram to the runtime
-// (decision 0022). Errors with an ErrorCode method, or a *runner.Error,
+// Diagrammer hands a project's architecture diagram to the runtime.
+// Errors with an ErrorCode method, or a *runner.Error,
 // name a code of diagramCodes.
 type Diagrammer interface {
 	SubmitDiagram(ctx context.Context, dir string, page []byte) (SubmittedDiagram, error)

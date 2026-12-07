@@ -4,8 +4,8 @@ import type { FileChange, ReportFacts, ReportState } from "../api/types";
 import { type Hunk, lineDiff } from "./diff";
 import { installBridge } from "./reportBridge";
 
-// reportDocument builds the page a work report is shown in (decision 0026,
-// which builds on 0024). The page is the agent's: it runs its own scripts, in
+// reportDocument builds the page a work report is shown in. The page is the
+// agent's: it runs its own scripts, in
 // a frame with an origin of its own, so it reaches nothing of the app. Like a
 // Claude artifact it may load libraries and fonts from a few hosts and send
 // nothing out; what could frame other pages, send forms or replace the

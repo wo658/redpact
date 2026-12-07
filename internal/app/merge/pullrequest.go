@@ -10,7 +10,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
-// This file delivers work a person asked for as a pull request (decision 0025):
+// This file delivers work a person asked for as a pull request:
 // Redpact itself pushes the branch with the user's Git credentials and
 // opens the pull request with their signed-in gh. No agent pushes.
 
@@ -103,7 +103,7 @@ func pullRequestConflict(into string, paths []string) string {
 	return fmt.Sprintf("Merging origin/%[1]s into this branch conflicts in: %[2]s. Fetch origin, merge origin/%[1]s into this branch, resolve the conflicts, commit, run `redpact test --full` and submit a new summary; a person then decides on it again.", into, strings.Join(paths, ", "))
 }
 
-// pullRequest is decision 0025's steps 1 to 5: check the request holds, try
+// pullRequest runs the pull request steps: check the request holds, try
 // origin's branch against the work, resolve a conflict on the branch,
 // push and open or update the pull request.
 func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
@@ -177,7 +177,7 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 
 // resolveOnBranch lets the merge agent resolve the conflicts, commits the
 // merge on the work and moves the checkout's worktree to it, which carries
-// the delivery along (decision 0025). It returns the new head, or why it
+// the delivery along. It returns the new head, or why it
 // was refused.
 func (r *delivery) resolveOnBranch(ctx context.Context, conflicts []string) (string, *evidence.Delivery) {
 	git, c, into := r.deps.Git, r.job.checkout, r.job.into
@@ -236,7 +236,7 @@ func (r *delivery) openPR(ctx context.Context, base, head string) (string, error
 }
 
 // Follow asks GitHub about every open pull request and closes the
-// delivery of one that was merged or closed (decision 0025).
+// delivery of one that was merged or closed.
 func (s *Service) Follow(ctx context.Context) {
 	if s.deps.GitHub == nil {
 		return

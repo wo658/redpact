@@ -1,6 +1,5 @@
 // Package services starts what a test names with uses, from the project
-// list its repository belongs to, and stops it when the test ends
-// (decision 0019).
+// list its repository belongs to, and stops it when the test ends.
 package services
 
 import (
@@ -180,7 +179,7 @@ type Request struct {
 	Locals map[string]string
 	// Out receives progress and the services' own output.
 	Out io.Writer
-	// Network, when set, is the network the test runs on (decision 0028):
+	// Network, when set, is the network the test runs on:
 	// containers join it and are reached at their container name and
 	// their own port.
 	Network string

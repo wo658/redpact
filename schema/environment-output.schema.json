@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://redpact.dev/schema/environment-output.schema.json",
   "title": "Runtime environment state",
-  "description": "What GET /api/environment answers: the machine's state as the web UI's banner shows it. The checks are `redpact doctor`'s machine-wide ones; a state is answered again for 10 seconds unless `?fresh=1` asks for a new check. See docs/decisions/0012-doctor.md.",
+  "description": "What GET /api/environment answers: the machine's state as the web UI's banner shows it. The checks are `redpact doctor`'s machine-wide ones; a state is answered again for 10 seconds unless `?fresh=1` asks for a new check.",
   "type": "object",
   "required": ["ok", "checkedAt", "runtime", "docker", "checks", "next", "unset"],
   "properties": {

@@ -1,5 +1,5 @@
 // Package workspace runs a worktree's tests in a container on volumes that
-// outlive the run (decision 0028).
+// outlive the run.
 package workspace
 
 import (

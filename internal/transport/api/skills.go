@@ -8,8 +8,7 @@ import (
 	"github.com/wo658/redpact/internal/app/connector"
 )
 
-// Skills lists and installs the connector skill for each install target
-// (decisions 0001 and 0010).
+// Skills lists and installs the connector skill for each install target.
 type Skills interface {
 	List(ctx context.Context, projectID string) ([]connector.Group, error)
 	Install(ctx context.Context, req connector.InstallRequest) (connector.Result, error)

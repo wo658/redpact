@@ -18,8 +18,9 @@ import { Status } from "../../ui/status";
 import { ReportFrame } from "./ReportFrame";
 
 // ReportPage is a piece of work's Report tab: the agent's report beside the
-// Ask panel. The report is the summary text the agent submitted (decision
-// 0014); delivery updates and open change requests appear as notifications. The header's actions live in the work page.
+// Ask panel. The report is the summary text the agent submitted; delivery
+// updates and open change requests appear as notifications. The header's
+// actions live in the work page.
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

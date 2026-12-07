@@ -1,6 +1,5 @@
 // Package record runs tests as a recorded run: it assigns IDs and times,
-// captures the source state and logs, and saves the run record
-// (decisions 0002 and 0005).
+// captures the source state and logs, and saves the run record.
 package record
 
 import (
@@ -92,7 +91,7 @@ type Request struct {
 	Env []string
 	// Checkout names the checkout the run belongs to when that is not the
 	// worktree at Dir: the merge manager tests a checkout's work in its own
-	// merge worktree (decision 0015). Empty means the worktree at Dir.
+	// merge worktree. Empty means the worktree at Dir.
 	Checkout string
 	// Purpose is evidence.PurposeMerge for such a run.
 	Purpose string
@@ -343,7 +342,7 @@ type comparison struct {
 // the base branch's own code needs no second run: its results are the base
 // branch's. A narrowed command is left uncompared: it picks its cases from
 // this branch's changes, so on the base branch it would not run the same
-// cases (decision 0016). It returns a warning when the comparison could
+// cases. It returns a warning when the comparison could
 // not be made.
 func (s Service) compare(ctx context.Context, c *comparison, defs []testdef.Def, runs []runner.TestRun, env []string, rec *recorder) string {
 	var failed []testdef.Def
@@ -419,7 +418,7 @@ func (c comparison) judge(t *evidence.Test, tr runner.TestRun, durations map[str
 
 // compareCases marks a failed command's kept cases against the same
 // command's cases on the base branch and counts new and base failures over
-// all its failed cases, kept or not (decision 0020). It returns a warning
+// all its failed cases, kept or not. It returns a warning
 // when the base branch's cases could not be read.
 func (c comparison) compareCases(t *evidence.Test, tr runner.TestRun) string {
 	b, ok := c.base[tr.Name]
@@ -530,7 +529,7 @@ type recorder struct {
 	warnings  []string
 }
 
-// RunID labels what the run starts on the container engine (decision 0028).
+// RunID labels what the run starts on the container engine.
 func (r *recorder) RunID() string { return r.id }
 
 func (r *recorder) event(e evidence.Event) {

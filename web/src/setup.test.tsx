@@ -4,7 +4,7 @@ import { App } from "./App";
 import { ClientProvider } from "./api/provider";
 import { createMockClient } from "./mock/client";
 
-// The Set up page against the mock runtime (decision 0021): web has no
+// The Set up page against the mock runtime: web has no
 // settings, and the mock agent's first proposal fails its check.
 
 function mount() {

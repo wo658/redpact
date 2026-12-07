@@ -24,7 +24,7 @@ export interface Verdict {
 export type ReportState = "draft" | "review" | "merging" | "merged" | "merge_failed" | "pr_open";
 
 // ReportRef is a checkout's and a work item's `report` once a summary was
-// submitted (decision 0014); null before. Its id is the checkout's id.
+// submitted; null before. Its id is the checkout's id.
 export interface ReportRef {
   id: string;
   state: ReportState;
@@ -38,8 +38,8 @@ export interface ChangeRequest {
   at: string;
   // Closed by the next summary the agent submits.
   open: boolean;
-  // "redpact" for the request the merge manager adds after a conflict
-  // (decision 0015); absent for a person's.
+  // "redpact" for the request the merge manager adds after a conflict;
+  // absent for a person's.
   by?: "redpact";
 }
 
@@ -65,7 +65,7 @@ export interface ReportFacts {
   conflicts: string[];
 }
 
-// Report is a checkout's work report (decision 0014): what the agent says
+// Report is a checkout's work report: what the agent says
 // about its work, next to what Redpact knows. A checkout without a summary
 // answers a draft at version 0.
 export interface Report {
@@ -75,13 +75,13 @@ export interface Report {
   version: number;
   state: ReportState;
   // stale: the worktree's code is no longer the code the summary was written on.
-  // format: how text is shown (decision 0024); text for summaries stored before formats were kept.
+  // format: how text is shown; text for summaries stored before formats were kept.
   summary: { text: string; format: "html" | "markdown" | "text"; at: string; stale: boolean } | null;
   facts: ReportFacts;
   changeRequests: ChangeRequest[];
   // The versions on record, oldest first, each with the text submitted with it.
   versions: ReportVersion[];
-  // Where the merge manager stands with landing the work (decision 0015);
+  // Where the merge manager stands with landing the work;
   // state "none" unless a delivery stands for this version and code.
   delivery: Delivery;
   submittedAt: string | null;
@@ -98,7 +98,7 @@ export interface ReportVersion {
 }
 
 // What changed from version n-1 to n of a work report, for a person who reads
-// a newer version (decision 0014, schema/version-diff-output.schema.json).
+// a newer version (schema/version-diff-output.schema.json).
 export interface VersionPoint {
   version: number;
   head: string;
@@ -139,7 +139,7 @@ export interface Checkout {
   explorations?: Exploration[];
   id: string;
   // The project whose service list names the repository, or the
-  // repository's own id (decision 0019).
+  // repository's own id.
   projectId: string;
   repoId: string;
   repo: string;
@@ -155,7 +155,7 @@ export interface Checkout {
   delivery?: Delivery;
   queuePosition: number | null;
   lastRunId: string | null;
-  // The latest finished full run, which verdict comes from (decision 0016).
+  // The latest finished full run, which verdict comes from.
   lastFullRunId: string | null;
   updatedAt: string;
 }
@@ -213,8 +213,8 @@ export interface ChangedFile {
   deletions: number;
 }
 
-// Where a worktree's branch was sent: merged into the local branch `into`
-// (decision 0015), or pushed with a pull request on origin's (decision 0025).
+// Where a worktree's branch was sent: merged into the local branch `into`,
+// or pushed with a pull request on origin's.
 export type DeliveryState = "none" | "queued" | "merging" | "resolving" | "pushing" | "merged" | "pr_open" | "conflict" | "failed";
 
 // Why nothing was landed; empty unless the state is conflict or failed.
@@ -258,8 +258,8 @@ export interface Delivery {
   position?: number;
 }
 
-// Which ways of delivering a worktree's work the runtime can offer
-// (decision 0025): `how` is the one its settings pick first.
+// Which ways of delivering a worktree's work the runtime can offer:
+// `how` is the one its settings pick first.
 export interface DeliveryOptions {
   how: "merge" | "pr";
   pr: {
@@ -311,7 +311,7 @@ export interface WorkItem {
 }
 
 // The review inbox (GET /api/projects/{project}/inbox): a project's work,
-// grouped by what it needs from a person (0003), the groups in this order.
+// grouped by what it needs from a person, the groups in this order.
 export type InboxGroup = "needs_you" | "blocked" | "in_progress" | "idle" | "done";
 
 export type InboxReasonKind =
@@ -384,9 +384,9 @@ export interface FileChange {
   new: string[] | null;
 }
 
-// The run model of decision 0001 (schema/run.schema.json): a run is one
+// The run model (schema/run.schema.json): a run is one
 // `redpact test` request in one checkout; each test is one command judged
-// by its exit code (decision 0009).
+// by its exit code.
 export type RunStatus = "queued" | "running" | "finished" | "canceled";
 
 export interface TestRun {
@@ -394,17 +394,17 @@ export interface TestRun {
   mode: "in-process" | "out-of-process";
   // The command that ran: the change command when narrowed.
   command: string;
-  // True when command is the test's change command (decision 0016).
+  // True when command is the test's change command.
   narrowed?: boolean;
   status: RunStatus;
   // passed: exit code 0; failed: any other; runner_failed: did not run to
-  // its end (decision 0009). The log says why a test failed.
+  // its end. The log says why a test failed.
   result?: "passed" | "failed" | "runner_failed";
   exitCode?: number;
   // Why the result is runner_failed.
   detail?: string;
   durationMs?: number;
-  // What the result means next to the base branch (decision 0013); set
+  // What the result means next to the base branch; set
   // when the command ran to its end.
   state?: TestState;
   // How many times the command ran to its end on this same code.
@@ -417,7 +417,7 @@ export interface TestRun {
     detail?: string;
     durationMs?: number;
   };
-  // Cases the test's results name, by status (decision 0020); absent
+  // Cases the test's results name, by status; absent
   // without a results setting or when they could not be read.
   caseCounts?: { passed: number; failed: number; skipped: number };
   // The failed cases, at most 100; a client names one by its index.
@@ -455,14 +455,14 @@ export interface Run {
   checkoutId: string;
   worktree: string;
   status: RunStatus;
-  // "merge": the merge manager's run on the merged code (decision 0015).
+  // "merge": the merge manager's run on the merged code.
   purpose?: string;
   result?: "passed" | "failed";
   verdict: Verdict;
   startedAt: string;
   finishedAt?: string;
   source?: { start?: SourceState; end?: SourceState };
-  // What the run covered (decision 0016); absent before scopes. Only a full
+  // What the run covered; absent before scopes. Only a full
   // run may be ready.
   scope?: RunScope;
   // Why a change run became a full run.
@@ -475,14 +475,14 @@ export interface Run {
   base?: { branch: string; commit: string };
   warnings?: string[];
   // Paths that conflict when the worktree's HEAD is merged into the base
-  // commit the run started with (decision 0014).
+  // commit the run started with.
   conflicts?: string[];
   tests: TestRun[];
 }
 
 export type RunScope = "change" | "full" | "named";
 
-// Runtime events, as decision 0003 lists them; every event has `at`.
+// Runtime events; every event has `at`.
 export type RuntimeEvent =
   | { type: "run.queued" | "run.started"; at: string; runId: string; checkoutId: string }
   | { type: "test.started"; at: string; runId: string; checkoutId: string; test: string; command: string }
@@ -497,22 +497,22 @@ export type RuntimeEvent =
       result: string;
     }
   | { type: "run.finished"; at: string; runId: string; checkoutId: string; result: string; verdict: Verdict }
-  // A summary or a change request (decision 0014).
+  // A summary or a change request.
   | { type: "report.updated"; at: string; reportId: string; checkoutId: string }
-  // An agent handed in a project's architecture diagram (decision 0022).
+  // An agent handed in a project's architecture diagram.
   | { type: "diagram.updated"; at: string; projectId: string }
   // Git state moved outside a run: a commit, a branch switch or staged
   // files in checkoutId's worktree, or, without it, a branch or the list of
   // worktrees every checkout of a repository shares.
   | { type: "checkout.changed"; at: string; checkoutId?: string }
-  // Every change of a delivery (decision 0015); `state` is the report's.
+  // Every change of a delivery; `state` is the report's.
   | { type: "merge.state"; at: string; checkoutId: string; state: ReportState; delivery: Delivery }
-  // An agent Redpact started began or ended (decision 0018).
+  // An agent Redpact started began or ended.
   | { type: "agent.started" | "agent.finished"; at: string; agentId: string; checkoutId: string; agent: AgentRecord }
   // What it said or did since the last one.
   | { type: "agent.output"; at: string; agentId: string; checkoutId: string; items: AgentItem[] };
 
-// An agent Redpact started itself (decisions 0011, 0018 and 0021): a merge
+// An agent Redpact started itself: a merge
 // agent, an ask agent answering a person's question about a report, or a
 // setup agent helping them set a worktree up. Its record never holds a
 // token.
@@ -536,7 +536,7 @@ export interface AgentRecord {
   reportVersion?: number;
 }
 
-// How the agents Redpact starts sign in to Claude (decision 0011): the
+// How the agents Redpact starts sign in to Claude: the
 // user's own `claude` login, or a setup token stored in config.json. The
 // runtime never answers the token itself.
 export type SignInWay = "login" | "token";
@@ -576,7 +576,7 @@ export interface Environment {
 }
 
 // A sign-in from the browser: the runtime runs `claude setup-token`, shows
-// its Claude sign-in page and types in the code the page gives (0011). It
+// its Claude sign-in page and types in the code the page gives. It
 // never answers the token.
 export type AgentLoginStatus = "none" | "starting" | "open" | "finishing" | "done" | "failed" | "canceled";
 
@@ -588,7 +588,7 @@ export interface AgentLogin {
   error?: string;
 }
 
-// The fixed limits of the agents Redpact starts (decision 0007), read from
+// The fixed limits of the agents Redpact starts, read from
 // the command line the runtime builds. No setting widens them.
 export interface RoleLimits {
   role: AgentRole;
@@ -611,27 +611,27 @@ export interface AgentLimits {
   roles: RoleLimits[];
 }
 
-// A check of proposed settings (0010, 0021): every test ran once.
+// A check of proposed settings: every test ran once.
 export interface SetupCheck {
   state: "passed" | "failing" | "broken";
   tests: { name: string; dir?: string; command: string; result: string; exitCode: number; detail?: string; logTail: string }[];
   warnings: string[];
 }
 
-// One thing an agent said or did, read from its output (0018).
+// One thing an agent said or did, read from its output.
 export interface AgentItem {
   kind: "text" | "tool" | "error" | "note";
   tool?: string;
   text?: string;
 }
 
-// Projects, repositories and the dependency stack (decision 0003): a project
+// Projects, repositories and the dependency stack: a project
 // is the repositories that share one stack, defined in the repository that
 // owns it. A repository that names no project is its own project.
 export interface Project {
   id: string;
   name: string;
-  // True for a project kept in a service list (decision 0019).
+  // True for a project kept in a service list.
   listed?: boolean;
   stackRepoId: string;
   repoIds: string[];
@@ -658,7 +658,7 @@ export interface Repo {
 // and Docker does not answer, starting while an instance of it starts.
 export type ServiceState = "ready" | "starting" | "down";
 
-// Where a service's definition comes from (decision 0019).
+// Where a service's definition comes from.
 export type ServiceKind = "inline" | "compose" | "external" | "app";
 
 export type InstanceState = "starting" | "running" | "failed";
@@ -711,7 +711,7 @@ export interface Stack {
   services: StackService[];
 }
 
-// GET /api/projects/<project>/diagram (decision 0022): the architecture page
+// GET /api/projects/<project>/diagram: the architecture page
 // an agent drew for a project. Redpact keeps it as it came and never reads
 // it; show it at `url` in an <iframe sandbox="">, where it runs no script.
 export interface Diagram {
@@ -743,19 +743,19 @@ export interface DeclaredTest {
   env?: { passthrough?: string[]; set?: Record<string, string> };
 }
 
-// How work reports are written; a field left out is not set (0024).
+// How work reports are written; a field left out is not set.
 export interface ReportSettings {
   language?: string;
   format?: string;
   style?: string;
 }
 
-// The way of delivering the web UI offers first (0025).
+// The way of delivering the web UI offers first.
 export interface DeliverySettings {
   how: "merge" | "pr";
 }
 
-// How Redpact builds and starts a repository's app (0019).
+// How Redpact builds and starts a repository's app.
 export interface AppSettings {
   build?: string;
   command: string;
@@ -765,7 +765,7 @@ export interface AppSettings {
   readyTimeout: string;
 }
 
-// The container a repository's tests run in (0028).
+// The container a repository's tests run in.
 export interface WorkspaceSettings {
   image: string;
   cache?: string[];
@@ -798,7 +798,7 @@ export interface RepoTests {
   delivery?: DeliverySettings;
 }
 
-// The connector skill (decisions 0001, 0006 and 0010): the short skill that
+// The connector skill: the short skill that
 // points a coding agent at `redpact guide`.
 export type SkillTarget = "claude" | "codex";
 // user: every project of the person; repo: one repository, committed with it.

@@ -33,7 +33,7 @@ export type SignInDialog = ComponentType<{ onClose: () => void; onDone: (s: Agen
 type RepoRow = { repo: Repo; tests?: RepoTests; checkout?: Checkout };
 
 // GetStartedPage takes a new machine from nothing to its first repository
-// under Redpact (decision 0023): the tools it needs, how agents sign in to
+// under Redpact: the tools it needs, how agents sign in to
 // Claude, the repositories to add, and their test settings. Each step can be
 // opened at any time; the page opens on the first that is not done.
 export function GetStartedPage({ signIn: LoginDialog }: { signIn: SignInDialog }) {

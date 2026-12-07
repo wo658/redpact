@@ -15,7 +15,7 @@ const MaxFailureRequest = 16 << 10
 // excerptLines is how many lines of a case's log a request quotes.
 const excerptLines = 20
 
-// Failure is a failed case chosen for a change request (decision 0020).
+// Failure is a failed case chosen for a change request.
 type Failure struct {
 	Test string
 	Case evidence.Case

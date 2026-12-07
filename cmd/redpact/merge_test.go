@@ -193,7 +193,7 @@ type apiError struct {
 }
 
 // TestRuntimeDelivery delivers reviewed work through a real runtime, real
-// Git and the real stores (decision 0015). Only the merge agent is a
+// Git and the real stores. Only the merge agent is a
 // stand-in.
 func TestRuntimeDelivery(t *testing.T) {
 	if testing.Short() {

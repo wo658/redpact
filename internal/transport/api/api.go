@@ -1,5 +1,4 @@
-// Package api is the runtime's HTTP API, event stream and web UI
-// (decision 0003).
+// Package api is the runtime's HTTP API, event stream and web UI.
 package api
 
 import (
@@ -39,7 +38,7 @@ const browserCookieName = "redpact_browser"
 const signInCodeTTL = time.Minute
 
 // cookieMaxAge keeps a browser signed in across runtime restarts; the token
-// it holds stays the same (decision 0003). 400 days is the most browsers
+// it holds stays the same. 400 days is the most browsers
 // accept.
 const cookieMaxAge = 400 * 24 * 60 * 60
 
@@ -87,18 +86,17 @@ type Config struct {
 	Events  Events
 	Repos   Repos
 	Reports Reports
-	// Diagrams keeps projects' architecture diagrams (decision 0022).
+	// Diagrams keeps projects' architecture diagrams.
 	Diagrams Diagrams
 	// Deliveries is the merge manager.
 	Deliveries Deliveries
-	// Questions answers questions through ask and setup agents (decisions
-	// 0018 and 0021).
+	// Questions answers questions through ask and setup agents.
 	Questions Questions
 	// Skills installs the connector skill from the web UI.
 	Skills Skills
-	// SignIns keeps the agents' Claude setup token (decision 0011).
+	// SignIns keeps the agents' Claude setup token.
 	SignIns SignIns
-	// Setup checks and writes a worktree's proposed settings (decision 0021).
+	// Setup checks and writes a worktree's proposed settings.
 	Setup Setup
 	// Environ is the environment a settings check runs its tests with.
 	Environ []string
@@ -121,7 +119,7 @@ type Config struct {
 	// Machine lists the machine's config.json, naming its secrets only.
 	Machine func() (config.MachineListing, error)
 	// LocalNames lists the names of a repository's local values, by
-	// repository ID; never their values (decision 0017).
+	// repository ID; never their values.
 	LocalNames func(repoID string) ([]string, error)
 }
 
@@ -341,7 +339,7 @@ func (h *handler) docker(w http.ResponseWriter, r *http.Request) {
 }
 
 // Environment checks the machine the way `redpact doctor` does, at most
-// once in a while unless asked fresh (decision 0012).
+// once in a while unless asked fresh.
 type Environment interface {
 	State(ctx context.Context, fresh bool) prereq.Environment
 }
@@ -359,7 +357,7 @@ func (h *handler) shutdown(w http.ResponseWriter, r *http.Request) {
 type createRunRequest struct {
 	Dir   string   `json:"dir"`
 	Names []string `json:"names"`
-	// Scope is change or full; names, when given, win (decision 0016).
+	// Scope is change or full; names, when given, win.
 	Scope scope.Scope `json:"scope"`
 	Env   []string    `json:"env"`
 }
@@ -591,7 +589,7 @@ func (h *handler) web(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// A work report runs its own scripts in a frame (decision 0026); frames
+	// A work report runs its own scripts in a frame; frames
 	// may hold only this origin's pages, so a report cannot send its frame,
 	// and what it read, to another site.
 	w.Header().Set("Content-Security-Policy", "frame-src 'self'; frame-ancestors 'self'")

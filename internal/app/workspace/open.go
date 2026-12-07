@@ -101,7 +101,7 @@ type Session struct {
 	network string
 	scratch string
 	n       int
-	// keep leaves the container for the next run (decision 0029).
+	// keep leaves the container for the next run.
 	keep     bool
 	checkout string
 }
@@ -272,7 +272,7 @@ func (s *Session) Close() {
 	if s.scratch != "" {
 		_ = s.o.Scratch.RemoveAll(s.scratch)
 	}
-	// A kept session's idle time counts from here (decision 0029).
+	// A kept session's idle time counts from here.
 	if s.keep && s.o.OnUse != nil {
 		s.o.OnUse(s.checkout)
 	}

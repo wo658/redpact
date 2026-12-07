@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// SaveList keeps a project's service list on this machine, in stacks/
-// (decision 0019).
+// SaveList keeps a project's service list on this machine, in stacks/.
 func (s Store) SaveList(name string, data []byte) error {
 	if !validListName(name) {
 		return fmt.Errorf("invalid project name %q", name)
@@ -74,8 +73,8 @@ func (s Store) listCheckPath(name string) string {
 	return filepath.Join(s.Dir, "state", "project", name+".json")
 }
 
-// validListName keeps the file inside the data folder: the name shape of
-// decision 0019, which has no separators or dots.
+// validListName keeps the file inside the data folder: a list name has no
+// separators or dots.
 func validListName(name string) bool {
 	if name == "" {
 		return false

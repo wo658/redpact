@@ -12,7 +12,7 @@ import (
 const devVersion = "dev"
 
 // currentVersion is what the CLI and the runtime compare to decide whether a
-// running runtime is the same build (decision 0003).
+// running runtime is the same build.
 var currentVersion = sync.OnceValue(func() string {
 	exe, err := os.Executable()
 	if err != nil {

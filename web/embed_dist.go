@@ -1,6 +1,6 @@
 //go:build webdist
 
-// Package web holds the built web UI (decision 0006).
+// Package web holds the built web UI.
 package web
 
 import (

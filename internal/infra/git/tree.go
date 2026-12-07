@@ -16,8 +16,7 @@ import (
 
 // WorktreeTree writes the tree of everything in the worktree, tracked or
 // not, ignored files left out, and points ref at it so Git keeps it. The
-// user's index is not touched: a copy of it takes the additions
-// (decision 0028).
+// user's index is not touched: a copy of it takes the additions.
 func (CLI) WorktreeTree(ctx context.Context, root, ref string) (string, error) {
 	index, err := output(ctx, root, "rev-parse", "--git-path", "index")
 	if err != nil {

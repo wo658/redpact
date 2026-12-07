@@ -12,9 +12,9 @@ import (
 	"strings"
 )
 
-// This file holds what the merge manager needs (decision 0015). The merge
-// worktree may have been touched by a merge agent, so Git runs there as
-// decision 0007 says: without hooks or a file system monitor the agent could
+// This file holds what the merge manager needs. The merge
+// worktree may have been touched by a merge agent, so Git runs there
+// guarded: without hooks or a file system monitor the agent could
 // have named, and only while the worktree's .git file still names the
 // repository's own Git folder.
 
@@ -253,8 +253,8 @@ func (CLI) CommonDir(ctx context.Context, dir string) (string, error) {
 	return resolved(strings.TrimSpace(out)), nil
 }
 
-// inMerge runs git in the merge worktree at path, guarded as decision 0007
-// asks.
+// inMerge runs git in the merge worktree at path, guarded so an agent
+// cannot make it run code of its own.
 func inMerge(ctx context.Context, repo, path string, args ...string) (string, error) {
 	if err := sameGitDir(ctx, repo, path); err != nil {
 		return "", err

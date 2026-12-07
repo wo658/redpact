@@ -1,5 +1,5 @@
-// Package launch starts the agents Redpact runs itself (decisions 0007 and
-// 0011) and records each start. It does not judge the agent's work: the
+// Package launch starts the agents Redpact runs itself
+// and records each start. It does not judge the agent's work: the
 // caller checks the worktree once the agent has exited.
 package launch
 
@@ -85,11 +85,10 @@ type Service struct {
 	Token func() string
 	// Timeout bounds each agent; zero means DefaultTimeout.
 	Timeout time.Duration
-	// Events, when set, hears each agent start, speak and end (decision
-	// 0018).
+	// Events, when set, hears each agent start, speak and end.
 	Events Publisher
 	// Instructions returns the person's instructions for an agent of spec,
-	// added to the first prompt of a conversation (decision 0025); nil or
+	// added to the first prompt of a conversation; nil or
 	// "" adds nothing.
 	Instructions func(spec agent.Spec) string
 
@@ -112,7 +111,7 @@ type Request struct {
 	// Prompt goes to the CLI's standard input.
 	Prompt string
 	// Message is the person's question to an ask agent and ReportVersion
-	// the report version it reviews, kept in its record (decision 0018).
+	// the report version it reviews, kept in its record.
 	Message       string
 	ReportVersion int
 }

@@ -2,7 +2,7 @@ import { messages } from "./messages";
 import type { SkillPlace, SkillState, SkillTarget } from "../api/types";
 import type { StateTone } from "./inbox";
 
-// The connector skill's installs (decision 0010), as the Agents page shows
+// The connector skill's installs, as the Agents page shows
 // them. An install never overwrites a file Redpact did not write, so a
 // conflict offers no button, only what to do.
 

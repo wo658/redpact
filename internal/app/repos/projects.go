@@ -13,8 +13,7 @@ import (
 	"github.com/wo658/redpact/internal/domain/stack"
 )
 
-// Lists reads the projects' service lists kept on this machine (decision
-// 0019).
+// Lists reads the projects' service lists kept on this machine.
 type Lists interface {
 	ListNames() ([]string, error)
 	LoadList(name string) ([]byte, error)

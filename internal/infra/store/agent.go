@@ -19,7 +19,7 @@ type agentRecord struct {
 	Agent  agent.Record `json:"agent"`
 }
 
-// SaveAgent writes agents/<id>/agent.json (decision 0011).
+// SaveAgent writes agents/<id>/agent.json.
 func (s Store) SaveAgent(r agent.Record) error {
 	dir, err := s.agentDir(r.ID)
 	if err != nil {

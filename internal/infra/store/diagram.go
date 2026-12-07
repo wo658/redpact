@@ -20,7 +20,7 @@ type diagramRecord struct {
 }
 
 // SaveDiagram keeps a project's architecture page and its record under
-// diagrams/<project>/ (decision 0022). The page is written first, so a
+// diagrams/<project>/. The page is written first, so a
 // record never names a page that is not there yet.
 func (s Store) SaveDiagram(d diagram.Diagram, page []byte) error {
 	dir, err := s.diagramDir(d.ProjectID)

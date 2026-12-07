@@ -11,12 +11,11 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 )
 
-// configPath is the machine's config.json in the data folder (decision
-// 0002).
+// configPath is the machine's config.json in the data folder.
 func (s Store) configPath() string { return filepath.Join(s.Dir, "config.json") }
 
-// Secret returns the secret stored under name in config.json's secrets
-// (decision 0011), or "" when there is none.
+// Secret returns the secret stored under name in config.json's secrets,
+// or "" when there is none.
 func (s Store) Secret(name string) (string, error) {
 	local, err := s.Local()
 	if err != nil {

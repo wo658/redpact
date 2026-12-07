@@ -463,7 +463,7 @@ func TestWeb(t *testing.T) {
 				t.Errorf("GET %s = %q, want %q", path, body, want)
 			}
 		}
-		// A report page runs scripts in a frame (decision 0026); the app's
+		// A report page runs scripts in a frame; the app's
 		// frame-src keeps that frame from being sent to another site.
 		if got := s.do(t, "GET", "/", "", map[string]string{"Authorization": ""}).Header.Get("Content-Security-Policy"); got != "frame-src 'self'; frame-ancestors 'self'" {
 			t.Errorf("Content-Security-Policy = %q, want frame-src 'self'", got)

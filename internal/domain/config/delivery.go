@@ -2,7 +2,7 @@ package config
 
 import "fmt"
 
-// Ways approved work reaches its base branch (decision 0025).
+// Ways approved work reaches its base branch.
 const (
 	DeliverMerge = "merge"
 	DeliverPR    = "pr"
