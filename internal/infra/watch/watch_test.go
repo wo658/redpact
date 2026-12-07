@@ -106,6 +106,13 @@ func TestReportsTheWorktreeThatChanged(t *testing.T) {
 		{"branch switch in the main worktree", func() { git(t, repo, "switch", "-q", "-c", "other") }, Change{Repo: repo, Worktree: repo}},
 		{"a branch every worktree sees moved", func() { git(t, repo, "branch", "-q", "-f", "main", "feature") }, Change{Repo: repo}},
 		{"a branch under a folder was made", func() { git(t, repo, "branch", "-q", "team/x") }, Change{Repo: repo}},
+		// Recent git moves only the branch on such a commit, leaving the
+		// worktree's own HEAD and index alone; update-ref does the same
+		// on every version.
+		{"the branch a linked worktree has checked out moved", func() {
+			git(t, repo, "commit", "-q", "--allow-empty", "-m", "three")
+			git(t, repo, "update-ref", "refs/heads/feature", "HEAD")
+		}, Change{Repo: repo, Worktree: wt}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
