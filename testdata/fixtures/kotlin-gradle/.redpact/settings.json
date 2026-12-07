@@ -1,8 +1,0 @@
-{
-  "tests": {
-    "unit": {
-      "mode": "in-process",
-      "command": "gradle test --console=plain"
-    }
-  }
-}

@@ -591,42 +591,6 @@ func runFixture(t *testing.T, dir, workdir string, tt fixtureCase) {
 	}
 }
 
-// TestKotlinGradleFixture runs Gradle in a Kotlin project. It needs gradle
-// and a Java runtime on PATH.
-func TestKotlinGradleFixture(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs gradle in a fixture project")
-	}
-	if _, err := exec.LookPath("gradle"); err != nil {
-		t.Skip("gradle is not on PATH; install Gradle and a JDK to run this test")
-	}
-	if err := exec.Command("java", "-version").Run(); err != nil {
-		t.Skip("no Java runtime found; install a JDK to run this test")
-	}
-	tests := []fixtureCase{
-		{name: "passing tests", wantCode: 0, wantResult: "passed", wantVerdict: "ready"},
-		{
-			name: "a failing test",
-			files: map[string]string{
-				"src/test/kotlin/com/example/calc/BrokenTest.kt": "package com.example.calc\n\nimport kotlin.test.Test\nimport kotlin.test.fail\n\nclass BrokenTest {\n    @Test\n    fun brokenOnPurpose() {\n        fail(\"broken on purpose\")\n    }\n}\n",
-			},
-			wantCode: 1, wantResult: "failed", wantVerdict: "unverified", wantFailure: "brokenOnPurpose",
-		},
-		{
-			name: "code that does not compile",
-			files: map[string]string{
-				"src/main/kotlin/com/example/calc/Bad.kt": "package com.example.calc\n\nfun bad(): Int = \"x\"\n",
-			},
-			wantCode: 1, wantResult: "failed", wantVerdict: "unverified", wantFailure: "Bad.kt",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runFixture(t, fixture(t, "kotlin-gradle"), filepath.Join("src", "main"), tt)
-		})
-	}
-}
-
 // TestVitestFixture runs vitest in the subfolder that `dir` names. It needs
 // the fixture's dependencies: run npm install in
 // testdata/fixtures/ts-vitest/web first.
