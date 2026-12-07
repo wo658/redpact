@@ -22,6 +22,14 @@ Run `redpact test` from the worktree during development and
 workflow, submit the passing result with `redpact result --summary "…"`.
 The equivalent standalone checks are in `scripts/check.sh`.
 
+## Cut a release
+
+Tag a commit on `main` with `vMAJOR.MINOR.PATCH` and push the tag. The
+release workflow runs the checks, builds the binaries with GoReleaser
+(`.goreleaser.yaml`) and publishes them with `checksums.txt` and `install.sh`
+to a GitHub Release. Check the configuration locally with
+`goreleaser release --snapshot --clean`.
+
 ## Submit a pull request
 
 Explain the change, why it is needed and which checks you ran. Include a

@@ -1,0 +1,50 @@
+# Builds the release binaries with the dashboard embedded. A `v*` tag pushed to
+# GitHub runs it through .github/workflows/release.yml; check it locally with
+# `goreleaser release --snapshot --clean`.
+version: 2
+
+project_name: redpact
+
+before:
+  hooks:
+    - sh -c "cd web && npm ci && npm run build"
+
+builds:
+  - id: redpact
+    main: ./cmd/redpact
+    binary: redpact
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    tags:
+      - webdist
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: redpact
+    formats: [tar.gz]
+    # No version in the name, so install.sh can download
+    # releases/latest/download/redpact_<os>_<arch>.tar.gz.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: ./install.sh

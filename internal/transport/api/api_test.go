@@ -448,8 +448,8 @@ func TestWeb(t *testing.T) {
 	t.Run("not built", func(t *testing.T) {
 		s := newServer(t, fstest.MapFS{})
 		resp := s.do(t, "GET", "/", "", map[string]string{"Authorization": ""})
-		if body := readBody(t, resp); resp.StatusCode != 200 || !strings.Contains(body, "npm --prefix web run build") {
-			t.Fatalf("status %d, body %q; want the build hint", resp.StatusCode, body)
+		if body := readBody(t, resp); resp.StatusCode != 200 || !strings.Contains(body, "install.sh") || !strings.Contains(body, "npm --prefix web run build") {
+			t.Fatalf("status %d, body %q; want the release installer and the build hint", resp.StatusCode, body)
 		}
 	})
 	t.Run("built", func(t *testing.T) {
