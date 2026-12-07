@@ -3,11 +3,11 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
 )
@@ -74,6 +74,7 @@ func TestPullRequestRefusals(t *testing.T) {
 
 func TestPullRequestOpens(t *testing.T) {
 	h := newHarness(t)
+	h.git.held["om"] = true
 	d := h.pr(t, true)
 
 	if d.State != evidence.DeliveryPROpen || d.How != "pr" || d.Into != "main" || d.Head != "h1" || d.URL != "https://github.com/acme/shop/pull/1" {
@@ -82,16 +83,12 @@ func TestPullRequestOpens(t *testing.T) {
 	if got := h.state(id); got != report.StatePROpen {
 		t.Fatalf("report state = %q, want pr_open", got)
 	}
-	// The branch is tried against origin's main, then pushed as it is: no
-	// merge commit when nothing conflicts.
-	if got := h.git.did("merge"); !reflect.DeepEqual(got, []string{"merge om in " + mergePath}) {
-		t.Fatalf("merges = %v, want origin's main tried in the merge worktree", got)
-	}
-	if got := h.git.did("worktree"); !reflect.DeepEqual(got, []string{"worktree /repo " + mergePath + " at h1"}) {
-		t.Fatalf("worktree = %v, want it at the branch head", got)
-	}
-	if got := h.git.did("commit"); len(got) != 0 {
-		t.Fatalf("commits = %v, want none", got)
+	// The branch already holds origin's main, so it is pushed as it is:
+	// Redpact merges nothing for a pull request.
+	for _, step := range []string{"merge", "worktree", "commit", "clean"} {
+		if got := h.git.did(step); len(got) != 0 {
+			t.Fatalf("%s = %v, want none", step, got)
+		}
 	}
 	if got := h.git.did("push"); !reflect.DeepEqual(got, []string{"push h1 to feature"}) {
 		t.Fatalf("pushes = %v, want h1 to feature", got)
@@ -105,9 +102,6 @@ func TestPullRequestOpens(t *testing.T) {
 	if got := h.events.states(id); !reflect.DeepEqual(got, []string{"queued/merging", "pushing/merging", "pr_open/pr_open"}) {
 		t.Fatalf("events = %v", got)
 	}
-	if got := h.git.did("clean"); len(got) != 1 {
-		t.Fatalf("cleans = %v, want the trial merge dropped", got)
-	}
 }
 
 func TestPullRequestCommentsOnAnOpenOne(t *testing.T) {
@@ -115,6 +109,7 @@ func TestPullRequestCommentsOnAnOpenOne(t *testing.T) {
 	h.github.open["feature"] = "https://github.com/acme/shop/pull/9"
 	h.git.remote["feature"] = "h0"
 	h.git.merged["h0"] = true
+	h.git.held["om"] = true
 	d := h.pr(t, true)
 	if d.State != evidence.DeliveryPROpen || d.URL != "https://github.com/acme/shop/pull/9" {
 		t.Fatalf("delivery = %+v, want the open pull request", d)
@@ -124,65 +119,37 @@ func TestPullRequestCommentsOnAnOpenOne(t *testing.T) {
 	}
 }
 
-func TestPullRequestConflicts(t *testing.T) {
-	t.Run("stops without the merge agent", func(t *testing.T) {
-		h := newHarness(t)
-		h.git.conflicts = []string{"pay.go"}
-		d := h.pr(t, false)
-		if d.State != evidence.DeliveryConflict || !reflect.DeepEqual(d.Conflicts, []string{"pay.go"}) {
-			t.Fatalf("delivery = %+v, want a conflict in pay.go", d)
-		}
-		requests := h.reports.requests(id)
-		if len(requests) != 1 || !strings.Contains(requests[0].Body, "origin/main") {
-			t.Fatalf("change requests = %+v, want one to merge origin/main in", requests)
-		}
-		if got := h.git.did("push"); len(got) != 0 {
-			t.Fatalf("pushes = %v, want none", got)
-		}
-	})
-
-	t.Run("the merge agent resolves it on the branch", func(t *testing.T) {
-		h := newHarness(t)
-		h.git.conflicts = []string{"pay.go"}
-		h.git.touched = []string{"pay.go"}
-		h.git.checkedOut["feature"] = feature
-		d := h.pr(t, true)
-		if d.State != evidence.DeliveryPROpen || d.Head != "m1" {
-			t.Fatalf("delivery = %+v, want pr_open for the resolution m1", d)
-		}
-		if got := h.git.did("commit"); !reflect.DeepEqual(got, []string{"commit Merge remote-tracking branch 'origin/main' into feature"}) {
-			t.Fatalf("commits = %v", got)
-		}
-		if got := h.git.did("ff"); !reflect.DeepEqual(got, []string{"ff " + feature + " to m1"}) {
-			t.Fatalf("fast-forwards = %v, want the checkout's worktree moved to m1", got)
-		}
-		if got := h.git.did("push"); !reflect.DeepEqual(got, []string{"push m1 to feature"}) {
-			t.Fatalf("pushes = %v, want m1", got)
-		}
-		// The resolution needs no second request.
-		r, now, _ := h.reports.Stored(context.Background(), id)
-		if r.Delivery == nil || !report.Holds(r, *r.Delivery, now) {
-			t.Fatalf("delivery %+v does not hold on %+v", r.Delivery, now)
-		}
-		starts := h.agents.starts()
-		if len(starts) != 1 || starts[0].Spec.Role != agent.Merge || !strings.Contains(starts[0].Prompt, `"origin/main" is being merged into "feature"`) {
-			t.Fatalf("agents = %+v, want one merge agent told origin/main goes into feature", starts)
-		}
-	})
-
-	t.Run("a checkout with uncommitted changes cannot take the resolution", func(t *testing.T) {
-		h := newHarness(t)
-		h.git.conflicts = []string{"pay.go"}
-		h.git.touched = []string{"pay.go"}
-		h.git.dirty[feature] = true
-		d := h.pr(t, true)
-		if d.State != evidence.DeliveryFailed || d.Reason != evidence.ReasonTargetDirty {
-			t.Fatalf("delivery = %+v, want failed: target_dirty", d)
-		}
-		if got := h.git.did("push"); len(got) != 0 {
-			t.Fatalf("pushes = %v, want none", got)
-		}
-	})
+// A pull request is opened only from a branch that already holds origin's
+// target: the agent merges it in and resolves conflicts where it worked,
+// so what people review on GitHub is what the tests ran on.
+func TestPullRequestNeedsOriginsBaseMergedIn(t *testing.T) {
+	for _, autoResolve := range []bool{false, true} {
+		t.Run(fmt.Sprintf("autoResolve %v", autoResolve), func(t *testing.T) {
+			h := newHarness(t)
+			d := h.pr(t, autoResolve)
+			if d.State != evidence.DeliveryFailed || d.Reason != evidence.ReasonBaseNotMerged || !strings.Contains(d.Detail, "origin/main") {
+				t.Fatalf("delivery = %+v, want failed: base_not_merged naming origin/main", d)
+			}
+			for _, step := range []string{"push", "merge", "worktree", "commit"} {
+				if got := h.git.did(step); len(got) != 0 {
+					t.Fatalf("%s = %v, want none", step, got)
+				}
+			}
+			if starts := h.agents.starts(); len(starts) != 0 {
+				t.Fatalf("agents = %+v, want none: the checkout's own agent merges", starts)
+			}
+			requests := h.reports.requests(id)
+			if len(requests) != 1 || requests[0].By != report.ByRedpact || !strings.Contains(requests[0].Body, "merge origin/main into this branch") || !strings.Contains(requests[0].Body, "redpact test --full") {
+				t.Fatalf("change requests = %+v, want one from Redpact to merge origin/main in and test again", requests)
+			}
+			// The merge agent does not take it over either.
+			_, err := h.Fix(context.Background(), id)
+			var refused *Error
+			if !errors.As(err, &refused) || refused.Code != NoConflict {
+				t.Fatalf("Fix error = %v, want no_conflict", err)
+			}
+		})
+	}
 }
 
 func TestPullRequestFailures(t *testing.T) {
@@ -198,6 +165,7 @@ func TestPullRequestFailures(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
+			h.git.held["om"] = true
 			tt.setup(h)
 			d := h.pr(t, true)
 			if d.State != evidence.DeliveryFailed || d.Reason != tt.want || d.Detail == "" {

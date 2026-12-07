@@ -373,6 +373,21 @@ describe("mock delivery", () => {
     await expect(api.deliver(w.checkoutId, 1, "merge", "main")).rejects.toMatchObject({ code: "not_reviewable" });
   });
 
+  it("opens no pull request from a branch that lacks origin's target, and sends it back", async () => {
+    const api = createMockClient({ stepMs: STEP });
+    const w = await item(api, "chore/upgrade-spring");
+    const options = await api.getDeliveryOptions(w.checkoutId);
+    await api.deliver(w.checkoutId, 1, "pr", "main", true, options.pr.remote);
+    await step();
+    await step();
+    const d = (await item(api, "chore/upgrade-spring")).delivery;
+    expect(d).toMatchObject({ state: "failed", reason: "base_not_merged", url: "" });
+    expect(d.agentId).toBe("");
+    const report = await api.getReport(w.checkoutId);
+    const requests = report.changeRequests.filter((c) => c.open && c.by === "redpact").map((c) => c.body);
+    expect(requests).toEqual([expect.stringContaining("merge origin/main into this branch")]);
+  });
+
   it("stops on a conflict with a change request, and lets the merge agent resolve it", async () => {
     const api = createMockClient({ stepMs: STEP });
     const w = await item(api, "chore/upgrade-spring");

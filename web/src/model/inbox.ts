@@ -26,6 +26,7 @@ const states: Partial<Record<InboxReasonKind, WorkState>> = {
   no_report: { label: "No report", tone: "idle", note: "", tab: "tests" },
   not_tested: { label: "Not tested", tone: "idle", note: "", tab: "tests" },
   merged: { label: "Merged", tone: "idle", note: "", tab: "report" },
+  pr_open: { label: "PR open", tone: "idle", note: "", tab: "report" },
   unsubmitted: { label: "Not submitted", tone: "idle", note: "", tab: "changes" },
 };
 

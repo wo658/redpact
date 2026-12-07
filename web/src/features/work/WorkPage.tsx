@@ -126,7 +126,7 @@ export function WorkPage({
   // runtime refuses it when a newer summary came in meanwhile.
   const deliverAs = (how: DeliveryMode) =>
     how === "pr"
-      ? client.deliver(checkoutId, r!.version, how, c.base, autoResolve, pr?.remote)
+      ? client.deliver(checkoutId, r!.version, how, c.base, false, pr?.remote)
       : client.deliver(checkoutId, r!.version, how, c.base, autoResolve);
   // Pushing publishes the branch: the first push to a remote asks first.
   const withConsent = (how: DeliveryMode, go: () => void) => {
@@ -169,7 +169,7 @@ export function WorkPage({
               // An option, not an action: the menu stays open.
               onSelect={(e) => e.preventDefault()}
             >
-              Resolve conflicts automatically
+              Resolve merge conflicts automatically
             </Menu.CheckboxItem>
           </Menu.Content>
         </Menu>

@@ -229,6 +229,7 @@ export type DeliveryReason =
   | "agent_failed"
   | "agent_overreach"
   | "remote_diverged"
+  | "base_not_merged"
   | "push_failed"
   | "gh_failed"
   | "pr_closed"
@@ -325,6 +326,8 @@ export type InboxReasonKind =
   | "delivering"
   | "delivery_failed"
   | "merged"
+  // Redpact opened a pull request; detail is its URL.
+  | "pr_open"
   | "review"
   | "changes_requested"
   | "no_report"

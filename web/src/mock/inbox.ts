@@ -15,7 +15,7 @@ function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
   if (w.queuePosition !== null) {
     busy.push({ kind: "queued", count: w.queuePosition });
   }
-  if (d.state === "queued" || d.state === "merging" || d.state === "resolving") {
+  if (d.state === "queued" || d.state === "merging" || d.state === "resolving" || d.state === "pushing") {
     busy.push({ kind: "delivering", detail: d.state });
   }
   if (busy.length > 0) {
@@ -23,6 +23,9 @@ function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
   }
   if (d.state === "merged" || w.landed) {
     return ["done", [{ kind: "merged" }]];
+  }
+  if (d.state === "pr_open") {
+    return ["done", [{ kind: "pr_open", detail: d.url }]];
   }
   if (d.state === "conflict" || d.state === "failed") {
     return ["blocked", [{ kind: "delivery_failed", paths: d.conflicts, count: d.conflicts.length }]];

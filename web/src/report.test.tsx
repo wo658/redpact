@@ -46,7 +46,7 @@ async function headerButtons(primary: string) {
 // merges.
 async function stopOnConflicts() {
   fireEvent.keyDown(await screen.findByRole("button", { name: "Delivery options" }), { key: "Enter" });
-  const option = await screen.findByRole("menuitemcheckbox", { name: "Resolve conflicts automatically" });
+  const option = await screen.findByRole("menuitemcheckbox", { name: "Resolve merge conflicts automatically" });
   expect(option.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(option);
   fireEvent.keyDown(option, { key: "Escape" });
@@ -302,7 +302,7 @@ describe("work header and report", () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Push and open the pull request" }));
     });
-    expect(deliver).toHaveBeenCalledWith(expect.any(String), 1, "pr", "main", true, "git@github.com:acme/shop.git");
+    expect(deliver).toHaveBeenCalledWith(expect.any(String), 1, "pr", "main", false, "git@github.com:acme/shop.git");
     const link = await within(await screen.findByRole("region", { name: "Notifications" })).findByRole(
       "link",
       { name: /github\.com\/acme\/shop\/pull/ },

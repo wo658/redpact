@@ -260,7 +260,11 @@ a worktree of its own and moves the target branch, or pushes the branch and
 opens the pull request on GitHub. When the target moved since your branch
 left it, a local merge runs the default tests on the merged code first and
 is refused if it broke a test that passes on the target; otherwise your full
-run is the evidence. Never
+run is the evidence. Redpact merges nothing for a pull request: it pushes
+only a branch that already holds `origin/<target>`. When the work may go
+out as a pull request, fetch origin and merge `origin/<target>` into your
+branch, resolve any conflicts and commit before `redpact test --full`, so
+the code people review on GitHub is the code your run tested. Never
 merge, push or otherwise deliver the work yourself, and never ask the
 runtime to. What `delivery` asks of you is in `next`:
 
@@ -279,7 +283,11 @@ runtime to. What `delivery` asks of you is in `next`:
   `target_dirty` or `canceled` your code is fine: tell the user, who can ask
   Redpact to merge it again, and leave the code as it is. After `stale` the
   code, the summary or the change requests moved on while the merge waited;
-  `next` says what is open.
+  `next` says what is open. After `base_not_merged` no pull request was
+  opened: your branch lacks `origin/<target>` as it is now. The change
+  request says what to do: fetch origin, merge `origin/<target>` in,
+  resolve the conflicts, commit, run `redpact test --full` and submit a new
+  summary.
 
 - A merge is bound to the commit the worktree held when the person asked for
   it. A commit after that ends the merge with `stale`, so leave the code as

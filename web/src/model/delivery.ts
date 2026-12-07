@@ -70,6 +70,8 @@ export function deliveryReasonText(d: Pick<Delivery, "reason" | "into">): string
       return messages.delivery.unresolvedConflict;
     case "agent_overreach":
       return messages.delivery.unrelatedChanges;
+    case "base_not_merged":
+      return messages.delivery.baseNotMerged(into);
     case "remote_diverged":
       return messages.delivery.remoteAhead;
     case "push_failed":

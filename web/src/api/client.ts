@@ -80,7 +80,8 @@ export interface Client {
   // Answers the queued delivery. Refused with not_reviewable,
   // version_mismatch, already_delivering, pr_unavailable or remote_changed
   // (409) and invalid_request (400). autoResolve sends a conflict straight
-  // to a merge agent instead of back to the worktree's agent. A pull
+  // to a merge agent instead of back to the worktree's agent; a local
+  // merge only, as a pull request's branch is merged by its own agent. A pull
   // request names origin's URL as the person confirmed it in `remote`.
   deliver(
     checkoutId: string,

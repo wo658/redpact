@@ -69,6 +69,20 @@ func TestClassify(t *testing.T) {
 			reasons: []Kind{Merged},
 		},
 		{
+			name:    "pushing for a pull request",
+			item:    board.Item{Delivery: delivery(evidence.DeliveryPushing), Verdict: verdictOf(verdict.Ready), Report: report("pushing")},
+			group:   InProgress,
+			reasons: []Kind{Delivering},
+		},
+		{
+			// An open pull request is as far as Redpact takes the work:
+			// what is left is for people on GitHub.
+			name:    "pull request open",
+			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryPROpen, URL: "https://github.com/acme/shop/pull/1"}, Verdict: verdictOf(verdict.Ready), Report: report("pr_open")},
+			group:   Done,
+			reasons: []Kind{PROpen},
+		},
+		{
 			name:    "merge conflict",
 			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryConflict, Conflicts: []string{"a.go"}}},
 			group:   Blocked,

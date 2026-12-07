@@ -127,22 +127,6 @@ func Landed(r Report, d evidence.Delivery, at time.Time) Report {
 	return r
 }
 
-// Carried moves the delivery to commit, a merge of the base into the
-// delivered code that a merge agent resolved before a push:
-// like a local merge, a resolution inside conflicted files needs no second
-// request, so the delivery keeps holding on the worktree's new commit. A
-// report without a delivery is returned as it is.
-func Carried(r Report, commit string, at time.Time) Report {
-	if r.Delivery == nil {
-		return r
-	}
-	d := *r.Delivery
-	d.Head = commit
-	r.Delivery = &d
-	r.UpdatedAt = at
-	return r
-}
-
 // Interrupted closes a delivery a stopped runtime left in progress as
 // failed: canceled, and reports whether there was one.
 func Interrupted(r Report, at time.Time) (Report, bool) {

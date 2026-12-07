@@ -35,7 +35,7 @@ func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
 		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "merge main in", At: at, Open: true, By: report.ByRedpact}},
 	}
 	states := []any{"none", "queued", "merging", "resolving", "pushing", "merged", "pr_open", "conflict", "failed"}
-	reasons := []any{"", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"}
+	reasons := []any{"", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "base_not_merged", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"}
 
 	result := schema(t, "result-output.schema.json")
 	out := outputOf(t, []string{"result"}, Env{Reporter: &fakeReporter{view: report.NewView("816fc349d3fa", stored, code, report.Facts{}), link: "LINK"}})

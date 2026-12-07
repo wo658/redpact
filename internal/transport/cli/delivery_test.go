@@ -125,6 +125,13 @@ func TestDeliveryNext(t *testing.T) {
 			want:     "Merging origin/main into this branch stopped on a conflict; nothing was pushed. " + conflictBody + " Never push this branch yourself.",
 		},
 		{
+			name:     "a pull request from a branch that lacks origin's target",
+			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonBaseNotMerged, Detail: "h1 does not hold origin/main at om"},
+			requests: []report.ChangeRequest{{ID: 1, Body: "Merge origin/main into this branch.", At: at, Open: true, By: report.ByRedpact}},
+			now:      code,
+			want:     "No pull request was opened: h1 does not hold origin/main at om. Merge origin/main into this branch. Never push this branch yourself.",
+		},
+		{
 			name:     "the remote branch diverged",
 			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonRemoteDiverged, Detail: "origin/feat has commits this branch lacks"},
 			now:      code,

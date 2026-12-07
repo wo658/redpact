@@ -57,7 +57,9 @@ const (
 	// DeliveryFailed: the merge stopped; Paths are the conflicts.
 	DeliveryFailed Kind = "delivery_failed"
 	Merged         Kind = "merged"
-	Review         Kind = "review"
+	// PROpen: Redpact opened a pull request; Detail is its URL.
+	PROpen Kind = "pr_open"
+	Review Kind = "review"
 	// NoReport: the tests pass but the agent has not submitted a report.
 	NoReport  Kind = "no_report"
 	NotTested Kind = "not_tested"
@@ -170,7 +172,7 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 		busy = append(busy, Reason{Kind: Queued, Count: *it.QueuePosition})
 	}
 	switch it.Delivery.State {
-	case evidence.DeliveryQueued, evidence.DeliveryMerging, evidence.DeliveryResolving:
+	case evidence.DeliveryQueued, evidence.DeliveryMerging, evidence.DeliveryResolving, evidence.DeliveryPushing:
 		busy = append(busy, Reason{Kind: Delivering, Detail: string(it.Delivery.State), Count: it.Delivery.Position})
 	}
 	if len(busy) > 0 {
@@ -185,6 +187,10 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 	// that has not heard of it yet does not hold it back.
 	case it.Delivery.State == evidence.DeliveryMerged || state == "merged" || it.Landed:
 		return Done, []Reason{{Kind: Merged}}
+	// An open pull request is as far as Redpact takes the work; the rest
+	// is for people on GitHub.
+	case it.Delivery.State == evidence.DeliveryPROpen:
+		return Done, []Reason{{Kind: PROpen, Detail: it.Delivery.URL}}
 	case it.Delivery.State == evidence.DeliveryConflict || it.Delivery.State == evidence.DeliveryFailed:
 		return Blocked, []Reason{{Kind: DeliveryFailed, Paths: it.Delivery.Conflicts, Detail: deliveryDetail(it.Delivery)}}
 	case state == "merge_failed":

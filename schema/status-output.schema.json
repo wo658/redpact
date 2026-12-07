@@ -57,15 +57,15 @@
           "enum": ["none", "queued", "merging", "resolving", "pushing", "merged", "pr_open", "conflict", "failed"],
           "description": "queued, merging, resolving and pushing make the report merging; merged makes it merged; pr_open makes it pr_open; conflict and failed make it merge_failed."
         },
-        "autoResolve": { "type": "boolean", "description": "Whether this request allows the merge agent to resolve conflicts." },
+        "autoResolve": { "type": "boolean", "description": "Whether this request allows the merge agent to resolve conflicts; a local merge only." },
         "how": { "enum": ["", "merge", "pr"], "description": "merge: landed locally. pr: pushed with a pull request. Empty when state is none." },
         "into": { "type": "string", "description": "The local branch the work lands on; for a pull request, the branch on origin it targets." },
         "head": { "type": "string", "description": "The commit of the worktree's branch that is delivered." },
         "commit": { "type": "string", "description": "The merge commit once merged; empty when the branch was already contained in `into`." },
         "runId": { "type": "string", "description": "The run on the merged code, once it started; such a run has purpose merge." },
         "reason": {
-          "enum": ["", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"],
-          "description": "Why a conflict or failed delivery landed nothing. stale: while it waited, the worktree's commit or the report's version changed, or a person asked for changes. remote_diverged, push_failed, gh_failed, pr_closed: a pull request was not opened, or was closed without merging. internal: Git or the runtime failed; `detail` says how."
+          "enum": ["", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "base_not_merged", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"],
+          "description": "Why a conflict or failed delivery landed nothing. stale: while it waited, the worktree's commit or the report's version changed, or a person asked for changes. base_not_merged: the branch does not hold origin's target branch, which its own agent merges in before a pull request is opened. remote_diverged, push_failed, gh_failed, pr_closed: a pull request was not opened, or was closed without merging. internal: Git or the runtime failed; `detail` says how."
         },
         "detail": { "type": "string", "description": "The reason in words; may be empty." },
         "conflicts": { "type": "array", "items": { "type": "string" }, "description": "The paths that conflicted, also after a merge agent resolved them." },

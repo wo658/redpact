@@ -262,7 +262,7 @@ type Ask struct {
 	// Remote is origin's URL as the person was shown it; pr only.
 	Remote string
 	// AutoResolve sends a conflict to the merge agent instead of back to
-	// the checkout's own agent.
+	// the checkout's own agent; merge only.
 	AutoResolve bool
 }
 
@@ -326,16 +326,13 @@ func (s *Service) Fix(ctx context.Context, checkoutID string) (evidence.Delivery
 		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
 	}
 	d := report.Standing(stored, now)
-	if d.State != evidence.DeliveryConflict && d.Reason != evidence.ReasonTestsFailed {
+	// A pull request's branch is merged by its own agent, never here.
+	if (d.State != evidence.DeliveryConflict && d.Reason != evidence.ReasonTestsFailed) || d.How == evidence.HowPR {
 		return evidence.Delivery{}, &Error{Code: NoConflict, Err: report.ErrNoConflict}
 	}
 	// The agent starts later, in the queue; what would refuse it then is
 	// answered now, while the person still waits.
-	how := d.How
-	if how == "" {
-		how = evidence.HowMerge
-	}
-	j := job{checkout: c, how: how, into: d.Into, autoResolve: true}
+	j := job{checkout: c, how: evidence.HowMerge, into: d.Into, autoResolve: true}
 	req, err := s.agentRequest(ctx, j, d.Conflicts)
 	if err != nil {
 		return evidence.Delivery{}, &Error{Code: Internal, Err: err}

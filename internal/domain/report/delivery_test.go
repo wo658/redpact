@@ -270,35 +270,6 @@ func TestBroken(t *testing.T) {
 	}
 }
 
-func TestCarried(t *testing.T) {
-	// The merge agent resolved a conflict with the base on the branch: the
-	// worktree now holds the resolution commit, clean.
-	resolved := evidence.SourceState{Commit: "m", Tree: "tm"}
-	r := delivered(reviewed(), evidence.DeliveryPushing, "")
-	if Holds(r, *r.Delivery, resolved) {
-		t.Fatal("the delivery holds on the resolution before it is carried")
-	}
-	got := Carried(r, "m", t3)
-	if !Holds(got, *got.Delivery, resolved) {
-		t.Fatalf("delivery = %+v, want it to hold on the resolution commit", got.Delivery)
-	}
-	if Holds(got, *got.Delivery, codeB) {
-		t.Fatal("the carried delivery holds on other code")
-	}
-	if r.Delivery.Head != codeA.Commit {
-		t.Fatal("Carried changed the report it was given")
-	}
-	if got.UpdatedAt != t3 {
-		t.Fatalf("updated = %v, want %v", got.UpdatedAt, t3)
-	}
-	if none := Carried(Report{Version: 1}, "m", t3); none.Delivery != nil {
-		t.Fatal("Carried made a delivery")
-	}
-}
-
-// Follow reads no worktree to find open pull requests: a delivered pull
-// request or merge must stand on what was stored, whatever code the
-// worktree holds or whether it can be read at all.
 func TestStandingOfADeliveredVersionIgnoresTheCode(t *testing.T) {
 	const url = "https://github.com/acme/shop/pull/1"
 	codes := []evidence.SourceState{

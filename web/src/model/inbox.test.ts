@@ -35,6 +35,7 @@ describe("workState", () => {
     ],
     ["a stale verdict", row("in_progress", { kind: "base_moved", count: 2 }), { label: "Stale", tone: "warn", note: "", tab: "tests" }],
     ["merged work", row("done", { kind: "merged" }), { label: "Merged", tone: "idle", note: "", tab: "report" }],
+    ["an open pull request", row("done", { kind: "pr_open" }), { label: "PR open", tone: "idle", note: "", tab: "report" }],
     // Commits Redpact never tested or heard a report on: its changes are all there is to read.
     [
       "work nobody submitted",
