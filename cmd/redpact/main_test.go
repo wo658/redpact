@@ -30,6 +30,14 @@ func TestVersion(t *testing.T) {
 	}
 }
 
+func TestUpdateRefusesASourceBuild(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	// A dev build never reaches the network: its checkout decides what it runs.
+	if code := run([]string{"update"}, &stdout, &stderr); code != 3 || !strings.Contains(stderr.String(), "built from source") {
+		t.Fatalf("run(update) = %d, %q; want 3 and a source-build message", code, stderr.String())
+	}
+}
+
 func TestGuide(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"guide"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "# Redpact\n") {

@@ -33,6 +33,7 @@ describe("App", () => {
   afterEach(async () => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     window.location.hash = "";
     document.documentElement.style.fontSize = "";
   });
@@ -100,7 +101,7 @@ describe("App", () => {
     expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
     // Set up counts the repositories that have no settings yet.
     expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
-    expect(await within(nav).findByText("0.1.0")).toBeTruthy();
+    expect(await within(nav).findByText("main-d61dc2c")).toBeTruthy();
   });
 
   it("switches projects from the top of the sidebar", async () => {
@@ -129,6 +130,29 @@ describe("App", () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     });
     expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+  });
+
+  it("asks for a reload once the runtime runs another build", async () => {
+    const client = createMockClient();
+    let version = "main-1a2b3c4";
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    mount({ ...client, getHealth: async () => ({ version }) });
+    expect(await within(sidebar()).findByText("main-1a2b3c4")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+    // `redpact update` and the next command restart the runtime; this page
+    // still runs the old build's code.
+    version = "main-5d6e7f8";
+    // Coming back to the tab asks again. SWR asks on focus once five seconds
+    // have passed since the page mounted, and two since the last answer.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 2100)));
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 5000);
+    window.dispatchEvent(new Event("focus"));
+    const notice = await screen.findByRole("status", { name: "Redpact was updated" });
+    expect(within(notice).getByText(/main-5d6e7f8/)).toBeTruthy();
+    fireEvent.click(within(notice).getByRole("button", { name: "Reload" }));
+    expect(reload).toHaveBeenCalled();
   });
 
   it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {

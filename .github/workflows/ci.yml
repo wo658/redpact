@@ -50,6 +50,56 @@ jobs:
         working-directory: web
       - run: go build -tags webdist -o /dev/null ./cmd/redpact
 
+  # Every push to main is published as the rolling `edge` prerelease, named
+  # main-<commit>: install.sh installs it and `redpact update` follows it.
+  # There are no stable releases to follow yet; v* tags still go through
+  # release.yml.
+  edge:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Publish one build at a time, in push order.
+    concurrency:
+      group: edge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: Publish the edge prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -xzf dist/redpact_linux_amd64.tar.gz -C "$RUNNER_TEMP" redpact
+          version="$("$RUNNER_TEMP/redpact" version)"
+          echo "$version" > dist/version.txt
+          git tag -f edge "$GITHUB_SHA"
+          git push -f origin refs/tags/edge
+          if ! gh release view edge >/dev/null 2>&1; then
+            gh release create edge --prerelease --verify-tag --title edge --notes "Newest build of main."
+          fi
+          # version.txt goes last, so whoever reads the new version finds
+          # its archives.
+          gh release upload edge dist/*.tar.gz dist/checksums.txt install.sh --clobber
+          gh release upload edge dist/version.txt --clobber
+          gh release edit edge --notes "Newest build of main: $version, from $GITHUB_SHA. Install it with install.sh; update an installed one with \`redpact update\`."
+          echo "Published $version as edge" >> "$GITHUB_STEP_SUMMARY"
+
   # redpact.dev renders docs/ and builds web/ as its demo from main when it
   # builds, so a change to either asks it to build again. The hook URL can
   # only start a build; without the secret, as in forks, nothing is called.

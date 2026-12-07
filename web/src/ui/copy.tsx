@@ -299,6 +299,14 @@ export const uiCopy = {
       </>
     ),
   },
+  runtimeUpdated: {
+    title: "Redpact was updated",
+    reloadFor: (version: string) => (
+      <>
+        The runtime now runs <code>{version}</code>; this page still runs the previous build.
+      </>
+    ),
+  },
   fileViewer: {
     thisFileIsNotInThisCommit: "This file is not in this commit.",
   },

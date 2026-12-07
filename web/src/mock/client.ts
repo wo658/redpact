@@ -1420,7 +1420,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       secrets: tokenStored ? ["CLAUDE_CODE_OAUTH_TOKEN"] : [],
       report: { format: "html" },
     }),
-    getHealth: async () => ({ version: "0.1.0" }),
+    getHealth: async () => ({ version: "main-d61dc2c" }),
     getRunLog: async (runId, test) => {
       const log = db.logs.get(`${runId}/${test}`);
       if (log === undefined) {

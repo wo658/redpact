@@ -49,6 +49,14 @@ The `commit-msg` hook in `.githooks/` checks each message, and CI checks the
 commits of every pull request and push to `main` with
 `scripts/check-commits.sh`.
 
+## Edge builds
+
+Every push to `main` that passes CI is built with GoReleaser in snapshot mode
+and published as the `edge` prerelease, replacing the previous one. Its
+binaries are named `main-<commit>`. `install.sh` installs edge by default and
+`redpact update` follows it, so a merge to `main` reaches users without a
+release.
+
 ## Cut a release
 
 Run the Release workflow from the Actions tab on `main`.
