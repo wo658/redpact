@@ -98,7 +98,11 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	starter.OnChange = func(project string) {
 		bus.Publish(evidence.Event{Type: evidence.StackChanged, At: time.Now().UTC(), ProjectID: project})
 	}
-	checkouts := registry.New(git.CLI{}, st, clock.System{})
+	// Listing checkouts reads every worktree of every known repository;
+	// one tracker answers those reads from a snapshot per repository, so
+	// git starts only when something in it moved.
+	tracked := git.NewTracked()
+	checkouts := registry.New(tracked, st, clock.System{})
 	checkouts.UseAdded(st)
 	// The web lists checkouts on every event and from every tab; they
 	// share git's answers for a moment, and an event that says a checkout
@@ -107,7 +111,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Boards read git for every checkout off the base branch; History and
 	// the inbox ask for them together. Heard only touches this cache, so
 	// the rest of the service is filled in below.
-	repoService := repos.New(git.CLI{}, disk.FS{}, checkouts)
+	repoService := repos.New(tracked, disk.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)

@@ -207,6 +207,14 @@ func (s *Service) Stored(ctx context.Context, id string) (domain.Report, evidenc
 	return r, now, nil
 }
 
+// Saved returns a checkout's stored report without reading its worktree:
+// for a caller that needs only what was recorded, such as the delivery.
+func (s *Service) Saved(id string) (domain.Report, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.load(id)
+}
+
 // Delivering lists the checkouts whose stored delivery is queued or under
 // way. A runtime that starts finds there what one before it left undone.
 func (s *Service) Delivering() ([]string, error) {

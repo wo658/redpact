@@ -267,3 +267,32 @@ func TestOptions(t *testing.T) {
 		t.Fatal("Options of an unknown checkout succeeded")
 	}
 }
+
+// Follow runs every minute whether anyone looks or not. Whether a delivery
+// is an open pull request is in the stored report alone, so it must not
+// read the code of worktrees that have none.
+func TestFollowReadsNoWorktreeWithoutAnOpenPullRequest(t *testing.T) {
+	const url = "https://github.com/acme/shop/pull/2"
+	tests := []struct {
+		name string
+		open bool
+	}{
+		{name: "no pull request is open", open: false},
+		{name: "a pull request is open and stays open", open: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			if tt.open {
+				r := reviewed(codeB)
+				r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h2", URL: url, Version: 1}
+				h.reports.reports[secondID] = r
+				h.github.status[url] = PRStatus{State: PROpen}
+			}
+			h.Follow(context.Background())
+			if h.reports.stored != 0 {
+				t.Fatalf("read the code of %d worktrees, want none", h.reports.stored)
+			}
+		})
+	}
+}

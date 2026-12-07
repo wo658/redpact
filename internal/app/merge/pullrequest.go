@@ -245,11 +245,14 @@ func (s *Service) Follow(ctx context.Context) {
 		if c.Repo == "" {
 			continue
 		}
-		stored, now, err := s.deps.Reports.Stored(ctx, c.ID)
+		// It runs every minute, so it reads no worktree: an open pull
+		// request stands for the version it delivered whatever the
+		// worktree holds now.
+		stored, err := s.deps.Reports.Saved(c.ID)
 		if err != nil {
 			continue
 		}
-		d := report.Standing(stored, now)
+		d := report.Standing(stored, evidence.SourceState{})
 		if d.State != evidence.DeliveryPROpen || d.URL == "" {
 			continue
 		}

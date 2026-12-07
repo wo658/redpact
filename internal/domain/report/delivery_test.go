@@ -295,3 +295,23 @@ func TestCarried(t *testing.T) {
 		t.Fatal("Carried made a delivery")
 	}
 }
+
+// Follow reads no worktree to find open pull requests: a delivered pull
+// request or merge must stand on what was stored, whatever code the
+// worktree holds or whether it can be read at all.
+func TestStandingOfADeliveredVersionIgnoresTheCode(t *testing.T) {
+	const url = "https://github.com/acme/shop/pull/1"
+	codes := []evidence.SourceState{
+		{},
+		{Commit: "h1", Tree: "t1"},
+		{Commit: "h9", Tree: "t9", Changes: "dirty"},
+	}
+	for _, state := range []evidence.DeliveryState{evidence.DeliveryPROpen, evidence.DeliveryMerged} {
+		r := Report{Version: 2, Delivery: &evidence.Delivery{State: state, Head: "h1", URL: url, Version: 2}}
+		for _, now := range codes {
+			if got := Standing(r, now); got.State != state {
+				t.Errorf("Standing(%s) on %+v = %s, want it to stand", state, now, got.State)
+			}
+		}
+	}
+}

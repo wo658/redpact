@@ -155,6 +155,8 @@ type Reports interface {
 	Stored(ctx context.Context, checkoutID string) (report.Report, evidence.SourceState, error)
 	// Delivering lists the checkouts whose stored delivery is in progress.
 	Delivering() ([]string, error)
+	// Saved returns the stored report without reading the worktree.
+	Saved(checkoutID string) (report.Report, error)
 }
 
 // Checkouts reads known checkouts as they stand now.
