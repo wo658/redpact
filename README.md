@@ -1,9 +1,64 @@
+<div align="center">
+
+<img src="web/public/favicon.svg" alt="" width="88" height="88">
+
 # Redpact
+
+**Local test runs and merge reports for coding-agent worktrees.**
+
+[![CI](https://github.com/wo658/redpact/actions/workflows/ci.yml/badge.svg)](https://github.com/wo658/redpact/actions/workflows/ci.yml)
+[![Edge build](https://img.shields.io/badge/edge-main-7772D5)](https://github.com/wo658/redpact/releases/tag/edge)
+[![Go](https://img.shields.io/github/go-mod/go-version/wo658/redpact)](go.mod)
+[![License](https://img.shields.io/github/license/wo658/redpact)](LICENSE)
+
+[Install](#install) · [Kotlin demo](https://github.com/wo658/redpact-demo-kotlin#run-with-redpact) · [Connect a repository](#connect-your-own-repository) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.gif">
+    <img src="docs/images/dashboard-light.gif" alt="The Redpact dashboard: the Git graph of agent worktrees, a ready branch's work report with the Ask chat beside it, its passing tests and its changes" width="880">
+  </picture>
+</p>
+<p align="center"><sub>The dashboard on its built-in sample data.</sub></p>
 
 Redpact runs each agent worktree’s existing test commands against isolated
 dependencies. It compares failures with the base branch and records the logs
 and verdict in a work report. Review the report on the Git graph, then request
 a merge to have a Redpact-managed agent integrate the branch.
+
+## Why Redpact
+
+- **Your tests, as they are.** Redpact runs the commands your project already
+  has. A test passes or fails by its exit code; there is no test DSL.
+- **Isolated dependencies per worktree.** Each worktree leases its own copy of
+  the services its tests name, from container snapshots, so parallel agents do
+  not share a database.
+- **Failures in context.** Failures are compared with the base branch, so a
+  report separates what the branch broke from what was already broken.
+- **Evidence, not claims.** Every run keeps its log. Only a full run can make
+  a branch `ready`.
+- **Local and keyless.** Redpact runs on your machine and only drives the
+  `claude` or `codex` CLI you are already signed in to. No API keys, no CI
+  service.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Agent works<br>in a worktree] --> B[redpact test]
+  B --> C[Lease services<br>from snapshots]
+  C --> D[Run the project's<br>test commands]
+  D --> E[Compare failures<br>with the base branch]
+  E --> F[Work report<br>logs + verdict]
+  F --> G[You review it<br>on the Git graph]
+  G -->|request merge| H[Redpact's merge agent<br>integrates the branch]
+```
+
+Asking Redpact to merge is the decision: there is no separate approval step.
+Only Redpact writes to Git on the agents’ behalf, and the agents it starts
+never get a sandbox bypass flag.
 
 ## Install
 
@@ -35,12 +90,16 @@ redpact version
 redpact open
 ```
 
+`redpact open` opens the dashboard in your browser.
+
+<details>
+<summary>Builds, updates and other ways to install</summary>
+
 The script downloads the newest build of `main` (the
 [`edge` prerelease](https://github.com/wo658/redpact/releases/tag/edge), named
 `main-<commit>`) for your system, checks it against `checksums.txt` and
 installs it to `~/.local/bin`. Set `REDPACT_INSTALL_DIR` to install elsewhere
-and `REDPACT_VERSION` (for example `v0.1.0`) to pick a release. `redpact open`
-opens the dashboard in your browser.
+and `REDPACT_VERSION` (for example `v0.1.0`) to pick a release.
 
 Every push to `main` publishes a new edge build. `redpact update` replaces
 your binary with it, and `redpact update --check` only says whether there is
@@ -61,6 +120,8 @@ go install -tags webdist ./cmd/redpact
 
 Releases follow SemVer from `v0.1.0`; before 1.0 a minor release may change
 commands or settings.
+
+</details>
 
 ## Try the Kotlin demo
 
@@ -90,7 +151,8 @@ local machine, including its other local users.
 
 ## Workflow reference
 
-### Record exploratory HTTP requests
+<details>
+<summary><strong>Record exploratory HTTP requests</strong></summary>
 
 With the application running, start an exploration from its worktree. Use the
 URL the application is listening on. For example:
@@ -111,7 +173,10 @@ Request and response bodies are stored locally up to 16 KiB each and may
 contain sensitive values. Headers and URL query strings are omitted from
 stored evidence.
 
-### Customize agent instructions
+</details>
+
+<details>
+<summary><strong>Customize agent instructions</strong></summary>
 
 Agents learn how to work with Redpact from `redpact guide`, and the agents
 Redpact starts from their prompts. To add your own instructions, such as the
@@ -124,6 +189,13 @@ language to write in, put Markdown files in:
 They are added after Redpact's own text, the repository's after yours, and
 win over it on how to work and write. They never replace Redpact's rules on
 testing and merging.
+
+</details>
+
+## Out of scope
+
+Redpact is not an MCP server, never calls an LLM API with a key of its own,
+has no test DSL and is not a CI service.
 
 ## Contributing
 
