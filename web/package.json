@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "tsc -b && VITE_API=mock vite build --base=/demo/ --outDir dist-demo",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",

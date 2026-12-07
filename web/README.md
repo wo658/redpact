@@ -9,6 +9,7 @@ binary.
 npm install
 npm run dev        # mock data on http://localhost:5173
 VITE_API=http npm run dev   # talk to a running runtime instead
+npm run build:demo # the hosted demo: mock data under /demo/, in dist-demo
 npm test
 npm run typecheck
 npm run lint       # Oxlint, warnings fail

@@ -9,22 +9,22 @@ import { applyTheme, storedTheme } from "./features/settings/theme";
 import "./index.css";
 
 // The mock is loaded only when used, so a runtime build does not carry it.
-async function pickClient(): Promise<Client> {
+async function pickClient(): Promise<{ client: Client; sample: boolean }> {
   if (usesRuntime(import.meta.env)) {
-    return createHttpClient();
+    return { client: createHttpClient(), sample: false };
   }
   const { createMockClient } = await import("./mock/client");
-  return createMockClient();
+  return { client: createMockClient(), sample: true };
 }
 
 applyTextScale(storedTextScale());
 applyTheme(storedTheme());
 
-pickClient().then((client) =>
+pickClient().then(({ client, sample }) =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ClientProvider client={client}>
-        <App />
+        <App sample={sample} />
       </ClientProvider>
     </StrictMode>,
   ),

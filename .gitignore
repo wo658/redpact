@@ -8,6 +8,7 @@ coverage.*
 # Web
 web/node_modules
 web/dist/
+web/dist-demo/
 
 # Editors and OS
 .idea/
