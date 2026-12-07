@@ -383,3 +383,32 @@ func TestWorkHasNoWarningsWhenAllRead(t *testing.T) {
 		t.Fatalf("warnings = %#v, want an empty list", b.Warnings)
 	}
 }
+
+// A branch's own commits that reached the base are merged whoever merged
+// them, so the board says so from git alone, with no report or delivery.
+func TestWorkSeesBranchesMergedByGit(t *testing.T) {
+	tests := []struct {
+		name       string
+		ahead      *int
+		start, tip string
+		want       bool
+	}{
+		{name: "its commits are on the base", ahead: ptr(0), start: "s1", tip: "t1", want: true},
+		{name: "it has commits the base lacks", ahead: ptr(2), start: "s1", tip: "t1", want: false},
+		{name: "nothing since it was made", ahead: ptr(0), start: "s1", tip: "s1", want: false},
+		{name: "where it was made is not known", ahead: ptr(0), start: "", tip: "t1", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			git := &fakeGit{bases: map[string]string{"/r1": "main"}, starts: map[string][2]string{"/wt/c1": {tt.start, tt.tip}}}
+			checkouts := fakeCheckouts{{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", Ahead: tt.ahead}}
+			b, err := New(git, fakeFiles{}, checkouts).Work(context.Background(), "r1")
+			if err != nil || len(b.Items) != 1 {
+				t.Fatalf("Work = %+v, %v", b, err)
+			}
+			if b.Items[0].Landed != tt.want {
+				t.Fatalf("landed = %v, want %v", b.Items[0].Landed, tt.want)
+			}
+		})
+	}
+}

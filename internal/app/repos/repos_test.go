@@ -319,6 +319,8 @@ type fakeGit struct {
 	logged      string
 	working     string
 	branched    string
+	// starts are where each worktree's branch was made and its tip.
+	starts map[string][2]string
 	// onLog runs inside Log; the board reads checkouts at once, so the
 	// fields above and the count are kept under mu.
 	onLog func(dir string)
@@ -343,6 +345,11 @@ func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]boa
 }
 
 func (g *fakeGit) Base(_ context.Context, repo string) (string, error) { return g.bases[repo], nil }
+
+func (g *fakeGit) Start(_ context.Context, dir string) (string, string, error) {
+	s := g.starts[dir]
+	return s[0], s[1], nil
+}
 
 func (g *fakeGit) Checkout(_ context.Context, dir string) (string, string, error) {
 	g.resolved = append(g.resolved, dir)

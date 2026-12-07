@@ -228,3 +228,60 @@ func TestTrackedDoesNotTrustAYoungSnapshot(t *testing.T) {
 		t.Fatal("a snapshot taken right after a change was trusted")
 	}
 }
+
+func TestStart(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name      string
+		setup     func(t *testing.T, repo, wt string)
+		wantStart string // a key of the repo's commits, or "" for none
+	}{
+		{name: "a branch made by worktree add", wantStart: "first"},
+		{name: "a branch reset after it was made", setup: func(t *testing.T, _, wt string) {
+			gitRun(t, wt, "reset", "-q", "--hard", "HEAD~1")
+		}, wantStart: "first"},
+		{name: "a detached worktree", setup: func(t *testing.T, _, wt string) {
+			gitRun(t, wt, "checkout", "-q", "--detach")
+		}, wantStart: ""},
+		{name: "a branch whose reflog was expired", setup: func(t *testing.T, repo, _ string) {
+			gitRun(t, repo, "reflog", "expire", "--expire=all", "--all")
+		}, wantStart: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, wt, sha := historyRepo(t)
+			if tt.setup != nil {
+				tt.setup(t, repo, wt)
+			}
+			want := sha[tt.wantStart]
+			tip := head(t, wt)
+			for name, g := range map[string]interface {
+				Start(context.Context, string) (string, string, error)
+			}{"CLI": CLI{}, "Tracked": newTracked()} {
+				start, gotTip, err := g.Start(ctx, wt)
+				if err != nil || start != want || gotTip != tip {
+					t.Fatalf("%s.Start = %q, %q, %v; want %q, %q", name, start, gotTip, err, want, tip)
+				}
+			}
+		})
+	}
+}
+
+// The board asks every worktree where its branch was made, so Tracked
+// answers from files and its snapshot alone.
+func TestTrackedStartStartsNoGit(t *testing.T) {
+	repo, wt, _ := historyRepo(t)
+	starts := countGit(t)
+	tr := newTracked()
+	ctx := context.Background()
+	if _, err := tr.Base(ctx, repo); err != nil {
+		t.Fatal(err)
+	}
+	before := starts()
+	if _, _, err := tr.Start(ctx, wt); err != nil {
+		t.Fatal(err)
+	}
+	if n := starts() - before; n != 0 {
+		t.Fatalf("git started %d times, want none", n)
+	}
+}

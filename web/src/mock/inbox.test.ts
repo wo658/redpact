@@ -14,7 +14,7 @@ describe("mock inbox", () => {
       ["feat/search-index", "in_progress", "running"],
       ["feat/coupon-api", "in_progress", "queued"],
     ]);
-    expect(inbox.counts).toEqual({ needs_you: 2, blocked: 3, in_progress: 2, idle: 0, done: 0 });
+    expect(inbox.counts).toEqual({ needs_you: 2, blocked: 3, in_progress: 2, unsubmitted: 0, idle: 0, done: 0 });
     expect(inbox.rows.every((r) => r.repo === "shop-api")).toBe(true);
   });
 

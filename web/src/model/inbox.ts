@@ -26,6 +26,7 @@ const states: Partial<Record<InboxReasonKind, WorkState>> = {
   no_report: { label: "No report", tone: "idle", note: "", tab: "tests" },
   not_tested: { label: "Not tested", tone: "idle", note: "", tab: "tests" },
   merged: { label: "Merged", tone: "idle", note: "", tab: "report" },
+  unsubmitted: { label: "Not submitted", tone: "idle", note: "", tab: "changes" },
 };
 
 const blocked: WorkState = { label: "Blocked", tone: "fail", note: "", tab: "tests" };
@@ -55,10 +56,12 @@ const groupTitles: [InboxGroup, string][] = [
   ["needs_you", "Needs you"],
   ["blocked", "Blocked"],
   ["in_progress", "In progress"],
+  ["unsubmitted", "Not submitted"],
 ];
 
 // workGroups are the sidebar's groups of work: the ones a person acts on or
-// waits for. Untested and merged work is left out.
+// waits for, then branches with work Redpact never tested or heard a
+// report on, such as ones made by hand. Empty and merged work is left out.
 export function workGroups<T extends { group: InboxGroup }>(rows: T[]): { group: InboxGroup; title: string; rows: T[] }[] {
   return groupTitles
     .map(([group, title]) => ({ group, title, rows: rows.filter((r) => r.group === group) }))

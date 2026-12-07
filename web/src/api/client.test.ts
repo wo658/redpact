@@ -166,7 +166,7 @@ describe("http client", () => {
     );
     const inbox = await createHttpClient().getInbox("p1");
     expect(inbox.warnings).toEqual([]);
-    expect(inbox.counts).toEqual({ needs_you: 0, blocked: 1, in_progress: 0, idle: 0, done: 0 });
+    expect(inbox.counts).toEqual({ needs_you: 0, blocked: 1, in_progress: 0, unsubmitted: 0, idle: 0, done: 0 });
     expect(inbox.rows[0].reasons).toEqual([]);
     expect(inbox.rows[0].run).toBeNull();
     expect(inbox.rows[0].files).toEqual([]);

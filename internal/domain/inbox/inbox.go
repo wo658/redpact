@@ -24,12 +24,16 @@ const (
 	InProgress Group = "in_progress"
 	// Idle: nothing tested yet.
 	Idle Group = "idle"
+	// Unsubmitted: a branch with work of its own that Redpact has neither
+	// tested nor received a report on, such as one an agent or a person
+	// made by hand.
+	Unsubmitted Group = "unsubmitted"
 	// Done: merged.
 	Done Group = "done"
 )
 
 // rank orders the groups as the inbox shows them.
-var rank = map[Group]int{NeedsYou: 0, Blocked: 1, InProgress: 2, Idle: 3, Done: 4}
+var rank = map[Group]int{NeedsYou: 0, Blocked: 1, InProgress: 2, Unsubmitted: 3, Idle: 4, Done: 5}
 
 // Kind names a reason. The verdict's reasons keep their own
 // names: new_failures, conflict, base_moved, source_changed, not_run,
@@ -63,6 +67,9 @@ const (
 	// AgentActive: an agent is at work in the checkout; Detail is the
 	// agent state, editing or working.
 	AgentActive Kind = "agent_active"
+	// UnsubmittedWork: commits or changes of the branch's own that no
+	// run tested and no report covers; Count is the commits ahead.
+	UnsubmittedWork Kind = "unsubmitted"
 )
 
 // Reason says why work is in its group, with what the inbox row shows.
@@ -113,7 +120,7 @@ type Inbox struct {
 
 // New builds an inbox from rows already classified.
 func New(project string, rows []Row) Inbox {
-	in := Inbox{ProjectID: project, Counts: map[Group]int{NeedsYou: 0, Blocked: 0, InProgress: 0, Idle: 0, Done: 0}, Rows: rows, Warnings: []string{}}
+	in := Inbox{ProjectID: project, Counts: map[Group]int{NeedsYou: 0, Blocked: 0, InProgress: 0, Unsubmitted: 0, Idle: 0, Done: 0}, Rows: rows, Warnings: []string{}}
 	if in.Rows == nil {
 		in.Rows = []Row{}
 	}
@@ -147,7 +154,7 @@ func Classify(it board.Item, last, full *evidence.Run) Row {
 	if it.AgentState == board.Editing || it.AgentState == board.Working {
 		row.Reasons = append(row.Reasons, Reason{Kind: AgentActive, Detail: string(it.AgentState)})
 		// Work nobody tested yet is under way while an agent writes it.
-		if row.Group == Idle {
+		if row.Group == Idle || row.Group == Unsubmitted {
 			row.Group = InProgress
 		}
 	}
@@ -174,7 +181,9 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 		state = it.Report.State
 	}
 	switch {
-	case it.Delivery.State == evidence.DeliveryMerged || state == "merged":
+	// Git says it is merged whoever merged it, so a report or a delivery
+	// that has not heard of it yet does not hold it back.
+	case it.Delivery.State == evidence.DeliveryMerged || state == "merged" || it.Landed:
 		return Done, []Reason{{Kind: Merged}}
 	case it.Delivery.State == evidence.DeliveryConflict || it.Delivery.State == evidence.DeliveryFailed:
 		return Blocked, []Reason{{Kind: DeliveryFailed, Paths: it.Delivery.Conflicts, Detail: deliveryDetail(it.Delivery)}}
@@ -182,6 +191,9 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 		return Blocked, []Reason{{Kind: DeliveryFailed}}
 	}
 	if it.Verdict == nil {
+		if it.Report == nil && ownWork(it) {
+			return Unsubmitted, []Reason{{Kind: UnsubmittedWork, Count: deref(it.Ahead)}}
+		}
 		return Idle, []Reason{{Kind: NotTested}}
 	}
 	why := verdictReasons(it, full)
@@ -200,6 +212,19 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 		return InProgress, []Reason{{Kind: NoReport}}
 	}
 	return InProgress, why
+}
+
+// ownWork reports whether the branch holds work of its own: commits its
+// base lacks or changes not committed yet.
+func ownWork(it board.Item) bool {
+	return deref(it.Ahead) > 0 || (it.Uncommitted != nil && it.Uncommitted.Files > 0)
+}
+
+func deref(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 func verdictReasons(it board.Item, full *evidence.Run) []Reason {

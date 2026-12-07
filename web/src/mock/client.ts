@@ -506,6 +506,7 @@ function seedData() {
       forkedAt: activity[0].at,
       ahead: s.commits.length,
       behind,
+      landed: false,
       verdict: s.verdict,
       report,
       queuePosition: s.queue,

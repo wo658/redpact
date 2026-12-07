@@ -77,6 +77,11 @@ func (s *Service) item(ctx context.Context, c evidence.Checkout, base string) (b
 	}
 	it := board.NewItem(c, base, g.commits, g.working)
 	it.Files = slices.Clone(g.files)
+	// Merged by git, whoever merged it. A branch whose start cannot be read
+	// is not claimed merged; its delivery or report may still say so.
+	if start, tip, err := s.git.Start(ctx, c.Path); err == nil {
+		it.Landed = history.Landed(start, tip, it.Ahead)
+	}
 	return board.WithAgent(it, s.now(), agentID), nil
 }
 

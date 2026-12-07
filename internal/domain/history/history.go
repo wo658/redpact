@@ -274,3 +274,12 @@ func ChangeStatus(letter byte) (Status, bool) {
 	}
 	return "", false
 }
+
+// Landed reports whether a branch's own work reached its base: it moved
+// since start, the commit it was made at, and its tip is on the base (ahead
+// is 0). This is how git shows a merge whoever made it, through Redpact or
+// not. A branch still at start has no work of its own; when start or ahead
+// is not known, nothing is claimed.
+func Landed(start, tip string, ahead *int) bool {
+	return start != "" && tip != "" && tip != start && ahead != nil && *ahead == 0
+}

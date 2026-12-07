@@ -334,7 +334,7 @@ function whole(r: Report): Report {
 // wholeInbox fills in the lists and counts the runtime may leave out, and
 // each row's delivery as a work board item's.
 function wholeInbox(i: Partial<Inbox>): Inbox {
-  const counts = { needs_you: 0, blocked: 0, in_progress: 0, idle: 0, done: 0, ...i.counts };
+  const counts = { needs_you: 0, blocked: 0, in_progress: 0, unsubmitted: 0, idle: 0, done: 0, ...i.counts };
   const rows = (i.rows ?? []).map((r) => ({
     ...r,
     reasons: r.reasons ?? [],
@@ -342,6 +342,7 @@ function wholeInbox(i: Partial<Inbox>): Inbox {
     files: r.files ?? [],
     activity: r.activity ?? [],
     delivery: wholeDelivery(r.delivery),
+    landed: r.landed ?? false,
   }));
   return { projectId: i.projectId ?? "", counts, rows, warnings: i.warnings ?? [] };
 }

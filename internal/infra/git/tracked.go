@@ -125,6 +125,11 @@ func locate(dir string) (place, bool) {
 		}
 		common = filepath.Clean(c)
 	}
+	// A linked worktree names the shared folder by its real path, the main
+	// worktree by the path it was opened at: one repository, one key.
+	if real, err := filepath.EvalSymlinks(common); err == nil {
+		common = real
+	}
 	return place{gitDir: gitDir, common: common}, true
 }
 
@@ -431,4 +436,59 @@ func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) 
 		return nil, err
 	}
 	return slices.Clone(v.([]board.ChangedFile)), nil
+}
+
+// Start returns the commit the branch checked out in dir was made at, from
+// the first entry of its reflog, and the commit at HEAD. start is "" when
+// HEAD is detached or the reflog no longer goes back to the branch's
+// making.
+func (CLI) Start(ctx context.Context, dir string) (start, tip string, err error) {
+	out, err := output(ctx, dir, "rev-parse", "--verify", "-q", "HEAD")
+	if err != nil && !exitedWith(err, 1) {
+		return "", "", err
+	}
+	// Exit 1 means there is no commit yet.
+	tip = strings.TrimSpace(out)
+	if at, ok := locate(dir); ok {
+		start = branchStart(at)
+	}
+	return start, tip, nil
+}
+
+// Start is CLI.Start with HEAD read from the snapshot.
+func (t *Tracked) Start(ctx context.Context, dir string) (start, tip string, err error) {
+	at, s, ok := t.snapshotOf(ctx, dir)
+	if !ok {
+		return t.CLI.Start(ctx, dir)
+	}
+	tip, ok = headOf(s, at.gitDir)
+	if !ok {
+		return t.CLI.Start(ctx, dir)
+	}
+	return branchStart(at), tip, nil
+}
+
+// branchStart reads where the branch checked out at at was made: the new
+// commit of the first entry of its reflog, when that entry made the ref
+// (its old commit is zero). Git appends to the log and never rewrites its
+// head except when expiring it, so a branch moved later keeps its start.
+func branchStart(at place) string {
+	line, ok := headLine(at.gitDir)
+	if !ok {
+		return ""
+	}
+	branch, ok := strings.CutPrefix(line, "ref: refs/heads/")
+	if !ok {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(at.common, "logs", "refs", "heads", filepath.FromSlash(branch)))
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(string(data), "\n")
+	f := strings.Fields(first)
+	if len(f) < 2 || strings.Trim(f[0], "0") != "" {
+		return ""
+	}
+	return f[1]
 }
