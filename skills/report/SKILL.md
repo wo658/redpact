@@ -108,7 +108,8 @@ build to it:
   pane is usually as wide as the window, about 700px when the reader opens
   the Ask panel beside it, and the page can open full screen. Use the
   width: bands of colour run edge to edge, content sits in up to about
-  1240px, and no section is a narrow column beside empty space; put text
+  1240px with a side gutter of at least 16px (Redpact adds none), and no
+  section is a narrow column beside empty space; put text
   beside its graphic or in columns. The first screen is one balanced
   composition: title, conclusion and picture, with no holes. At about
   700px keep two columns where they fit; below about 600px stack title,

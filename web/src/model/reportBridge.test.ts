@@ -102,8 +102,7 @@ describe("installBridge", () => {
 
   it("follows the app's theme, and only the app's", () => {
     const { doc, send } = page("");
-    send({ redpact: "theme", theme: "dark", expanded: true });
-    expect(doc.documentElement.dataset.expanded).toBe("true");
+    send({ redpact: "theme", theme: "dark" });
     expect(doc.documentElement.dataset.theme).toBe("dark");
     send({ redpact: "theme", theme: "light" }, {});
     expect(doc.documentElement.dataset.theme).toBe("dark");

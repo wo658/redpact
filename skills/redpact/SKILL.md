@@ -242,8 +242,9 @@ What Redpact gives the page:
   as the reader switches: `--rp-bg`, `--rp-fg`, `--rp-muted`, `--rp-line`,
   `--rp-soft`, `--rp-accent`, `--rp-add`, `--rp-add-bg`, `--rp-del`,
   `--rp-del-bg`, `--rp-warn`, `--rp-warn-bg`, `--rp-sans` and `--rp-mono`.
-  The page starts with only a light reset: margins, fonts, colours; your
-  styles decide the rest.
+  The page starts with only a light reset: no body margin, fonts,
+  colours. It fills the pane's width with no gutter; your styles decide
+  the rest.
 
 The format is told from the file's extension, or, for other names and for
 `--summary`, from the text: text that starts with `<` is HTML.

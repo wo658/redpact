@@ -30,7 +30,7 @@ export function ReportFrame({
 
   // Also on load: a page built again after a switch starts in the first theme.
   const sendAppearance = useCallback(() => {
-    const msg: AppMessage = { redpact: "theme", theme, expanded: false, data };
+    const msg: AppMessage = { redpact: "theme", theme, data };
     frame.current?.contentWindow?.postMessage(msg, "*");
   }, [theme, data]);
   useEffect(sendAppearance, [sendAppearance]);
