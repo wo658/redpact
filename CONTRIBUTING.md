@@ -24,8 +24,9 @@ The equivalent standalone checks are in `scripts/check.sh`.
 
 ## Cut a release
 
-Tag a commit on `main` with `vMAJOR.MINOR.PATCH` and push the tag. The
-release workflow runs the checks, builds the binaries with GoReleaser
+Tag a commit on `main` with `vMAJOR.MINOR.PATCH`, or `vMAJOR.MINOR.PATCH-rc.N`
+for a prerelease, and push the tag. The release workflow refuses any other
+tag or a commit not on `main`, then runs the checks, builds the binaries with GoReleaser
 (`.goreleaser.yaml`) and publishes them with `checksums.txt` and `install.sh`
 to a GitHub Release. Check the configuration locally with
 `goreleaser release --snapshot --clean`.
