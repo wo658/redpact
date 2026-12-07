@@ -22,6 +22,7 @@ import type {
   Run,
   SkillsOverview,
   Stack,
+  UpdateView,
   VersionDiff,
   WorkBoard,
 } from "./types";
@@ -69,10 +70,19 @@ export function useProjects(): Loaded<{ projects: Project[]; repos: Repo[] }> {
 }
 
 // The runtime's health; `refresh` asks again at once, for a Try again button.
-export function useHealth(): Loaded<Health> & { refresh: () => void } {
+// pollMs asks again on its own, while the runtime restarts.
+export function useHealth(pollMs = 0): Loaded<Health> & { refresh: () => void } {
   const client = useClient();
-  const r = useSWR(["health"], () => client.getHealth());
+  const r = useSWR(["health"], () => client.getHealth(), { refreshInterval: pollMs });
   return { ...loaded(r), refresh: () => void r.mutate() };
+}
+
+// The running build and the newest published one, which the runtime looks
+// up once a day.
+export function useUpdate(): Loaded<UpdateView> & { refresh: () => Promise<unknown> } {
+  const client = useClient();
+  const r = useSWR(["update"], () => client.getUpdate());
+  return { ...loaded(r), refresh: () => r.mutate() };
 }
 
 // A project's services; `refresh` asks again at once, for Check again.

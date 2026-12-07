@@ -27,6 +27,7 @@ import type {
   SkillInstallRequest,
   SkillsOverview,
   Stack,
+  UpdateView,
   VersionDiff,
   WorkBoard,
 } from "./types";
@@ -137,6 +138,9 @@ export interface Client {
   getLocalValues(repo: string): Promise<string[]>;
   getMachine(): Promise<MachineSettings>;
   getHealth(): Promise<Health>;
+  getUpdate(): Promise<UpdateView>;
+  // Installs the newest build; the runtime restarts on it after its runs.
+  applyUpdate(): Promise<UpdateView>;
   // The machine's tools and Docker engine; fresh skips the cached answer.
   getEnvironment(fresh: boolean): Promise<Environment>;
   // Adds the worktree that holds dir (absolute, or under ~), so its
@@ -273,6 +277,8 @@ export function createHttpClient(base = ""): Client {
     getLocalValues: async (r) => (await call<{ names: string[] }>("GET", `/api/repos/${id(r)}/local-values`)).names,
     getMachine: () => call("GET", "/api/machine"),
     getHealth: () => call("GET", "/api/health"),
+    getUpdate: () => call("GET", "/api/update"),
+    applyUpdate: () => call("POST", "/api/update", {}),
     getEnvironment: (fresh) => call("GET", fresh ? "/api/environment?fresh=true" : "/api/environment"),
     addCheckout: (dir) => call("POST", "/api/checkouts", { dir }),
     removeCheckout: async (c) => {

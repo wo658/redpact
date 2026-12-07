@@ -111,6 +111,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Serve, env.Open = fail, fail
 		return cli.Run(ctx, args, env)
 	}
+	if svc, ok := updateService(); ok {
+		env.Updater = runtimeUpdater{Service: svc, home: home, log: stderr}
+	}
 	env.Explore = explore(home)
 	env.Doctor = checkup(home)
 	env.Reporter = remoteReporter{home: home}
@@ -133,9 +136,44 @@ func run(args []string, stdout, stderr io.Writer) int {
 // updater follows the edge build of main. REDPACT_DOWNLOAD_URL, which
 // install.sh also reads, points it at a mirror.
 func updater() cli.Updater {
+	svc, ok := updateService()
+	if !ok {
+		return nil
+	}
+	return svc
+}
+
+// runtimeUpdater restarts a running runtime on the new binary right after
+// `redpact update`, so the dashboard does not keep the old build until a
+// later command reaches the runtime.
+type runtimeUpdater struct {
+	update.Service
+	home string
+	log  io.Writer
+}
+
+func (u runtimeUpdater) Apply(ctx context.Context) (update.Status, error) {
+	st, err := u.Service.Apply(ctx)
+	if err != nil || !st.Updated {
+		return st, err
+	}
+	if _, err := daemon.ReadInfo(u.home); err != nil {
+		// No runtime: the next command starts the new one.
+		return st, nil
+	}
+	c := daemon.Connector{Home: u.home, Version: st.Latest, Spawn: daemon.Spawner(u.home)}
+	if _, err := c.Connect(ctx); err != nil {
+		fmt.Fprintf(u.log, "redpact: the runtime was not restarted: %v\n", err)
+		return st, nil
+	}
+	fmt.Fprintf(u.log, "redpact: the runtime now runs %s\n", st.Latest)
+	return st, nil
+}
+
+func updateService() (update.Service, bool) {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil
+		return update.Service{}, false
 	}
 	base := os.Getenv("REDPACT_DOWNLOAD_URL")
 	if base == "" {
@@ -151,7 +189,7 @@ func updater() cli.Updater {
 			Client:  &http.Client{Timeout: 5 * time.Minute},
 		},
 		Binary: channel.Executable{Path: exe},
-	}
+	}, true
 }
 
 // setupService checks proposed settings and keeps the checks in the data

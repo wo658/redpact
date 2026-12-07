@@ -24,6 +24,7 @@ import type {
   SessionState,
   TestCase,
   TestRun,
+  UpdateView,
   Verdict,
   VerdictState,
   WorkBoard,
@@ -676,6 +677,15 @@ const mockRemote = "git@github.com:acme/shop.git";
 
 export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): Client {
   const db = seedData();
+  const running = "main-d61dc2c";
+  const updateView = (): UpdateView => ({
+    current: running,
+    latest: running,
+    available: false,
+    checkedAt: new Date().toISOString(),
+    fromSource: false,
+    updating: false,
+  });
   const skills = mockSkills();
 
   // filesAt is the repository at a commit: the base files, plus the files a
@@ -1420,7 +1430,12 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       secrets: tokenStored ? ["CLAUDE_CODE_OAUTH_TOKEN"] : [],
       report: { format: "html" },
     }),
-    getHealth: async () => ({ version: "main-d61dc2c" }),
+    getHealth: async () => ({ version: running }),
+    getUpdate: async () => updateView(),
+    applyUpdate: async () => {
+      // Nothing newer is published to the sample.
+      return updateView();
+    },
     getRunLog: async (runId, test) => {
       const log = db.logs.get(`${runId}/${test}`);
       if (log === undefined) {

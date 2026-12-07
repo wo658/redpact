@@ -851,3 +851,16 @@ export interface SkillInstall {
 export interface Health {
   version: string;
 }
+
+// GET and POST /api/update: the running build and the newest published
+// one, looked up once a day.
+export interface UpdateView {
+  current: string;
+  latest?: string;
+  available: boolean;
+  checkedAt?: string;
+  // A build from a checkout is never updated by Redpact.
+  fromSource: boolean;
+  // The new binary is in place; the runtime restarts once its runs end.
+  updating: boolean;
+}

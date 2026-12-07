@@ -3,7 +3,7 @@ import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   useAgentLimits,
   useEnvironment,
@@ -13,7 +13,9 @@ import {
   useRepoTests,
   useSkills,
   useStack,
+  useUpdate,
 } from "../../api/queries";
+import { useClient } from "../../api/context";
 import type { DeclaredTest, MachineSettings, Project, Repo, RepoTests } from "../../api/types";
 import { routeHref, settingsTabs, type SettingsTab } from "../../model/route";
 import { DEFAULT_TEXT_SCALE, TEXT_SCALES, scaleLabel, type TextScale } from "../../model/textSize";
@@ -739,10 +741,71 @@ function Limits() {
   );
 }
 
+// VersionRow shows the running build and offers the newest published one.
+// After an update the runtime restarts once its runs end; the page asks
+// for its version until the new build answers, then reloads to run its UI.
+function VersionRow() {
+  const client = useClient();
+  const update = useUpdate();
+  const [asked, setAsked] = useState<string>();
+  const [failed, setFailed] = useState<string>();
+  const restartingOn = asked ?? (update.data?.updating ? update.data.latest : undefined);
+  const health = useHealth(restartingOn ? 1000 : 0);
+  const restarted = Boolean(restartingOn) && health.data?.version === restartingOn;
+  useEffect(() => {
+    if (restarted) {
+      window.location.reload();
+    }
+  }, [restarted]);
+  const u = update.data;
+  let note: ReactNode = uiCopy.settingsPage.runtimeScope;
+  if (u?.fromSource) {
+    note = uiCopy.settingsPage.updateFromSource;
+  } else if (restartingOn) {
+    note = <span role="status">{uiCopy.settingsPage.updateRestarting(restartingOn)}</span>;
+  } else if (u) {
+    note = u.checkedAt ? uiCopy.settingsPage.updateChecked(new Date(u.checkedAt).toLocaleString()) : uiCopy.settingsPage.updateNotChecked;
+  }
+  async function install() {
+    setFailed(undefined);
+    try {
+      const v = await client.applyUpdate();
+      if (v.updating && v.latest) {
+        setAsked(v.latest);
+      }
+      await update.refresh();
+    } catch (err) {
+      setFailed(String(err));
+    }
+  }
+  return (
+    <Row
+      label="Version"
+      main={
+        <>
+          <Meta>{note}</Meta>
+          {failed && <span className="t-meta tone-fail">{failed}</span>}
+        </>
+      }
+      end={
+        <>
+          <span className={health.error && !restartingOn ? "mono tone-fail" : "mono"}>
+            {health.error && !restartingOn ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
+          </span>
+          {u?.available && u.latest && !restartingOn && (
+            <Button color="primary" size="sm" pill onClick={() => void install()}>
+              Update to {u.latest}
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
 // Machine: config.json in the data folder, for every repository here.
 function Machine() {
   const { data, error } = useMachine();
-  const health = useHealth();
   const env = useEnvironment();
   if (error) {
     return <p className="t-meta tone-fail">{uiCopy.settingsPage.configError(String(error))}</p>;
@@ -773,15 +836,7 @@ function Machine() {
           }
           end={data && <SourceBadge source={data.dockerHost ? "machine" : "default"} />}
         />
-        <Row
-          label="Version"
-          main={<Meta>{uiCopy.settingsPage.runtimeScope}</Meta>}
-          end={
-            <span className={health.error ? "mono tone-fail" : "mono"}>
-              {health.error ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
-            </span>
-          }
-        />
+        <VersionRow />
       </Group>
       <Group id="s-secrets" title="Secrets" note={uiCopy.settingsPage.secretsHelp}>
         {!data || data.secrets.length === 0 ? (

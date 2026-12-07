@@ -1,6 +1,6 @@
 import { PanelLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useHealth, useInbox, useProjects, useReposTests, useStack } from "../../api/queries";
+import { useHealth, useInbox, useProjects, useReposTests, useStack, useUpdate } from "../../api/queries";
 import type { Project, Repo } from "../../api/types";
 import { useClient } from "../../api/context";
 import { routeHref, type Route } from "../../model/route";
@@ -33,6 +33,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const route = useRoute();
   const health = useHealth();
   const updatedTo = useRuntimeUpdate(health.data?.version);
+  const { data: published } = useUpdate();
   const { data: known, error: knownError, loading: knownLoading } = useProjects();
   const [projectId, setProjectId] = useState<string>();
   const client = useClient();
@@ -227,6 +228,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
           setup={setupStatus(repoTests ?? [])}
           showStart={!offline && Boolean(known) && (!project || route.page === "start")}
           version={health.data?.version}
+          update={published?.available && !published.updating ? published.latest : undefined}
           offline={offline}
         />
       </div>

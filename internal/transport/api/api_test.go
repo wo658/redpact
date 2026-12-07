@@ -55,11 +55,12 @@ type server struct {
 	machineErr error
 	// localNames are local value names by repository ID.
 	localNames map[string][]string
+	updates    *fakeUpdates
 }
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
-	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, bus: events.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
+	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, bus: events.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &signin.Service{Secrets: s.secrets}
 	cfg := Config{
 		Version:     "1.2.3",
@@ -90,6 +91,7 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 			return s.revealErr
 		},
 		Machine: func() (config.MachineListing, error) { return s.machine, s.machineErr },
+		Updates: s.updates,
 		LocalNames: func(repoID string) ([]string, error) {
 			return s.localNames[repoID], nil
 		},

@@ -44,7 +44,9 @@ opens the dashboard in your browser.
 
 Every push to `main` publishes a new edge build. `redpact update` replaces
 your binary with it, and `redpact update --check` only says whether there is
-one. The runtime switches to the new build the next time a command starts it.
+one. A running runtime restarts on the new build once its runs end. The
+dashboard also looks for a new build once a day and offers to install it
+from Settings.
 
 With Go 1.26.5 or later you can also run
 `go install github.com/wo658/redpact/cmd/redpact@latest`. That build has the

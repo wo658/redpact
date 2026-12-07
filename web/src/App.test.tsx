@@ -155,6 +155,17 @@ describe("App", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("points to Settings when a newer build is published", async () => {
+    const client = createMockClient();
+    mount({
+      ...client,
+      getUpdate: async () => ({ current: "main-d61dc2c", latest: "main-bbb2222", available: true, fromSource: false, updating: false }),
+    });
+    const link = await within(sidebar()).findByRole("link", { name: "Update available" });
+    expect(link.getAttribute("href")).toBe("#/settings/app");
+    expect(link.getAttribute("title")).toContain("main-bbb2222");
+  });
+
   it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
