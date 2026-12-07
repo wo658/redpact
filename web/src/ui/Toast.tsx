@@ -31,10 +31,12 @@ interface ToastProps {
   actions?: ReactNode;
   color?: "info" | "warning" | "danger" | "success";
   action?: ToastAction;
+  // persist keeps it up until it is dismissed, for what stays true.
+  persist?: boolean;
   onDone?: () => void;
 }
 
-export function Toast({ text, title, description, actions, color, action, onDone }: ToastProps) {
+export function Toast({ text, title, description, actions, color, action, persist, onDone }: ToastProps) {
   const host = useContext(ToastHost);
   const [dismissed, setDismissed] = useState(false);
   function dismiss() {
@@ -45,12 +47,12 @@ export function Toast({ text, title, description, actions, color, action, onDone
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   useEffect(() => {
-    if (dismissed || hover || focus) {
+    if (dismissed || hover || focus || persist) {
       return;
     }
     const timer = setTimeout(() => done(), 5000);
     return () => clearTimeout(timer);
-  }, [dismissed, hover, focus]);
+  }, [dismissed, hover, focus, persist]);
   if (dismissed || !host) {
     return null;
   }

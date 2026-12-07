@@ -10,6 +10,7 @@ import { infraStatus } from "../../model/stack";
 import { AppOffline } from "../../ui/AppOffline";
 import { useRoute } from "../../ui/router";
 import { Status } from "../../ui/status";
+import { uiCopy } from "../../ui/copy";
 import { Toast, type ToastAction } from "../../ui/Toast";
 import { AgentsPage } from "../agents/AgentsPage";
 import { LoginDialog } from "../agents/LoginDialog";
@@ -31,6 +32,7 @@ import { Sidebar } from "./Sidebar";
 export function AppShell({ sample = false }: { sample?: boolean }) {
   const route = useRoute();
   const health = useHealth();
+  const updatedTo = useRuntimeUpdate(health.data?.version);
   const { data: known, error: knownError, loading: knownLoading } = useProjects();
   const [projectId, setProjectId] = useState<string>();
   const client = useClient();
@@ -231,9 +233,35 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
       <main inert={drawer} className="shell-main">
         {content}
       </main>
+      {updatedTo && (
+        <Toast
+          key={updatedTo}
+          persist
+          color="info"
+          title={uiCopy.runtimeUpdated.title}
+          description={uiCopy.runtimeUpdated.reloadFor(updatedTo)}
+          actions={
+            <button type="button" className="mt-1 font-medium underline" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          }
+        />
+      )}
       {toast && <Toast key={toast.key} text={toast.text} action={toast.action} onDone={() => setToast(undefined)} />}
     </div>
   );
+}
+
+// useRuntimeUpdate returns the runtime's version once it differs from the
+// one this page first met. `redpact update` swaps the binary and the next
+// command restarts the runtime, but an open page keeps the old build's code
+// talking to the new API until it reloads.
+function useRuntimeUpdate(version: string | undefined): string | undefined {
+  const [first, setFirst] = useState<string>();
+  if (version && !first) {
+    setFirst(version);
+  }
+  return first && version && version !== first ? version : undefined;
 }
 
 function PageFor({ route, project, repos, onCopied }: { route: Route; project: Project; repos: Repo[]; onCopied: (text: string) => void }) {

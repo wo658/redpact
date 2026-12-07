@@ -81,6 +81,6 @@ describe("SettingsPage", () => {
   it("shows the runtime's version", async () => {
     mount("app");
     const runtime = await screen.findByRole("region", { name: "Runtime" });
-    expect(await within(runtime).findByText("0.1.0")).toBeTruthy();
+    expect(await within(runtime).findByText("main-d61dc2c")).toBeTruthy();
   });
 });
