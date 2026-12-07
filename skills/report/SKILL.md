@@ -63,7 +63,7 @@ build to it:
    PICTURE the one large custom graphic and what it shows
    COLOUR  ground, ink, two or three working colours
    TYPE    a display face and a text face
-   LAYOUT  how the first screen divides in the report pane and full screen */
+   LAYOUT  how the page uses a wide pane, beside Ask, and under 600px */
 ```
 
 - **VOICE.** A report is work shown to colleagues: hold it to the standard
@@ -100,15 +100,21 @@ build to it:
   now; neutrals lean toward the dominant hue. Text is plainly dark on
   light or light on dark.
 - **TYPE.** Four sizes at most. Titles 28 to 44px, `line-height` about
-  1.1, `text-wrap: balance`; body 15 to 17px in lines under 70
-  characters; nothing under 12px, and 13px or more for Hangul and Han.
-  Labels in sentence case. Monospace only for code, paths and commands.
-- **LAYOUT.** The first screen is one balanced composition: title,
-  conclusion and picture, with no holes. The page is read in the report
-  pane, often 400 to 700px wide, and full screen: below about 600px stack
-  title, picture, then the rest. Avoid the reflex of title left and
-  picture right; a modest title over a full-width picture usually reads
-  better here.
+  1.1, `text-wrap: balance`; body 15 to 17px, each paragraph in lines
+  under 70 characters (a limit on paragraphs, not on the page); nothing
+  under 12px, and 13px or more for Hangul and Han. Labels in sentence
+  case. Monospace only for code, paths and commands.
+- **LAYOUT.** The page is a wide screen, not a sheet of paper. The report
+  pane is usually as wide as the window, about 700px when the reader opens
+  the Ask panel beside it, and the page can open full screen. Use the
+  width: bands of colour run edge to edge, content sits in up to about
+  1240px, and no section is a narrow column beside empty space; put text
+  beside its graphic or in columns. The first screen is one balanced
+  composition: title, conclusion and picture, with no holes. At about
+  700px keep two columns where they fit; below about 600px stack title,
+  picture, then the rest. Avoid the reflex of title left and picture
+  right; a modest title over a full-width picture usually reads better
+  here.
 
 ## Substance
 
