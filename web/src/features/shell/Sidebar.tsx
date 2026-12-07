@@ -21,6 +21,7 @@ export function Sidebar({
   infra,
   setup,
   version,
+  sample,
   offline,
   showStart,
   toggle,
@@ -34,6 +35,8 @@ export function Sidebar({
   infra: { word: string; tone: string } | null;
   setup: { word: string; tone: string } | null;
   version: string | undefined;
+  // The client is the mock: the page shows sample data, not a runtime's.
+  sample?: boolean;
   offline: boolean;
   // Get started is listed until the first repository is added, or while open.
   showStart?: boolean;
@@ -109,7 +112,15 @@ export function Sidebar({
           <Settings className="icon icon-sm" aria-hidden="true" />
           Settings
         </a>
-        {offline ? <span className="tone-fail">runtime unreachable</span> : <span>{version}</span>}
+        {offline ? (
+          <span className="tone-fail">runtime unreachable</span>
+        ) : sample ? (
+          <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
+            Sample data
+          </span>
+        ) : (
+          <span>{version}</span>
+        )}
         {(offline || !project) && toggle}
       </div>
     </nav>

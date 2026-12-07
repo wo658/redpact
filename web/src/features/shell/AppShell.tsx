@@ -28,7 +28,7 @@ import { Sidebar } from "./Sidebar";
 
 // AppShell is the window: the sidebar, and the page the URL names beside it.
 // Without the runtime there is nothing to show but how to start it.
-export function AppShell() {
+export function AppShell({ sample = false }: { sample?: boolean }) {
   const route = useRoute();
   const health = useHealth();
   const { data: known, error: knownError, loading: knownLoading } = useProjects();
@@ -209,6 +209,7 @@ export function AppShell() {
         }}
       >
         <Sidebar
+          sample={sample}
           toggle={compact ? undefined : sidebarToggle}
           route={route}
           projects={known?.projects ?? []}

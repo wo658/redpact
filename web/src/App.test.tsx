@@ -49,6 +49,19 @@ describe("App", () => {
     expect(await screen.findByLabelText(`Selected commit ${href.split("/").at(-1)!.slice(0, 7)}`)).toBeTruthy();
   });
 
+  it.each([
+    { sample: true, shown: true },
+    { sample: false, shown: false },
+  ])("says the data is a sample only on mock data (sample: $sample)", async ({ sample, shown }) => {
+    render(
+      <ClientProvider client={createMockClient()}>
+        <App sample={sample} />
+      </ClientProvider>,
+    );
+    await within(sidebar()).findByRole("link", { name: "Settings" });
+    expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
+  });
+
   it("remembers a collapsed workspace across visits", async () => {
     const storage = new Map<string, string>();
     vi.stubGlobal("localStorage", {

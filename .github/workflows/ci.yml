@@ -49,3 +49,31 @@ jobs:
       - run: npm run build
         working-directory: web
       - run: go build -tags webdist -o /dev/null ./cmd/redpact
+
+  # redpact.dev renders docs/ and builds web/ as its demo from main when it
+  # builds, so a change to either asks it to build again. The hook URL can
+  # only start a build; without the secret, as in forks, nothing is called.
+  site:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild redpact.dev when docs or the web UI changed
+        env:
+          HOOK: ${{ secrets.REDPACT_SITE_DEPLOY_HOOK }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "No REDPACT_SITE_DEPLOY_HOOK secret; the site is not rebuilt."
+            exit 0
+          fi
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
+            git diff --quiet "$BEFORE" "$GITHUB_SHA" -- docs web; then
+            echo "Neither docs/ nor web/ changed."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST "$HOOK" >/dev/null
+          echo "Asked Vercel to rebuild redpact.dev; it reads main at $GITHUB_SHA or later."
