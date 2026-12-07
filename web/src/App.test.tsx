@@ -101,7 +101,7 @@ describe("App", () => {
     expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
     // Set up counts the repositories that have no settings yet.
     expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
-    expect(await within(nav).findByText("main-d61dc2c")).toBeTruthy();
+    expect(await within(nav).findByText("v0.1.0")).toBeTruthy();
   });
 
   it("switches projects from the top of the sidebar", async () => {
@@ -134,15 +134,15 @@ describe("App", () => {
 
   it("asks for a reload once the runtime runs another build", async () => {
     const client = createMockClient();
-    let version = "main-1a2b3c4";
+    let version = "v0.1.0";
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     mount({ ...client, getHealth: async () => ({ version }) });
-    expect(await within(sidebar()).findByText("main-1a2b3c4")).toBeTruthy();
+    expect(await within(sidebar()).findByText("v0.1.0")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
     // `redpact update` and the next command restart the runtime; this page
     // still runs the old build's code.
-    version = "main-5d6e7f8";
+    version = "v0.2.0";
     // Coming back to the tab asks again. SWR asks on focus once five seconds
     // have passed since the page mounted, and two since the last answer.
     await act(() => new Promise((resolve) => setTimeout(resolve, 2100)));
@@ -150,20 +150,19 @@ describe("App", () => {
     vi.spyOn(Date, "now").mockReturnValue(now + 5000);
     window.dispatchEvent(new Event("focus"));
     const notice = await screen.findByRole("status", { name: "Redpact was updated" });
-    expect(within(notice).getByText(/main-5d6e7f8/)).toBeTruthy();
+    expect(within(notice).getByText(/v0.2.0/)).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Reload" }));
     expect(reload).toHaveBeenCalled();
   });
 
-  it("points to Settings when a newer build is published", async () => {
+  it("points to Settings when a newer release is published", async () => {
     const client = createMockClient();
     mount({
       ...client,
-      getUpdate: async () => ({ current: "main-d61dc2c", latest: "main-bbb2222", available: true, fromSource: false, updating: false }),
+      getUpdate: async () => ({ current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: false }),
     });
-    const link = await within(sidebar()).findByRole("link", { name: "Update available" });
+    const link = await within(sidebar()).findByRole("link", { name: "v0.2.0 available" });
     expect(link.getAttribute("href")).toBe("#/settings/app");
-    expect(link.getAttribute("title")).toContain("main-bbb2222");
   });
 
   it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {

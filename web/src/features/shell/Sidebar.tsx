@@ -36,7 +36,7 @@ export function Sidebar({
   infra: { word: string; tone: string } | null;
   setup: { word: string; tone: string } | null;
   version: string | undefined;
-  // update names a newer published build, when there is one to install.
+  // update names a newer release, when there is one to install.
   update?: string;
   // The client is the mock: the page shows sample data, not a runtime's.
   sample?: boolean;
@@ -122,12 +122,8 @@ export function Sidebar({
             Sample data
           </span>
         ) : update ? (
-          <a
-            className="side-foot-link tone-info"
-            href={routeHref({ page: "settings", tab: "app" })}
-            title={`${update} is available; install it from Settings`}
-          >
-            Update available
+          <a className="side-foot-link tone-info" href={routeHref({ page: "settings", tab: "app" })}>
+            {update} available
           </a>
         ) : (
           <span>{version}</span>

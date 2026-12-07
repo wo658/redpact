@@ -677,7 +677,7 @@ const mockRemote = "git@github.com:acme/shop.git";
 
 export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): Client {
   const db = seedData();
-  const running = "main-d61dc2c";
+  const running = "v0.1.0";
   const updateView = (): UpdateView => ({
     current: running,
     latest: running,

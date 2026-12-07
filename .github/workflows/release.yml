@@ -1,8 +1,10 @@
 name: Release
 
-# Run it from the Actions tab: the version comes from the commit messages
-# since the last release (scripts/next-version.sh). Pushing a vX.Y.Z tag by
-# hand, for example a v0.2.0-rc.1 prerelease, still works.
+# CI releases every push to main that needs a release (ci.yml, job release).
+# This workflow is for the rest: a vX.Y.Z-rc.N prerelease tag pushed by hand,
+# or a release run from the Actions tab when CI's release job failed. The
+# version then comes from the commit messages since the last release
+# (scripts/next-version.sh).
 on:
   workflow_dispatch:
   push:
@@ -90,3 +92,11 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # `redpact update` reads the newest release's version.txt.
+      - name: Publish version.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          printf '%s\n' "$TAG" > "$RUNNER_TEMP/version.txt"
+          gh release upload "$TAG" "$RUNNER_TEMP/version.txt" --clobber

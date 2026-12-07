@@ -49,25 +49,19 @@ The `commit-msg` hook in `.githooks/` checks each message, and CI checks the
 commits of every pull request and push to `main` with
 `scripts/check-commits.sh`.
 
-## Edge builds
+## Releases
 
-Every push to `main` that passes CI is built with GoReleaser in snapshot mode
-and published as the `edge` prerelease, replacing the previous one. Its
-binaries are named `main-<commit>`. `install.sh` installs edge by default and
-`redpact update` follows it, so a merge to `main` reaches users without a
-release.
-
-## Cut a release
-
-Run the Release workflow from the Actions tab on `main`.
+Every push to `main` that passes CI is released when it needs to be:
 `scripts/next-version.sh` reads the commits since the last release and picks
-the next version; with no `feat`, `fix`, `perf` or breaking commit there is
-nothing to release and the workflow stops. Run the script locally to see the
-number first. The workflow tags the commit, runs the checks, builds the
-binaries with GoReleaser (`.goreleaser.yaml`) and publishes them with
-`checksums.txt` and `install.sh` to a GitHub Release.
+the next version, and with no `feat`, `fix`, `perf` or breaking commit there is
+nothing to release. Run the script locally to see the number first. CI tags the
+commit, builds the binaries with GoReleaser (`.goreleaser.yaml`) and publishes
+them with `checksums.txt`, `install.sh` and `version.txt` to a GitHub Release.
+`install.sh` installs the newest release, and `redpact update` and the
+dashboard read its `version.txt` to offer the next one.
 
-For a prerelease, push a `vMAJOR.MINOR.PATCH-rc.N` tag on a `main` commit by
+If CI's release job fails, run the Release workflow from the Actions tab on
+`main`; it picks the version the same way. For a prerelease, push a `vMAJOR.MINOR.PATCH-rc.N` tag on a `main` commit by
 hand. The workflow refuses any tag that is not SemVer or not on `main`.
 Check the GoReleaser configuration locally with
 `goreleaser release --snapshot --clean`.

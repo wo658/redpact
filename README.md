@@ -35,18 +35,19 @@ redpact version
 redpact open
 ```
 
-The script downloads the newest build of `main` (the
-[`edge` prerelease](https://github.com/wo658/redpact/releases/tag/edge), named
-`main-<commit>`) for your system, checks it against `checksums.txt` and
-installs it to `~/.local/bin`. Set `REDPACT_INSTALL_DIR` to install elsewhere
-and `REDPACT_VERSION` (for example `v0.1.0`) to pick a release. `redpact open`
-opens the dashboard in your browser.
+The script downloads the newest
+[release](https://github.com/wo658/redpact/releases/latest) for your system,
+checks it against `checksums.txt` and installs it to `~/.local/bin`. Set
+`REDPACT_INSTALL_DIR` to install elsewhere and `REDPACT_VERSION` (for example
+`v0.1.0`) to pick a release. `redpact open` opens the dashboard in your
+browser.
 
-Every push to `main` publishes a new edge build. `redpact update` replaces
-your binary with it, and `redpact update --check` only says whether there is
-one. A running runtime restarts on the new build once its runs end. The
-dashboard also looks for a new build once a day and offers to install it
-from Settings.
+Every change to `main` that adds a feature or fixes a bug is released as the
+next version. The dashboard looks for a new release once a day, shows
+"Update available" in the sidebar and installs it from Settings → App →
+Version. `redpact update` does the same from the terminal, and
+`redpact update --check` only says whether there is one. The runtime restarts
+on the new release once its runs end.
 
 With Go 1.26.5 or later you can also run
 `go install github.com/wo658/redpact/cmd/redpact@latest`. That build has the

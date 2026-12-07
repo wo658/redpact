@@ -51,12 +51,12 @@ func TestWatchTick(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			asked := 0
-			mem := &fakeMemory{latest: "main-aaa1111", at: tt.lastAt}
+			mem := &fakeMemory{latest: "v0.1.0", at: tt.lastAt}
 			w := &Watch{
 				Service: Service{
-					Current:    "main-aaa1111",
+					Current:    "v0.1.0",
 					FromSource: tt.fromSource,
-					Source:     countingSource{fakeSource: fakeSource{latest: "main-bbb2222"}, asked: &asked},
+					Source:     countingSource{fakeSource: fakeSource{latest: "v0.2.0"}, asked: &asked},
 				},
 				Memory: mem,
 				Now:    func() time.Time { return tt.now },
@@ -71,10 +71,10 @@ func TestWatchTick(t *testing.T) {
 				return
 			}
 			v := w.View()
-			if !v.Available || v.Latest != "main-bbb2222" || v.CheckedAt == nil || !v.CheckedAt.Equal(tt.now) {
-				t.Fatalf("view %+v, want main-bbb2222 available, checked at %v", v, tt.now)
+			if !v.Available || v.Latest != "v0.2.0" || v.CheckedAt == nil || !v.CheckedAt.Equal(tt.now) {
+				t.Fatalf("view %+v, want v0.2.0 available, checked at %v", v, tt.now)
 			}
-			if mem.latest != "main-bbb2222" || !mem.at.Equal(tt.now) {
+			if mem.latest != "v0.2.0" || !mem.at.Equal(tt.now) {
 				t.Fatalf("remembered %q at %v", mem.latest, mem.at)
 			}
 		})
@@ -84,16 +84,16 @@ func TestWatchTick(t *testing.T) {
 func TestWatchViewRemembersTheLastCheck(t *testing.T) {
 	checked := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	w := &Watch{
-		Service: Service{Current: "main-aaa1111", Source: fakeSource{}},
-		Memory:  &fakeMemory{latest: "main-bbb2222", at: checked},
+		Service: Service{Current: "v0.1.0", Source: fakeSource{}},
+		Memory:  &fakeMemory{latest: "v0.2.0", at: checked},
 		Now:     time.Now,
 	}
 	v := w.View()
-	if !v.Available || v.Latest != "main-bbb2222" || v.CheckedAt == nil || !v.CheckedAt.Equal(checked) {
+	if !v.Available || v.Latest != "v0.2.0" || v.CheckedAt == nil || !v.CheckedAt.Equal(checked) {
 		t.Fatalf("view %+v", v)
 	}
 	// After an update the remembered build is the running one.
-	w.Service.Current = "main-bbb2222"
+	w.Service.Current = "v0.2.0"
 	if w.View().Available {
 		t.Fatal("the running build is not newer than itself")
 	}
@@ -111,26 +111,26 @@ func TestWatchApply(t *testing.T) {
 	}{
 		{
 			name:        "installs and restarts",
-			source:      fakeSource{latest: "main-bbb2222", binary: []byte("new")},
+			source:      fakeSource{latest: "v0.2.0", binary: []byte("new")},
 			wantRestart: true,
-			wantView:    View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true},
+			wantView:    View{Current: "v0.1.0", Latest: "v0.2.0", Available: true, Updating: true},
 		},
 		{
 			name:     "nothing newer",
-			source:   fakeSource{latest: "main-aaa1111"},
-			wantView: View{Current: "main-aaa1111", Latest: "main-aaa1111"},
+			source:   fakeSource{latest: "v0.1.0"},
+			wantView: View{Current: "v0.1.0", Latest: "v0.1.0"},
 		},
 		{
 			name:     "download fails",
-			source:   fakeSource{latest: "main-bbb2222", fetchErr: boom},
+			source:   fakeSource{latest: "v0.2.0", fetchErr: boom},
 			wantErr:  boom,
-			wantView: View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true},
+			wantView: View{Current: "v0.1.0", Latest: "v0.2.0", Available: true},
 		},
 		{
 			name:       "built from source",
 			fromSource: true,
 			wantErr:    ErrFromSource,
-			wantView:   View{Current: "main-aaa1111", FromSource: true},
+			wantView:   View{Current: "v0.1.0", FromSource: true},
 		},
 	}
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
@@ -140,7 +140,7 @@ func TestWatchApply(t *testing.T) {
 			restarted := false
 			w := &Watch{
 				Service: Service{
-					Current:    "main-aaa1111",
+					Current:    "v0.1.0",
 					FromSource: tt.fromSource,
 					Source:     tt.source,
 					Binary:     fakeBinary{written: &written},

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/wo658/redpact/internal/domain/release"
 )
 
 // ErrUpdating is returned while an update is already installed and the
@@ -31,7 +33,7 @@ type View struct {
 	Updating bool `json:"updating"`
 }
 
-// Watch asks for the newest build once a local day and installs it when a
+// Watch asks for the newest release once a local day and installs it when a
 // person asks the runtime to.
 type Watch struct {
 	Service Service
@@ -60,9 +62,7 @@ func (w *Watch) View() View {
 	}
 	at := w.at
 	v.Latest, v.CheckedAt = w.latest, &at
-	// Builds are named after their commit and main only moves forward, so
-	// any other name is newer.
-	v.Available = w.latest != "" && w.latest != w.Service.Current
+	v.Available = release.Newer(w.latest, w.Service.Current)
 	return v
 }
 

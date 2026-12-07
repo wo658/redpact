@@ -83,12 +83,12 @@ describe("SettingsPage", () => {
   it("shows the runtime's version", async () => {
     mount("app");
     const runtime = await screen.findByRole("region", { name: "Runtime" });
-    expect(await within(runtime).findByText("main-d61dc2c")).toBeTruthy();
+    expect(await within(runtime).findByText("v0.1.0")).toBeTruthy();
   });
 
   it("installs a newer build from the Version row and reloads once the runtime runs it", async () => {
     const mock = createMockClient();
-    let running = "main-aaa1111";
+    let running = "v0.1.0";
     let applied = 0;
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
@@ -96,8 +96,8 @@ describe("SettingsPage", () => {
       ...mock,
       getHealth: async () => ({ version: running }),
       getUpdate: async () => ({
-        current: "main-aaa1111",
-        latest: "main-bbb2222",
+        current: "v0.1.0",
+        latest: "v0.2.0",
         available: true,
         checkedAt: "2026-12-07T00:05:00Z",
         fromSource: false,
@@ -105,18 +105,20 @@ describe("SettingsPage", () => {
       }),
       applyUpdate: async () => {
         applied++;
-        return { current: "main-aaa1111", latest: "main-bbb2222", available: true, fromSource: false, updating: true };
+        return { current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: true };
       },
     });
     const version = await screen.findByRole("listitem", { name: "Version" });
-    expect(within(version).getByText(/Checks once a day/)).toBeTruthy();
+    expect(within(version).getByText(/Checks once a day for a new release/)).toBeTruthy();
+    const notes = within(version).getByRole("link", { name: "What's new in v0.2.0" });
+    expect(notes.getAttribute("href")).toBe("https://github.com/wo658/redpact/releases/tag/v0.2.0");
     await act(async () => {
-      fireEvent.click(await within(version).findByRole("button", { name: "Update to main-bbb2222" }));
+      fireEvent.click(await within(version).findByRole("button", { name: "Update to v0.2.0" }));
     });
     expect(applied).toBe(1);
-    expect(await within(version).findByText(/Restarting on main-bbb2222/)).toBeTruthy();
+    expect(await within(version).findByText(/Restarting on v0.2.0/)).toBeTruthy();
     // The runtime comes back on the new build; the page reloads to run it.
-    running = "main-bbb2222";
+    running = "v0.2.0";
     await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });
   });
 

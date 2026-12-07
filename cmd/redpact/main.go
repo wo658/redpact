@@ -133,7 +133,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return cli.Run(ctx, args, env)
 }
 
-// updater follows the edge build of main. REDPACT_DOWNLOAD_URL, which
+// updater follows the newest release. REDPACT_DOWNLOAD_URL, which
 // install.sh also reads, points it at a mirror.
 func updater() cli.Updater {
 	svc, ok := updateService()
@@ -177,7 +177,7 @@ func updateService() (update.Service, bool) {
 	}
 	base := os.Getenv("REDPACT_DOWNLOAD_URL")
 	if base == "" {
-		base = channel.EdgeURL
+		base = channel.LatestURL
 	}
 	return update.Service{
 		Current:    currentVersion(),

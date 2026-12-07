@@ -784,6 +784,11 @@ function VersionRow() {
       main={
         <>
           <Meta>{note}</Meta>
+          {u?.available && u.latest && !restartingOn && (
+            <a className="t-meta" href={`https://github.com/wo658/redpact/releases/tag/${u.latest}`} target="_blank" rel="noreferrer">
+              {uiCopy.settingsPage.releaseNotes(u.latest)}
+            </a>
+          )}
           {failed && <span className="t-meta tone-fail">{failed}</span>}
         </>
       }
