@@ -1,4 +1,10 @@
-// Package agent builds the command line Redpact starts a coding agent with.
+// Package agent starts the coding agents Redpact runs itself and records
+// each start (Launcher), without judging their work: the caller checks the
+// worktree once the agent has exited. It builds the command line an agent
+// starts with, keeps how agents sign in to Claude (SignInService: the CLI's
+// own login or a stored setup token, read from `claude setup-token` with
+// nothing else quoted from its output) and joins a person's instruction
+// files into the text added after the built-in prompts.
 //
 // A merge or infra agent may change files in its own worktree and nothing
 // else, and an ask agent may change nothing: Git references, the network,

@@ -13,10 +13,8 @@ import (
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/github"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/merge"
 	"github.com/wo658/redpact/internal/proc"
-	"github.com/wo658/redpact/internal/signin"
 	"github.com/wo658/redpact/internal/store"
 )
 
@@ -109,8 +107,8 @@ func follow(ctx context.Context, deliveries *merge.Service) {
 // launcher starts the agent CLIs, sandboxed. The
 // runtime keeps one, so one agent runs per checkout whatever its role, and
 // events hears each agent when it is set.
-func launcher(home string, events launch.Publisher) *launch.Service {
-	return &launch.Service{
+func launcher(home string, events agent.Publisher) *agent.Launcher {
+	return &agent.Launcher{
 		Exec:   agent.CLI{},
 		Store:  store.New(home),
 		Clock:  systemClock{},
@@ -125,7 +123,7 @@ func launcher(home string, events launch.Publisher) *launch.Service {
 
 // questions wires the ask agents over the runtime's
 // launcher.
-func questions(ctx context.Context, home string, agents *launch.Service, p ask.Deps) *ask.Service {
+func questions(ctx context.Context, home string, agents *agent.Launcher, p ask.Deps) *ask.Service {
 	userHome, _ := os.UserHomeDir()
 	st := store.New(home)
 	p.Agents = agents
@@ -141,20 +139,20 @@ func questions(ctx context.Context, home string, agents *launch.Service, p ask.D
 }
 
 // signIns reads and changes the agents' stored setup token in config.json.
-func signIns(home string) *signin.Service {
-	return &signin.Service{Secrets: store.New(home), Terminal: setupTokenTerminal{}, Auth: claudeAuth{}}
+func signIns(home string) *agent.SignInService {
+	return &agent.SignInService{Secrets: store.New(home), Terminal: setupTokenTerminal{}, Auth: claudeAuth{}}
 }
 
 // claudeAuth asks the CLI about its own login in the environment agents
 // get, so a token in the runtime's own environment does not count.
 type claudeAuth struct{}
 
-func (claudeAuth) CLILogin(ctx context.Context) (signin.CLILogin, error) {
+func (claudeAuth) CLILogin(ctx context.Context) (agent.CLILogin, error) {
 	login, err := proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)}.Login(ctx)
 	if err != nil {
-		return signin.CLILogin{}, err
+		return agent.CLILogin{}, err
 	}
-	return signin.CLILogin{Installed: login.Installed, LoggedIn: login.LoggedIn, Method: login.Method}, nil
+	return agent.CLILogin{Installed: login.Installed, LoggedIn: login.LoggedIn, Method: login.Method}, nil
 }
 
 // userHome is the user's home folder, or "" when it is unknown.
@@ -170,7 +168,7 @@ func userHome() string {
 // browser, with the environment a test command gets plus a terminal type.
 type setupTokenTerminal struct{}
 
-func (setupTokenTerminal) Start(ctx context.Context) (signin.Session, error) {
+func (setupTokenTerminal) Start(ctx context.Context) (agent.Session, error) {
 	env := append(evidence.FilterEnv(os.Environ(), nil), "TERM=xterm-256color")
 	sess, err := proc.SetupToken{Env: env}.Start(ctx)
 	if err != nil {

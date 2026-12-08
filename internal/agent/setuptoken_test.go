@@ -1,4 +1,4 @@
-package setuptoken
+package agent
 
 import (
 	"strings"

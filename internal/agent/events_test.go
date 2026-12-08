@@ -1,4 +1,4 @@
-package launch
+package agent
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -22,8 +21,8 @@ func (e *fakeEvents) Publish(ev evidence.Event) {
 	e.list = append(e.list, ev)
 }
 
-func askSpec() agent.Spec {
-	return agent.Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/repo", GitDir: "/work/repo.git", Home: "/Users/me", Session: "0f8fad5b-d9cb-469f-a165-70867728950e"}
+func askSpec() Spec {
+	return Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/repo", GitDir: "/work/repo.git", Home: "/Users/me", Session: "0f8fad5b-d9cb-469f-a165-70867728950e"}
 }
 
 func TestStartPublishes(t *testing.T) {

@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -165,8 +165,8 @@ type Checkouts interface {
 // Agents starts the merge agent; internal/launch satisfies it.
 type Agents interface {
 	// Check reports whether Start would refuse the request now.
-	Check(req launch.Request) error
-	Start(ctx context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
+	Check(req agent.Request) error
+	Start(ctx context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
 }
 
 // Recorder records the run on merged code like any run;
@@ -342,7 +342,7 @@ func (s *Service) Fix(ctx context.Context, checkoutID string) (evidence.Delivery
 
 // launchError keeps a refused agent start's code as it is.
 func launchError(err error) error {
-	var refused *launch.Error
+	var refused *agent.Error
 	if errors.As(err, &refused) {
 		return &Error{Code: Code(refused.Code), Err: refused.Err}
 	}

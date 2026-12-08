@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/merge"
 )
 
@@ -83,7 +83,7 @@ func TestDeliveryRoutes(t *testing.T) {
 		{name: "fix without a conflict", path: "/fix", body: `{}`, err: refused(merge.NoConflict), want: 409, wantCode: "no_conflict", wantCall: "fix " + id},
 		// A refused agent start keeps the launch code.
 		{name: "fix while an agent runs", path: "/fix", body: `{}`, err: refused("agent_running"), want: 409, wantCode: "agent_running", wantCall: "fix " + id},
-		{name: "fix with a CLI that cannot be sandboxed", path: "/fix", body: `{}`, err: refused(merge.Code(launch.NotSupported)), want: 501, wantCode: "not_supported", wantCall: "fix " + id},
+		{name: "fix with a CLI that cannot be sandboxed", path: "/fix", body: `{}`, err: refused(merge.Code(agent.NotSupported)), want: 501, wantCode: "not_supported", wantCall: "fix " + id},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

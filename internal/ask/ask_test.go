@@ -12,7 +12,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 )
 
@@ -26,13 +25,13 @@ const (
 
 type fakeAgents struct {
 	mu      sync.Mutex
-	reqs    []launch.Request
+	reqs    []agent.Request
 	err     error
 	stopped []string
 	running map[string]bool
 }
 
-func (a *fakeAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
+func (a *fakeAgents) Start(_ context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.err != nil {
@@ -250,8 +249,8 @@ func TestAskRefuses(t *testing.T) {
 		{name: "message too long", checkout: checkoutID, message: strings.Repeat("x", maxMessage+1), want: Invalid},
 		{name: "another checkout's session", checkout: checkoutID, session: session, message: "q", want: Invalid},
 		{name: "a merge agent's session", checkout: checkoutID, session: "11111111-1111-4111-8111-111111111111", message: "q", want: Invalid},
-		{name: "agent running", checkout: checkoutID, message: "q", startErr: &launch.Error{Code: launch.Busy, Err: errors.New("busy")}, want: Code(launch.Busy)},
-		{name: "not supported", checkout: checkoutID, message: "q", startErr: &launch.Error{Code: launch.NotSupported, Err: errors.New("no")}, want: Code(launch.NotSupported)},
+		{name: "agent running", checkout: checkoutID, message: "q", startErr: &agent.Error{Code: agent.Busy, Err: errors.New("busy")}, want: Code(agent.Busy)},
+		{name: "not supported", checkout: checkoutID, message: "q", startErr: &agent.Error{Code: agent.NotSupported, Err: errors.New("no")}, want: Code(agent.NotSupported)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,7 +1,4 @@
-// Package launch starts the agents Redpact runs itself
-// and records each start. It does not judge the agent's work: the
-// caller checks the worktree once the agent has exited.
-package launch
+package agent
 
 import (
 	"bytes"
@@ -13,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -27,7 +23,7 @@ const tailBytes = 64 << 10
 // stopping the group when ctx ends. started is false when the program could
 // not be started at all.
 type Executor interface {
-	Exec(ctx context.Context, c agent.Command, env []string, stdin io.Reader, out io.Writer) (code int, started bool, err error)
+	Exec(ctx context.Context, c Command, env []string, stdin io.Reader, out io.Writer) (code int, started bool, err error)
 }
 
 // Store keeps agent records and logs.
@@ -52,7 +48,7 @@ type Code string
 const (
 	// Busy is a checkout that already has an agent running.
 	Busy Code = "agent_running"
-	// Invalid is a request agent.Build or Start cannot use.
+	// Invalid is a request Build or Start cannot use.
 	Invalid Code = "invalid_request"
 	// NotSupported is a role or CLI this build cannot start safely.
 	NotSupported Code = "not_supported"
@@ -68,15 +64,15 @@ func (e *Error) Error() string { return string(e.Code) + ": " + e.Err.Error() }
 
 func (e *Error) Unwrap() error { return e.Err }
 
-// Service starts agents. Use it through a pointer; the zero value of the
+// Launcher starts agents. Use it through a pointer; the zero value of the
 // unexported fields is ready.
-type Service struct {
+type Launcher struct {
 	Exec  Executor
 	Store Store
 	Clock Clock
 	// Random supplies the random part of agent IDs.
 	Random io.Reader
-	// Env is the runtime's environment; agent.Env filters it.
+	// Env is the runtime's environment; Env filters it.
 	Env []string
 	// Token returns the stored setup token (secrets.CLAUDE_CODE_OAUTH_TOKEN
 	// in config.json), read at each start so a change applies to the next
@@ -89,7 +85,7 @@ type Service struct {
 	// Instructions returns the person's instructions for an agent of spec,
 	// added to the first prompt of a conversation; nil or
 	// "" adds nothing.
-	Instructions func(spec agent.Spec) string
+	Instructions func(spec Spec) string
 
 	mu sync.Mutex
 	// running maps a checkout to the agent working for it.
@@ -106,7 +102,7 @@ type Request struct {
 	// Checkout is the checkout the agent works for; one agent runs per
 	// checkout at a time.
 	Checkout string
-	Spec     agent.Spec
+	Spec     Spec
 	// Prompt goes to the CLI's standard input.
 	Prompt string
 	// Message is the person's question to an ask agent and ReportVersion
@@ -119,7 +115,7 @@ type Request struct {
 // *Error, and starts nothing. A caller that starts the agent later, like
 // the merge manager, can refuse a request while someone still waits for
 // the answer.
-func (s *Service) Check(req Request) error {
+func (s *Launcher) Check(req Request) error {
 	if _, err := build(req); err != nil {
 		return err
 	}
@@ -129,22 +125,22 @@ func (s *Service) Check(req Request) error {
 }
 
 // build checks a request and returns the command it asks for.
-func build(req Request) (agent.Command, error) {
+func build(req Request) (Command, error) {
 	if req.Checkout == "" || strings.TrimSpace(req.Prompt) == "" {
-		return agent.Command{}, &Error{Code: Invalid, Err: errors.New("checkout and prompt are required")}
+		return Command{}, &Error{Code: Invalid, Err: errors.New("checkout and prompt are required")}
 	}
-	cmd, err := agent.Build(req.Spec)
-	if errors.Is(err, agent.ErrUnsupported) {
-		return agent.Command{}, &Error{Code: NotSupported, Err: err}
+	cmd, err := Build(req.Spec)
+	if errors.Is(err, ErrUnsupported) {
+		return Command{}, &Error{Code: NotSupported, Err: err}
 	}
 	if err != nil {
-		return agent.Command{}, &Error{Code: Invalid, Err: err}
+		return Command{}, &Error{Code: Invalid, Err: err}
 	}
 	return cmd, nil
 }
 
 // busy refuses a checkout that already has an agent. s.mu must be held.
-func (s *Service) busy(checkout string) error {
+func (s *Launcher) busy(checkout string) error {
 	if _, running := s.running[checkout]; running {
 		return &Error{Code: Busy, Err: fmt.Errorf("checkout %s already has an agent running", checkout)}
 	}
@@ -154,7 +150,7 @@ func (s *Service) busy(checkout string) error {
 // Start records and starts an agent and returns its first record at once.
 // The final record arrives on the channel when the agent ends; ctx bounds
 // the agent's whole life, so pass the runtime's, not a request's.
-func (s *Service) Start(ctx context.Context, req Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
+func (s *Launcher) Start(ctx context.Context, req Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	cmd, err := build(req)
 	if err != nil {
 		return evidence.AgentRecord{}, nil, err
@@ -189,7 +185,7 @@ func (s *Service) Start(ctx context.Context, req Request) (evidence.AgentRecord,
 		Checkout:  req.Checkout,
 		Role:      req.Spec.Role,
 		Harness:   req.Spec.Harness,
-		SignIn:    agent.SignInOf(req.Spec.Harness, token),
+		SignIn:    SignInOf(req.Spec.Harness, token),
 		State:     evidence.AgentRunning,
 		StartedAt: now,
 		Session:   req.Spec.Session,
@@ -211,7 +207,7 @@ func (s *Service) Start(ctx context.Context, req Request) (evidence.AgentRecord,
 	}
 	s.running[req.Checkout] = runningAgent{id: rec.ID, cancel: cancel}
 	s.publish(evidence.AgentStarted, rec, nil)
-	env := agent.Env(s.Env, req.Spec.Harness, token)
+	env := Env(s.Env, req.Spec.Harness, token)
 	done := make(chan evidence.AgentRecord, 1)
 	go func() {
 		defer close(done)
@@ -220,10 +216,10 @@ func (s *Service) Start(ctx context.Context, req Request) (evidence.AgentRecord,
 	return rec, done, nil
 }
 
-func (s *Service) run(ctx context.Context, rec evidence.AgentRecord, cmd agent.Command, env []string, prompt string, log io.WriteCloser) evidence.AgentRecord {
+func (s *Launcher) run(ctx context.Context, rec evidence.AgentRecord, cmd Command, env []string, prompt string, log io.WriteCloser) evidence.AgentRecord {
 	tail := &tailWriter{max: tailBytes}
 	lines := &lineWriter{each: func(line []byte) {
-		if items := agent.Items(line); len(items) > 0 {
+		if items := Items(line); len(items) > 0 {
 			s.publish(evidence.AgentOutput, rec, items)
 		}
 	}}
@@ -243,7 +239,7 @@ func (s *Service) run(ctx context.Context, rec evidence.AgentRecord, cmd agent.C
 	if started {
 		rec.ExitCode = &code
 	}
-	rec.State = agent.Judge(agent.Exit{Started: started, Code: code, Stopped: stopped, Tail: tail.buf})
+	rec.State = Judge(Exit{Started: started, Code: code, Stopped: stopped, Tail: tail.buf})
 	// A record that cannot be saved still reaches the caller, which has the
 	// worktree to check either way.
 	_ = s.Store.SaveAgent(rec)
@@ -253,7 +249,7 @@ func (s *Service) run(ctx context.Context, rec evidence.AgentRecord, cmd agent.C
 
 // publish announces an agent event; the record goes with a start or an
 // end, the items with output.
-func (s *Service) publish(t evidence.EventType, rec evidence.AgentRecord, items []evidence.AgentItem) {
+func (s *Launcher) publish(t evidence.EventType, rec evidence.AgentRecord, items []evidence.AgentItem) {
 	if s.Events == nil {
 		return
 	}
@@ -266,7 +262,7 @@ func (s *Service) publish(t evidence.EventType, rec evidence.AgentRecord, items 
 
 // Cancel stops the agent running for checkout and reports whether there was
 // one.
-func (s *Service) Cancel(checkout string) bool {
+func (s *Launcher) Cancel(checkout string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, ok := s.running[checkout]
@@ -278,7 +274,7 @@ func (s *Service) Cancel(checkout string) bool {
 
 // Stop stops the running agent with the ID id and reports whether there was
 // one; it then ends as failed.
-func (s *Service) Stop(id string) bool {
+func (s *Launcher) Stop(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, a := range s.running {
@@ -291,7 +287,7 @@ func (s *Service) Stop(id string) bool {
 }
 
 // Running returns the ID of the agent working for checkout, or "".
-func (s *Service) Running(checkout string) string {
+func (s *Launcher) Running(checkout string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.running[checkout].id

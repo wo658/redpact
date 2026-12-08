@@ -1,12 +1,10 @@
-package store
+package agent
 
 import (
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
-
-	"github.com/wo658/redpact/internal/instruction"
 )
 
 func TestInstructions(t *testing.T) {
@@ -23,16 +21,16 @@ func TestInstructions(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "more.md"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	got, err := FS{}.Instructions(dir)
+	got, err := ReadInstructions(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []instruction.File{{Name: "a.md", Text: "first"}, {Name: "b.md", Text: "second"}}
+	want := []File{{Name: "a.md", Text: "first"}, {Name: "b.md", Text: "second"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Instructions = %+v, want %+v", got, want)
 	}
 
-	if got, err := (FS{}).Instructions(filepath.Join(dir, "missing")); err != nil || got != nil {
+	if got, err := ReadInstructions(filepath.Join(dir, "missing")); err != nil || got != nil {
 		t.Fatalf("a missing folder = %+v, %v; want nothing", got, err)
 	}
 }

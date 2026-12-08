@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/signin"
+	"github.com/wo658/redpact/internal/agent"
 )
 
 // setupToken stands for a token from `claude setup-token`.
@@ -249,7 +249,7 @@ const loginPage = "https://claude.com/cai/oauth/authorize?code=true&client_id=ab
 	"&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&scope=user%3Ainference" +
 	"&code_challenge=Xq2b8W1u5yQ0nH3kT7vR9sL4mE6cP2aZ1dF8gJ0hK3o&code_challenge_method=S256&state=Rk3m9Pq2Vx7Lw4Nz8Ty1Bc"
 
-func (c *setupTokenCLI) Start(context.Context) (signin.Session, error) {
+func (c *setupTokenCLI) Start(context.Context) (agent.Session, error) {
 	c.r, c.w = io.Pipe()
 	go func() {
 		_, _ = io.WriteString(c.w, "Browser didn't open? Use the url below to sign in:\r\n\r\n"+loginPage+"\r\n\r\nPaste code here if prompted > ")

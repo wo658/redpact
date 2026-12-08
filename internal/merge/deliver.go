@@ -9,7 +9,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -449,7 +448,7 @@ func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.De
 
 // runAgent starts one merge agent and waits until it exits. It returns the
 // failed delivery when the agent did not finish.
-func (r *delivery) runAgent(ctx context.Context, req launch.Request) *evidence.Delivery {
+func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.Delivery {
 	fail := func(format string, args ...any) *evidence.Delivery {
 		refused := r.failed(evidence.ReasonAgentFailed, format, args...)
 		return &refused
@@ -471,12 +470,12 @@ func (r *delivery) runAgent(ctx context.Context, req launch.Request) *evidence.D
 
 // agentRequest describes the merge agent for a delivery: it works in the
 // merge worktree and may only read the repository's Git folder.
-func (s *Service) agentRequest(ctx context.Context, j job, conflicts []string) (launch.Request, error) {
+func (s *Service) agentRequest(ctx context.Context, j job, conflicts []string) (agent.Request, error) {
 	gitDir, err := s.deps.Git.CommonDir(ctx, j.checkout.Repo)
 	if err != nil {
-		return launch.Request{}, err
+		return agent.Request{}, err
 	}
-	return launch.Request{
+	return agent.Request{
 		Checkout: j.checkout.ID,
 		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir},
 		Prompt:   agentPrompt(j.checkout.Branch, j.into, conflicts),

@@ -1,11 +1,10 @@
-package signin
+package agent
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -41,11 +40,11 @@ func TestState(t *testing.T) {
 	}{
 		{name: "nothing stored", stored: map[string]string{}, want: State{Way: evidence.SignInLogin}},
 		{name: "another secret only", stored: map[string]string{"DB_PASSWORD": "p"}, want: State{Way: evidence.SignInLogin}},
-		{name: "token stored", stored: map[string]string{agent.TokenVar: tok}, want: State{Way: evidence.SignInToken, TokenStored: true}},
+		{name: "token stored", stored: map[string]string{TokenVar: tok}, want: State{Way: evidence.SignInToken, TokenStored: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Service{Secrets: &fakeSecrets{values: tt.stored}}
+			s := &SignInService{Secrets: &fakeSecrets{values: tt.stored}}
 			got, err := s.State()
 			if err != nil || got != tt.want {
 				t.Fatalf("State = %+v, %v; want %+v", got, err, tt.want)
@@ -69,7 +68,7 @@ func TestStoreToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			secrets := &fakeSecrets{values: map[string]string{}}
-			s := &Service{Secrets: secrets}
+			s := &SignInService{Secrets: secrets}
 			err := s.StoreToken(tt.token)
 			if tt.invalid {
 				if !errors.Is(err, ErrInvalid) {
@@ -82,7 +81,7 @@ func TestStoreToken(t *testing.T) {
 			if !tt.invalid && err != nil {
 				t.Fatal(err)
 			}
-			if got := secrets.values[agent.TokenVar]; got != tt.want {
+			if got := secrets.values[TokenVar]; got != tt.want {
 				t.Fatalf("stored %q, want %q", got, tt.want)
 			}
 			if got := s.Token(); got != tt.want {
@@ -93,12 +92,12 @@ func TestStoreToken(t *testing.T) {
 }
 
 func TestClearToken(t *testing.T) {
-	secrets := &fakeSecrets{values: map[string]string{agent.TokenVar: tok, "DB_PASSWORD": "p"}}
-	s := &Service{Secrets: secrets}
+	secrets := &fakeSecrets{values: map[string]string{TokenVar: tok, "DB_PASSWORD": "p"}}
+	s := &SignInService{Secrets: secrets}
 	if err := s.ClearToken(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := secrets.values[agent.TokenVar]; ok {
+	if _, ok := secrets.values[TokenVar]; ok {
 		t.Fatal("the token is still stored")
 	}
 	if secrets.values["DB_PASSWORD"] != "p" {
@@ -110,7 +109,7 @@ func TestClearToken(t *testing.T) {
 }
 
 func TestTokenWhenConfigIsBroken(t *testing.T) {
-	s := &Service{Secrets: &fakeSecrets{values: map[string]string{agent.TokenVar: tok}, err: errors.New("config.json: bad")}}
+	s := &SignInService{Secrets: &fakeSecrets{values: map[string]string{TokenVar: tok}, err: errors.New("config.json: bad")}}
 	if got := s.Token(); got != "" {
 		t.Fatalf("Token = %q, want empty so the CLI uses its login", got)
 	}

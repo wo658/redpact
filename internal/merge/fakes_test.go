@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -547,18 +547,18 @@ type fakeAgents struct {
 	startErr error
 	state    evidence.AgentState
 	work     func()
-	checked  []launch.Request
-	started  []launch.Request
+	checked  []agent.Request
+	started  []agent.Request
 }
 
-func (f *fakeAgents) Check(req launch.Request) error {
+func (f *fakeAgents) Check(req agent.Request) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, req)
 	return f.checkErr
 }
 
-func (f *fakeAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
+func (f *fakeAgents) Start(_ context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -577,7 +577,7 @@ func (f *fakeAgents) Start(_ context.Context, req launch.Request) (evidence.Agen
 	return rec, done, nil
 }
 
-func (f *fakeAgents) starts() []launch.Request {
+func (f *fakeAgents) starts() []agent.Request {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.started

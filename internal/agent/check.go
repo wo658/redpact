@@ -1,4 +1,4 @@
-package signin
+package agent
 
 import "context"
 
@@ -25,7 +25,7 @@ type Check struct {
 // Check tells whether agents can sign in: the CLI must be installed, and
 // either a token is stored or the CLI is logged in itself. A CLI that
 // cannot be asked is reported in Error, not as a failure of the check.
-func (s *Service) Check(ctx context.Context) (Check, error) {
+func (s *SignInService) Check(ctx context.Context) (Check, error) {
 	state, err := s.State()
 	if err != nil {
 		return Check{}, err

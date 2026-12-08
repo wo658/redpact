@@ -1,4 +1,4 @@
-package signin
+package agent
 
 import (
 	"context"
@@ -8,8 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/agent"
 )
 
 const (
@@ -86,7 +84,7 @@ func success(string) string {
 }
 
 // waitFor polls the login until it reaches status.
-func waitFor(t *testing.T, s *Service, status LoginStatus) Login {
+func waitFor(t *testing.T, s *SignInService, status LoginStatus) LoginFlow {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
@@ -104,7 +102,7 @@ func waitFor(t *testing.T, s *Service, status LoginStatus) Login {
 func TestLoginStoresTheToken(t *testing.T) {
 	secrets := &fakeSecrets{values: map[string]string{}}
 	cli := newFakeCLI(success)
-	s := &Service{Secrets: secrets, Terminal: &fakeTerminal{cli: cli}}
+	s := &SignInService{Secrets: secrets, Terminal: &fakeTerminal{cli: cli}}
 
 	if l, err := s.StartLogin(); err != nil || l.Status != LoginStarting {
 		t.Fatalf("StartLogin = %+v, %v", l, err)
@@ -120,7 +118,7 @@ func TestLoginStoresTheToken(t *testing.T) {
 	if done.URL != "" {
 		t.Errorf("a finished login still shows its URL: %+v", done)
 	}
-	if got := secrets.values[agent.TokenVar]; got != newToken {
+	if got := secrets.values[TokenVar]; got != newToken {
 		t.Errorf("stored token = %q", got)
 	}
 	cli.mu.Lock()
@@ -135,7 +133,7 @@ func TestLoginStoresTheToken(t *testing.T) {
 
 func TestLoginRefusals(t *testing.T) {
 	secrets := &fakeSecrets{values: map[string]string{}}
-	s := &Service{Secrets: secrets, Terminal: &fakeTerminal{cli: newFakeCLI(success)}}
+	s := &SignInService{Secrets: secrets, Terminal: &fakeTerminal{cli: newFakeCLI(success)}}
 	if _, err := s.SubmitCode("abc"); !errors.Is(err, ErrNoLogin) {
 		t.Errorf("code without a login: %v, want ErrNoLogin", err)
 	}
@@ -149,7 +147,7 @@ func TestLoginRefusals(t *testing.T) {
 	if l := s.CancelLogin(); l.Status != LoginCanceled {
 		t.Errorf("cancel = %+v", l)
 	}
-	if secrets.values[agent.TokenVar] != "" {
+	if secrets.values[TokenVar] != "" {
 		t.Error("a canceled login stored a token")
 	}
 }
@@ -159,7 +157,7 @@ func TestLoginFailsWithoutAToken(t *testing.T) {
 	cli := newFakeCLI(func(typed string) string {
 		return "\r\nOAuth error: Invalid code. Please make sure the full code was copied\r\n"
 	})
-	s := &Service{Secrets: secrets, Terminal: &fakeTerminal{cli: cli}}
+	s := &SignInService{Secrets: secrets, Terminal: &fakeTerminal{cli: cli}}
 	if _, err := s.StartLogin(); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +172,7 @@ func TestLoginFailsWithoutAToken(t *testing.T) {
 }
 
 func TestLoginWithoutTheCLI(t *testing.T) {
-	s := &Service{Secrets: &fakeSecrets{values: map[string]string{}}, Terminal: &fakeTerminal{err: errors.New(`exec: "claude": executable file not found in $PATH`)}}
+	s := &SignInService{Secrets: &fakeSecrets{values: map[string]string{}}, Terminal: &fakeTerminal{err: errors.New(`exec: "claude": executable file not found in $PATH`)}}
 	l, err := s.StartLogin()
 	if err != nil {
 		t.Fatal(err)

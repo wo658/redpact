@@ -1,4 +1,4 @@
-package instruction
+package agent
 
 import (
 	"strings"

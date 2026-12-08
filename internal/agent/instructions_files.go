@@ -1,4 +1,4 @@
-package store
+package agent
 
 import (
 	"errors"
@@ -6,13 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/wo658/redpact/internal/instruction"
 )
 
-// Instructions reads the .md files of dir in name order;
+// ReadInstructions reads the .md files of dir in name order;
 // a missing folder has none. Folders and other files are skipped.
-func (FS) Instructions(dir string) ([]instruction.File, error) {
+func ReadInstructions(dir string) ([]File, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -20,7 +18,7 @@ func (FS) Instructions(dir string) ([]instruction.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	var files []instruction.File
+	var files []File
 	// ReadDir sorts by name.
 	for _, e := range entries {
 		if !e.Type().IsRegular() || !strings.EqualFold(filepath.Ext(e.Name()), ".md") {
@@ -30,7 +28,7 @@ func (FS) Instructions(dir string) ([]instruction.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, instruction.File{Name: e.Name(), Text: string(data)})
+		files = append(files, File{Name: e.Name(), Text: string(data)})
 	}
 	return files, nil
 }

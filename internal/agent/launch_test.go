@@ -1,4 +1,4 @@
-package launch
+package agent
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -60,13 +59,13 @@ func (s *fakeStore) CreateAgentLog(id string) (io.WriteCloser, error) {
 // fakeExec records what it was asked to run and answers with run.
 type fakeExec struct {
 	mu    sync.Mutex
-	cmd   agent.Command
+	cmd   Command
 	env   []string
 	stdin string
 	run   func(ctx context.Context, out io.Writer) (int, bool, error)
 }
 
-func (e *fakeExec) Exec(ctx context.Context, c agent.Command, env []string, stdin io.Reader, out io.Writer) (int, bool, error) {
+func (e *fakeExec) Exec(ctx context.Context, c Command, env []string, stdin io.Reader, out io.Writer) (int, bool, error) {
 	in, _ := io.ReadAll(stdin)
 	e.mu.Lock()
 	e.cmd, e.env, e.stdin = c, env, string(in)
@@ -81,12 +80,12 @@ func exitWith(code int, output string) func(context.Context, io.Writer) (int, bo
 	}
 }
 
-func spec() agent.Spec {
-	return agent.Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "/work/repo-merge-1", GitDir: "/work/repo/.git", Home: "/Users/me"}
+func spec() Spec {
+	return Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "/work/repo-merge-1", GitDir: "/work/repo/.git", Home: "/Users/me"}
 }
 
-func newService(exec *fakeExec, store *fakeStore, token string) *Service {
-	return &Service{
+func newService(exec *fakeExec, store *fakeStore, token string) *Launcher {
+	return &Launcher{
 		Exec:   exec,
 		Store:  store,
 		Clock:  &fakeClock{now: start},
@@ -165,7 +164,7 @@ func TestStartReadsTheTokenEachTime(t *testing.T) {
 			t.Fatalf("Start: %v", err)
 		}
 		<-done
-		want := agent.SignInOf(evidence.Claude, token)
+		want := SignInOf(evidence.Claude, token)
 		if rec.SignIn != want {
 			t.Fatalf("sign-in with %q stored = %s, want %s", token, rec.SignIn, want)
 		}
@@ -264,8 +263,8 @@ func TestStartRefuses(t *testing.T) {
 	}{
 		{name: "no checkout", req: Request{Spec: spec(), Prompt: "p"}, code: Invalid},
 		{name: "no prompt", req: Request{Checkout: "c1", Spec: spec()}, code: Invalid},
-		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: agent.Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
-		{name: "infra agent on codex", req: Request{Checkout: "c1", Spec: agent.Spec{Role: evidence.RoleInfra, Harness: evidence.Codex, Worktree: "/w", GitDir: "/g", Socket: "/s"}, Prompt: "p"}, code: NotSupported},
+		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
+		{name: "infra agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleInfra, Harness: evidence.Codex, Worktree: "/w", GitDir: "/g", Socket: "/s"}, Prompt: "p"}, code: NotSupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -292,8 +291,8 @@ func ptr(n int) *int { return &n }
 func TestStartAddsInstructionsToTheFirstPrompt(t *testing.T) {
 	exec := &fakeExec{run: exitWith(0, "")}
 	s := newService(exec, &fakeStore{}, "")
-	var asked agent.Spec
-	s.Instructions = func(sp agent.Spec) string {
+	var asked Spec
+	s.Instructions = func(sp Spec) string {
 		asked = sp
 		return "\n\n## Instructions\n\nWrite in Korean.\n"
 	}

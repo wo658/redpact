@@ -16,7 +16,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 )
 
@@ -34,7 +33,7 @@ const (
 
 // Agents starts and stops agents; internal/launch satisfies it.
 type Agents interface {
-	Start(ctx context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
+	Start(ctx context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
 	Stop(id string) bool
 }
 
@@ -166,7 +165,7 @@ func (s *Service) Ask(ctx context.Context, checkoutID, session, message string) 
 		spec.Session, spec.Resume = session, true
 		version = first.ReportVersion
 	}
-	return s.start(launch.Request{Checkout: checkoutID, Spec: spec, Prompt: prompt, Message: message, ReportVersion: version})
+	return s.start(agent.Request{Checkout: checkoutID, Spec: spec, Prompt: prompt, Message: message, ReportVersion: version})
 }
 
 // prepare checks a question and finds the checkout it is about, and returns
@@ -198,14 +197,14 @@ func (s *Service) newSession() (string, error) {
 }
 
 // start starts the agent req describes and keeps track of it until it ends.
-func (s *Service) start(req launch.Request) (evidence.AgentRecord, error) {
+func (s *Service) start(req agent.Request) (evidence.AgentRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return evidence.AgentRecord{}, &Error{Code: Closed, Err: errors.New("the runtime is stopping")}
 	}
 	rec, done, err := s.deps.Agents.Start(s.ctx, req)
-	var refused *launch.Error
+	var refused *agent.Error
 	if errors.As(err, &refused) {
 		return evidence.AgentRecord{}, &Error{Code: Code(refused.Code), Err: refused.Err}
 	}

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/merge"
 )
 
@@ -93,9 +93,9 @@ func writeDeliveryError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case merge.Invalid:
 		status = http.StatusBadRequest
-	case merge.Code(launch.NotSupported):
+	case merge.Code(agent.NotSupported):
 		status = http.StatusNotImplemented
-	case merge.NotReviewable, merge.VersionMismatch, merge.Delivering, merge.NoConflict, merge.PRUnavailable, merge.RemoteChanged, merge.Code(launch.Busy):
+	case merge.NotReviewable, merge.VersionMismatch, merge.Delivering, merge.NoConflict, merge.PRUnavailable, merge.RemoteChanged, merge.Code(agent.Busy):
 		status = http.StatusConflict
 	case merge.Closed:
 		status = http.StatusServiceUnavailable

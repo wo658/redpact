@@ -9,23 +9,21 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
-	"github.com/wo658/redpact/internal/signin"
 )
 
 // SignIns keeps how the agents Redpact starts sign in.
 // Nothing it returns holds the token.
 type SignIns interface {
-	State() (signin.State, error)
+	State() (agent.State, error)
 	StoreToken(token string) error
 	ClearToken() error
 	// Check also asks the CLI whether it is logged in.
-	Check(ctx context.Context) (signin.Check, error)
+	Check(ctx context.Context) (agent.Check, error)
 	// The sign-in from the browser through `claude setup-token`.
-	StartLogin() (signin.Login, error)
-	SubmitCode(code string) (signin.Login, error)
-	CancelLogin() signin.Login
-	Login() signin.Login
+	StartLogin() (agent.LoginFlow, error)
+	SubmitCode(code string) (agent.LoginFlow, error)
+	CancelLogin() agent.LoginFlow
+	Login() agent.LoginFlow
 }
 
 // maxTokenBody bounds a token request; a setup token is far shorter.
@@ -58,7 +56,7 @@ func (h *handler) clearToken(w http.ResponseWriter, r *http.Request) {
 // guard; the services already leave it out.
 func (h *handler) writeSignIn(w http.ResponseWriter, err error, secret string) {
 	if err == nil {
-		var state signin.State
+		var state agent.State
 		state, err = h.SignIns.State()
 		if err == nil {
 			writeJSON(w, http.StatusOK, state)
@@ -69,7 +67,7 @@ func (h *handler) writeSignIn(w http.ResponseWriter, err error, secret string) {
 	if secret != "" {
 		msg = strings.ReplaceAll(msg, secret, "[token]")
 	}
-	if errors.Is(err, signin.ErrInvalid) {
+	if errors.Is(err, agent.ErrInvalid) {
 		writeError(w, http.StatusBadRequest, "invalid_token", msg)
 		return
 	}
@@ -103,9 +101,9 @@ func (h *handler) submitCode(w http.ResponseWriter, r *http.Request) {
 	}
 	l, err := h.SignIns.SubmitCode(req.Code)
 	switch {
-	case errors.Is(err, signin.ErrNoLogin):
+	case errors.Is(err, agent.ErrNoLogin):
 		writeError(w, http.StatusConflict, "no_login", err.Error())
-	case errors.Is(err, signin.ErrInvalid):
+	case errors.Is(err, agent.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_code", err.Error())
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "login_failed", err.Error())
@@ -134,7 +132,7 @@ func (h *handler) agentLimits(w http.ResponseWriter, r *http.Request) {
 	view := limitsView{
 		// The one CLI Redpact starts agents on for now.
 		Harness:              evidence.Claude,
-		TimeoutMinutes:       int(launch.DefaultTimeout.Minutes()),
+		TimeoutMinutes:       int(agent.DefaultTimeout.Minutes()),
 		Unreadable:           agent.Unreadable(),
 		DataFolderUnreadable: true,
 	}

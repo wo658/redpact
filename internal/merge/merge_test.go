@@ -10,7 +10,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -347,7 +346,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 			name: "the merge agent cannot be started", autoResolve: true,
 			setup: func(h *harness) {
 				h.git.conflicts = []string{"a.txt"}
-				h.agents.startErr = &launch.Error{Code: launch.Busy, Err: errors.New("already running")}
+				h.agents.startErr = &agent.Error{Code: agent.Busy, Err: errors.New("already running")}
 			},
 			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "already running",
 			wantReport: report.StateMergeFailed, wantMain: "m0",
@@ -559,9 +558,9 @@ func TestFix(t *testing.T) {
 	}
 
 	t.Run("launch errors come back as they are", func(t *testing.T) {
-		for _, launchCode := range []launch.Code{launch.Busy, launch.NotSupported, launch.Invalid} {
+		for _, launchCode := range []agent.Code{agent.Busy, agent.NotSupported, agent.Invalid} {
 			h := conflicted(t)
-			h.agents.checkErr = &launch.Error{Code: launchCode, Err: errors.New("no")}
+			h.agents.checkErr = &agent.Error{Code: launchCode, Err: errors.New("no")}
 			if _, err := h.Fix(ctx, id); code(err) != Code(launchCode) {
 				t.Fatalf("Fix error = %v, want %s", err, launchCode)
 			}

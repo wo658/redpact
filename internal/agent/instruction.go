@@ -1,6 +1,4 @@
-// Package instruction joins a person's instruction files into the text
-// added after the built-in guide and agent prompts.
-package instruction
+package agent
 
 import (
 	"fmt"

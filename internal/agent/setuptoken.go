@@ -1,8 +1,4 @@
-// Package setuptoken reads the output of `claude setup-token` run on a
-// terminal: the sign-in URL it shows, whether it waits for the code from the
-// browser, and the token it prints at the end. It never
-// returns or quotes anything else from the output.
-package setuptoken
+package agent
 
 import (
 	"errors"
@@ -11,8 +7,8 @@ import (
 	"strings"
 )
 
-// Login is what the sign-in screen shows so far.
-type Login struct {
+// TokenLogin is what the sign-in screen shows so far.
+type TokenLogin struct {
 	// URL is the Claude sign-in page, checked against the hosts, path and
 	// callback the CLI is known to use.
 	URL string
@@ -67,7 +63,7 @@ func lines(out string) []string {
 
 // Prompt finds the sign-in URL in the output so far. A URL counts only once
 // a line after it has begun, so a URL cut off mid-chunk is never shown.
-func Prompt(out string) (Login, bool) {
+func Prompt(out string) (TokenLogin, bool) {
 	ls := lines(out)
 	for i, l := range ls {
 		if !startsSignIn(l) {
@@ -82,7 +78,7 @@ func Prompt(out string) (Login, bool) {
 		if j >= len(ls) || !valid(u) {
 			continue
 		}
-		login := Login{URL: u}
+		login := TokenLogin{URL: u}
 		for _, rest := range ls[j:] {
 			if strings.HasPrefix(rest, codePrompt) {
 				login.WantsCode = true
@@ -90,7 +86,7 @@ func Prompt(out string) (Login, bool) {
 		}
 		return login, true
 	}
-	return Login{}, false
+	return TokenLogin{}, false
 }
 
 func startsSignIn(line string) bool {

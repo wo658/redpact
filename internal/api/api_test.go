@@ -15,11 +15,11 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/signin"
 )
 
 const token = "secret-token"
@@ -36,7 +36,7 @@ type server struct {
 	environ    *fakeEnvironment
 	secrets    *memSecrets
 	// signIns is the sign-in service; a test sets its Terminal.
-	signIns   *signin.Service
+	signIns   *agent.SignInService
 	docker    fakeDocker
 	bus       *events.Bus
 	shutdowns int
@@ -57,7 +57,7 @@ type server struct {
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
 	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, bus: events.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
-	s.signIns = &signin.Service{Secrets: s.secrets}
+	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
 		Version:     "1.2.3",
 		Token:       token,

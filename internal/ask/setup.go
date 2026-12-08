@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 )
 
 // settingsBytes bounds the settings file in the first prompt.
@@ -37,7 +37,7 @@ func (s *Service) Setup(ctx context.Context, checkoutID, session, message string
 		}
 		spec.Session, spec.Resume = session, true
 	}
-	return s.start(launch.Request{Checkout: checkoutID, Spec: spec, Prompt: prompt, Message: message})
+	return s.start(agent.Request{Checkout: checkoutID, Spec: spec, Prompt: prompt, Message: message})
 }
 
 // setupPrompt opens a setup conversation with what Redpact knows about the

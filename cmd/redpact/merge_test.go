@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/launch"
 )
 
 // scriptedAgents stands in for the agent CLI, which tests never start: it
@@ -25,7 +25,7 @@ import (
 type scriptedAgents struct {
 	mu      sync.Mutex
 	work    func(worktree string) error
-	started []launch.Request
+	started []agent.Request
 }
 
 func (s *scriptedAgents) script(work func(worktree string) error) {
@@ -34,9 +34,9 @@ func (s *scriptedAgents) script(work func(worktree string) error) {
 	s.work = work
 }
 
-func (s *scriptedAgents) Check(launch.Request) error { return nil }
+func (s *scriptedAgents) Check(agent.Request) error { return nil }
 
-func (s *scriptedAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
+func (s *scriptedAgents) Start(_ context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.started = append(s.started, req)
@@ -54,7 +54,7 @@ func (s *scriptedAgents) Start(_ context.Context, req launch.Request) (evidence.
 	return rec, done, nil
 }
 
-func (s *scriptedAgents) last() launch.Request {
+func (s *scriptedAgents) last() agent.Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.started[len(s.started)-1]

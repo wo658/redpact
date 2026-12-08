@@ -6,8 +6,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/instruction"
-	"github.com/wo658/redpact/internal/store"
 )
 
 // repoInstructions is where a repository keeps its layer, relative to its
@@ -44,17 +42,17 @@ func agentInstructions(home string) func(spec agent.Spec) string {
 // layer under root; an empty folder name, or one that cannot be read,
 // adds nothing.
 func instructionsFor(home, root string) string {
-	var layers []instruction.Layer
+	var layers []agent.Layer
 	if home != "" {
 		dir := filepath.Join(home, "instructions")
-		if files, err := (store.FS{}).Instructions(dir); err == nil {
-			layers = append(layers, instruction.Layer{Kind: instruction.Machine, Dir: dir, Files: files})
+		if files, err := agent.ReadInstructions(dir); err == nil {
+			layers = append(layers, agent.Layer{Kind: agent.Machine, Dir: dir, Files: files})
 		}
 	}
 	if root != "" {
-		if files, err := (store.FS{}).Instructions(filepath.Join(root, repoInstructions)); err == nil {
-			layers = append(layers, instruction.Layer{Kind: instruction.Repository, Dir: repoInstructions, Files: files})
+		if files, err := agent.ReadInstructions(filepath.Join(root, repoInstructions)); err == nil {
+			layers = append(layers, agent.Layer{Kind: agent.Repository, Dir: repoInstructions, Files: files})
 		}
 	}
-	return instruction.Render(layers...)
+	return agent.Render(layers...)
 }

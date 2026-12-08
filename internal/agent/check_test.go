@@ -1,11 +1,9 @@
-package signin
+package agent
 
 import (
 	"context"
 	"errors"
 	"testing"
-
-	"github.com/wo658/redpact/internal/agent"
 )
 
 type fakeAuth struct {
@@ -32,7 +30,7 @@ func TestCheck(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Service{Secrets: &fakeSecrets{values: map[string]string{agent.TokenVar: tt.stored}}, Auth: tt.auth}
+			s := &SignInService{Secrets: &fakeSecrets{values: map[string]string{TokenVar: tt.stored}}, Auth: tt.auth}
 			got, err := s.Check(context.Background())
 			if err != nil {
 				t.Fatal(err)
