@@ -27,7 +27,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/environ"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/infra/channel"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/compose"
@@ -350,7 +349,7 @@ func (r remoteTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested
 
 // runtimeClient is the part of daemon.Client that runs tests.
 type runtimeClient interface {
-	Test(ctx context.Context, dir string, names []string, sc scope.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error)
+	Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error)
 	Link(id string) string
 }
 

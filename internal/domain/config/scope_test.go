@@ -1,11 +1,9 @@
-package scope
+package config
 
 import (
 	"errors"
 	"reflect"
 	"testing"
-
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestMatch(t *testing.T) {
@@ -62,12 +60,12 @@ func TestValidPattern(t *testing.T) {
 }
 
 func TestSelect(t *testing.T) {
-	defs := map[string]testdef.Def{
-		"unit": {Name: "unit", Mode: testdef.InProcess, Command: "go test ./...", Paths: []string{"**/*.go", "go.mod"}},
-		"web": {Name: "web", Mode: testdef.InProcess, Command: "npm run check", Paths: []string{"web/**"},
+	defs := map[string]Def{
+		"unit": {Name: "unit", Mode: InProcess, Command: "go test ./...", Paths: []string{"**/*.go", "go.mod"}},
+		"web": {Name: "web", Mode: InProcess, Command: "npm run check", Paths: []string{"web/**"},
 			ChangeCommand: "npx vitest --changed $REDPACT_BASE"},
-		"lint":  {Name: "lint", Mode: testdef.InProcess, Command: "golangci-lint run"},
-		"extra": {Name: "extra", Mode: testdef.InProcess, Command: "make extra", Paths: []string{"docs/**"}},
+		"lint":  {Name: "lint", Mode: InProcess, Command: "golangci-lint run"},
+		"extra": {Name: "extra", Mode: InProcess, Command: "make extra", Paths: []string{"docs/**"}},
 	}
 	defaults := []string{"unit", "web", "lint"}
 	known := func(files ...string) Changes { return Changes{Base: "abc", Files: files} }
@@ -191,7 +189,7 @@ func TestSelect(t *testing.T) {
 			name:    "unknown name",
 			asked:   Full,
 			names:   []string{"e2e"},
-			wantErr: testdef.ErrNoMatch,
+			wantErr: ErrNoMatch,
 		},
 	}
 	for _, tt := range tests {
@@ -221,8 +219,8 @@ func TestSelect(t *testing.T) {
 }
 
 func TestSelectWithoutPathsKeepsTodaysRun(t *testing.T) {
-	defs := map[string]testdef.Def{
-		"unit": {Name: "unit", Mode: testdef.InProcess, Command: "go test ./..."},
+	defs := map[string]Def{
+		"unit": {Name: "unit", Mode: InProcess, Command: "go test ./..."},
 	}
 	got, err := Select(defs, nil, nil, Change, Changes{Base: "abc", Files: []string{"README.md"}})
 	if err != nil {

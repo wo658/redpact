@@ -1,5 +1,6 @@
 // Package config parses and validates a repository's .redpact/settings.json
-// and the machine's config.json in the data folder.
+// and the machine's config.json in the data folder, describes the test
+// commands the settings declare, and decides which of them a run covers.
 package config
 
 import (
@@ -13,14 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/stack"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Settings is the validated content of .redpact/settings.json.
 type Settings struct {
-	Tests   map[string]testdef.Def
+	Tests   map[string]Def
 	Default []string
 	// App is how the repository's app is built and started, nil when the
 	// settings do not say.
@@ -141,7 +140,7 @@ func Parse(data []byte) (Settings, []string, error) {
 
 	var problems []error
 	var warnings []string
-	out := Settings{Tests: map[string]testdef.Def{}, Default: raw.Default}
+	out := Settings{Tests: map[string]Def{}, Default: raw.Default}
 	for _, name := range sortedKeys(raw.Tests) {
 		def, warning, err := parseTest(name, raw.Tests[name])
 		if err != nil {
@@ -188,19 +187,19 @@ func Parse(data []byte) (Settings, []string, error) {
 	return out, warnings, nil
 }
 
-func parseTest(name string, t fileTest) (testdef.Def, string, error) {
+func parseTest(name string, t fileTest) (Def, string, error) {
 	var problems []error
 	add := func(format string, args ...any) {
 		problems = append(problems, fmt.Errorf("tests.%q: "+format, append([]any{name}, args...)...))
 	}
 
 	var warning string
-	mode := testdef.Mode(t.Mode)
+	mode := Mode(t.Mode)
 	switch mode {
 	case "":
-		mode = testdef.InProcess
+		mode = InProcess
 		warning = fmt.Sprintf("tests.%q: mode is not set; assuming in-process. Write the mode explicitly.", name)
-	case testdef.InProcess, testdef.OutOfProcess:
+	case InProcess, OutOfProcess:
 	default:
 		add("unknown mode %q", t.Mode)
 	}
@@ -220,7 +219,7 @@ func parseTest(name string, t fileTest) (testdef.Def, string, error) {
 			add("env.set: invalid variable name %q", v)
 		}
 	}
-	timeout := testdef.DefaultTimeout
+	timeout := DefaultTimeout
 	if t.Timeout != "" {
 		d, err := time.ParseDuration(t.Timeout)
 		switch {
@@ -236,7 +235,7 @@ func parseTest(name string, t fileTest) (testdef.Def, string, error) {
 		add("paths must list at least one glob; leave it out to run the test for every change")
 	}
 	for _, p := range t.Paths {
-		if !scope.ValidPattern(p) {
+		if !ValidPattern(p) {
 			add("paths: invalid glob %q; write it relative to the worktree root with / between folders", p)
 		}
 	}
@@ -245,22 +244,22 @@ func parseTest(name string, t fileTest) (testdef.Def, string, error) {
 			add("uses: %v", err)
 		}
 	}
-	var results *testdef.Results
+	var results *Results
 	if t.Results != nil {
-		results = &testdef.Results{Format: testdef.Format(t.Results.Format), Path: t.Results.Path}
+		results = &Results{Format: Format(t.Results.Format), Path: t.Results.Path}
 		for _, err := range checkResults(*results) {
 			add("%v", err)
 		}
 	}
 	if len(problems) > 0 {
-		return testdef.Def{}, "", errors.Join(problems...)
+		return Def{}, "", errors.Join(problems...)
 	}
-	return testdef.Def{
+	return Def{
 		Name:    name,
 		Mode:    mode,
 		Dir:     t.Dir,
 		Command: t.Command,
-		Env:     testdef.Env{Passthrough: t.Env.Passthrough, Set: t.Env.Set},
+		Env:     Env{Passthrough: t.Env.Passthrough, Set: t.Env.Set},
 		Timeout: timeout,
 		Paths:   t.Paths,
 
@@ -270,20 +269,20 @@ func parseTest(name string, t fileTest) (testdef.Def, string, error) {
 	}, warning, nil
 }
 
-func checkResults(r testdef.Results) []error {
+func checkResults(r Results) []error {
 	var problems []error
 	switch r.Format {
 	case "":
 		problems = append(problems, errors.New("results.format is required: junit, go-json or vitest-json"))
-	case testdef.JUnit:
+	case JUnit:
 		if r.Path == "" {
 			problems = append(problems, errors.New("results.path is required for junit: a glob of the XML files"))
 		}
-	case testdef.GoJSON, testdef.VitestJSON:
+	case GoJSON, VitestJSON:
 	default:
 		problems = append(problems, fmt.Errorf("results.format: unknown format %q; use junit, go-json or vitest-json", r.Format))
 	}
-	if r.Path != "" && !scope.ValidPattern(r.Path) {
+	if r.Path != "" && !ValidPattern(r.Path) {
 		problems = append(problems, fmt.Errorf("results.path: invalid glob %q; write it relative to the test's folder with / between folders", r.Path))
 	}
 	return problems

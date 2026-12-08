@@ -19,8 +19,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 	"github.com/wo658/redpact/internal/domain/toolchain"
 )
 
@@ -45,7 +43,7 @@ type Scanner interface {
 // Runner runs test definitions in a worktree the way `redpact test` does,
 // in the workspace given rather than the one on disk.
 type Runner interface {
-	RunIn(ctx context.Context, root string, defs []testdef.Def, ws *config.Workspace, env []string, vars map[string]string, obs runner.Observer) []runner.TestRun
+	RunIn(ctx context.Context, root string, defs []config.Def, ws *config.Workspace, env []string, vars map[string]string, obs runner.Observer) []runner.TestRun
 }
 
 // Checks keeps the last check of each worktree. Losing it only means
@@ -72,7 +70,7 @@ type Service struct {
 }
 
 // SettingsFile is where a repository keeps its settings, from its root.
-const SettingsFile = scope.SettingsFile
+const SettingsFile = config.SettingsFile
 
 // LogTail is how much of the end of each test's output a check keeps, enough
 // for an agent to see why a command failed.
@@ -234,10 +232,10 @@ func (s Service) Check(ctx context.Context, req CheckRequest) (CheckResult, erro
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	defs := make([]testdef.Def, 0, len(names))
+	defs := make([]config.Def, 0, len(names))
 	for _, name := range names {
 		def := settings.Tests[name]
-		if def.Mode == testdef.OutOfProcess {
+		if def.Mode == config.OutOfProcess {
 			return CheckResult{}, &Error{Code: NotSupported, Err: fmt.Errorf("test %q is out-of-process; starting the app is not supported yet", name)}
 		}
 		defs = append(defs, def)

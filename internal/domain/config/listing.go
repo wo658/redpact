@@ -3,8 +3,6 @@ package config
 import (
 	"maps"
 	"slices"
-
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Listing is a repository's settings as the runtime API shows them: whether
@@ -116,7 +114,7 @@ func List(data []byte) Listing {
 	out.Warnings = append(out.Warnings, warnings...)
 	run := map[string]bool{}
 	// Selecting without names fails only when no test is in-process.
-	if defs, err := testdef.Select(settings.Tests, settings.Default, nil); err == nil {
+	if defs, err := SelectTests(settings.Tests, settings.Default, nil); err == nil {
 		for _, d := range defs {
 			run[d.Name] = true
 		}
@@ -145,7 +143,7 @@ func ListMachine(l Local) MachineListing {
 	}
 }
 
-func listTest(d testdef.Def, isDefault bool) TestListed {
+func listTest(d Def, isDefault bool) TestListed {
 	out := TestListed{
 		Name: d.Name, Mode: string(d.Mode), Dir: d.Dir, Command: d.Command,
 		Timeout: d.Timeout.String(), Default: isDefault,

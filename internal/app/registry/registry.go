@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/app/memo"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // Git reads a checkout's repository, branch and where it stands against
@@ -161,7 +161,7 @@ func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 // countsAsFull reports whether a run may set its checkout's verdict: a
 // finished full run, or a run from before scopes.
 func countsAsFull(run evidence.Run) bool {
-	return run.Status == evidence.Finished && (run.Scope == scope.Full || run.Scope == "")
+	return run.Status == evidence.Finished && (run.Scope == config.Full || run.Scope == "")
 }
 
 // current brings a cached checkout up to now: where it stands against the

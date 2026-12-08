@@ -4,22 +4,20 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestParseResults(t *testing.T) {
 	tests := []struct {
 		name    string
 		results string
-		want    *testdef.Results
+		want    *Results
 		wantErr string
 	}{
 		{name: "junit files", results: `{"format": "junit", "path": "build/test-results/**/*.xml"}`,
-			want: &testdef.Results{Format: testdef.JUnit, Path: "build/test-results/**/*.xml"}},
-		{name: "go test -json output", results: `{"format": "go-json"}`, want: &testdef.Results{Format: testdef.GoJSON}},
+			want: &Results{Format: JUnit, Path: "build/test-results/**/*.xml"}},
+		{name: "go test -json output", results: `{"format": "go-json"}`, want: &Results{Format: GoJSON}},
 		{name: "vitest json file", results: `{"format": "vitest-json", "path": "report.json"}`,
-			want: &testdef.Results{Format: testdef.VitestJSON, Path: "report.json"}},
+			want: &Results{Format: VitestJSON, Path: "report.json"}},
 		{name: "unknown format", results: `{"format": "tap"}`, wantErr: `results.format: unknown format "tap"`},
 		{name: "missing format", results: `{"path": "x.xml"}`, wantErr: "results.format is required"},
 		{name: "junit needs a path", results: `{"format": "junit"}`, wantErr: "results.path is required for junit"},

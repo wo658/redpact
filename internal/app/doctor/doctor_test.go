@@ -9,7 +9,6 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/prereq"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestCheckGathersFacts(t *testing.T) {
@@ -22,7 +21,7 @@ func TestCheckGathersFacts(t *testing.T) {
 		},
 		outputs: map[string]string{"git version": "git version 2.43.0\n"},
 	}
-	settings := fakeSettings{loaded: runner.Loaded{Settings: config.Settings{Tests: map[string]testdef.Def{
+	settings := fakeSettings{loaded: runner.Loaded{Settings: config.Settings{Tests: map[string]config.Def{
 		"unit": {Command: "go test ./..."},
 		"web":  {Command: "cd web && npm test"},
 	}}}}

@@ -1,13 +1,9 @@
-// Package scope decides which tests a run covers: the ones a worktree's
-// changes touch, or every default test.
-package scope
+package config
 
 import (
 	"path"
 	"slices"
 	"strings"
-
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Scope is what a run covers.
@@ -59,18 +55,18 @@ type Selection struct {
 	Scope     Scope
 	Escalated Escalation
 	// Tests run in this order; a narrowed one carries its change command.
-	Tests   []testdef.Def
+	Tests   []Def
 	Skipped []Skip
 }
 
 // Select picks a run's tests. Names win over the asked scope; a change run
 // becomes full when picking would be a guess.
-func Select(defs map[string]testdef.Def, defaults, names []string, asked Scope, ch Changes) (Selection, error) {
+func Select(defs map[string]Def, defaults, names []string, asked Scope, ch Changes) (Selection, error) {
 	if len(names) > 0 {
-		tests, err := testdef.Select(defs, defaults, names)
+		tests, err := SelectTests(defs, defaults, names)
 		return Selection{Scope: Named, Tests: tests}, err
 	}
-	tests, err := testdef.Select(defs, defaults, nil)
+	tests, err := SelectTests(defs, defaults, nil)
 	if err != nil {
 		return Selection{}, err
 	}
@@ -80,7 +76,7 @@ func Select(defs map[string]testdef.Def, defaults, names []string, asked Scope, 
 	if why := escalation(defs, ch); why != "" {
 		return Selection{Scope: Full, Escalated: why, Tests: tests}, nil
 	}
-	out := Selection{Scope: Change, Tests: []testdef.Def{}}
+	out := Selection{Scope: Change, Tests: []Def{}}
 	for _, def := range tests {
 		if len(def.Paths) > 0 && !slices.ContainsFunc(ch.Files, func(f string) bool { return matchesAny(def.Paths, f) }) {
 			out.Skipped = append(out.Skipped, Skip{Name: def.Name, Reason: Unaffected})
@@ -95,7 +91,7 @@ func Select(defs map[string]testdef.Def, defaults, names []string, asked Scope, 
 	return out, nil
 }
 
-func escalation(defs map[string]testdef.Def, ch Changes) Escalation {
+func escalation(defs map[string]Def, ch Changes) Escalation {
 	if ch.Base == "" {
 		return NoBase
 	}

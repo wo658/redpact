@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/infra/daemon"
 	"github.com/wo658/redpact/internal/transport/cli"
 )
@@ -18,7 +18,7 @@ type fakeClient struct {
 	err error
 }
 
-func (f fakeClient) Test(context.Context, string, []string, scope.Scope, []string, func(evidence.Event)) (evidence.Run, error) {
+func (f fakeClient) Test(context.Context, string, []string, config.Scope, []string, func(evidence.Event)) (evidence.Run, error) {
 	return f.run, f.err
 }
 

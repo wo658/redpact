@@ -13,8 +13,8 @@ import (
 
 	"github.com/wo658/redpact/internal/app/record"
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 func TestSubmitRunsInTheBackground(t *testing.T) {
@@ -100,7 +100,7 @@ func TestRetest(t *testing.T) {
 	}
 	rec.release(run.ID)
 	s.Close()
-	if rec.queued[0].Dir != "/wt/a" || rec.queued[0].Names != nil || rec.queued[0].Scope != scope.Full || !reflect.DeepEqual(rec.executed[run.ID].env, []string{"HOME=/h"}) {
+	if rec.queued[0].Dir != "/wt/a" || rec.queued[0].Names != nil || rec.queued[0].Scope != config.Full || !reflect.DeepEqual(rec.executed[run.ID].env, []string{"HOME=/h"}) {
 		t.Fatalf("retest request = %+v, env %v; want the checkout's default tests with the runtime env", rec.queued[0], rec.executed[run.ID].env)
 	}
 }

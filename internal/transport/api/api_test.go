@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/wo658/redpact/internal/domain/config"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,8 +20,8 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/app/scheduler"
 	"github.com/wo658/redpact/internal/app/signin"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 const token = "secret-token"
@@ -293,13 +292,13 @@ func TestCreateRun(t *testing.T) {
 	if run.ID != "r1" {
 		t.Fatalf("run = %+v, want the queued run", run)
 	}
-	want := record.Request{Dir: "/wt/a/sub", Names: []string{"unit"}, Scope: scope.Change, Env: []string{"PATH=/bin"}}
+	want := record.Request{Dir: "/wt/a/sub", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}}
 	if !reflect.DeepEqual(s.runs.submitted, want) {
 		t.Fatalf("submitted %+v, want %+v", s.runs.submitted, want)
 	}
 	// A client that names no scope gets a full run, as before scopes.
 	s.do(t, "POST", "/api/runs", `{"dir": "/wt"}`, nil)
-	if s.runs.submitted.Scope != scope.Full {
+	if s.runs.submitted.Scope != config.Full {
 		t.Fatalf("scope = %q, want full when none is named", s.runs.submitted.Scope)
 	}
 

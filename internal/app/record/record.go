@@ -13,9 +13,8 @@ import (
 
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Worktree reports the code a worktree holds.
@@ -26,7 +25,7 @@ type Worktree interface {
 // Baseline runs commands on the base branch of a worktree's repository.
 type Baseline interface {
 	Ref(ctx context.Context, root string) (baseline.Ref, error)
-	Run(ctx context.Context, ref baseline.Ref, defs []testdef.Def, env []string, obs runner.Observer) ([]runner.TestRun, error)
+	Run(ctx context.Context, ref baseline.Ref, defs []config.Def, env []string, obs runner.Observer) ([]runner.TestRun, error)
 	// Conflicts lists the paths that conflict when the worktree's HEAD is
 	// merged into ref; none when there is nothing to merge into.
 	Conflicts(ctx context.Context, root string, ref baseline.Ref) ([]string, error)
@@ -83,7 +82,7 @@ type Request struct {
 	Dir   string
 	Names []string
 	// Scope is what to run when no names are given; zero means full.
-	Scope scope.Scope
+	Scope config.Scope
 	// Env is the caller's environment, filtered per test by the runner;
 	// nil inherits the executor's own.
 	Env []string
@@ -238,7 +237,7 @@ func (s Service) execute(ctx context.Context, run evidence.Run, plan runner.Plan
 	}
 	sc := run.Scope
 	if sc == "" {
-		sc = scope.Full
+		sc = config.Full
 	}
 	tests := s.Runner.Run(ctx, plan.Root, plan.Tests, env, runner.Vars(sc, plan.MergeBase, changedFiles), rec)
 
@@ -271,7 +270,7 @@ func (s Service) execute(ctx context.Context, run evidence.Run, plan runner.Plan
 		c.history = s.Records.Latest("", 0)
 	}
 
-	facts := evidence.Facts{SourceChanged: changed, Partial: sc != scope.Full}
+	facts := evidence.Facts{SourceChanged: changed, Partial: sc != config.Full}
 	if s.Base != nil && run.Status == evidence.Finished {
 		conflicts, err := s.Base.Conflicts(ctx, plan.Root, ref)
 		if err != nil {
@@ -342,8 +341,8 @@ type comparison struct {
 // this branch's changes, so on the base branch it would not run the same
 // cases. It returns a warning when the comparison could
 // not be made.
-func (s Service) compare(ctx context.Context, c *comparison, defs []testdef.Def, runs []runner.TestRun, env []string, rec *recorder) string {
-	var failed []testdef.Def
+func (s Service) compare(ctx context.Context, c *comparison, defs []config.Def, runs []runner.TestRun, env []string, rec *recorder) string {
+	var failed []config.Def
 	for i, tr := range runs {
 		if tr.Status == runner.Failed && i < len(defs) && !defs[i].Narrowed {
 			failed = append(failed, defs[i])

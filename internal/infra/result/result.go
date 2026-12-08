@@ -15,9 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // PackageCase names the case of a Go package that failed without a failed
@@ -45,7 +44,7 @@ type Reader struct{}
 // folder the command ran in as it saw it, which suite names are relative
 // to: the same as dir on the host, /workspace/... in a workspace container.
 // output is what it printed.
-func (Reader) Start(dir, ranIn string, spec testdef.Results) func(output []byte) ([]evidence.Case, error) {
+func (Reader) Start(dir, ranIn string, spec config.Results) func(output []byte) ([]evidence.Case, error) {
 	// File systems keep whole seconds at worst.
 	since := time.Now().Truncate(time.Second)
 	return func(output []byte) ([]evidence.Case, error) {
@@ -56,7 +55,7 @@ func (Reader) Start(dir, ranIn string, spec testdef.Results) func(output []byte)
 	}
 }
 
-func readFiles(dir, ranIn string, spec testdef.Results, since time.Time) ([]evidence.Case, error) {
+func readFiles(dir, ranIn string, spec config.Results, since time.Time) ([]evidence.Case, error) {
 	files, older, err := find(dir, spec.Path, since, maxTotal)
 	if err != nil {
 		return nil, err
@@ -85,13 +84,13 @@ func readFiles(dir, ranIn string, spec testdef.Results, since time.Time) ([]evid
 	return cases, errors.Join(problems...)
 }
 
-func parse(format testdef.Format, data []byte, dir string) ([]evidence.Case, error) {
+func parse(format config.Format, data []byte, dir string) ([]evidence.Case, error) {
 	switch format {
-	case testdef.JUnit:
+	case config.JUnit:
 		return JUnit(bytes.NewReader(data))
-	case testdef.GoJSON:
+	case config.GoJSON:
 		return GoJSON(data)
-	case testdef.VitestJSON:
+	case config.VitestJSON:
 		return Vitest(data, dir)
 	default:
 		return nil, fmt.Errorf("unknown results format %q", format)
@@ -142,7 +141,7 @@ func find(dir, pattern string, since time.Time, maxTotal int64) (files []string,
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || !scope.Match(pattern, rel(dir, p)) {
+		if !d.Type().IsRegular() || !config.Match(pattern, rel(dir, p)) {
 			return nil
 		}
 		info, err := d.Info()

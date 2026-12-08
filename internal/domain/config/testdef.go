@@ -1,5 +1,4 @@
-// Package testdef describes the test commands a project declares.
-package testdef
+package config
 
 import (
 	"errors"
@@ -79,9 +78,9 @@ type Results struct {
 // ErrNoMatch means the selection resolved to no tests.
 var ErrNoMatch = errors.New("no tests matched")
 
-// Select picks the tests to run: the named ones, else the default list, else
+// SelectTests picks the tests to run: the named ones, else the default list, else
 // every in-process test. The result is in a stable order.
-func Select(defs map[string]Def, defaults, names []string) ([]Def, error) {
+func SelectTests(defs map[string]Def, defaults, names []string) ([]Def, error) {
 	if len(names) == 0 {
 		names = defaults
 	}

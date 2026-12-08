@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/infra/store"
 )
 
@@ -219,7 +219,7 @@ func (c Client) Run(ctx context.Context, id string) (evidence.Run, error) {
 // Test starts a run, passes its events to progress until it finishes and
 // returns the finished run. Canceling ctx stops waiting; the run goes on in
 // the runtime.
-func (c Client) Test(ctx context.Context, dir string, names []string, sc scope.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error) {
+func (c Client) Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error) {
 	if progress == nil {
 		progress = func(evidence.Event) {}
 	}

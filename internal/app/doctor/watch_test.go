@@ -11,13 +11,12 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/prereq"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestMachineLeavesOutTestPrograms(t *testing.T) {
 	svc := Service{
 		System:   fakeSystem{paths: map[string]string{"git": "/usr/bin/git", "claude": "/bin/claude"}, outputs: map[string]string{"git version": "git version 2.43.0\n"}},
-		Settings: fakeSettings{loaded: runner.Loaded{Settings: config.Settings{Tests: map[string]testdef.Def{"unit": {Command: "go test ./..."}}}}},
+		Settings: fakeSettings{loaded: runner.Loaded{Settings: config.Settings{Tests: map[string]config.Def{"unit": {Command: "go test ./..."}}}}},
 		Docker:   fakeDocker{err: errors.New("no Docker host answered")},
 		OS:       "darwin",
 	}

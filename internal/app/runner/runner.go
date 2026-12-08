@@ -15,8 +15,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/environ"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Worktree finds the worktree that contains a folder.
@@ -113,7 +111,7 @@ type RunIDer interface {
 // returns reads the results after the command, from files or from output,
 // which is what the command printed.
 type Results interface {
-	Start(dir, ranIn string, spec testdef.Results) func(output []byte) ([]evidence.Case, error)
+	Start(dir, ranIn string, spec config.Results) func(output []byte) ([]evidence.Case, error)
 }
 
 // Service runs tests. Every field is required but Changes, Locals,
@@ -140,7 +138,7 @@ type Request struct {
 	Dir   string
 	Names []string
 	// Scope is what to run when no names are given; zero means full.
-	Scope scope.Scope
+	Scope config.Scope
 	// Observer receives progress; nil means nobody is watching.
 	Observer Observer
 	// Env is the caller's environment. Each test gets the allowed part of
@@ -165,7 +163,7 @@ const (
 // TestRun is the outcome of one test command.
 type TestRun struct {
 	Name    string
-	Mode    testdef.Mode
+	Mode    config.Mode
 	Command string
 	// Narrowed is true when Command is the test's change command.
 	Narrowed bool
@@ -220,12 +218,12 @@ func (e *Error) Unwrap() error { return e.Err }
 // Plan is what a request would run.
 type Plan struct {
 	Root     string
-	Tests    []testdef.Def
+	Tests    []config.Def
 	Warnings []string
 	// Scope is what the run covers, after any escalation.
-	Scope     scope.Scope
-	Escalated scope.Escalation
-	Skipped   []scope.Skip
+	Scope     config.Scope
+	Escalated config.Escalation
+	Skipped   []config.Skip
 	// MergeBase is the merge base's commit and Changed the files changed since,
 	// as commands see them through Vars.
 	MergeBase string
@@ -245,14 +243,14 @@ func (s Service) Resume(ctx context.Context, dir string, picks []Pick) (Plan, er
 	if err != nil {
 		return Plan{}, err
 	}
-	plan := Plan{Root: loaded.Root, Warnings: loaded.Warnings, Tests: []testdef.Def{}}
+	plan := Plan{Root: loaded.Root, Warnings: loaded.Warnings, Tests: []config.Def{}}
 	for _, p := range picks {
 		def, ok := loaded.Settings.Tests[p.Name]
 		switch {
 		case !ok:
-			return Plan{}, &Error{Code: NoTestsMatched, Err: fmt.Errorf("%w: test %q is no longer in the settings", testdef.ErrNoMatch, p.Name)}
+			return Plan{}, &Error{Code: NoTestsMatched, Err: fmt.Errorf("%w: test %q is no longer in the settings", config.ErrNoMatch, p.Name)}
 		case p.Narrowed && def.ChangeCommand == "":
-			return Plan{}, &Error{Code: NoTestsMatched, Err: fmt.Errorf("%w: test %q no longer has a change command", testdef.ErrNoMatch, p.Name)}
+			return Plan{}, &Error{Code: NoTestsMatched, Err: fmt.Errorf("%w: test %q no longer has a change command", config.ErrNoMatch, p.Name)}
 		case p.Narrowed:
 			def.Command, def.Narrowed = def.ChangeCommand, true
 		}
@@ -269,7 +267,7 @@ func (s Service) Resume(ctx context.Context, dir string, picks []Pick) (Plan, er
 }
 
 // Vars are the variables every test command gets.
-func Vars(sc scope.Scope, base, changedFiles string) map[string]string {
+func Vars(sc config.Scope, base, changedFiles string) map[string]string {
 	return map[string]string{
 		"REDPACT_SCOPE":         string(sc),
 		"REDPACT_BASE":          base,
@@ -292,9 +290,9 @@ func (s Service) Check(ctx context.Context, req Request) (Plan, error) {
 	}
 	asked := req.Scope
 	if asked == "" {
-		asked = scope.Full
+		asked = config.Full
 	}
-	sel, err := scope.Select(settings.Tests, settings.Default, req.Names, asked, scope.Changes{Base: plan.MergeBase, Files: plan.Changed})
+	sel, err := config.Select(settings.Tests, settings.Default, req.Names, asked, config.Changes{Base: plan.MergeBase, Files: plan.Changed})
 	if err != nil {
 		return Plan{}, &Error{Code: NoTestsMatched, Err: err}
 	}
@@ -317,9 +315,9 @@ func (s Service) changes(ctx context.Context, root string) (string, []string, er
 	return base, files, nil
 }
 
-func runnable(defs []testdef.Def) error {
+func runnable(defs []config.Def) error {
 	for _, def := range defs {
-		if def.Mode == testdef.OutOfProcess {
+		if def.Mode == config.OutOfProcess {
 			return &Error{Code: NotSupported, Err: fmt.Errorf("test %q is out-of-process; starting the app is not supported yet", def.Name)}
 		}
 	}
@@ -337,7 +335,7 @@ func (s Service) Test(ctx context.Context, req Request) (Outcome, error) {
 	out := Outcome{Root: root, Warnings: warnings}
 	out.Tests = s.Run(ctx, root, defs, req.Env, Vars(plan.Scope, plan.MergeBase, ""), req.Observer)
 	out.Facts = FactsOf(out.Tests)
-	out.Facts.Partial = plan.Scope != scope.Full
+	out.Facts.Partial = plan.Scope != config.Full
 	out.Verdict = evidence.Decide(out.Facts)
 	return out, nil
 }
@@ -361,13 +359,13 @@ func FactsOf(runs []TestRun) evidence.Facts {
 // whether or not they come from the worktree's settings file. env and obs
 // are as in Request; vars are set over each test's env, so a project cannot
 // replace them. A nil env inherits the executor's and gets no vars.
-func (s Service) Run(ctx context.Context, root string, defs []testdef.Def, env []string, vars map[string]string, obs Observer) []TestRun {
+func (s Service) Run(ctx context.Context, root string, defs []config.Def, env []string, vars map[string]string, obs Observer) []TestRun {
 	return s.RunIn(ctx, root, defs, s.workspace(root), env, vars, obs)
 }
 
 // RunIn is Run in the workspace ws instead of the one the worktree's
 // settings on disk name; nil runs on the host.
-func (s Service) RunIn(ctx context.Context, root string, defs []testdef.Def, ws *config.Workspace, env []string, vars map[string]string, obs Observer) []TestRun {
+func (s Service) RunIn(ctx context.Context, root string, defs []config.Def, ws *config.Workspace, env []string, vars map[string]string, obs Observer) []TestRun {
 	if obs == nil {
 		obs = nopObserver{}
 	}
@@ -397,7 +395,7 @@ func (s Service) locals(ctx context.Context, root string) (map[string]string, er
 	return s.Locals.Values(ctx, root)
 }
 
-func (s Service) run(ctx context.Context, root string, def testdef.Def, env []string, locals, vars map[string]string, obs Observer, in *container) TestRun {
+func (s Service) run(ctx context.Context, root string, def config.Def, env []string, locals, vars map[string]string, obs Observer, in *container) TestRun {
 	run := TestRun{Name: def.Name, Mode: def.Mode, Command: def.Command, Narrowed: def.Narrowed}
 	fail := func(format string, args ...any) TestRun {
 		run.Status = RunnerFailed
@@ -452,7 +450,7 @@ func (s Service) run(ctx context.Context, root string, def testdef.Def, env []st
 	}
 	timeout := def.Timeout
 	if timeout <= 0 {
-		timeout = testdef.DefaultTimeout
+		timeout = config.DefaultTimeout
 	}
 	cmdCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -540,7 +538,7 @@ func (s Service) container(ctx context.Context, root string, ws *config.Workspac
 	c.open = func(out io.Writer) (Session, error) {
 		if !opened {
 			opened = true
-			o := OpenOptions{Fresh: vars["REDPACT_SCOPE"] == string(scope.Full), Run: c.run}
+			o := OpenOptions{Fresh: vars["REDPACT_SCOPE"] == string(config.Full), Run: c.run}
 			session, err = s.Containers.Open(ctx, root, *ws, o, out)
 		}
 		return session, err
@@ -560,7 +558,7 @@ func (s Service) workspace(root string) *config.Workspace {
 	if s.Containers == nil || s.Files == nil {
 		return nil
 	}
-	data, err := s.Files.ReadFile(filepath.Join(root, scope.SettingsFile))
+	data, err := s.Files.ReadFile(filepath.Join(root, config.SettingsFile))
 	if err != nil {
 		return nil
 	}

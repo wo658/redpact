@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -300,10 +300,10 @@ func (fakeClock) Now() time.Time { return t0 }
 // Only a full run sets a checkout's verdict; change and named runs are
 // listed but never make it ready.
 func TestVerdictComesFromFullRuns(t *testing.T) {
-	scoped := func(id string, sc scope.Scope, at time.Time) evidence.Run {
+	scoped := func(id string, sc config.Scope, at time.Time) evidence.Run {
 		r := run(id, "aaaaaaaaaaaa", "/wt/a", evidence.Finished, at)
 		r.Scope = sc
-		if sc != scope.Full && sc != "" {
+		if sc != config.Full && sc != "" {
 			r.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
 		}
 		return r
@@ -311,13 +311,13 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 	ctx := context.Background()
 
 	r := New(&fakeGit{branches: map[string]string{}}, &fakeStore{}, fakeClock{})
-	r.Note(ctx, scoped("r1", scope.Change, t0))
+	r.Note(ctx, scoped("r1", config.Change, t0))
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if *got.LastRunID != "r1" || got.LastFullRunID != nil || got.Verdict != nil {
 		t.Fatalf("after a change run: %+v, want last run r1 and no verdict", got)
 	}
-	r.Note(ctx, scoped("r2", scope.Full, t0.Add(time.Hour)))
-	r.Note(ctx, scoped("r3", scope.Named, t0.Add(2*time.Hour)))
+	r.Note(ctx, scoped("r2", config.Full, t0.Add(time.Hour)))
+	r.Note(ctx, scoped("r3", config.Named, t0.Add(2*time.Hour)))
 	got, _ = r.Get("aaaaaaaaaaaa")
 	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("after full then named: %+v, want last run r3 and r2's ready verdict", got)
@@ -326,7 +326,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 	// Load reads the same from runs listed newest first; a run from before
 	// scopes counts as full.
 	r = New(&fakeGit{branches: map[string]string{}}, &fakeStore{}, fakeClock{})
-	r.Load(ctx, []evidence.Run{scoped("r3", scope.Change, t0.Add(2*time.Hour)), scoped("r2", "", t0.Add(time.Hour)), scoped("r1", scope.Full, t0)})
+	r.Load(ctx, []evidence.Run{scoped("r3", config.Change, t0.Add(2*time.Hour)), scoped("r2", "", t0.Add(time.Hour)), scoped("r1", config.Full, t0)})
 	got, _ = r.Get("aaaaaaaaaaaa")
 	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("after load: %+v, want last run r3 and r2's verdict", got)

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 const gradleXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -271,7 +271,7 @@ func TestReaderReadsFilesTheCommandWrote(t *testing.T) {
 	if err := os.Chtimes(old, past, past); err != nil {
 		t.Fatal(err)
 	}
-	spec := testdef.Results{Format: testdef.JUnit, Path: "build/test-results/**/*.xml"}
+	spec := config.Results{Format: config.JUnit, Path: "build/test-results/**/*.xml"}
 
 	read := Reader{}.Start(dir, dir, spec)
 	if _, err := read(nil); err == nil || !strings.Contains(err.Error(), "older") {
@@ -291,13 +291,13 @@ func TestReaderReadsFilesTheCommandWrote(t *testing.T) {
 
 func TestReaderReadsOutput(t *testing.T) {
 	dir := t.TempDir()
-	read := Reader{}.Start(dir, dir, testdef.Results{Format: testdef.GoJSON})
+	read := Reader{}.Start(dir, dir, config.Results{Format: config.GoJSON})
 	got, err := read([]byte(goJSON))
 	if err != nil || len(got) != 4 {
 		t.Fatalf("read = %d cases, %v; want 4", len(got), err)
 	}
 
-	read = Reader{}.Start(dir, dir, testdef.Results{Format: testdef.JUnit, Path: "*.xml"})
+	read = Reader{}.Start(dir, dir, config.Results{Format: config.JUnit, Path: "*.xml"})
 	if _, err := read(nil); err == nil || !strings.Contains(err.Error(), "no result files match") {
 		t.Fatalf("err = %v, want one saying nothing matched", err)
 	}
@@ -362,7 +362,7 @@ func TestReaderNamesSuitesByWhereTheCommandRan(t *testing.T) {
 	// In a workspace container the command ran in /workspace/web while the
 	// files are read on the host.
 	data := `{"testResults":[{"name":"/workspace/web/src/a.test.ts","status":"failed","assertionResults":[{"fullName":"a","status":"failed"}]}]}`
-	read := Reader{}.Start(t.TempDir(), "/workspace/web", testdef.Results{Format: testdef.VitestJSON})
+	read := Reader{}.Start(t.TempDir(), "/workspace/web", config.Results{Format: config.VitestJSON})
 	got, err := read([]byte(data))
 	if err != nil || len(got) != 1 || got[0].Suite != "src/a.test.ts" {
 		t.Fatalf("read = %+v, %v; want suite src/a.test.ts", got, err)

@@ -12,8 +12,8 @@ import (
 	"sync"
 
 	"github.com/wo658/redpact/internal/app/record"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // ErrClosed means the runtime is shutting down and takes no new runs.
@@ -166,7 +166,7 @@ func (s *Service) Retest(ctx context.Context, checkoutID string) (evidence.Run, 
 	if !ok {
 		return evidence.Run{}, fmt.Errorf("checkout %s: %w", checkoutID, ErrNotFound)
 	}
-	return s.Submit(ctx, record.Request{Dir: c.Path, Scope: scope.Full, Env: s.deps.Env})
+	return s.Submit(ctx, record.Request{Dir: c.Path, Scope: config.Full, Env: s.deps.Env})
 }
 
 // Run returns one run.

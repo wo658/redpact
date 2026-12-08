@@ -12,7 +12,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // `redpact result` and `redpact status` tell the agent the same thing about
@@ -149,7 +148,7 @@ func TestDeliveryNext(t *testing.T) {
 			want:     "The pull request https://github.com/o/r/pull/7 was closed without merging. Tell the user and wait for what they decide.",
 		},
 	}
-	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]testdef.Def{"unit": {}}}}
+	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			stored := reviewed
@@ -242,7 +241,7 @@ func TestDeliveryNextOnceTheCodeMoved(t *testing.T) {
 	}
 
 	stdout.Reset()
-	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]testdef.Def{"unit": {}}}}
+	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
 	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Reports: &fakeReportReader{report: NewStatusReport(stored, moved)}}
 	Run(context.Background(), []string{"status"}, env)
 	assertJSON(t, stdout.Bytes(), `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},

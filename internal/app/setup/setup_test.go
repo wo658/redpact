@@ -11,7 +11,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/testdef"
 	"github.com/wo658/redpact/internal/domain/toolchain"
 )
 
@@ -47,11 +46,11 @@ func (s fakeScanner) Scan(string) (toolchain.Snapshot, error) { return s.snap, n
 type fakeRunner struct {
 	results map[string]runner.TestRun
 	output  map[string]string
-	ran     []testdef.Def
+	ran     []config.Def
 	ws      *config.Workspace
 }
 
-func (r *fakeRunner) RunIn(_ context.Context, _ string, defs []testdef.Def, ws *config.Workspace, _ []string, _ map[string]string, obs runner.Observer) []runner.TestRun {
+func (r *fakeRunner) RunIn(_ context.Context, _ string, defs []config.Def, ws *config.Workspace, _ []string, _ map[string]string, obs runner.Observer) []runner.TestRun {
 	r.ran, r.ws = defs, ws
 	var out []runner.TestRun
 	for _, d := range defs {

@@ -14,9 +14,8 @@ import (
 
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 const root = "/repo"
@@ -130,34 +129,34 @@ func TestTestRecordsRun(t *testing.T) {
 
 func TestTestRecordsScope(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
+	h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd"}
 	}}`))
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"README.md"}}
-	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change, Env: []string{"PATH=/bin"}})
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: config.Change, Env: []string{"PATH=/bin"}})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
 	// README.md matches no paths, so the change run became full.
-	if run.Scope != scope.Full || run.Escalated != scope.UnmatchedChange || run.MergeBase != "b4se" {
+	if run.Scope != config.Full || run.Escalated != config.UnmatchedChange || run.MergeBase != "b4se" {
 		t.Fatalf("run = %+v, want a full run escalated by an unmatched change from b4se", run.Info)
 	}
 
 	h = newHarness(t)
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"docs/a.md"}}
-	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
+	h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd", "paths": ["docs/**"]}
 	}}`))
-	run, err = h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change, Env: []string{"PATH=/bin"}})
+	run, err = h.service.Test(context.Background(), Request{Dir: root, Scope: config.Change, Env: []string{"PATH=/bin"}})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if run.Scope != scope.Change || run.Escalated != "" || run.MergeBase != "b4se" {
+	if run.Scope != config.Change || run.Escalated != "" || run.MergeBase != "b4se" {
 		t.Fatalf("run = %+v, want a change run from b4se", run.Info)
 	}
-	if !reflect.DeepEqual(run.Skipped, []scope.Skip{{Name: "unit", Reason: scope.Unaffected}}) {
+	if !reflect.DeepEqual(run.Skipped, []config.Skip{{Name: "unit", Reason: config.Unaffected}}) {
 		t.Fatalf("skipped = %+v, want unit", run.Skipped)
 	}
 	if len(run.Tests) != 1 || run.Tests[0].Name != "lint" || run.Tests[0].Command != "lint-cmd" || !run.Tests[0].Narrowed || run.Tests[0].Result != "passed" {
@@ -178,11 +177,11 @@ func TestTestRecordsScope(t *testing.T) {
 
 func TestExecuteRunsAChangeRunThatSkippedEverything(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
+	h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "command": "unit-cmd", "paths": ["svc/**"]}
 	}}`))
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{}}
-	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change})
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: config.Change})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
@@ -237,7 +236,7 @@ func TestExecuteFinishesWhenSettingsBrokeAfterQueueing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.files.write(root+"/"+scope.SettingsFile, []byte("{"))
+	h.files.write(root+"/"+config.SettingsFile, []byte("{"))
 	got, err := h.service.Execute(context.Background(), run, nil)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -280,7 +279,7 @@ type harness struct {
 }
 
 func newHarness(t *testing.T) *harness {
-	files := &fakeFiles{data: map[string][]byte{root + "/" + scope.SettingsFile: []byte(settings)}}
+	files := &fakeFiles{data: map[string][]byte{root + "/" + config.SettingsFile: []byte(settings)}}
 	exec := &fakeExecutor{files: files}
 	clock := &fakeClock{now: start}
 	exec.clock = clock
@@ -592,14 +591,14 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 // failure is not run on the base branch.
 func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
+	h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "command": "full-unit", "changeCommand": "unit-cmd", "paths": ["svc/**"]}
 	}}`))
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"svc/a.go"}}
 	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
 	base := &fakeBaseline{ref: baseline.Ref{Repo: "/main", Branch: "main", Commit: "b1", Tree: "bt"}, status: runner.Passed}
 	h.service.Base = base
-	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: scope.Change})
+	run, err := h.service.Test(context.Background(), Request{Dir: root, Scope: config.Change})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
@@ -616,7 +615,7 @@ func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 // which warns without changing a ready verdict.
 func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
+	h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
 	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
 	h.service.Records = fakeRecords{{
 		Info:  evidence.Info{Source: &evidence.Source{Start: &evidence.SourceState{Tree: "t1"}, End: &evidence.SourceState{Tree: "t1"}}},
@@ -642,7 +641,7 @@ type fakeRecords []evidence.Run
 func (r fakeRecords) Latest(string, int) []evidence.Run { return r }
 
 type baseCall struct {
-	defs []testdef.Def
+	defs []config.Def
 	env  []string
 }
 
@@ -670,7 +669,7 @@ func (b *fakeBaseline) Conflicts(_ context.Context, _ string, ref baseline.Ref) 
 	return b.conflicts, b.conflictErr
 }
 
-func (b *fakeBaseline) Run(_ context.Context, _ baseline.Ref, defs []testdef.Def, env []string, obs runner.Observer) ([]runner.TestRun, error) {
+func (b *fakeBaseline) Run(_ context.Context, _ baseline.Ref, defs []config.Def, env []string, obs runner.Observer) ([]runner.TestRun, error) {
 	b.calls = append(b.calls, baseCall{defs: defs, env: env})
 	if b.err != nil {
 		return nil, b.err

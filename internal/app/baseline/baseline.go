@@ -9,9 +9,8 @@ import (
 	"sync"
 
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 // Git reads a repository's base branch and keeps a worktree at a commit.
@@ -28,7 +27,7 @@ type Git interface {
 // Runner runs test definitions in a folder. vars are set on top of each
 // command's environment.
 type Runner interface {
-	Run(ctx context.Context, root string, defs []testdef.Def, env []string, vars map[string]string, obs runner.Observer) []runner.TestRun
+	Run(ctx context.Context, root string, defs []config.Def, env []string, vars map[string]string, obs runner.Observer) []runner.TestRun
 }
 
 // Ref is a repository's base branch at one moment.
@@ -63,7 +62,7 @@ type key struct {
 	repo, commit, name, dir, command string
 	// results is how the command's cases are read, since a run read
 	// another way names other cases.
-	results testdef.Results
+	results config.Results
 }
 
 // New returns a service that keeps its worktrees under dir.
@@ -121,13 +120,13 @@ func (s *Service) Path(repo string) string {
 // Commands that ran to their end on that commit before are not run again,
 // and obs hears nothing of them. The error is set when the worktree cannot
 // be made.
-func (s *Service) Run(ctx context.Context, ref Ref, defs []testdef.Def, env []string, obs runner.Observer) ([]runner.TestRun, error) {
+func (s *Service) Run(ctx context.Context, ref Ref, defs []config.Def, env []string, obs runner.Observer) ([]runner.TestRun, error) {
 	lock := s.lock(ref.Repo)
 	lock.Lock()
 	defer lock.Unlock()
 
 	out := make([]runner.TestRun, len(defs))
-	var todo []testdef.Def
+	var todo []config.Def
 	var at []int
 	s.mu.Lock()
 	for i, def := range defs {
@@ -148,7 +147,7 @@ func (s *Service) Run(ctx context.Context, ref Ref, defs []testdef.Def, env []st
 		return nil, err
 	}
 	// The base branch runs whole commands only.
-	runs := s.runner.Run(ctx, path, todo, env, runner.Vars(scope.Full, "", ""), obs)
+	runs := s.runner.Run(ctx, path, todo, env, runner.Vars(config.Full, "", ""), obs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, run := range runs {
@@ -161,7 +160,7 @@ func (s *Service) Run(ctx context.Context, ref Ref, defs []testdef.Def, env []st
 	return out, nil
 }
 
-func keyOf(ref Ref, def testdef.Def) key {
+func keyOf(ref Ref, def config.Def) key {
 	k := key{repo: ref.Repo, commit: ref.Commit, name: def.Name, dir: def.Dir, command: def.Command}
 	if def.Results != nil {
 		k.results = *def.Results

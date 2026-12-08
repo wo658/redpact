@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 const scopedSettings = `{"tests": {
@@ -29,56 +29,56 @@ func (c fakeChanges) Changes(context.Context, string) (string, []string, error) 
 func TestCheckSelectsByScope(t *testing.T) {
 	tests := []struct {
 		name          string
-		scope         scope.Scope
+		scope         config.Scope
 		names         []string
 		changes       Changes
-		wantScope     scope.Scope
-		wantEscalated scope.Escalation
+		wantScope     config.Scope
+		wantEscalated config.Escalation
 		wantTests     []string
 		wantCommands  []string
-		wantSkipped   []scope.Skip
+		wantSkipped   []config.Skip
 		wantWarning   bool
 	}{
 		{
 			name:         "change runs what the files touch",
-			scope:        scope.Change,
+			scope:        config.Change,
 			changes:      fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
-			wantScope:    scope.Change,
+			wantScope:    config.Change,
 			wantTests:    []string{"web"},
 			wantCommands: []string{"npx vitest --changed"},
-			wantSkipped:  []scope.Skip{{Name: "unit", Reason: scope.Unaffected}},
+			wantSkipped:  []config.Skip{{Name: "unit", Reason: config.Unaffected}},
 		},
 		{
 			name:         "the zero scope is full",
 			changes:      fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
-			wantScope:    scope.Full,
+			wantScope:    config.Full,
 			wantTests:    []string{"unit", "web"},
 			wantCommands: []string{"go test ./...", "npm run check"},
 		},
 		{
 			name:          "no changes port runs everything",
-			scope:         scope.Change,
-			wantScope:     scope.Full,
-			wantEscalated: scope.NoBase,
+			scope:         config.Change,
+			wantScope:     config.Full,
+			wantEscalated: config.NoBase,
 			wantTests:     []string{"unit", "web"},
 			wantCommands:  []string{"go test ./...", "npm run check"},
 		},
 		{
 			name:          "a git failure runs everything and says so",
-			scope:         scope.Change,
+			scope:         config.Change,
 			changes:       fakeChanges{err: errors.New("broken")},
-			wantScope:     scope.Full,
-			wantEscalated: scope.NoBase,
+			wantScope:     config.Full,
+			wantEscalated: config.NoBase,
 			wantTests:     []string{"unit", "web"},
 			wantCommands:  []string{"go test ./...", "npm run check"},
 			wantWarning:   true,
 		},
 		{
 			name:         "names",
-			scope:        scope.Change,
+			scope:        config.Change,
 			names:        []string{"web"},
 			changes:      fakeChanges{base: "b4se"},
-			wantScope:    scope.Named,
+			wantScope:    config.Named,
 			wantTests:    []string{"web"},
 			wantCommands: []string{"npm run check"},
 		},
@@ -87,7 +87,7 @@ func TestCheckSelectsByScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := Service{
 				Worktree: fakeWorktree{root: root},
-				Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
+				Files:    fakeFiles{root + "/" + config.SettingsFile: []byte(scopedSettings)},
 				Executor: &fakeExecutor{t: t},
 				Changes:  tt.changes,
 			}
@@ -119,11 +119,11 @@ func TestCheckSelectsByScope(t *testing.T) {
 func TestTestMarksPartialRuns(t *testing.T) {
 	s := Service{
 		Worktree: fakeWorktree{root: root},
-		Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
+		Files:    fakeFiles{root + "/" + config.SettingsFile: []byte(scopedSettings)},
 		Executor: &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 0 }},
 		Changes:  fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
 	}
-	got, err := s.Test(context.Background(), Request{Dir: root, Scope: scope.Change})
+	got, err := s.Test(context.Background(), Request{Dir: root, Scope: config.Change})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
@@ -131,14 +131,14 @@ func TestTestMarksPartialRuns(t *testing.T) {
 	if !reflect.DeepEqual(got.Verdict, want) {
 		t.Fatalf("verdict = %+v, want %+v", got.Verdict, want)
 	}
-	got, err = s.Test(context.Background(), Request{Dir: root, Scope: scope.Full})
+	got, err = s.Test(context.Background(), Request{Dir: root, Scope: config.Full})
 	if err != nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("full verdict = %+v %v, want ready", got.Verdict, err)
 	}
 }
 
 func TestRunGivesCommandsTheScope(t *testing.T) {
-	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + config.SettingsFile: []byte(unitSettings)}
 	exec := &envExecutor{files: files}
 	s := Service{Worktree: fakeWorktree{root: root}, Files: files, Executor: exec}
 	plan, err := s.Check(context.Background(), Request{Dir: root})
@@ -147,7 +147,7 @@ func TestRunGivesCommandsTheScope(t *testing.T) {
 	}
 	// The project's own env.set cannot replace Redpact's variables.
 	plan.Tests[0].Env.Set = map[string]string{"REDPACT_SCOPE": "mine"}
-	vars := Vars(scope.Change, "b4se", "/data/runs/x/changed.txt")
+	vars := Vars(config.Change, "b4se", "/data/runs/x/changed.txt")
 	s.Run(context.Background(), root, plan.Tests, []string{"PATH=/bin"}, vars, nil)
 	want := []string{"PATH=/bin", "REDPACT_SCOPE=change", "REDPACT_BASE=b4se", "REDPACT_CHANGED_FILES=/data/runs/x/changed.txt"}
 	if !reflect.DeepEqual(exec.env, want) {
@@ -158,7 +158,7 @@ func TestRunGivesCommandsTheScope(t *testing.T) {
 func TestResume(t *testing.T) {
 	s := Service{
 		Worktree: fakeWorktree{root: root},
-		Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
+		Files:    fakeFiles{root + "/" + config.SettingsFile: []byte(scopedSettings)},
 		Executor: &fakeExecutor{t: t},
 		Changes:  fakeChanges{base: "b4se", files: []string{"go.mod"}},
 	}

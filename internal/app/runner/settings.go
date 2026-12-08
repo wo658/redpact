@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // Loaded is a worktree's settings as Redpact reads them before a run.
@@ -43,9 +42,9 @@ func (s Service) Settings(ctx context.Context, dir string) (Loaded, error) {
 		return Loaded{}, &Error{Code: rootCode(err), Err: err}
 	}
 	out := Loaded{Root: root}
-	data, err := s.Files.ReadFile(filepath.Join(root, scope.SettingsFile))
+	data, err := s.Files.ReadFile(filepath.Join(root, config.SettingsFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return out, &Error{Code: NotSetup, Err: fmt.Errorf("%s not found in %s", scope.SettingsFile, root)}
+		return out, &Error{Code: NotSetup, Err: fmt.Errorf("%s not found in %s", config.SettingsFile, root)}
 	}
 	if err != nil {
 		return out, &Error{Code: NotSetup, Err: err}

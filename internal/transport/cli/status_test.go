@@ -10,13 +10,12 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestStatus(t *testing.T) {
 	valid := runner.Loaded{
 		Root:     "/repo",
-		Settings: config.Settings{Tests: map[string]testdef.Def{"unit": {}, "api": {}}},
+		Settings: config.Settings{Tests: map[string]config.Def{"unit": {}, "api": {}}},
 	}
 	tests := []struct {
 		name     string

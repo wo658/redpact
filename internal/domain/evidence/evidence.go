@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/scope"
+	"github.com/wo658/redpact/internal/domain/config"
 )
 
 // Status is where a run or test is in its life.
@@ -57,12 +57,12 @@ type Info struct {
 	Conflicts []string `json:"conflicts,omitempty"`
 	// Scope is what the run covered; empty in records made
 	// before scopes, which ran whole default lists or named tests.
-	Scope scope.Scope `json:"scope,omitempty"`
+	Scope config.Scope `json:"scope,omitempty"`
 	// Escalated says why a change run became a full run.
-	Escalated scope.Escalation `json:"escalated,omitempty"`
+	Escalated config.Escalation `json:"escalated,omitempty"`
 	// MergeBase is the commit the changes were counted from.
-	MergeBase string       `json:"mergeBase,omitempty"`
-	Skipped   []scope.Skip `json:"skipped,omitempty"`
+	MergeBase string        `json:"mergeBase,omitempty"`
+	Skipped   []config.Skip `json:"skipped,omitempty"`
 	// Warnings point out settings that work but should change.
 	Warnings []string `json:"warnings,omitempty"`
 }

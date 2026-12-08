@@ -14,7 +14,6 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // Exit codes shared with agents.
@@ -33,7 +32,7 @@ type TestRequest struct {
 	Dir   string
 	Names []string
 	// Scope is what to run when no names are given.
-	Scope scope.Scope
+	Scope config.Scope
 	// Progress receives the run's events as they happen.
 	Progress func(evidence.Event)
 }
@@ -224,12 +223,12 @@ func Run(ctx context.Context, args []string, env Env) int {
 }
 
 func test(ctx context.Context, args []string, env Env) int {
-	sc := scope.Change
+	sc := config.Change
 	var names []string
 	for _, arg := range args {
 		switch {
 		case arg == "--full":
-			sc = scope.Full
+			sc = config.Full
 		case strings.HasPrefix(arg, "-"):
 			fmt.Fprintf(env.Stderr, "redpact test: unknown flag %q\n%s\n", arg, usage)
 			return ExitInput
@@ -237,7 +236,7 @@ func test(ctx context.Context, args []string, env Env) int {
 			names = append(names, arg)
 		}
 	}
-	if sc == scope.Full && len(names) > 0 {
+	if sc == config.Full && len(names) > 0 {
 		fmt.Fprintf(env.Stderr, "redpact test: --full runs every default test; pass no test names with it\n%s\n", usage)
 		return ExitInput
 	}
@@ -342,11 +341,11 @@ func runOutput(run evidence.Run, style config.Report) output {
 	}
 	if len(steps) == 0 && run.Status == evidence.Finished {
 		switch run.Scope {
-		case scope.Change:
+		case config.Change:
 			steps = append(steps, "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it.")
-		case scope.Named:
+		case config.Named:
 			steps = append(steps, "Only the named tests ran. When the work is done, run `redpact test --full` before you report it.")
-		case scope.Full:
+		case config.Full:
 			if run.Result == evidence.Passed {
 				steps = append(steps, withStyle("Every test passed. Write the work report to a file and submit it with "+summaryHint+".", style))
 			}

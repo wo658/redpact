@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/wo658/redpact/internal/domain/config"
 	"io/fs"
 	"net/http"
 	"path"
@@ -23,9 +22,9 @@ import (
 	"github.com/wo658/redpact/internal/app/record"
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/app/scheduler"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/prereq"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // cookieName holds the session token in the browser.
@@ -353,8 +352,8 @@ type createRunRequest struct {
 	Dir   string   `json:"dir"`
 	Names []string `json:"names"`
 	// Scope is change or full; names, when given, win.
-	Scope scope.Scope `json:"scope"`
-	Env   []string    `json:"env"`
+	Scope config.Scope `json:"scope"`
+	Env   []string     `json:"env"`
 }
 
 func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
@@ -370,8 +369,8 @@ func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 	switch req.Scope {
 	case "":
 		// Clients from before scopes asked for the whole default list.
-		req.Scope = scope.Full
-	case scope.Change, scope.Full:
+		req.Scope = config.Full
+	case config.Change, config.Full:
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
 		return

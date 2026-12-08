@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 func TestLock(t *testing.T) {
@@ -219,7 +219,7 @@ func TestTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []evidence.EventType
-	run, err := client.Test(context.Background(), "/wt", []string{"unit"}, scope.Change, []string{"PATH=/bin"}, func(e evidence.Event) {
+	run, err := client.Test(context.Background(), "/wt", []string{"unit"}, config.Change, []string{"PATH=/bin"}, func(e evidence.Event) {
 		seen = append(seen, e.Type)
 	})
 	if err != nil {
@@ -238,7 +238,7 @@ func TestTest(t *testing.T) {
 		t.Fatalf("Link = %q", got)
 	}
 
-	_, err = client.Test(context.Background(), "/bad", nil, scope.Change, nil, nil)
+	_, err = client.Test(context.Background(), "/bad", nil, config.Change, nil, nil)
 	var derr *Error
 	if !errors.As(err, &derr) || derr.Code != "settings_invalid" || derr.Message != "bad settings" {
 		t.Fatalf("err = %v, want the API error", err)
@@ -253,7 +253,7 @@ func TestTestFallsBackToPolling(t *testing.T) {
 	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Finished}}
 	client, _ := Connector{Home: home, Version: "v1"}.Connect(context.Background())
 	client.Poll = 10 * time.Millisecond
-	run, err := client.Test(context.Background(), "/wt", nil, scope.Change, nil, func(evidence.Event) {})
+	run, err := client.Test(context.Background(), "/wt", nil, config.Change, nil, func(evidence.Event) {})
 	if err != nil || run.Status != evidence.Finished {
 		t.Fatalf("Test = %+v, %v; want the finished run", run.Info, err)
 	}

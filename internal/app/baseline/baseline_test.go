@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestRef(t *testing.T) {
@@ -36,13 +36,13 @@ func TestRun(t *testing.T) {
 	run := &fakeRunner{status: map[string]runner.Status{"unit": runner.Failed, "lint": runner.Passed, "web": runner.RunnerFailed}}
 	s := New(git, run, "/home/state/base")
 	ref := Ref{Repo: "/repo", Branch: "main", Commit: "c1"}
-	unit := testdef.Def{Name: "unit", Command: "go test"}
-	lint := testdef.Def{Name: "lint", Command: "lint"}
-	web := testdef.Def{Name: "web", Command: "npm test", Dir: "web"}
+	unit := config.Def{Name: "unit", Command: "go test"}
+	lint := config.Def{Name: "lint", Command: "lint"}
+	web := config.Def{Name: "web", Command: "npm test", Dir: "web"}
 	ctx := context.Background()
 	wantPath := "/home/state/base/" + evidence.RepoID("/repo")
 
-	got, err := s.Run(ctx, ref, []testdef.Def{unit, web}, []string{"PATH=/bin"}, nil)
+	got, err := s.Run(ctx, ref, []config.Def{unit, web}, []string{"PATH=/bin"}, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestRun(t *testing.T) {
 	}
 
 	// unit is remembered; lint is new; web did not finish, so it runs again.
-	got, err = s.Run(ctx, ref, []testdef.Def{lint, unit, web}, nil, nil)
+	got, err = s.Run(ctx, ref, []config.Def{lint, unit, web}, nil, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestRun(t *testing.T) {
 	}
 
 	// Another commit has no results yet.
-	if _, err := s.Run(ctx, Ref{Repo: "/repo", Branch: "main", Commit: "c2"}, []testdef.Def{unit}, nil, nil); err != nil {
+	if _, err := s.Run(ctx, Ref{Repo: "/repo", Branch: "main", Commit: "c2"}, []config.Def{unit}, nil, nil); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if got := run.names[len(run.names)-1]; got != "unit" || len(run.names) != 5 {
@@ -78,10 +78,10 @@ func TestRun(t *testing.T) {
 
 	// Remembered results need no worktree.
 	git.err = errors.New("disk full")
-	if _, err := s.Run(ctx, ref, []testdef.Def{unit}, nil, nil); err != nil {
+	if _, err := s.Run(ctx, ref, []config.Def{unit}, nil, nil); err != nil {
 		t.Fatalf("Run of a remembered result: %v", err)
 	}
-	if _, err := s.Run(ctx, ref, []testdef.Def{web}, nil, nil); err == nil {
+	if _, err := s.Run(ctx, ref, []config.Def{web}, nil, nil); err == nil {
 		t.Fatal("want the worktree error")
 	}
 }
@@ -94,14 +94,14 @@ func TestRunRemembersFailedCaseNames(t *testing.T) {
 	run := &fakeRunner{status: map[string]runner.Status{"unit": runner.Failed}, cases: map[string][]evidence.Case{"unit": cases}}
 	s := New(&fakeGit{}, run, "/home/state/base")
 	ref := Ref{Repo: "/repo", Branch: "main", Commit: "c1"}
-	unit := testdef.Def{Name: "unit", Command: "go test -json ./...", Results: &testdef.Results{Format: testdef.GoJSON}}
+	unit := config.Def{Name: "unit", Command: "go test -json ./...", Results: &config.Results{Format: config.GoJSON}}
 	ctx := context.Background()
 
-	got, err := s.Run(ctx, ref, []testdef.Def{unit}, nil, nil)
+	got, err := s.Run(ctx, ref, []config.Def{unit}, nil, nil)
 	if err != nil || !reflect.DeepEqual(got[0].Cases, cases) {
 		t.Fatalf("first run = %+v, %v; want all cases", got, err)
 	}
-	got, err = s.Run(ctx, ref, []testdef.Def{unit}, nil, nil)
+	got, err = s.Run(ctx, ref, []config.Def{unit}, nil, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -111,8 +111,8 @@ func TestRunRemembersFailedCaseNames(t *testing.T) {
 	}
 
 	// Results read another way are another command's results.
-	unit.Results = &testdef.Results{Format: testdef.JUnit, Path: "out/*.xml"}
-	if _, err := s.Run(ctx, ref, []testdef.Def{unit}, nil, nil); err != nil {
+	unit.Results = &config.Results{Format: config.JUnit, Path: "out/*.xml"}
+	if _, err := s.Run(ctx, ref, []config.Def{unit}, nil, nil); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if len(run.names) != 2 {
@@ -161,7 +161,7 @@ type fakeRunner struct {
 	names  []string
 }
 
-func (r *fakeRunner) Run(_ context.Context, root string, defs []testdef.Def, _ []string, _ map[string]string, _ runner.Observer) []runner.TestRun {
+func (r *fakeRunner) Run(_ context.Context, root string, defs []config.Def, _ []string, _ map[string]string, _ runner.Observer) []runner.TestRun {
 	r.roots = append(r.roots, root)
 	var out []runner.TestRun
 	for _, def := range defs {

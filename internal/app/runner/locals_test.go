@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/scope"
+	"github.com/wo658/redpact/internal/domain/config"
 )
 
 type fakeLocals struct {
@@ -25,7 +25,7 @@ func (l *fakeLocals) Values(_ context.Context, root string) (map[string]string, 
 func TestTestAddsLocalValues(t *testing.T) {
 	const withEnv = `{"tests": {"unit": {"mode": "in-process", "command": "go test",
 	  "env": {"set": {"APP_ENV": "test"}}}}}`
-	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(withEnv)}
+	files := fakeFiles{root + "/" + config.SettingsFile: []byte(withEnv)}
 	exec := &envExecutor{files: files}
 	locals := &fakeLocals{values: map[string]string{"DATABASE_URL": "local", "APP_ENV": "local", "API_KEY": "k-123"}}
 	s := Service{Worktree: fakeWorktree{root: root}, Files: files, Executor: exec, Locals: locals}
@@ -47,7 +47,7 @@ func TestTestAddsLocalValues(t *testing.T) {
 }
 
 func TestTestMasksLocalValues(t *testing.T) {
-	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + config.SettingsFile: []byte(unitSettings)}
 	exec := &fakeExecutor{t: t, run: func(_, _ string, out io.Writer) int {
 		_, _ = io.WriteString(out, "key=secret")
 		_, _ = io.WriteString(out, "-123 done\n")
@@ -67,7 +67,7 @@ func TestTestMasksLocalValues(t *testing.T) {
 }
 
 func TestTestFailsWhenLocalValuesCannotBeRead(t *testing.T) {
-	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + config.SettingsFile: []byte(unitSettings)}
 	s := Service{Worktree: fakeWorktree{root: root}, Files: files, Executor: &fakeExecutor{t: t},
 		Locals: &fakeLocals{err: errors.New("bad env.json")}}
 	out, err := s.Test(context.Background(), Request{Dir: root})

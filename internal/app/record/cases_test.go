@@ -9,8 +9,8 @@ import (
 
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 type fakeResults struct {
@@ -18,7 +18,7 @@ type fakeResults struct {
 	err   error
 }
 
-func (f fakeResults) Start(_, _ string, _ testdef.Results) func([]byte) ([]evidence.Case, error) {
+func (f fakeResults) Start(_, _ string, _ config.Results) func([]byte) ([]evidence.Case, error) {
 	return func([]byte) ([]evidence.Case, error) { return f.cases, f.err }
 }
 

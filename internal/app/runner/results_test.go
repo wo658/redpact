@@ -8,21 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 type fakeResults struct {
 	dir    string
 	ranIn  string
-	spec   testdef.Results
+	spec   config.Results
 	output string
 	cases  []evidence.Case
 	err    error
 }
 
-func (f *fakeResults) Start(dir, ranIn string, spec testdef.Results) func([]byte) ([]evidence.Case, error) {
+func (f *fakeResults) Start(dir, ranIn string, spec config.Results) func([]byte) ([]evidence.Case, error) {
 	f.dir, f.ranIn, f.spec = dir, ranIn, spec
 	return func(output []byte) ([]evidence.Case, error) {
 		f.output = string(output)
@@ -99,7 +98,7 @@ func TestRunReadsResults(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			settings := `{"tests": {"unit": {"mode": "in-process", "dir": "svc", "command": "go test -json", "results": ` + tt.results + `}}}`
-			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(settings)}
+			files := fakeFiles{root + "/" + config.SettingsFile: []byte(settings)}
 			exec := &fakeExecutor{t: t, run: func(_, _ string, out io.Writer) int {
 				_, _ = io.WriteString(out, "line one\nline two")
 				return tt.exit
@@ -144,7 +143,7 @@ func TestRunReadsResults(t *testing.T) {
 }
 
 func TestRunReadsNoResultsWithoutASetting(t *testing.T) {
-	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + config.SettingsFile: []byte(unitSettings)}
 	exec := &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 1 }}
 	results := &fakeResults{}
 	obs := &logObserver{}

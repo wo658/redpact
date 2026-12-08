@@ -13,7 +13,6 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 func TestRunCommands(t *testing.T) {
@@ -47,11 +46,11 @@ func TestRunTestPassesRequest(t *testing.T) {
 	tests := []struct {
 		args      []string
 		wantNames []string
-		wantScope scope.Scope
+		wantScope config.Scope
 	}{
-		{args: []string{"test"}, wantScope: scope.Change},
-		{args: []string{"test", "--full"}, wantScope: scope.Full},
-		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: scope.Change},
+		{args: []string{"test"}, wantScope: config.Change},
+		{args: []string{"test", "--full"}, wantScope: config.Full},
+		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: config.Change},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -68,15 +67,15 @@ func TestRunTestPassesRequest(t *testing.T) {
 func TestRunTestNextAfterPassing(t *testing.T) {
 	tests := []struct {
 		name  string
-		scope scope.Scope
+		scope config.Scope
 		style config.Report
 		want  string
 	}{
-		{name: "full", scope: scope.Full, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "full in Korean", scope: scope.Full, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
+		{name: "full", scope: config.Full, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
+		{name: "full in Korean", scope: config.Full, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
 		{name: "before scopes", want: ""},
-		{name: "change", scope: scope.Change, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
-		{name: "named", scope: scope.Named, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
+		{name: "change", scope: config.Change, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
+		{name: "named", scope: config.Named, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

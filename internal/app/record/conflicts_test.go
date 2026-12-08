@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/app/baseline"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // A run previews the merge into the base commit it started with; a conflict
@@ -55,7 +55,7 @@ func TestTestRecordsConflicts(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
-			h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
+			h.files.write(root+"/"+config.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
 			h.worktree.states = tt.states
 			h.service.Base = tt.base
 			run, err := h.service.Test(context.Background(), Request{Dir: root})

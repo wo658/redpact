@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
 func TestParse(t *testing.T) {
@@ -26,12 +24,12 @@ func TestParse(t *testing.T) {
 		t.Fatalf("Parse: %v", err)
 	}
 	want := Settings{
-		Tests: map[string]testdef.Def{
+		Tests: map[string]Def{
 			"unit": {
 				Name:    "unit",
-				Mode:    testdef.InProcess,
+				Mode:    InProcess,
 				Command: "go test ./...",
-				Timeout: testdef.DefaultTimeout,
+				Timeout: DefaultTimeout,
 			},
 		},
 		Default: []string{"unit"},
@@ -50,8 +48,8 @@ func TestParseWarnsWhenModeIsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if got.Tests["unit"].Mode != testdef.InProcess {
-		t.Fatalf("mode = %q, want %q", got.Tests["unit"].Mode, testdef.InProcess)
+	if got.Tests["unit"].Mode != InProcess {
+		t.Fatalf("mode = %q, want %q", got.Tests["unit"].Mode, InProcess)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `"unit"`) {
 		t.Fatalf("warnings = %v, want one about unit", warnings)
@@ -68,12 +66,12 @@ func TestParseDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	want := testdef.Def{
+	want := Def{
 		Name:    "unit",
-		Mode:    testdef.InProcess,
+		Mode:    InProcess,
 		Dir:     "services/api",
 		Command: "gradle test",
-		Timeout: testdef.DefaultTimeout,
+		Timeout: DefaultTimeout,
 	}
 	if !reflect.DeepEqual(got.Tests["unit"], want) {
 		t.Fatalf("test = %+v, want %+v", got.Tests["unit"], want)
@@ -124,7 +122,7 @@ func TestParseEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	want := testdef.Env{Passthrough: []string{"DATABASE_URL", "NPM_TOKEN"}, Set: map[string]string{"APP_ENV": "test"}}
+	want := Env{Passthrough: []string{"DATABASE_URL", "NPM_TOKEN"}, Set: map[string]string{"APP_ENV": "test"}}
 	if !reflect.DeepEqual(got.Tests["unit"].Env, want) {
 		t.Fatalf("env = %+v, want %+v", got.Tests["unit"].Env, want)
 	}
