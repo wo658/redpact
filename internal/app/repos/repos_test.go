@@ -52,7 +52,7 @@ func TestListAndGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []history.Repo{
+	want := []board.Repo{
 		{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"},
 		{ID: "r2", ProjectID: "r2", Name: "r2", Path: "/r2", Base: ""},
 	}
@@ -169,7 +169,7 @@ func TestProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []history.Project{
+	want := []board.Project{
 		{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}},
 		{ID: "r2", Name: "r2", StackRepoID: "r2", RepoIDs: []string{"r2"}},
 	}
@@ -257,7 +257,7 @@ func TestWork(t *testing.T) {
 		t.Fatalf("read log %q and changes %q, want /wt/c1", git.logged, git.working)
 	}
 	// The files the branch's commits changed since it left the base.
-	if want := []board.ChangedFile{{Path: "a.go", Insertions: 3, Deletions: 1}}; !reflect.DeepEqual(b.Items[0].Files, want) || git.branched != "/wt/c1 main" {
+	if want := []history.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}; !reflect.DeepEqual(b.Items[0].Files, want) || git.branched != "/wt/c1 main" {
 		t.Fatalf("files = %+v from %q, want %+v from /wt/c1 main", b.Items[0].Files, git.branched, want)
 	}
 	// Without a base there is nothing to be off.
@@ -310,14 +310,14 @@ func (g *fakeGit) logs() int {
 	return g.nlogs
 }
 
-func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]board.ChangedFile, error) {
+func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]history.FileStat, error) {
 	g.mu.Lock()
 	g.branched = dir + " " + base
 	g.mu.Unlock()
 	if dir == g.failFiles {
 		return nil, errors.New("git diff failed")
 	}
-	return []board.ChangedFile{{Path: "a.go", Insertions: 3, Deletions: 1}}, nil
+	return []history.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}, nil
 }
 
 func (g *fakeGit) Base(_ context.Context, repo string) (string, error) { return g.bases[repo], nil }

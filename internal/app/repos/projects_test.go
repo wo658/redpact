@@ -11,7 +11,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/history"
 	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/inbox"
 	"github.com/wo658/redpact/internal/domain/verdict"
@@ -46,9 +45,9 @@ func (l fakeLists) LoadList(name string) ([]byte, error) {
 	return []byte(data), nil
 }
 
-type fakeInstances []history.Instance
+type fakeInstances []board.Instance
 
-func (f fakeInstances) Instances(project string) []history.Instance {
+func (f fakeInstances) Instances(project string) []board.Instance {
 	if project != "shop" {
 		return nil
 	}
@@ -76,14 +75,14 @@ func TestProjectsFromLists(t *testing.T) {
 	if shop.ID != "shop" || shop.Name != "shop" || !shop.Listed || shop.StackRepoID != "r1" || !slices.Equal(shop.RepoIDs, []string{"r1", web}) {
 		t.Fatalf("shop = %+v", shop)
 	}
-	wantRepos := []history.ProjectRepo{
+	wantRepos := []board.ProjectRepo{
 		{ID: "r1", Name: "api", Path: "/r1", Known: true},
 		{ID: web, Name: "web", Path: "/src/web"},
 	}
 	if !slices.Equal(shop.Repos, wantRepos) {
 		t.Fatalf("shop repos = %+v, want %+v", shop.Repos, wantRepos)
 	}
-	if r2.ID != "r2" || r2.Listed || !slices.Equal(r2.RepoIDs, []string{"r2"}) || !slices.Equal(r2.Repos, []history.ProjectRepo{{ID: "r2", Name: "r2", Path: "/r2", Known: true}}) {
+	if r2.ID != "r2" || r2.Listed || !slices.Equal(r2.RepoIDs, []string{"r2"}) || !slices.Equal(r2.Repos, []board.ProjectRepo{{ID: "r2", Name: "r2", Path: "/r2", Known: true}}) {
 		t.Fatalf("r2 = %+v", r2)
 	}
 	list, err := s.List(ctx)
@@ -94,7 +93,7 @@ func TestProjectsFromLists(t *testing.T) {
 
 func TestStackListsServicesAndInstances(t *testing.T) {
 	s := listedService()
-	pg := history.Instance{Service: "pg", CheckoutID: "c1", State: "running", Host: "127.0.0.1", Ports: map[int]int{5432: 55001}}
+	pg := board.Instance{Service: "pg", CheckoutID: "c1", State: "running", Host: "127.0.0.1", Ports: map[int]int{5432: 55001}}
 	s.Instances = fakeInstances{pg}
 	got, err := s.Stack(context.Background(), "shop")
 	if err != nil {
@@ -127,7 +126,7 @@ type fakeEngine bool
 func (e fakeEngine) Reachable(context.Context) bool { return bool(e) }
 
 func TestStackTellsEachServiceHealth(t *testing.T) {
-	starting := history.Instance{Service: "pg", CheckoutID: "c1", State: "starting"}
+	starting := board.Instance{Service: "pg", CheckoutID: "c1", State: "starting"}
 	tests := []struct {
 		name      string
 		engine    Engine

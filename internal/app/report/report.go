@@ -37,7 +37,7 @@ type Git interface {
 	Source(ctx context.Context, dir string) (evidence.SourceState, error)
 	Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error)
 	// DiffStat sums what differs between the merge base and the worktree.
-	DiffStat(ctx context.Context, dir, base string) (domain.Files, error)
+	DiffStat(ctx context.Context, dir, base string) (history.DiffStat, error)
 	// Resolve returns the commit a revision names, "" when none.
 	Resolve(ctx context.Context, dir, rev string) (string, error)
 }

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/history"
+	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/stack"
 )
@@ -36,7 +36,7 @@ type instances struct {
 
 type instance struct {
 	project string
-	history.Instance
+	board.Instance
 }
 
 func (l *instances) add(project, service, worktree string, base bool, at time.Time) int {
@@ -46,7 +46,7 @@ func (l *instances) add(project, service, worktree string, base bool, at time.Ti
 		l.all = map[int]*instance{}
 	}
 	l.next++
-	l.all[l.next] = &instance{project: project, Instance: history.Instance{
+	l.all[l.next] = &instance{project: project, Instance: board.Instance{
 		Service: service, CheckoutID: ident.Checkout(worktree), Worktree: worktree, Base: base, State: StateStarting, StartedAt: at,
 	}}
 	return l.next
@@ -115,7 +115,7 @@ func (l *instances) forget(project, worktree string) {
 	}
 }
 
-func (l *instances) list(project string) []history.Instance {
+func (l *instances) list(project string) []board.Instance {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	ids := make([]int, 0, len(l.all))
@@ -125,7 +125,7 @@ func (l *instances) list(project string) []history.Instance {
 		}
 	}
 	slices.Sort(ids)
-	out := make([]history.Instance, 0, len(ids))
+	out := make([]board.Instance, 0, len(ids))
 	for _, id := range ids {
 		in := l.all[id].Instance
 		if in.Ports != nil {
@@ -138,7 +138,7 @@ func (l *instances) list(project string) []history.Instance {
 
 // Instances returns a project's services started by this runtime that are
 // starting or running, and the last failure of each worktree, oldest first.
-func (s *Service) Instances(project string) []history.Instance {
+func (s *Service) Instances(project string) []board.Instance {
 	return s.live.list(project)
 }
 

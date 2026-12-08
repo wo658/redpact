@@ -12,7 +12,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/history"
 )
 
@@ -424,7 +423,7 @@ func (t *Tracked) Log(ctx context.Context, dir, base string, limit int) ([]histo
 
 // BranchFiles lists up to limit files the branch in dir changed since it
 // left base (CLI.BranchFiles).
-func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) ([]board.ChangedFile, error) {
+func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) ([]history.FileStat, error) {
 	tip, baseCommit, ok := t.tips(ctx, dir, base)
 	if !ok {
 		return t.CLI.BranchFiles(ctx, dir, base, limit)
@@ -435,7 +434,7 @@ func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	return slices.Clone(v.([]board.ChangedFile)), nil
+	return slices.Clone(v.([]history.FileStat)), nil
 }
 
 // Start returns the commit the branch checked out in dir was made at, from

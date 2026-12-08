@@ -77,7 +77,7 @@ func TestFacts(t *testing.T) {
 		{SHA: "k2", Parents: []string{"k1"}, Message: "second", Author: "sora", At: at},
 		{SHA: "k1", Parents: []string{"b"}, Message: "first", Author: "sora", At: at},
 	}
-	h.git.files = domain.Files{Changed: 3, Insertions: 10, Deletions: 2}
+	h.git.files = history.DiffStat{Changed: 3, Insertions: 10, Deletions: 2}
 	*h.runs = fakeRuns{
 		{Info: evidence.Info{ID: "r3", CheckoutID: id, Status: evidence.Running}},
 		{
@@ -102,7 +102,7 @@ func TestFacts(t *testing.T) {
 			{SHA: "k2", Message: "second", Author: "sora", At: at, Verdict: &ready},
 			{SHA: "k1", Message: "first", Author: "sora", At: at},
 		},
-		Files:       domain.Files{Changed: 3, Insertions: 10, Deletions: 2},
+		Files:       history.DiffStat{Changed: 3, Insertions: 10, Deletions: 2},
 		Uncommitted: true,
 		Verdict:     &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
 		RunID:       &run,
@@ -276,7 +276,7 @@ type fakeGit struct {
 	err     error
 	rootErr error
 	commits []history.Commit
-	files   domain.Files
+	files   history.DiffStat
 	logged  string
 	diffed  string
 
@@ -311,7 +311,7 @@ func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]history
 	return g.commits, g.err
 }
 
-func (g *fakeGit) DiffStat(_ context.Context, dir, base string) (domain.Files, error) {
+func (g *fakeGit) DiffStat(_ context.Context, dir, base string) (history.DiffStat, error) {
 	g.diffed = dir + " " + base
 	return g.files, g.err
 }

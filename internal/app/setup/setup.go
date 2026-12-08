@@ -19,6 +19,7 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/config"
+	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
 	"github.com/wo658/redpact/internal/domain/toolchain"
 )
@@ -71,7 +72,7 @@ type Service struct {
 }
 
 // SettingsFile is where a repository keeps its settings, from its root.
-const SettingsFile = runner.SettingsPath
+const SettingsFile = scope.SettingsFile
 
 // LogTail is how much of the end of each test's output a check keeps, enough
 // for an agent to see why a command failed.

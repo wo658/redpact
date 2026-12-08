@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
@@ -98,7 +99,7 @@ func TestRunReadsResults(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			settings := `{"tests": {"unit": {"mode": "in-process", "dir": "svc", "command": "go test -json", "results": ` + tt.results + `}}}`
-			files := fakeFiles{root + "/" + SettingsPath: []byte(settings)}
+			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(settings)}
 			exec := &fakeExecutor{t: t, run: func(_, _ string, out io.Writer) int {
 				_, _ = io.WriteString(out, "line one\nline two")
 				return tt.exit
@@ -143,7 +144,7 @@ func TestRunReadsResults(t *testing.T) {
 }
 
 func TestRunReadsNoResultsWithoutASetting(t *testing.T) {
-	files := fakeFiles{root + "/" + SettingsPath: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
 	exec := &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 1 }}
 	results := &fakeResults{}
 	obs := &logObserver{}

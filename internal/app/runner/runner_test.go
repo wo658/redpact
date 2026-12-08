@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
 	"github.com/wo658/redpact/internal/domain/verdict"
 )
@@ -44,7 +45,7 @@ func TestTestRejectsRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			files := fakeFiles{}
 			if tt.settings != "" {
-				files[root+"/"+SettingsPath] = []byte(tt.settings)
+				files[root+"/"+scope.SettingsFile] = []byte(tt.settings)
 			}
 			s := Service{
 				Worktree: fakeWorktree{root: root, err: tt.worktree},
@@ -82,7 +83,7 @@ func TestTestRuns(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			files := fakeFiles{root + "/" + SettingsPath: []byte(unitSettings)}
+			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
 			exec := &fakeExecutor{t: t, run: func(dir, line string, out io.Writer) int {
 				fmt.Fprintln(out, "command output")
 				return tt.exitCode
@@ -121,7 +122,7 @@ func TestTestRuns(t *testing.T) {
 }
 
 func TestTestReturnsWarnings(t *testing.T) {
-	files := fakeFiles{root + "/" + SettingsPath: []byte(`{"tests": {"unit": {"command": "go test"}}}`)}
+	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(`{"tests": {"unit": {"command": "go test"}}}`)}
 	s := Service{
 		Worktree: fakeWorktree{root: root},
 		Files:    files,
@@ -137,7 +138,7 @@ func TestTestReturnsWarnings(t *testing.T) {
 }
 
 func TestTestRunsInDir(t *testing.T) {
-	files := fakeFiles{root + "/" + SettingsPath: []byte(`{"tests": {"unit": {"mode": "in-process", "dir": "services/api", "command": "go test"}}}`)}
+	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(`{"tests": {"unit": {"mode": "in-process", "dir": "services/api", "command": "go test"}}}`)}
 	exec := &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 0 }}
 	s := Service{
 		Worktree: fakeWorktree{root: root},
@@ -157,7 +158,7 @@ func TestTestRunsInDir(t *testing.T) {
 }
 
 func TestCheckPlansWithoutRunning(t *testing.T) {
-	files := fakeFiles{root + "/" + SettingsPath: []byte(`{"tests": {"unit": {"command": "go test"}}}`)}
+	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(`{"tests": {"unit": {"command": "go test"}}}`)}
 	s := Service{
 		Worktree: fakeWorktree{root: root},
 		Files:    files,
@@ -203,7 +204,7 @@ func TestTestPassesEnv(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			files := fakeFiles{root + "/" + SettingsPath: []byte(tt.settings)}
+			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(tt.settings)}
 			exec := &envExecutor{files: files}
 			s := Service{
 				Worktree: fakeWorktree{root: root},
@@ -232,7 +233,7 @@ func TestTestStopsCommands(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			files := fakeFiles{root + "/" + SettingsPath: []byte(slow)}
+			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(slow)}
 			s := Service{
 				Worktree: fakeWorktree{root: root},
 				Files:    files,
@@ -361,7 +362,7 @@ func TestTestReportsCommandsTheShellCannotRun(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("exit %d", tt.code), func(t *testing.T) {
-			files := fakeFiles{root + "/" + SettingsPath: []byte(settings)}
+			files := fakeFiles{root + "/" + scope.SettingsFile: []byte(settings)}
 			s := Service{
 				Worktree: fakeWorktree{root: root},
 				Files:    files,

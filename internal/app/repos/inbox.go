@@ -7,7 +7,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/history"
 	"github.com/wo658/redpact/internal/domain/inbox"
 )
 
@@ -24,7 +23,7 @@ func (s *Service) Inbox(ctx context.Context, projectID string) (inbox.Inbox, err
 	all := s.checkouts.List()
 	lists := s.lists(ctx)
 	projects := projectsOf(all, lists)
-	i := slices.IndexFunc(projects, func(p history.Project) bool { return p.ID == projectID })
+	i := slices.IndexFunc(projects, func(p board.Project) bool { return p.ID == projectID })
 	if i < 0 {
 		return inbox.Inbox{}, fmt.Errorf("%w: unknown project", ErrNotFound)
 	}

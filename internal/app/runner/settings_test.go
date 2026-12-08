@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 func TestSettings(t *testing.T) {
@@ -36,7 +38,7 @@ func TestSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			files := fakeFiles{}
 			if tt.settings != "" {
-				files[root+"/"+SettingsPath] = []byte(tt.settings)
+				files[root+"/"+scope.SettingsFile] = []byte(tt.settings)
 			}
 			s := Service{Worktree: fakeWorktree{root: root, err: tt.worktree}, Files: files}
 			got, err := s.Settings(context.Background(), root+"/sub")

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/domain/history"
 	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
@@ -45,7 +46,7 @@ type Facts struct {
 	Ahead       int               `json:"ahead"`
 	Behind      int               `json:"behind"`
 	Commits     []Commit          `json:"commits"`
-	Files       Files             `json:"files"`
+	Files       history.DiffStat  `json:"files"`
 	Uncommitted bool              `json:"uncommitted"`
 	Verdict     *evidence.Verdict `json:"verdict"`
 	RunID       *string           `json:"runId"`
@@ -60,13 +61,6 @@ type Commit struct {
 	Author  string         `json:"author"`
 	At      time.Time      `json:"at"`
 	Verdict *verdict.State `json:"verdict"`
-}
-
-// Files sums what differs between the merge base and the worktree.
-type Files struct {
-	Changed    int `json:"changed"`
-	Insertions int `json:"insertions"`
-	Deletions  int `json:"deletions"`
 }
 
 // NewView joins a stored report with the facts, as of the code the worktree

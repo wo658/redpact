@@ -89,7 +89,7 @@ func (s *Service) item(ctx context.Context, c evidence.Checkout, base string) (b
 type checkoutGit struct {
 	commits []history.Commit
 	working history.Changes
-	files   []board.ChangedFile
+	files   []history.FileStat
 }
 
 // gitOf reads what git says about the checkout at dir, through the board

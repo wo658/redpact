@@ -61,16 +61,9 @@ type Item struct {
 	Verdict       *evidence.Verdict   `json:"verdict"`
 	Report        *evidence.ReportRef `json:"report"`
 	QueuePosition *int                `json:"queuePosition"`
-	Files         []ChangedFile       `json:"files"`
+	Files         []history.FileStat  `json:"files"`
 	Uncommitted   *Uncommitted        `json:"uncommitted"`
 	UpdatedAt     time.Time           `json:"updatedAt"`
-}
-
-// ChangedFile is one file the branch changed.
-type ChangedFile struct {
-	Path       string `json:"path"`
-	Insertions int    `json:"insertions"`
-	Deletions  int    `json:"deletions"`
 }
 
 // Uncommitted sums a worktree's changes that are not committed yet.
@@ -97,7 +90,7 @@ func NewItem(c evidence.Checkout, base string, commits []history.Commit, working
 		Verdict:       c.Verdict,
 		Report:        c.Report,
 		QueuePosition: c.QueuePosition,
-		Files:         []ChangedFile{},
+		Files:         []history.FileStat{},
 		UpdatedAt:     c.UpdatedAt,
 	}
 	if c.Delivery != nil {

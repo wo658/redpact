@@ -10,9 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/report"
 )
 
 // Conflicts returns the paths that conflict when head is merged into base
@@ -80,7 +78,7 @@ func (CLI) Trees(ctx context.Context, repo string, shas []string) (map[string]st
 // BranchFiles lists up to limit files the branch in dir changed since it
 // left base, with their lines, sorted by path. Only commits count: changes
 // not committed are not the branch's work yet. A binary file has no lines.
-func (c CLI) BranchFiles(ctx context.Context, dir, base string, limit int) ([]board.ChangedFile, error) {
+func (c CLI) BranchFiles(ctx context.Context, dir, base string, limit int) ([]history.FileStat, error) {
 	root, err := c.Root(ctx, dir)
 	if err != nil {
 		return nil, err
@@ -89,7 +87,7 @@ func (c CLI) BranchFiles(ctx context.Context, dir, base string, limit int) ([]bo
 }
 
 // branchFiles is BranchFiles for the commit tip names instead of HEAD.
-func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]board.ChangedFile, error) {
+func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]history.FileStat, error) {
 	fork, err := output(ctx, root, "merge-base", "--end-of-options", base, tip)
 	if err != nil {
 		return nil, err
@@ -98,7 +96,7 @@ func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]boar
 	if err != nil {
 		return nil, err
 	}
-	files := []board.ChangedFile{}
+	files := []history.FileStat{}
 	for _, rec := range strings.Split(out, "\x00") {
 		// "<insertions>\t<deletions>\t<path>", with "-" for a binary file.
 		f := strings.SplitN(rec, "\t", 3)
@@ -110,7 +108,7 @@ func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]boar
 		}
 		ins, _ := strconv.Atoi(f[0])
 		del, _ := strconv.Atoi(f[1])
-		files = append(files, board.ChangedFile{Path: f[2], Insertions: ins, Deletions: del})
+		files = append(files, history.FileStat{Path: f[2], Insertions: ins, Deletions: del})
 	}
 	return files, nil
 }
@@ -119,20 +117,20 @@ func branchFiles(ctx context.Context, root, base, tip string, limit int) ([]boar
 // and the worktree as it is: committed, staged, unstaged and untracked
 // changes, but nothing ignored. A binary file counts as changed without
 // lines.
-func (c CLI) DiffStat(ctx context.Context, dir, base string) (report.Files, error) {
+func (c CLI) DiffStat(ctx context.Context, dir, base string) (history.DiffStat, error) {
 	root, err := c.Root(ctx, dir)
 	if err != nil {
-		return report.Files{}, err
+		return history.DiffStat{}, err
 	}
 	fork, err := output(ctx, root, "merge-base", "--end-of-options", base, "HEAD")
 	if err != nil {
-		return report.Files{}, err
+		return history.DiffStat{}, err
 	}
 	out, err := output(ctx, root, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", strings.TrimSpace(fork), "--")
 	if err != nil {
-		return report.Files{}, err
+		return history.DiffStat{}, err
 	}
-	var stat report.Files
+	var stat history.DiffStat
 	for _, rec := range strings.Split(out, "\x00") {
 		// "<insertions>\t<deletions>\t<path>", with "-" for a binary file.
 		f := strings.SplitN(rec, "\t", 3)
@@ -147,7 +145,7 @@ func (c CLI) DiffStat(ctx context.Context, dir, base string) (report.Files, erro
 	}
 	untracked, err := output(ctx, root, "ls-files", "-z", "--others", "--exclude-standard")
 	if err != nil {
-		return report.Files{}, err
+		return history.DiffStat{}, err
 	}
 	for _, name := range strings.Split(untracked, "\x00") {
 		if name == "" {

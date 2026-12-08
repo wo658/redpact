@@ -90,25 +90,25 @@ func TestGitEndpointsNeedToken(t *testing.T) {
 // validates commit IDs and paths the way the service does.
 type fakeRepos struct{}
 
-var testRepo = history.Repo{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"}
+var testRepo = board.Repo{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"}
 
-func (fakeRepos) List(context.Context) ([]history.Repo, error) {
-	return []history.Repo{testRepo}, nil
+func (fakeRepos) List(context.Context) ([]board.Repo, error) {
+	return []board.Repo{testRepo}, nil
 }
 
 func (fakeRepos) Graph(_ context.Context, id string) (history.Graph, error) {
 	return history.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []history.Commit{}, Branches: []history.Branch{}}, nil
 }
 
-func (fakeRepos) Projects(context.Context) ([]history.Project, error) {
-	return []history.Project{{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}, Repos: []history.ProjectRepo{{ID: "r1", Name: "r1", Path: "/r1", Known: true}}}}, nil
+func (fakeRepos) Projects(context.Context) ([]board.Project, error) {
+	return []board.Project{{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}, Repos: []board.ProjectRepo{{ID: "r1", Name: "r1", Path: "/r1", Known: true}}}}, nil
 }
 
-func (fakeRepos) Stack(_ context.Context, id string) (history.Stack, error) {
+func (fakeRepos) Stack(_ context.Context, id string) (board.Stack, error) {
 	if id != "r1" {
-		return history.Stack{}, repos.ErrNotFound
+		return board.Stack{}, repos.ErrNotFound
 	}
-	return history.Stack{ProjectID: id, Services: []history.StackService{}}, nil
+	return board.Stack{ProjectID: id, Services: []board.StackService{}}, nil
 }
 
 func (fakeRepos) Inbox(_ context.Context, id string) (inbox.Inbox, error) {

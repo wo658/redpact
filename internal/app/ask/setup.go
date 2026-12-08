@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/app/launch"
-	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/domain/scope"
 )
 
 // settingsBytes bounds the settings file in the first prompt.
@@ -47,7 +47,7 @@ func (s *Service) setupPrompt(c evidence.Checkout, message string) string {
 	var b strings.Builder
 	b.WriteString("You help a person set up Redpact, the local tool that runs a repository's own test commands in agent worktrees, judges each by its exit code and keeps its log. The person is in Redpact's web UI, looking at this Git worktree. Help them get its tests running under Redpact: answer what they ask about Redpact and their settings, and propose settings when they want a change.\n\n")
 	b.WriteString("Run `redpact guide setup` first: it says how a repository's settings are made, and `redpact guide` gives their format. `redpact setup scan` guesses test commands from the build files. Read the README, build scripts, package scripts and CI workflows to see which commands the repository really uses. You can read files and Git history. You cannot change files, run tests or reach the network, so do not offer to; this conversation covers a repository's test settings only, so send the person to their own coding agent for a project's service list, local values or installing tools.\n\n")
-	data, err := s.deps.Files.ReadFile(filepath.Join(c.Path, runner.SettingsPath))
+	data, err := s.deps.Files.ReadFile(filepath.Join(c.Path, scope.SettingsFile))
 	example := `{"tests": {"unit": {"command": "go test ./..."}}}`
 	if errors.Is(err, fs.ErrNotExist) {
 		b.WriteString("New repositories run in a container when workspace is omitted. Choose workspace.image from the project's CI or development toolchain and include dependency installation for a clean workspace. If the project needs host-only services or tools, explain the limitation and set workspace to null for host execution.\n\n")
@@ -59,11 +59,11 @@ func (s *Service) setupPrompt(c evidence.Checkout, message string) string {
 	fmt.Fprintf(&b, "- Path: %s\n- Branch: %s\n", c.Path, c.Branch)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		fmt.Fprintf(&b, "- The worktree has no settings yet (%s).\n", runner.SettingsPath)
+		fmt.Fprintf(&b, "- The worktree has no settings yet (%s).\n", scope.SettingsFile)
 	case err != nil:
-		fmt.Fprintf(&b, "- Its settings file %s could not be read: %v\n", runner.SettingsPath, err)
+		fmt.Fprintf(&b, "- Its settings file %s could not be read: %v\n", scope.SettingsFile, err)
 	default:
-		fmt.Fprintf(&b, "- Its settings file %s:\n<settings>\n%s\n</settings>\n", runner.SettingsPath, clip(strings.TrimSpace(string(data)), settingsBytes))
+		fmt.Fprintf(&b, "- Its settings file %s:\n<settings>\n%s\n</settings>\n", scope.SettingsFile, clip(strings.TrimSpace(string(data)), settingsBytes))
 	}
 	s.writeFailures(&b, c)
 	fmt.Fprintf(&b, "\nThe person's question:\n\n%s\n", message)

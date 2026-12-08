@@ -14,7 +14,7 @@ import (
 
 // Repos reads repositories and checkouts through Git (M4).
 type Repos interface {
-	List(ctx context.Context) ([]history.Repo, error)
+	List(ctx context.Context) ([]board.Repo, error)
 	Graph(ctx context.Context, id string) (history.Graph, error)
 	CommitChanges(ctx context.Context, id, sha string) (history.Changes, error)
 	Tree(ctx context.Context, id, sha string) (history.Tree, error)
@@ -23,8 +23,8 @@ type Repos interface {
 	CheckoutTree(ctx context.Context, id string) (history.Tree, error)
 	CheckoutFile(ctx context.Context, id, path string) (history.File, error)
 	Tests(ctx context.Context, repoID string) (config.Listing, error)
-	Projects(ctx context.Context) ([]history.Project, error)
-	Stack(ctx context.Context, projectID string) (history.Stack, error)
+	Projects(ctx context.Context) ([]board.Project, error)
+	Stack(ctx context.Context, projectID string) (board.Stack, error)
 	Inbox(ctx context.Context, projectID string) (inbox.Inbox, error)
 	Work(ctx context.Context, repoID string) (board.Board, error)
 }

@@ -132,7 +132,7 @@ func TestTestRecordsRun(t *testing.T) {
 
 func TestTestRecordsScope(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd"}
 	}}`))
@@ -148,7 +148,7 @@ func TestTestRecordsScope(t *testing.T) {
 
 	h = newHarness(t)
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"docs/a.md"}}
-	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd", "paths": ["docs/**"]}
 	}}`))
@@ -180,7 +180,7 @@ func TestTestRecordsScope(t *testing.T) {
 
 func TestExecuteRunsAChangeRunThatSkippedEverything(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "command": "unit-cmd", "paths": ["svc/**"]}
 	}}`))
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{}}
@@ -239,7 +239,7 @@ func TestExecuteFinishesWhenSettingsBrokeAfterQueueing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.files.write(root+"/"+runner.SettingsPath, []byte("{"))
+	h.files.write(root+"/"+scope.SettingsFile, []byte("{"))
 	got, err := h.service.Execute(context.Background(), run, nil)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -282,7 +282,7 @@ type harness struct {
 }
 
 func newHarness(t *testing.T) *harness {
-	files := &fakeFiles{data: map[string][]byte{root + "/" + runner.SettingsPath: []byte(settings)}}
+	files := &fakeFiles{data: map[string][]byte{root + "/" + scope.SettingsFile: []byte(settings)}}
 	exec := &fakeExecutor{files: files}
 	clock := &fakeClock{now: start}
 	exec.clock = clock
@@ -594,7 +594,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 // failure is not run on the base branch.
 func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {
+	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {
 	  "unit": {"mode": "in-process", "command": "full-unit", "changeCommand": "unit-cmd", "paths": ["svc/**"]}
 	}}`))
 	h.service.Runner.Changes = fakeChanges{base: "b4se", files: []string{"svc/a.go"}}
@@ -618,7 +618,7 @@ func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 // which warns without changing a ready verdict.
 func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
 	h := newHarness(t)
-	h.files.write(root+"/"+runner.SettingsPath, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
+	h.files.write(root+"/"+scope.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
 	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
 	h.service.Records = fakeRecords{{
 		Info:  evidence.Info{Source: &evidence.Source{Start: &evidence.SourceState{Tree: "t1"}, End: &evidence.SourceState{Tree: "t1"}}},

@@ -11,6 +11,7 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
@@ -72,7 +73,7 @@ func TestRunInWorkspaceContainer(t *testing.T) {
 	svc := &fakeServices{exports: map[string]string{"DB_HOST": "redpact-x1"}}
 	s := Service{
 		Executor: host, Services: svc, Containers: containers,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(workspaceSettings)},
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(workspaceSettings)},
 	}
 	defs := []testdef.Def{
 		{Name: "unit", Command: "./gradlew test", Dir: "server", Env: testdef.Env{Passthrough: []string{"CI"}}},
@@ -113,7 +114,7 @@ func TestRunInWorkspaceContainer(t *testing.T) {
 func TestRunInWorkspaceContainerFresh(t *testing.T) {
 	containers := &fakeContainers{session: &fakeSession{}}
 	s := Service{Executor: &svcExecutor{}, Containers: containers,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(workspaceSettings)}}
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(workspaceSettings)}}
 	s.Run(context.Background(), root, []testdef.Def{{Name: "u", Command: "x"}}, []string{}, map[string]string{"REDPACT_SCOPE": "full"}, nil)
 	if !containers.fresh {
 		t.Fatal("a full run must start from a new workspace volume")
@@ -124,7 +125,7 @@ func TestRunInWorkspaceContainerCannotOpen(t *testing.T) {
 	containers := &fakeContainers{openErr: errors.New("pull eclipse-temurin:21-jdk: denied")}
 	host := &svcExecutor{}
 	s := Service{Executor: host, Containers: containers,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(workspaceSettings)}}
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(workspaceSettings)}}
 	runs := s.Run(context.Background(), root, []testdef.Def{{Name: "a", Command: "x"}, {Name: "b", Command: "y"}}, []string{}, nil, nil)
 	for _, r := range runs {
 		if r.Status != RunnerFailed || !strings.Contains(r.Detail, "cannot start the workspace container: pull eclipse-temurin:21-jdk: denied") {
@@ -140,7 +141,7 @@ func TestRunInWorkspaceContainerReadsCollectedResults(t *testing.T) {
 	session := &fakeSession{exit: 1}
 	results := &fakeResults{cases: []evidence.Case{{Suite: "S", Name: "t", Status: evidence.CaseFailed}}}
 	s := Service{Executor: &svcExecutor{}, Containers: &fakeContainers{session: session}, Results: results,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(workspaceSettings)}}
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(workspaceSettings)}}
 	def := testdef.Def{Name: "u", Command: "x", Dir: "server", Results: &testdef.Results{Format: testdef.JUnit, Path: "build/test-results/**/*.xml"}}
 	runs := s.Run(context.Background(), root, []testdef.Def{def}, []string{}, nil, nil)
 	if runs[0].Status != Failed || !runs[0].CasesRead {
@@ -162,7 +163,7 @@ func TestRunWithoutWorkspaceStaysOnTheHost(t *testing.T) {
 	containers := &fakeContainers{session: &fakeSession{}}
 	host := &svcExecutor{}
 	s := Service{Executor: host, Containers: containers,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(`{"tests": {"u": {"mode": "in-process", "command": "go test ./..."}}}`)}}
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(`{"tests": {"u": {"mode": "in-process", "command": "go test ./..."}}}`)}}
 	s.Run(context.Background(), root, []testdef.Def{{Name: "u", Command: "go test ./..."}}, []string{}, nil, nil)
 	if containers.opened != 0 || !host.ran {
 		t.Fatalf("opened %d, host ran %v", containers.opened, host.ran)
@@ -174,7 +175,7 @@ func TestRunInUsesTheGivenWorkspace(t *testing.T) {
 	host := &svcExecutor{}
 	// The settings on disk have no workspace; the proposal being checked does.
 	s := Service{Executor: host, Containers: containers,
-		Files: fakeFiles{filepath.Join(root, SettingsPath): []byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}}`)}}
+		Files: fakeFiles{filepath.Join(root, scope.SettingsFile): []byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}}`)}}
 	ws := &config.Workspace{Image: "node:24-slim"}
 	s.RunIn(context.Background(), root, []testdef.Def{{Name: "u", Command: "x"}}, ws, []string{}, nil, nil)
 	if containers.opened != 1 || containers.ws.Image != "node:24-slim" || host.ran {

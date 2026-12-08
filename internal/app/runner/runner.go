@@ -20,9 +20,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
-// SettingsPath is where a repository keeps its Redpact settings.
-const SettingsPath = scope.SettingsFile
-
 // Worktree finds the worktree that contains a folder.
 type Worktree interface {
 	Root(ctx context.Context, dir string) (string, error)
@@ -564,7 +561,7 @@ func (s Service) workspace(root string) *config.Workspace {
 	if s.Containers == nil || s.Files == nil {
 		return nil
 	}
-	data, err := s.Files.ReadFile(filepath.Join(root, SettingsPath))
+	data, err := s.Files.ReadFile(filepath.Join(root, scope.SettingsFile))
 	if err != nil {
 		return nil
 	}

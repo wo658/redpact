@@ -87,7 +87,7 @@ func TestCheckSelectsByScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := Service{
 				Worktree: fakeWorktree{root: root},
-				Files:    fakeFiles{root + "/" + SettingsPath: []byte(scopedSettings)},
+				Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
 				Executor: &fakeExecutor{t: t},
 				Changes:  tt.changes,
 			}
@@ -119,7 +119,7 @@ func TestCheckSelectsByScope(t *testing.T) {
 func TestTestMarksPartialRuns(t *testing.T) {
 	s := Service{
 		Worktree: fakeWorktree{root: root},
-		Files:    fakeFiles{root + "/" + SettingsPath: []byte(scopedSettings)},
+		Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
 		Executor: &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 0 }},
 		Changes:  fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
 	}
@@ -138,7 +138,7 @@ func TestTestMarksPartialRuns(t *testing.T) {
 }
 
 func TestRunGivesCommandsTheScope(t *testing.T) {
-	files := fakeFiles{root + "/" + SettingsPath: []byte(unitSettings)}
+	files := fakeFiles{root + "/" + scope.SettingsFile: []byte(unitSettings)}
 	exec := &envExecutor{files: files}
 	s := Service{Worktree: fakeWorktree{root: root}, Files: files, Executor: exec}
 	plan, err := s.Check(context.Background(), Request{Dir: root})
@@ -158,7 +158,7 @@ func TestRunGivesCommandsTheScope(t *testing.T) {
 func TestResume(t *testing.T) {
 	s := Service{
 		Worktree: fakeWorktree{root: root},
-		Files:    fakeFiles{root + "/" + SettingsPath: []byte(scopedSettings)},
+		Files:    fakeFiles{root + "/" + scope.SettingsFile: []byte(scopedSettings)},
 		Executor: &fakeExecutor{t: t},
 		Changes:  fakeChanges{base: "b4se", files: []string{"go.mod"}},
 	}

@@ -39,7 +39,7 @@ type Git interface {
 	BranchChanges(ctx context.Context, dir, base string, limit int) (history.Changes, error)
 	// BranchFiles lists the files the branch in dir changed since it left
 	// base, committed changes only.
-	BranchFiles(ctx context.Context, dir, base string, limit int) ([]board.ChangedFile, error)
+	BranchFiles(ctx context.Context, dir, base string, limit int) ([]history.FileStat, error)
 	WorkingTree(ctx context.Context, dir string, limit int) (history.Tree, error)
 	WorkingFile(ctx context.Context, dir, path string) ([]string, bool, error)
 	// Checkout returns the main worktree of the repository dir is in.
@@ -103,8 +103,8 @@ func New(git Git, files Files, checkouts Checkouts) *Service {
 }
 
 // List returns the known repositories, the most recently used first.
-func (s *Service) List(ctx context.Context) ([]history.Repo, error) {
-	list := []history.Repo{}
+func (s *Service) List(ctx context.Context) ([]board.Repo, error) {
+	list := []board.Repo{}
 	seen := map[string]bool{}
 	owners := s.owners(ctx)
 	for _, c := range s.checkouts.List() {
@@ -121,24 +121,24 @@ func (s *Service) List(ctx context.Context) ([]history.Repo, error) {
 	return list, nil
 }
 
-func (s *Service) repoFrom(ctx context.Context, id string, all []evidence.Checkout) (history.Repo, error) {
+func (s *Service) repoFrom(ctx context.Context, id string, all []evidence.Checkout) (board.Repo, error) {
 	c, err := findCheckout(id, all)
 	if err != nil {
-		return history.Repo{}, err
+		return board.Repo{}, err
 	}
 	return s.describe(ctx, c, s.owners(ctx))
 }
 
-func (s *Service) describe(ctx context.Context, c evidence.Checkout, owners map[string]string) (history.Repo, error) {
+func (s *Service) describe(ctx context.Context, c evidence.Checkout, owners map[string]string) (board.Repo, error) {
 	base, err := s.git.Base(ctx, c.Repo)
 	if err != nil {
-		return history.Repo{}, err
+		return board.Repo{}, err
 	}
 	project := c.ProjectID
 	if name, ok := owners[c.Repo]; ok {
 		project = name
 	}
-	return history.Repo{ID: c.RepoID, ProjectID: project, Name: filepath.Base(c.Repo), Path: c.Repo, Base: base}, nil
+	return board.Repo{ID: c.RepoID, ProjectID: project, Name: filepath.Base(c.Repo), Path: c.Repo, Base: base}, nil
 }
 
 // anyCheckout finds a checkout of repository id; only a repository with a
@@ -335,7 +335,7 @@ func (s *Service) Work(ctx context.Context, id string) (board.Board, error) {
 // work builds a repository's board from a list of checkouts already read.
 // A checkout git cannot read, such as one whose folder was deleted, is
 // left off with a warning, so one bad checkout does not empty the board.
-func (s *Service) work(ctx context.Context, repo history.Repo, all []evidence.Checkout) (board.Board, error) {
+func (s *Service) work(ctx context.Context, repo board.Repo, all []evidence.Checkout) (board.Board, error) {
 	b := board.Board{Repo: repo.Name, Base: repo.Base, Items: []board.Item{}, Warnings: []string{}}
 	if repo.Base == "" {
 		return b, nil

@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/history"
+	"github.com/wo658/redpact/internal/domain/board"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 	webSkill  = "/src/web/.claude/skills/redpact/SKILL.md"
 )
 
-var commerce = history.Project{ID: "commerce", Name: "Commerce", Repos: []history.ProjectRepo{
+var commerce = board.Project{ID: "commerce", Name: "Commerce", Repos: []board.ProjectRepo{
 	{ID: "r-shop", Name: "shop", Path: "/src/shop"},
 	{ID: "r-web", Name: "web", Path: "/src/web"},
 	{ID: "r-gone", Name: "gone", Path: "/src/gone"},
@@ -159,6 +159,6 @@ func (w folderWorktree) Root(_ context.Context, dir string) (string, error) {
 	return dir, nil
 }
 
-type fakeProjects []history.Project
+type fakeProjects []board.Project
 
-func (f fakeProjects) Projects(context.Context) ([]history.Project, error) { return f, nil }
+func (f fakeProjects) Projects(context.Context) ([]board.Project, error) { return f, nil }
