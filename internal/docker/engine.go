@@ -227,6 +227,19 @@ func (Engine) Remove(ctx context.Context, id string) error {
 }
 
 // Volume is the workspace volume as the container id mounts it.
+// ContainerIDs lists the containers carrying every given label.
+func (Engine) ContainerIDs(ctx context.Context, labels map[string]string) ([]string, error) {
+	cs, err := (Docker{}).Containers(ctx, labels)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(cs))
+	for _, c := range cs {
+		ids = append(ids, c.ID)
+	}
+	return ids, nil
+}
+
 func (Engine) Volume(id, dir string) Workspace { return Workspace{ID: id, Dir: dir} }
 
 // staticPrefix is the leading part of a glob without wildcards.

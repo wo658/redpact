@@ -117,10 +117,10 @@ func TestRecordedRuns(t *testing.T) {
 func TestWorkspaceRunnerRecordsEachUse(t *testing.T) {
 	home := t.TempDir()
 	w := workspaceRunner(home)
-	if w.o.OnUse == nil {
+	if w.OnUse == nil {
 		t.Fatal("no OnUse")
 	}
-	w.o.OnUse("0123456789ab")
+	w.OnUse("0123456789ab")
 	if _, ok, err := workspaceUses(home).LastUsed("0123456789ab"); !ok || err != nil {
 		t.Fatalf("use not recorded: %v, %v", ok, err)
 	}

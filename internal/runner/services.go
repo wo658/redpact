@@ -20,6 +20,7 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/proc"
 )
 
 // Lists reads the project lists kept on this machine.
@@ -50,41 +51,6 @@ type Compose interface {
 	Read(ctx context.Context, path, root string) (config.ComposeFile, error)
 }
 
-// ContainerSpec is a container to start.
-type ContainerSpec struct {
-	Snapshot *Snapshot
-	Image    string
-	Command  []string
-	Env      map[string]string
-	Ports    []int
-	Mounts   []config.Mount
-	Labels   map[string]string
-	// Network, when set, is the network the container joins.
-	Network string
-}
-
-// Snapshot prepares the initial data of a newly created service.
-type Snapshot struct {
-	Run    string `json:"-"`
-	Volume string
-	Script []byte
-	Ready  []string
-	// Cache identifies the service whose base archive can be shared.
-	// Changed worktree inputs are prepared privately.
-	Cache   string
-	Private bool
-}
-
-// ServiceContainer is a started container.
-type ServiceContainer struct {
-	Reused bool
-	ID     string
-	// Name is its host name on its network.
-	Name string
-	// Ports maps each container port to the host port it is published on.
-	Ports map[int]int
-}
-
 // Locks serialises work on a folder across processes: runs of the runtime,
 // `redpact test` and `redpact setup check` share the app worktrees.
 type Locks interface {
@@ -94,26 +60,17 @@ type Locks interface {
 
 // ServiceContainers starts and removes containers.
 type ServiceContainers interface {
-	Start(ctx context.Context, spec ContainerSpec) (ServiceContainer, error)
+	Start(ctx context.Context, spec docker.Spec) (docker.Started, error)
 	Exec(ctx context.Context, id string, cmd []string) (int, error)
 	Running(ctx context.Context, id string) (bool, error)
 	Logs(ctx context.Context, id string, lines int) string
 	Remove(ctx context.Context, id string) error
 }
 
-// Process is a command running in the background.
-type Process interface {
-	// Exited is closed once the command has ended.
-	Exited() <-chan struct{}
-	ExitCode() int
-	// Stop stops the command and everything it started, and waits for it.
-	Stop()
-}
-
 // Shell runs commands on this machine. A nil env inherits the shell's own.
 type Shell interface {
 	Run(ctx context.Context, dir, line string, env []string, out io.Writer) (int, error)
-	Start(dir, line string, env []string, out io.Writer) (Process, error)
+	Start(dir, line string, env []string, out io.Writer) (proc.Process, error)
 }
 
 // Network checks that a service accepts connections.
@@ -371,7 +328,7 @@ func (s *Services) start(ctx context.Context, list config.ServiceList, self stri
 }
 
 // snapshot admits only inputs that match the committed base to the shared cache.
-func (s *Services) snapshot(ctx context.Context, list config.ServiceList, svc config.Service, root string, spec ContainerSpec, ready []string) (*Snapshot, error) {
+func (s *Services) snapshot(ctx context.Context, list config.ServiceList, svc config.Service, root string, spec docker.Spec, ready []string) (*docker.Snapshot, error) {
 	if len(spec.Mounts) != 0 {
 		return nil, errors.New("snapshot services cannot include host bind mounts; put seed data in the prepare script")
 	}
@@ -402,7 +359,7 @@ func (s *Services) snapshot(ctx context.Context, list config.ServiceList, svc co
 		return nil, errors.New("snapshot prepare script is empty")
 	}
 	ns := evidence.RepoID(repo)
-	out := &Snapshot{Volume: seed.Volume, Script: script, Ready: ready, Cache: filepath.Join(ns, list.Name, svc.Name), Private: true}
+	out := &docker.Snapshot{Volume: seed.Volume, Script: script, Ready: ready, Cache: filepath.Join(ns, list.Name, svc.Name), Private: true}
 	baseScript, found, err := s.Git.TrackedFile(ctx, repo, commit, seed.Prepare)
 	if err != nil {
 		return nil, err
@@ -437,8 +394,8 @@ func onHost(r config.Resolved) bool {
 	return (svc.Kind == config.KindInline && svc.Provider == "process") || svc.Kind == config.KindApp
 }
 
-func (s *Services) containerSpec(ctx context.Context, root string, svc config.Service) (ContainerSpec, []string, error) {
-	spec := ContainerSpec{Env: map[string]string{}}
+func (s *Services) containerSpec(ctx context.Context, root string, svc config.Service) (docker.Spec, []string, error) {
+	spec := docker.Spec{Env: map[string]string{}}
 	var ready []string
 	if svc.Kind == config.KindCompose {
 		file, err := s.Compose.Read(ctx, filepath.Join(root, svc.Path), root)
@@ -469,7 +426,7 @@ func (s *Services) containerSpec(ctx context.Context, root string, svc config.Se
 	return spec, ready, nil
 }
 
-func (s *Services) startContainer(ctx context.Context, list config.ServiceList, svc config.Service, spec ContainerSpec, ready []string, req ServiceRequest, out io.Writer) (running, error) {
+func (s *Services) startContainer(ctx context.Context, list config.ServiceList, svc config.Service, spec docker.Spec, ready []string, req ServiceRequest, out io.Writer) (running, error) {
 	spec.Labels = map[string]string{
 		docker.LabelKind:     docker.KindService,
 		docker.LabelProject:  list.Name,
@@ -624,7 +581,7 @@ func (s *Services) startProcess(ctx context.Context, svc config.Service, req Ser
 	return running{name: svc.Name, exports: exports, stop: p.Stop, ep: ep}, nil
 }
 
-func (s *Services) waitProcess(ctx context.Context, p Process, ep config.Endpoint, path string, timeout time.Duration) error {
+func (s *Services) waitProcess(ctx context.Context, p proc.Process, ep config.Endpoint, path string, timeout time.Duration) error {
 	return s.until(ctx, timeout, func(ctx context.Context) (bool, error) {
 		select {
 		case <-p.Exited():

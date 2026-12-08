@@ -130,19 +130,13 @@ func questions(ctx context.Context, home string, agents *agent.Launcher, p repor
 
 // signIns reads and changes the agents' stored setup token in config.json.
 func signIns(home string) *agent.SignInService {
-	return &agent.SignInService{Secrets: store.New(home), Terminal: setupTokenTerminal{}, Auth: claudeAuth{}}
-}
-
-// claudeAuth asks the CLI about its own login in the environment agents
-// get, so a token in the runtime's own environment does not count.
-type claudeAuth struct{}
-
-func (claudeAuth) CLILogin(ctx context.Context) (agent.CLILogin, error) {
-	login, err := proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)}.Login(ctx)
-	if err != nil {
-		return agent.CLILogin{}, err
+	return &agent.SignInService{
+		Secrets:  store.New(home),
+		Terminal: setupTokenTerminal{},
+		// The CLI is asked in the environment agents get, so a token in
+		// the runtime's own environment does not count.
+		Auth: proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)},
 	}
-	return agent.CLILogin{Installed: login.Installed, LoggedIn: login.LoggedIn, Method: login.Method}, nil
 }
 
 // userHome is the user's home folder, or "" when it is unknown.

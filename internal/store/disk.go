@@ -23,6 +23,17 @@ func (FS) ReadFile(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
+// ReadScript reads path inside root, refusing a path or link that leads
+// out of it, so a repository's seed script cannot read the machine.
+func (FS) ReadScript(root, path string) ([]byte, error) {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = dir.Close() }()
+	return dir.ReadFile(path)
+}
+
 // WriteFile replaces a file of a worktree, creating missing parent folders,
 // so that a reader never sees half a file.
 func (FS) WriteFile(path string, data []byte) error {

@@ -19,8 +19,8 @@ const home = "3f2a9c1e0b7d"
 var now = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 
 type fakeEngine struct {
-	containers []Container
-	volumes    []Volume
+	containers []docker.Container
+	volumes    []docker.Volume
 	listErr    error
 	failRemove map[string]bool
 	lists      []map[string]string
@@ -36,12 +36,12 @@ func matches(labels, want map[string]string) bool {
 	return true
 }
 
-func (f *fakeEngine) Containers(_ context.Context, labels map[string]string) ([]Container, error) {
+func (f *fakeEngine) Containers(_ context.Context, labels map[string]string) ([]docker.Container, error) {
 	f.lists = append(f.lists, labels)
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
-	var out []Container
+	var out []docker.Container
 	for _, c := range f.containers {
 		if matches(c.Labels, labels) {
 			out = append(out, c)
@@ -50,12 +50,12 @@ func (f *fakeEngine) Containers(_ context.Context, labels map[string]string) ([]
 	return out, nil
 }
 
-func (f *fakeEngine) Volumes(_ context.Context, labels map[string]string) ([]Volume, error) {
+func (f *fakeEngine) Volumes(_ context.Context, labels map[string]string) ([]docker.Volume, error) {
 	f.lists = append(f.lists, labels)
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
-	var out []Volume
+	var out []docker.Volume
 	for _, v := range f.volumes {
 		if matches(v.Labels, labels) {
 			out = append(out, v)
@@ -64,7 +64,7 @@ func (f *fakeEngine) Volumes(_ context.Context, labels map[string]string) ([]Vol
 	return out, nil
 }
 
-func (f *fakeEngine) RemoveContainer(_ context.Context, id string) error {
+func (f *fakeEngine) Remove(_ context.Context, id string) error {
 	if f.failRemove[id] {
 		return errors.New("engine said no")
 	}
@@ -124,14 +124,14 @@ type paths map[string]bool
 
 func (p paths) Exists(path string) (bool, error) { return path == "/repo" || p[path], nil }
 
-func runContainer(id, run, kind, checkout, state string) Container {
-	return Container{ID: id, State: state, Labels: map[string]string{
+func runContainer(id, run, kind, checkout, state string) docker.Container {
+	return docker.Container{ID: id, State: state, Labels: map[string]string{
 		docker.LabelHome: home, docker.LabelKind: kind, docker.LabelRun: run, docker.LabelCheckout: checkout,
 	}}
 }
 
-func workspace(checkout, worktree string, created time.Time) Volume {
-	return Volume{Name: docker.WorkspaceVolume(home, checkout), CreatedAt: created, Labels: map[string]string{
+func workspace(checkout, worktree string, created time.Time) docker.Volume {
+	return docker.Volume{Name: docker.WorkspaceVolume(home, checkout), CreatedAt: created, Labels: map[string]string{
 		docker.LabelHome: home, docker.LabelKind: docker.KindWorkspace,
 		docker.LabelCheckout: checkout, docker.LabelWorktree: worktree,
 	}}
@@ -147,8 +147,8 @@ func TestSweep(t *testing.T) {
 	oneVolume := Swept{Containers: map[string]int{}, Volumes: map[string]int{docker.KindWorkspace: 1}}
 	tests := []struct {
 		name        string
-		containers  []Container
-		volumes     []Volume
+		containers  []docker.Container
+		volumes     []docker.Volume
 		runs        fakeRuns
 		uses        map[string]time.Time
 		paths       paths
@@ -158,7 +158,7 @@ func TestSweep(t *testing.T) {
 	}{
 		{
 			name: "containers of runs that are not live go",
-			containers: []Container{
+			containers: []docker.Container{
 				runContainer("a", "r1", docker.KindWorkspace, "c1", "running"),
 				runContainer("b", "r1", docker.KindService, "c1", "running"),
 				runContainer("c", "r2", docker.KindService, "c2", "exited"),
@@ -170,7 +170,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name: "a container without a run is not a run's",
-			containers: []Container{{ID: "x", State: "running", Labels: map[string]string{
+			containers: []docker.Container{{ID: "x", State: "running", Labels: map[string]string{
 				docker.LabelHome: home, docker.LabelKind: docker.KindService,
 			}}},
 			runs:      live(),
@@ -179,7 +179,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:      "a missing worktree keeps its volume for one sweep",
-			volumes:   []Volume{workspace("c1", "/repo/gone", fresh)},
+			volumes:   []docker.Volume{workspace("c1", "/repo/gone", fresh)},
 			uses:      map[string]time.Time{"c1": fresh},
 			runs:      live(),
 			sweeps:    1,
@@ -187,7 +187,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:        "a worktree missing for two sweeps loses its volume",
-			volumes:     []Volume{workspace("c1", "/repo/gone", fresh)},
+			volumes:     []docker.Volume{workspace("c1", "/repo/gone", fresh)},
 			uses:        map[string]time.Time{"c1": fresh},
 			runs:        live(),
 			sweeps:      2,
@@ -198,7 +198,7 @@ func TestSweep(t *testing.T) {
 			// An unmounted disk looks like a missing folder; only a
 			// folder whose parent is there is known to be deleted.
 			name:      "a worktree whose parent is missing too is not known to be gone",
-			volumes:   []Volume{workspace("c1", "/Volumes/usb/repo/wt", fresh)},
+			volumes:   []docker.Volume{workspace("c1", "/Volumes/usb/repo/wt", fresh)},
 			uses:      map[string]time.Time{"c1": fresh},
 			runs:      live(),
 			sweeps:    3,
@@ -206,7 +206,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:      "a worktree that exists keeps its volume",
-			volumes:   []Volume{workspace("c1", "/repo/wt", fresh)},
+			volumes:   []docker.Volume{workspace("c1", "/repo/wt", fresh)},
 			uses:      map[string]time.Time{"c1": fresh},
 			paths:     paths{"/repo/wt": true},
 			runs:      live(),
@@ -215,7 +215,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:        "a volume no run used for 7 days goes",
-			volumes:     []Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", old)},
+			volumes:     []docker.Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", old)},
 			uses:        map[string]time.Time{"c1": old, "c2": now.Add(-6 * 24 * time.Hour)},
 			paths:       paths{"/repo/wt": true, "/repo/wt2": true},
 			runs:        live(),
@@ -225,7 +225,7 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:        "without a recorded use, the volume's age counts",
-			volumes:     []Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", fresh)},
+			volumes:     []docker.Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", fresh)},
 			paths:       paths{"/repo/wt": true, "/repo/wt2": true},
 			runs:        live(),
 			sweeps:      1,
@@ -234,16 +234,16 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:       "a running container of the checkout keeps the volume",
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "running")},
-			volumes:    []Volume{workspace("c1", "/repo/gone", old)},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "running")},
+			volumes:    []docker.Volume{workspace("c1", "/repo/gone", old)},
 			runs:       live("r1"),
 			sweeps:     2,
 			wantSwept:  none(),
 		},
 		{
 			name:       "a container still starting keeps the volume",
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "created")},
-			volumes:    []Volume{workspace("c1", "/repo/gone", old)},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "created")},
+			volumes:    []docker.Volume{workspace("c1", "/repo/gone", old)},
 			runs:       live("r1"),
 			sweeps:     2,
 			wantSwept:  none(),
@@ -251,14 +251,14 @@ func TestSweep(t *testing.T) {
 		{
 			// Pulling the image comes before any container exists.
 			name:      "a queued or running run of the checkout keeps the volume",
-			volumes:   []Volume{workspace("c1", "/repo/gone", old)},
+			volumes:   []docker.Volume{workspace("c1", "/repo/gone", old)},
 			runs:      fakeRuns{active: []Run{{ID: "r1", Checkout: "c1", Worktree: "/elsewhere"}}},
 			sweeps:    2,
 			wantSwept: none(),
 		},
 		{
 			name:      "a queued or running run in the worktree keeps the volume",
-			volumes:   []Volume{workspace("c1", "/repo/wt", old)},
+			volumes:   []docker.Volume{workspace("c1", "/repo/wt", old)},
 			paths:     paths{"/repo/wt": true},
 			runs:      fakeRuns{active: []Run{{ID: "r1", Checkout: "other", Worktree: "/repo/wt"}}},
 			sweeps:    1,
@@ -266,8 +266,8 @@ func TestSweep(t *testing.T) {
 		},
 		{
 			name:        "a container removed in the same sweep no longer holds the volume",
-			containers:  []Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "running")},
-			volumes:     []Volume{workspace("c1", "/repo/wt", old)},
+			containers:  []docker.Container{runContainer("a", "r1", docker.KindWorkspace, "c1", "running")},
+			volumes:     []docker.Volume{workspace("c1", "/repo/wt", old)},
 			paths:       paths{"/repo/wt": true},
 			runs:        live(),
 			sweeps:      1,
@@ -304,7 +304,7 @@ func TestSweep(t *testing.T) {
 
 func TestSweepForgetsAWorktreeThatCameBack(t *testing.T) {
 	fresh := now.Add(-time.Hour)
-	engine := &fakeEngine{volumes: []Volume{workspace("c1", "/repo/wt", fresh)}}
+	engine := &fakeEngine{volumes: []docker.Volume{workspace("c1", "/repo/wt", fresh)}}
 	there := paths{}
 	s := &Sweeper{Home: home, Engine: engine, Runs: live(), Uses: &fakeUses{}, Paths: there, Now: func() time.Time { return now }}
 	ctx := context.Background()
@@ -325,8 +325,8 @@ func TestSweepForgetsAWorktreeThatCameBack(t *testing.T) {
 func TestSweepCarriesOnAfterAFailedRemoval(t *testing.T) {
 	old := now.Add(-8 * 24 * time.Hour)
 	engine := &fakeEngine{
-		containers: []Container{runContainer("a", "r1", docker.KindService, "c1", "exited"), runContainer("b", "r2", docker.KindService, "c2", "exited")},
-		volumes:    []Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", old)},
+		containers: []docker.Container{runContainer("a", "r1", docker.KindService, "c1", "exited"), runContainer("b", "r2", docker.KindService, "c2", "exited")},
+		volumes:    []docker.Volume{workspace("c1", "/repo/wt", old), workspace("c2", "/repo/wt2", old)},
 		failRemove: map[string]bool{"a": true, docker.WorkspaceVolume(home, "c1"): true},
 	}
 	uses := &fakeUses{}
@@ -352,7 +352,7 @@ func TestSweepCarriesOnAfterAFailedRemoval(t *testing.T) {
 }
 
 func TestSweepLeavesVolumesWhenContainersCannotBeListed(t *testing.T) {
-	engine := &fakeEngine{listErr: errors.New("docker is not running"), volumes: []Volume{workspace("c1", "/repo/gone", now.AddDate(0, -1, 0))}}
+	engine := &fakeEngine{listErr: errors.New("docker is not running"), volumes: []docker.Volume{workspace("c1", "/repo/gone", now.AddDate(0, -1, 0))}}
 	s := &Sweeper{Home: home, Engine: engine, Runs: live(), Uses: &fakeUses{}, Paths: paths{}, Now: func() time.Time { return now }}
 	if _, err := s.Sweep(context.Background()); err == nil {
 		t.Fatal("no error")
@@ -377,7 +377,7 @@ func TestRelease(t *testing.T) {
 	tests := []struct {
 		name       string
 		worktree   sweepRoot
-		containers []Container
+		containers []docker.Container
 		runs       fakeRuns
 		failRemove map[string]bool
 		wantCode   ReleaseCode
@@ -387,7 +387,7 @@ func TestRelease(t *testing.T) {
 		{
 			name:       "releases a kept running session after the run ends",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{session},
+			containers: []docker.Container{session},
 			wantGone:   []string{"container:kept", gone},
 		},
 		{
@@ -398,19 +398,19 @@ func TestRelease(t *testing.T) {
 		{
 			name:       "refuses while a run of the worktree has a container running",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "running")},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "running")},
 			wantCode:   ReleaseBusy,
 		},
 		{
 			name:       "refuses while a container is still starting",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "created")},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "created")},
 			wantCode:   ReleaseBusy,
 		},
 		{
 			name:       "refuses while a container restarts",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{runContainer("a", "r1", docker.KindService, checkout, "restarting")},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindService, checkout, "restarting")},
 			wantCode:   ReleaseBusy,
 		},
 		{
@@ -424,13 +424,13 @@ func TestRelease(t *testing.T) {
 			// it goes first.
 			name:       "a stopped container does not hold it",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "exited")},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "exited")},
 			wantGone:   []string{"container:a", gone},
 		},
 		{
 			name:       "says what it removed and what it could not",
 			worktree:   sweepRoot{dir: "/repo/wt"},
-			containers: []Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "exited"), runContainer("b", "r1", docker.KindService, checkout, "dead")},
+			containers: []docker.Container{runContainer("a", "r1", docker.KindWorkspace, checkout, "exited"), runContainer("b", "r1", docker.KindService, checkout, "dead")},
 			failRemove: map[string]bool{"a": true},
 			wantCode:   ReleasePartial,
 			wantGone:   []string{"container:b"},
@@ -446,7 +446,7 @@ func TestRelease(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			engine := &fakeEngine{
 				containers: tt.containers,
-				volumes:    []Volume{workspace(checkout, "/repo/wt", now), workspace("c2", "/repo/other", now)},
+				volumes:    []docker.Volume{workspace(checkout, "/repo/wt", now), workspace("c2", "/repo/other", now)},
 				failRemove: tt.failRemove,
 			}
 			// The volume cannot go while container a still holds it.
@@ -510,12 +510,12 @@ func TestKeptSessionLifecycle(t *testing.T) {
 			const root = "/repo/wt"
 			ws := runContainer("ws", "", docker.KindWorkspace, "c1", "running")
 			db := runContainer("db", "", docker.KindService, "c1", "running")
-			for _, c := range []Container{ws, db} {
+			for _, c := range []docker.Container{ws, db} {
 				c.Labels[docker.LabelKeep] = "session"
 				c.Labels[docker.LabelWorktree] = root
 			}
 			ws.Labels[docker.LabelIdle] = tt.idle
-			engine := &fakeEngine{containers: []Container{ws, db}, volumes: []Volume{workspace("c1", root, now)}}
+			engine := &fakeEngine{containers: []docker.Container{ws, db}, volumes: []docker.Volume{workspace("c1", root, now)}}
 			runs := live()
 			if tt.busy {
 				runs.active = []Run{{ID: "queued", Worktree: root}}
@@ -536,7 +536,7 @@ func TestKeptSessionLifecycle(t *testing.T) {
 func TestSweepSnapshotBuilder(t *testing.T) {
 	for _, locked := range []bool{true, false} {
 		b := runContainer("seed", "", docker.KindSnapshotBuilder, "c1", "running")
-		e := &fakeEngine{containers: []Container{b}}
+		e := &fakeEngine{containers: []docker.Container{b}}
 		s := Sweeper{Home: home, Engine: e, Runs: live(), Now: func() time.Time { return now }, TryLock: func(key string) (func(), bool, error) {
 			if key != docker.SnapshotBuilderLock(b.Labels) {
 				t.Fatalf("builder lock = %s", key)

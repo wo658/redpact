@@ -37,7 +37,7 @@ func sessionLockPath(home, checkout string) string {
 func sweeper(home string, runs runner.Runs, log io.Writer) *runner.Sweeper {
 	return &runner.Sweeper{
 		Home:     evidence.RepoID(home),
-		Engine:   engine{docker.Docker{}},
+		Engine:   docker.Docker{},
 		Runs:     runs,
 		Uses:     workspaceUses(home),
 		Paths:    store.FS{},
@@ -142,35 +142,4 @@ func (r recordedRuns) Active() ([]runner.Run, error) {
 		}
 	}
 	return active, nil
-}
-
-// engine adapts docker.Docker to runner.Engine.
-type engine struct{ docker.Docker }
-
-func (e engine) Containers(ctx context.Context, labels map[string]string) ([]runner.Container, error) {
-	found, err := e.Docker.Containers(ctx, labels)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]runner.Container, 0, len(found))
-	for _, c := range found {
-		out = append(out, runner.Container{ID: c.ID, Labels: c.Labels, State: c.State, CreatedAt: c.CreatedAt})
-	}
-	return out, nil
-}
-
-func (e engine) Volumes(ctx context.Context, labels map[string]string) ([]runner.Volume, error) {
-	found, err := e.Docker.Volumes(ctx, labels)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]runner.Volume, 0, len(found))
-	for _, v := range found {
-		out = append(out, runner.Volume{Name: v.Name, Labels: v.Labels, CreatedAt: v.CreatedAt})
-	}
-	return out, nil
-}
-
-func (e engine) RemoveContainer(ctx context.Context, id string) error {
-	return e.Remove(ctx, id)
 }

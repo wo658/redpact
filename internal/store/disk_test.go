@@ -84,3 +84,23 @@ func TestWriteFile(t *testing.T) {
 		})
 	}
 }
+
+func TestReadScriptStaysInRoot(t *testing.T) {
+	root := t.TempDir()
+	secret := filepath.Join(t.TempDir(), "seed.sh")
+	if err := os.WriteFile(secret, []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(root, "seed.sh")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (FS{}).ReadScript(root, "seed.sh"); err == nil {
+		t.Fatal("read a seed outside its repository")
+	}
+	if err := os.WriteFile(filepath.Join(root, "own.sh"), []byte("inside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := (FS{}).ReadScript(root, "own.sh"); err != nil || string(got) != "inside" {
+		t.Fatalf("ReadScript = %q, %v; want the script inside root", got, err)
+	}
+}

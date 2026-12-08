@@ -18,9 +18,9 @@ import (
 
 type fakeWorkspaceEngine struct {
 	services []string
-	found    map[string]Found
+	found    map[string]docker.Found
 	steps    []string
-	spec     Spec
+	spec     docker.IdleSpec
 	startErr error
 	syncVol  *fakeVolume
 	exit     int
@@ -43,7 +43,7 @@ func (e *fakeWorkspaceEngine) RemoveVolume(_ context.Context, name string) error
 	return nil
 }
 
-func (e *fakeWorkspaceEngine) StartIdle(_ context.Context, spec Spec) (string, error) {
+func (e *fakeWorkspaceEngine) StartIdle(_ context.Context, spec docker.IdleSpec) (string, error) {
 	e.spec = spec
 	e.steps = append(e.steps, "start "+spec.Image)
 	if spec.Name != "" {
@@ -63,13 +63,13 @@ func (e *fakeWorkspaceEngine) CopyOut(_ context.Context, id, dir, glob, into str
 	return nil
 }
 
-func (e *fakeWorkspaceEngine) Find(_ context.Context, name string, _ map[string]string) (Found, bool, error) {
+func (e *fakeWorkspaceEngine) Find(_ context.Context, name string) (docker.Found, bool, error) {
 	f, ok := e.found[name]
 	e.steps = append(e.steps, "find "+name)
 	return f, ok, nil
 }
 
-func (e *fakeWorkspaceEngine) KeptServices(_ context.Context, _ map[string]string) ([]string, error) {
+func (e *fakeWorkspaceEngine) ContainerIDs(_ context.Context, _ map[string]string) ([]string, error) {
 	return e.services, nil
 }
 
@@ -86,11 +86,6 @@ func (e *fakeWorkspaceEngine) Restart(_ context.Context, id string) error {
 func (e *fakeWorkspaceEngine) Remove(_ context.Context, id string) error {
 	e.steps = append(e.steps, "rm "+id)
 	return nil
-}
-
-func (e *fakeWorkspaceEngine) Volume(id string) WorkspaceVolume {
-	e.steps = append(e.steps, "sync "+id)
-	return e.syncVol
 }
 
 type fakeScratch struct{ made, removed []string }
@@ -117,6 +112,10 @@ func newOpener(e *fakeWorkspaceEngine) (*Opener, *fakeScratch, *[]string) {
 		Home:    "h0me",
 		Scratch: sc,
 		OnUse:   func(c string) { used = append(used, c) },
+		Volume: func(id string) WorkspaceVolume {
+			e.steps = append(e.steps, "sync "+id)
+			return e.syncVol
+		},
 	}, sc, &used
 }
 
@@ -130,7 +129,7 @@ func TestOpen(t *testing.T) {
 	o.OnUse = func(c string) { usedFirst = len(e.steps) == 0; onUse(c) }
 	ws := config.Workspace{Image: "eclipse-temurin:21-jdk", Cache: []string{"/root/.gradle"}, Docker: true, Keep: config.KeepRun}
 	var out bytes.Buffer
-	s, err := o.Open(context.Background(), wt, ws, false, "run-1", &out)
+	s, err := o.open(context.Background(), wt, ws, false, "run-1", &out)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -190,7 +189,7 @@ func TestOpen(t *testing.T) {
 func TestOpenFreshReplacesTheWorkspaceVolume(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
 	o, _, _ := newOpener(e)
-	if _, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, true, "", io.Discard); err != nil {
+	if _, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, true, "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	vol := docker.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
@@ -203,7 +202,7 @@ func TestOpenFreshReplacesTheWorkspaceVolume(t *testing.T) {
 func TestOpenRemovesTheContainerWhenSyncFails(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{copyErr: errors.New("tar: disk full")}}
 	o, sc, _ := newOpener(e)
-	_, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, false, "", io.Discard)
+	_, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, false, "", io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "disk full") {
 		t.Fatalf("err = %v", err)
 	}
@@ -215,7 +214,7 @@ func TestOpenRemovesTheContainerWhenSyncFails(t *testing.T) {
 func TestRunRestartsAfterACanceledCommand(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
 	o, _, _ := newOpener(e)
-	s, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, false, "", io.Discard)
+	s, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, false, "", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,11 +227,11 @@ func TestRunRestartsAfterACanceledCommand(t *testing.T) {
 	}
 }
 
-func sessionSteps(t *testing.T, found map[string]Found, fresh bool) (*fakeWorkspaceEngine, *WorkspaceSession) {
+func sessionSteps(t *testing.T, found map[string]docker.Found, fresh bool) (*fakeWorkspaceEngine, *WorkspaceSession) {
 	t.Helper()
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}, found: found}
 	o, _, _ := newOpener(e)
-	s, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, fresh, "run-1", io.Discard)
+	s, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, fresh, "run-1", io.Discard)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -249,20 +248,23 @@ func TestOpenSession(t *testing.T) {
 		spec.Labels[docker.LabelSpec] != want || spec.Labels[docker.LabelRun] != "" {
 		t.Fatalf("spec = %+v; want the session's name and labels, no run label", spec)
 	}
+	// The session container carries its owner's labels.
+	mine := map[string]string{docker.LabelHome: "h0me", docker.LabelKind: docker.KindWorkspace,
+		docker.LabelCheckout: evidence.CheckoutID(wt), docker.LabelWorktree: wt, docker.LabelKeep: string(config.KeepSession)}
 	tests := []struct {
 		name  string
-		found map[string]Found
+		found map[string]docker.Found
 		fresh bool
 		want  []string
 		not   []string
 	}{
-		{"running, same spec", map[string]Found{name: {ID: "k1", Running: true, Spec: want}}, false,
+		{"running, same spec", map[string]docker.Found{name: {ID: "k1", Running: true, Spec: want, Labels: mine}}, false,
 			[]string{"sync k1"}, []string{"start x", "start existing k1", "rm k1"}},
-		{"stopped", map[string]Found{name: {ID: "k1", Spec: want}}, false,
+		{"stopped", map[string]docker.Found{name: {ID: "k1", Spec: want, Labels: mine}}, false,
 			[]string{"start existing k1", "sync k1"}, []string{"start x", "rm k1"}},
-		{"other spec", map[string]Found{name: {ID: "k1", Running: true, Spec: "old"}}, false,
+		{"other spec", map[string]docker.Found{name: {ID: "k1", Running: true, Spec: "old", Labels: mine}}, false,
 			[]string{"rm k1", "start x", "sync " + name}, []string{"start existing k1"}},
-		{"full run", map[string]Found{name: {ID: "k1", Running: true, Spec: want}}, true,
+		{"full run", map[string]docker.Found{name: {ID: "k1", Running: true, Spec: want, Labels: mine}}, true,
 			[]string{"rm k1", "rm volume " + vol, "start x"}, []string{"start existing k1"}},
 	}
 	for _, tt := range tests {
@@ -286,10 +288,48 @@ func TestOpenSession(t *testing.T) {
 	}
 }
 
+func TestOpenRefusesAnotherOwnersContainer(t *testing.T) {
+	name := docker.WorkspaceContainer("h0me", evidence.CheckoutID(wt))
+	other := map[string]string{docker.LabelHome: "h0me", docker.LabelKind: docker.KindWorkspace,
+		docker.LabelCheckout: evidence.CheckoutID(wt), docker.LabelWorktree: "/elsewhere", docker.LabelKeep: string(config.KeepSession)}
+	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}, found: map[string]docker.Found{name: {ID: "k1", Running: true, Labels: other}}}
+	o, _, _ := newOpener(e)
+	_, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, false, "run-1", io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "belongs to another owner") {
+		t.Fatalf("open = %v, want the name refused as another owner's", err)
+	}
+	if slices.Contains(e.steps, "rm k1") {
+		t.Fatalf("steps %q: another owner's container must not be removed", e.steps)
+	}
+}
+
+func TestOpenLocksTheCheckoutUntilClose(t *testing.T) {
+	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
+	o, _, _ := newOpener(e)
+	var held []string
+	o.Lock = func(checkout string) (func(), error) {
+		held = append(held, "lock "+checkout)
+		return func() { held = append(held, "unlock "+checkout) }, nil
+	}
+	s, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, OpenOptions{Run: "r"}, io.Discard)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	id := evidence.CheckoutID(wt)
+	if !slices.Equal(held, []string{"lock " + id}) {
+		t.Fatalf("held = %q before Close, want the lock only", held)
+	}
+	s.Close()
+	s.Close()
+	if !slices.Equal(held, []string{"lock " + id, "unlock " + id}) {
+		t.Fatalf("held = %q after Close, want one release", held)
+	}
+}
+
 func TestSessionCloseKeepsTheContainer(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
 	o, _, used := newOpener(e)
-	s, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, false, "", io.Discard)
+	s, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, false, "", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +347,7 @@ func TestSessionCloseKeepsTheContainer(t *testing.T) {
 func TestFullRunClearsSessionServiceDataBeforeSync(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}, services: []string{"redis", "db"}}
 	o, _, _ := newOpener(e)
-	_, err := o.Open(context.Background(), wt, config.Workspace{Image: "x"}, true, "r", io.Discard)
+	_, err := o.open(context.Background(), wt, config.Workspace{Image: "x"}, true, "r", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

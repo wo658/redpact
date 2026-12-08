@@ -22,33 +22,12 @@ const MaxIdle = 7 * 24 * time.Hour
 // caught in between.
 const missingSweeps = 2
 
-// Container is a container on the engine.
-type Container struct {
-	ID     string
-	Labels map[string]string
-	// State is the engine's: created, running, paused, restarting,
-	// removing, exited or dead.
-	State     string
-	CreatedAt time.Time
-}
-
-// Stopped reports whether the container has ended and will not start again
-// on its own. A container just created is still starting.
-func (c Container) Stopped() bool { return c.State == "exited" || c.State == "dead" }
-
-// Volume is a volume on the engine.
-type Volume struct {
-	Name      string
-	Labels    map[string]string
-	CreatedAt time.Time
-}
-
 // Engine lists resources carrying every given label and removes them.
 type Engine interface {
-	Containers(ctx context.Context, labels map[string]string) ([]Container, error)
-	Volumes(ctx context.Context, labels map[string]string) ([]Volume, error)
-	// RemoveContainer stops and removes a container.
-	RemoveContainer(ctx context.Context, id string) error
+	Containers(ctx context.Context, labels map[string]string) ([]docker.Container, error)
+	Volumes(ctx context.Context, labels map[string]string) ([]docker.Volume, error)
+	// Remove stops and removes a container.
+	Remove(ctx context.Context, id string) error
 	StopContainer(ctx context.Context, id string) error
 	RemoveVolume(ctx context.Context, name string) error
 }
@@ -180,7 +159,7 @@ func (s *Sweeper) sweep(ctx context.Context, only string) (Swept, error) {
 		// Without containers we cannot tell which volumes are in use.
 		return swept, fmt.Errorf("list containers: %w", err)
 	}
-	sessions := map[string][]Container{}
+	sessions := map[string][]docker.Container{}
 	for _, c := range containers {
 		if c.Labels[docker.LabelKind] == docker.KindSnapshotBuilder {
 			s.sweepBuilder(ctx, c, &swept)
@@ -193,7 +172,7 @@ func (s *Sweeper) sweep(ctx context.Context, only string) (Swept, error) {
 		}
 		run := c.Labels[docker.LabelRun]
 		if run != "" && !s.Runs.Live(run) {
-			if err := s.Engine.RemoveContainer(ctx, c.ID); err != nil {
+			if err := s.Engine.Remove(ctx, c.ID); err != nil {
 				s.logf("cannot remove container %s of run %s: %v", c.ID, run, err)
 			} else {
 				swept.Containers[c.Labels[docker.LabelKind]]++
@@ -223,7 +202,7 @@ func (s *Sweeper) sweep(ctx context.Context, only string) (Swept, error) {
 	// A partially removed session can still have a service and its data.
 	for _, session := range sessions {
 		c := session[0]
-		s.sweepWorkspace(ctx, Volume{Labels: c.Labels, CreatedAt: c.CreatedAt}, session, held, missing, now, &swept)
+		s.sweepWorkspace(ctx, docker.Volume{Labels: c.Labels, CreatedAt: c.CreatedAt}, session, held, missing, now, &swept)
 	}
 	// Volumes no longer listed drop out, and a worktree that came back
 	// starts its count over.
@@ -234,7 +213,7 @@ func (s *Sweeper) sweep(ctx context.Context, only string) (Swept, error) {
 }
 
 // A builder is never reused. Its lock also covers setup checks without a run ID.
-func (s *Sweeper) sweepBuilder(ctx context.Context, c Container, swept *Swept) {
+func (s *Sweeper) sweepBuilder(ctx context.Context, c docker.Container, swept *Swept) {
 	unlock, locked, err := s.lock(docker.SnapshotBuilderLock(c.Labels))
 	if err != nil {
 		s.logf("cannot check snapshot builder %s: %v", c.ID, err)
@@ -244,7 +223,7 @@ func (s *Sweeper) sweepBuilder(ctx context.Context, c Container, swept *Swept) {
 		return
 	}
 	defer unlock()
-	if err := s.Engine.RemoveContainer(ctx, c.ID); err != nil {
+	if err := s.Engine.Remove(ctx, c.ID); err != nil {
 		s.logf("cannot remove snapshot builder %s: %v", c.ID, err)
 		return
 	}
@@ -252,7 +231,7 @@ func (s *Sweeper) sweepBuilder(ctx context.Context, c Container, swept *Swept) {
 }
 
 // sweepWorkspace acts on one checkout under the same lock as its runner.
-func (s *Sweeper) sweepWorkspace(ctx context.Context, v Volume, session []Container, held busy, missing map[string]int, now time.Time, swept *Swept) {
+func (s *Sweeper) sweepWorkspace(ctx context.Context, v docker.Volume, session []docker.Container, held busy, missing map[string]int, now time.Time, swept *Swept) {
 	checkout, root := v.Labels[docker.LabelCheckout], v.Labels[docker.LabelWorktree]
 	gone := missing != nil && s.worktreeGone(v, missing)
 	if held.holds(checkout, root) {
@@ -291,7 +270,7 @@ func (s *Sweeper) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 
 	removed := true
 	for _, c := range session {
-		if err := s.Engine.RemoveContainer(ctx, c.ID); err != nil {
+		if err := s.Engine.Remove(ctx, c.ID); err != nil {
 			s.logf("cannot remove session container %s: %v", c.ID, err)
 			removed = false
 			continue
@@ -316,7 +295,7 @@ func (s *Sweeper) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 	}
 }
 
-func idleTimeout(session []Container) time.Duration {
+func idleTimeout(session []docker.Container) time.Duration {
 	for _, c := range session {
 		if c.Labels[docker.LabelKind] == docker.KindWorkspace {
 			if d, err := time.ParseDuration(c.Labels[docker.LabelIdle]); err == nil && d > 0 {
@@ -336,7 +315,7 @@ func (s *Sweeper) lock(checkout string) (func(), bool, error) {
 
 // worktreeGone counts one more sweep that found the volume's worktree
 // deleted, into next, and reports whether that makes two in a row.
-func (s *Sweeper) worktreeGone(v Volume, next map[string]int) bool {
+func (s *Sweeper) worktreeGone(v docker.Volume, next map[string]int) bool {
 	path := v.Labels[docker.LabelWorktree]
 	if path == "" || !s.deleted(path) {
 		return false
@@ -363,7 +342,7 @@ func (s *Sweeper) deleted(path string) bool {
 
 // age reports how long the checkout has been idle, by its recorded
 // last use, or by its age when none was recorded.
-func (s *Sweeper) age(v Volume, checkout string, now time.Time) (time.Duration, bool) {
+func (s *Sweeper) age(v docker.Volume, checkout string, now time.Time) (time.Duration, bool) {
 	last := v.CreatedAt
 	if checkout != "" {
 		at, ok, err := s.Uses.LastUsed(checkout)
@@ -463,7 +442,7 @@ func (s *Sweeper) Release(ctx context.Context, dir string) (Released, error) {
 	}
 	// Remove containers first to detach their workspace and data volumes.
 	for _, c := range containers {
-		if err := s.Engine.RemoveContainer(ctx, c.ID); err != nil {
+		if err := s.Engine.Remove(ctx, c.ID); err != nil {
 			out.Failed = append(out.Failed, Failure{Name: c.ID, Err: err})
 			continue
 		}

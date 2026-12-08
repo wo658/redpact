@@ -1,25 +1,22 @@
 package agent
 
-import "context"
+import (
+	"context"
 
-// CLILogin is what the Claude CLI says of its own login.
-type CLILogin struct {
-	Installed bool   `json:"installed"`
-	LoggedIn  bool   `json:"loggedIn"`
-	Method    string `json:"method,omitempty"`
-}
+	"github.com/wo658/redpact/internal/proc"
+)
 
 // Auth asks the Claude CLI whether it is logged in.
 type Auth interface {
-	CLILogin(ctx context.Context) (CLILogin, error)
+	Login(ctx context.Context) (proc.ClaudeLogin, error)
 }
 
 // Check is whether the agents Redpact starts can sign in.
 type Check struct {
 	State
-	CLI   CLILogin `json:"cli"`
-	Ready bool     `json:"ready"`
-	Error string   `json:"error,omitempty"`
+	CLI   proc.ClaudeLogin `json:"cli"`
+	Ready bool             `json:"ready"`
+	Error string           `json:"error,omitempty"`
 }
 
 // Check tells whether agents can sign in: the CLI must be installed, and
@@ -34,7 +31,7 @@ func (s *SignInService) Check(ctx context.Context) (Check, error) {
 	if s.Auth == nil {
 		return out, nil
 	}
-	cli, err := s.Auth.CLILogin(ctx)
+	cli, err := s.Auth.Login(ctx)
 	if err != nil {
 		out.Error = err.Error()
 		return out, nil

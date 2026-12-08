@@ -12,12 +12,18 @@ import (
 
 // Container is a container found by its labels.
 type Container struct {
-	ID        string
-	Labels    map[string]string
+	ID     string
+	Labels map[string]string
+	// State is the engine's: created, running, paused, restarting,
+	// removing, exited or dead.
 	State     string
 	Ports     map[int]int
 	CreatedAt time.Time
 }
+
+// Stopped reports whether the container has ended and will not start again
+// on its own. A container just created is still starting.
+func (c Container) Stopped() bool { return c.State == "exited" || c.State == "dead" }
 
 // Volume is a volume found by its labels.
 type Volume struct {

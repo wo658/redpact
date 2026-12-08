@@ -16,6 +16,7 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/proc"
 )
 
 const list = `{
@@ -127,14 +128,14 @@ func (c fakeCompose) Read(_ context.Context, path, root string) (config.ComposeF
 
 type fakeServiceContainers struct {
 	mu      sync.Mutex
-	started []ContainerSpec
+	started []docker.Spec
 	removed []string
 	readyIn int // Exec fails this many times first
 	exits   bool
 	hangs   bool // Exec blocks until it is canceled
 }
 
-func (c *fakeServiceContainers) Start(_ context.Context, spec ContainerSpec) (ServiceContainer, error) {
+func (c *fakeServiceContainers) Start(_ context.Context, spec docker.Spec) (docker.Started, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.started = append(c.started, spec)
@@ -143,7 +144,7 @@ func (c *fakeServiceContainers) Start(_ context.Context, spec ContainerSpec) (Se
 		ports[p] = 50000 + i
 	}
 	svc := spec.Labels[docker.LabelService]
-	return ServiceContainer{ID: "c-" + svc, Name: "redpact-" + svc, Ports: ports}, nil
+	return docker.Started{ID: "c-" + svc, Name: "redpact-" + svc, Ports: ports}, nil
 }
 
 func (c *fakeServiceContainers) Exec(ctx context.Context, _ string, _ []string) (int, error) {
@@ -202,7 +203,7 @@ func (s *fakeShell) Run(_ context.Context, dir, line string, env []string, _ io.
 	return s.buildCode, nil
 }
 
-func (s *fakeShell) Start(dir, line string, env []string, _ io.Writer) (Process, error) {
+func (s *fakeShell) Start(dir, line string, env []string, _ io.Writer) (proc.Process, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.log = append(s.log, "start "+line+" in "+dir)
@@ -613,7 +614,7 @@ func TestBranchSeedIsPrivate(t *testing.T) {
 			service.Kind = tt.kind
 			service.Path = "compose.yml"
 			service.ComposeService = "mysql"
-			got, err := s.snapshot(t.Context(), config.ServiceList{Name: "demo"}, service, root, ContainerSpec{Image: "redis"}, nil)
+			got, err := s.snapshot(t.Context(), config.ServiceList{Name: "demo"}, service, root, docker.Spec{Image: "redis"}, nil)
 			if err != nil || got.Private != tt.wantPrivate || string(got.Script) != tt.working {
 				t.Fatalf("snapshot = %+v, %v; want private %t", got, err, tt.wantPrivate)
 			}

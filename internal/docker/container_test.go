@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/wo658/redpact/internal/config"
 )
 
 type call struct {
@@ -46,7 +48,7 @@ func TestStart(t *testing.T) {
 			got, err := d.Start(context.Background(), Spec{
 				Image: "mysql:8.4", Command: []string{"--max-connections=50"}, Env: map[string]string{"B": "2", "A": "1"},
 				Ports: []int{3306, 8080}, Labels: map[string]string{"redpact.home": "h"}, Network: tt.network,
-				Mounts: []Mount{{Source: "/repo/db", Target: "/init", ReadOnly: true}, {Source: "/repo/conf", Target: "/conf"}},
+				Mounts: []config.Mount{{Source: "/repo/db", Target: "/init", ReadOnly: true}, {Source: "/repo/conf", Target: "/conf"}},
 			})
 			if err != nil {
 				t.Fatal(err)

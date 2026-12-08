@@ -6,6 +6,15 @@ import (
 	"io"
 )
 
+// Process is a command running in the background.
+type Process interface {
+	// Exited is closed once the command has ended.
+	Exited() <-chan struct{}
+	ExitCode() int
+	// Stop stops the command and everything it started, and waits for it.
+	Stop()
+}
+
 // Background is a command left running, such as a service a test uses.
 type Background struct {
 	cancel context.CancelFunc
@@ -16,7 +25,7 @@ type Background struct {
 // Start runs line in dir in the background, in its own process group, the
 // way Run does. A command that cannot start ends at once with code -1 and
 // says why in out.
-func (s Shell) Start(dir, line string, env []string, out io.Writer) (*Background, error) {
+func (s Shell) Start(dir, line string, env []string, out io.Writer) (Process, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	b := &Background{cancel: cancel, done: make(chan struct{})}
 	go func() {

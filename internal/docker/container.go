@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/wo658/redpact/internal/config"
 )
 
 // Spec is a container to start.
@@ -22,7 +24,7 @@ type Spec struct {
 	Env      map[string]string
 	// Ports are published on random host ports.
 	Ports  []int
-	Mounts []Mount
+	Mounts []config.Mount
 	Labels map[string]string
 	// Network, when set, is the network the container joins; containers on
 	// it reach this one by its name.
@@ -37,12 +39,6 @@ type Started struct {
 	Name string
 	// Ports maps each container port to the host port it is published on.
 	Ports map[int]int
-}
-
-// Mount binds a host path into the container.
-type Mount struct {
-	Source, Target string
-	ReadOnly       bool
 }
 
 // Docker runs the docker command.

@@ -4,14 +4,16 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/wo658/redpact/internal/proc"
 )
 
 type fakeAuth struct {
-	login CLILogin
+	login proc.ClaudeLogin
 	err   error
 }
 
-func (f fakeAuth) CLILogin(context.Context) (CLILogin, error) { return f.login, f.err }
+func (f fakeAuth) Login(context.Context) (proc.ClaudeLogin, error) { return f.login, f.err }
 
 // Agents can start once either a token is stored or the CLI is logged in.
 func TestCheck(t *testing.T) {
@@ -22,10 +24,10 @@ func TestCheck(t *testing.T) {
 		auth   fakeAuth
 		ready  bool
 	}{
-		{"nothing", "", fakeAuth{login: CLILogin{Installed: true}}, false},
-		{"cli logged in", "", fakeAuth{login: CLILogin{Installed: true, LoggedIn: true, Method: "claude.ai"}}, true},
-		{"token stored", token, fakeAuth{login: CLILogin{Installed: true}}, true},
-		{"no cli", token, fakeAuth{login: CLILogin{}}, false},
+		{"nothing", "", fakeAuth{login: proc.ClaudeLogin{Installed: true}}, false},
+		{"cli logged in", "", fakeAuth{login: proc.ClaudeLogin{Installed: true, LoggedIn: true, Method: "claude.ai"}}, true},
+		{"token stored", token, fakeAuth{login: proc.ClaudeLogin{Installed: true}}, true},
+		{"no cli", token, fakeAuth{login: proc.ClaudeLogin{}}, false},
 		{"check fails", "", fakeAuth{err: errors.New("timed out")}, false},
 	}
 	for _, tt := range tests {

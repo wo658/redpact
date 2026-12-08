@@ -1,8 +1,6 @@
 package main
 
 import (
-	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -36,14 +34,14 @@ func serviceStarter(home string) *runner.Services {
 		s = &runner.Services{
 			Lists:   store.New(home),
 			Git:     git.CLI{},
-			Files:   files{},
+			Files:   store.FS{},
 			Compose: docker.Reader{},
-			Containers: containers{docker.Docker{
+			Containers: docker.Docker{
 				PublishIP:   publish,
 				SnapshotDir: filepath.Join(home, "state", "snapshots"),
 				LockBuilder: func(id string) (func(), error) { return (store.FS{}).Lock(sessionLockPath(home, id)) },
-			}},
-			Shell:    shell{},
+			},
+			Shell:    proc.Shell{},
 			Network:  runner.PortChecker{},
 			Locks:    store.FS{},
 			AppsDir:  filepath.Join(home, "state", "apps"),
@@ -54,45 +52,4 @@ func serviceStarter(home string) *runner.Services {
 		starters[home] = s
 	}
 	return s
-}
-
-type files struct{}
-
-func (files) ReadFile(path string) ([]byte, error) { return store.FS{}.ReadFile(path) }
-
-func (files) ReadScript(root, path string) ([]byte, error) {
-	dir, err := os.OpenRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = dir.Close() }()
-	return dir.ReadFile(path)
-}
-
-func (files) WriteFile(path string, data []byte) error {
-	return store.WriteFileAtomic(path, data, 0o644)
-}
-
-type containers struct{ docker.Docker }
-
-func (c containers) Start(ctx context.Context, s runner.ContainerSpec) (runner.ServiceContainer, error) {
-	mounts := make([]docker.Mount, 0, len(s.Mounts))
-	for _, m := range s.Mounts {
-		mounts = append(mounts, docker.Mount{Source: m.Source, Target: m.Target, ReadOnly: m.ReadOnly})
-	}
-	var snapshot *docker.Snapshot
-	if seed := s.Snapshot; seed != nil {
-		snapshot = &docker.Snapshot{Run: seed.Run, Volume: seed.Volume, Script: seed.Script, Ready: seed.Ready, Cache: seed.Cache, Private: seed.Private}
-	}
-	got, err := c.Docker.Start(ctx, docker.Spec{Snapshot: snapshot, Image: s.Image, Command: s.Command, Env: s.Env, Ports: s.Ports, Mounts: mounts, Labels: s.Labels, Network: s.Network})
-	if err != nil {
-		return runner.ServiceContainer{}, err
-	}
-	return runner.ServiceContainer{ID: got.ID, Name: got.Name, Ports: got.Ports, Reused: got.Reused}, nil
-}
-
-type shell struct{ proc.Shell }
-
-func (s shell) Start(dir, line string, env []string, out io.Writer) (runner.Process, error) {
-	return s.Shell.Start(dir, line, env, out)
 }

@@ -122,17 +122,3 @@ func writeRepoFile(t *testing.T, dir, name, content string) {
 		t.Fatal(err)
 	}
 }
-
-func TestSnapshotScriptStaysInRepository(t *testing.T) {
-	root := t.TempDir()
-	secret := filepath.Join(t.TempDir(), "seed.sh")
-	if err := os.WriteFile(secret, []byte("outside"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(secret, filepath.Join(root, "seed.sh")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := (files{}).ReadScript(root, "seed.sh"); err == nil {
-		t.Fatal("read a seed outside its repository")
-	}
-}

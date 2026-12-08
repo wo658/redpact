@@ -16,9 +16,9 @@ const authTimeout = 20 * time.Second
 // ClaudeLogin is what `claude auth status` says, without the account's
 // email or organization.
 type ClaudeLogin struct {
-	Installed bool
-	LoggedIn  bool
-	Method    string
+	Installed bool   `json:"installed"`
+	LoggedIn  bool   `json:"loggedIn"`
+	Method    string `json:"method,omitempty"`
 }
 
 // AuthStatus asks the Claude CLI whether it is logged in.
