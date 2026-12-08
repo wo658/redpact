@@ -37,28 +37,36 @@ skills/        agent skills, embedded in the binary
 schema/        JSON Schema: single source for settings and output
 ```
 
-Packages in `internal/` fall in four tiers. A package imports only its own
+Packages in `internal/` fall in five tiers. A package imports only its own
 tier and the tiers below it:
 
-1. Vocabulary: pure types and rules (`evidence`, `config`, `history`, …).
-   Standard library only, no I/O.
-2. Outside world: Docker, git, processes, files, result parsers (`docker`,
-   `git`, `proc`, `store`, …).
-3. Use cases: what Redpact does (`runner`, `report`, `merge`, `launch`, …).
-   They call the outside world directly; an interface is declared only where
-   a test needs a fake.
-4. Entry points: HTTP API, SSE, CLI and the runtime client (`api`, `cli`,
-   `daemon`).
+1. Vocabulary: pure types and rules. `evidence` (runs, checkouts, verdicts,
+   agent records, environment and sync rules) and `config` (settings, test
+   definitions, the service list). Standard library only, no I/O.
+2. Outside world: `docker`, `git`, `proc` (shells and programs) and `store`
+   (the data folder).
+3. State: `checkout`, what the runtime knows about checkouts and
+   repositories now: the registry, the work board, the event bus.
+4. Features: what Redpact does. `runner` (running tests, recording runs,
+   the base branch, services, workspaces, cleanup), `report` (the work
+   report, its delivery and the review agent), `agent` (starting and
+   signing in agents), `setup` (connecting a repository, checking the
+   machine, updates, local values) and `diagram`. They call the outside
+   world directly; an interface is declared only where a test needs a fake.
+5. Entry points: `api` (HTTP API, event stream, web UI and the runtime
+   client) and `cli`.
 
 Rules:
 
+- Start with few, large packages and split one only when a part has
+  readers of its own. A new step of a feature goes into that feature's
+  package; prefix a name that would clash (`MergeDeps`, `AskDeps`).
 - Package names are single nouns so calls read well (`evidence.Decide`).
-- Keep one package per feature: its types, its use case and its files
-  together, rather than one package per layer.
 - Time and random IDs are passed in from the shell, never read inside a
   vocabulary package.
-- depguard in `.golangci.yml` lists each tier and enforces the imports;
-  `scripts/check.sh` runs it. A new package joins a tier there.
+- depguard in `.golangci.yml` lists the tiers below features and enforces
+  the imports; `scripts/check.sh` runs it. A package in no list counts as a
+  feature.
 
 ## Language
 
