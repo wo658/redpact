@@ -131,8 +131,10 @@ func questions(ctx context.Context, home string, agents *agent.Launcher, p repor
 // signIns reads and changes the agents' stored setup token in config.json.
 func signIns(home string) *agent.SignInService {
 	return &agent.SignInService{
-		Secrets:  store.New(home),
-		Terminal: setupTokenTerminal{},
+		Secrets: store.New(home),
+		// `claude setup-token` gets the environment a test command gets,
+		// plus a terminal type.
+		Terminal: proc.SetupToken{Env: append(evidence.FilterEnv(os.Environ(), nil), "TERM=xterm-256color")},
 		// The CLI is asked in the environment agents get, so a token in
 		// the runtime's own environment does not count.
 		Auth: proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)},
@@ -146,19 +148,6 @@ func userHome() string {
 		return ""
 	}
 	return dir
-}
-
-// setupTokenTerminal runs `claude setup-token` for a sign-in from the
-// browser, with the environment a test command gets plus a terminal type.
-type setupTokenTerminal struct{}
-
-func (setupTokenTerminal) Start(ctx context.Context) (agent.Session, error) {
-	env := append(evidence.FilterEnv(os.Environ(), nil), "TERM=xterm-256color")
-	sess, err := proc.SetupToken{Env: env}.Start(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return sess, nil
 }
 
 // absDir makes a REDPACT_HOME given as a relative path absolute, as an

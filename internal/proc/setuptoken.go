@@ -19,6 +19,16 @@ type SetupToken struct {
 	Env []string
 }
 
+// Session is one run of a program on a pseudo-terminal: its screen
+// output, its keyboard and a stop that ends its whole session.
+type Session interface {
+	io.Reader
+	io.Writer
+	// Stop ends the program; calling it again does nothing.
+	Stop()
+	Wait() error
+}
+
 // TokenSession is one run of the CLI: its screen output, its keyboard and a
 // stop that ends its whole session.
 type TokenSession struct {
@@ -29,7 +39,7 @@ type TokenSession struct {
 
 // Start starts the CLI. The terminal is wide so the sign-in URL and the token
 // stay on one line each.
-func (s SetupToken) Start(ctx context.Context) (*TokenSession, error) {
+func (s SetupToken) Start(ctx context.Context) (Session, error) {
 	path, err := exec.LookPath("claude")
 	if err != nil {
 		return nil, err

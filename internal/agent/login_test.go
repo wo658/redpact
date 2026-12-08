@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/wo658/redpact/internal/proc"
 )
 
 const (
@@ -71,7 +73,7 @@ type fakeTerminal struct {
 	err error
 }
 
-func (t *fakeTerminal) Start(context.Context) (Session, error) {
+func (t *fakeTerminal) Start(context.Context) (proc.Session, error) {
 	if t.err != nil {
 		return nil, t.err
 	}

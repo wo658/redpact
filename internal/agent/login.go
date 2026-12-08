@@ -6,22 +6,14 @@ import (
 	"fmt"
 	"io"
 	"time"
-)
 
-// Session is one run of `claude setup-token` on a pseudo-terminal: its
-// output, its keyboard, and a way to stop it.
-type Session interface {
-	io.Reader
-	io.Writer
-	// Stop ends the CLI; calling it again does nothing.
-	Stop()
-	Wait() error
-}
+	"github.com/wo658/redpact/internal/proc"
+)
 
 // Terminal starts `claude setup-token` on a pseudo-terminal; without one the
 // CLI shows no sign-in screen.
 type Terminal interface {
-	Start(ctx context.Context) (Session, error)
+	Start(ctx context.Context) (proc.Session, error)
 }
 
 // LoginStatus is where a sign-in from the browser stands.
@@ -64,7 +56,7 @@ const (
 // loginRun is one sign-in. The Service's lmu guards its fields.
 type loginRun struct {
 	LoginFlow
-	sess   Session
+	sess   proc.Session
 	cancel context.CancelFunc
 }
 
