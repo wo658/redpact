@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -100,6 +101,7 @@ func TestExplorerRefuses(t *testing.T) {
 		{name: "a result that is not one", before: [][]string{{"start", "one"}}, args: []string{"finish", "--result", "maybe"}, commit: true, want: "result must be pass, fail or observed"},
 		{name: "an option without its value", before: [][]string{{"start", "one"}}, args: []string{"finish", "--note"}, commit: true, want: "expected a value after --note"},
 		{name: "an unknown option", before: [][]string{{"start", "one"}}, args: []string{"finish", "--why", "x"}, commit: true, want: "unknown option --why"},
+		{name: "a curl argument it does not take", before: [][]string{{"start", "one"}}, args: []string{"curl", "-o", "x", "http://127.0.0.1:1/"}, commit: true, want: `unexpected curl argument "-o"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := exploreRepo(t, tc.commit)
@@ -109,10 +111,23 @@ func TestExplorerRefuses(t *testing.T) {
 					t.Fatalf("explore %v: %v", args, err)
 				}
 			}
-			if err := e.Run(context.Background(), repo, tc.args, io.Discard); err == nil || err.Error() != tc.want {
+			err := e.Run(context.Background(), repo, tc.args, io.Discard)
+			if err == nil || err.Error() != tc.want {
 				t.Fatalf("explore %v = %v, want %q", tc.args, err, tc.want)
 			}
+			// Each is a mistake in how explore was called, so it exits 2.
+			if !errors.As(err, new(InputError)) {
+				t.Fatalf("explore %v = %T, want an input error", tc.args, err)
+			}
 		})
+	}
+}
+
+func TestExplorerOutsideAWorktree(t *testing.T) {
+	e := Explorer{Store: store.New(t.TempDir()), Git: git.CLI{}, Now: time.Now}
+	err := e.Run(context.Background(), t.TempDir(), []string{"start", "one"}, io.Discard)
+	if !errors.As(err, new(InputError)) || !strings.Contains(err.Error(), "inside a git worktree") {
+		t.Fatalf("err = %v, want an input error naming the worktree", err)
 	}
 }
 
@@ -126,5 +141,31 @@ func TestExplorerNeedsACommit(t *testing.T) {
 	root, _ := git.CLI{}.Root(context.Background(), repo)
 	if got, err := st.Explorations(evidence.CheckoutID(root)); err != nil || len(got) != 0 {
 		t.Fatalf("explorations = %+v, %v; want none kept", got, err)
+	}
+}
+
+// A request the agent can fix exits 2, like every other command's input
+// problem; a request that ran and failed exits 1.
+func TestExploreExitCodes(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{name: "recorded", want: ExitPassed},
+		{name: "input", err: InputError{Err: errors.New("start an exploration first")}, want: ExitInput},
+		{name: "request failed", err: errors.New("exit status 7"), want: ExitFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			explore := func(context.Context, string, []string, io.Writer) error { return tt.err }
+			if got := Run(context.Background(), []string{"explore", "curl", "x"}, Env{Stdout: &stdout, Stderr: &stderr, Explore: explore}); got != tt.want {
+				t.Fatalf("exit = %d, want %d", got, tt.want)
+			}
+			if tt.err != nil && !strings.Contains(stderr.String(), tt.err.Error()) {
+				t.Fatalf("stderr = %q, want the error", stderr.String())
+			}
+		})
 	}
 }

@@ -153,8 +153,9 @@ func (s Store) SaveCheckouts(list []evidence.Checkout) error {
 }
 
 func (s Store) runDir(id string) (string, error) {
+	// An id that is not a run id names no run: readers see a missing one.
 	if !evidence.ValidRunID(id) {
-		return "", fmt.Errorf("invalid run id %q", id)
+		return "", fmt.Errorf("invalid run id %q: %w", id, fs.ErrNotExist)
 	}
 	return filepath.Join(s.Dir, "runs", id), nil
 }

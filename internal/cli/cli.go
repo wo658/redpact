@@ -167,6 +167,13 @@ commands:
                    say whether there is one
   version          print the version`
 
+// InputError is a command's mistake the caller can fix, such as a wrong
+// argument or the wrong folder: it exits 2.
+type InputError struct{ Err error }
+
+func (e InputError) Error() string { return e.Err.Error() }
+func (e InputError) Unwrap() error { return e.Err }
+
 // Run runs one command and returns the process exit code.
 func Run(ctx context.Context, args []string, env Env) int {
 	if len(args) == 0 {
@@ -179,8 +186,13 @@ func Run(ctx context.Context, args []string, env Env) int {
 			fmt.Fprintln(env.Stderr, "exploration storage unavailable")
 			return ExitEnv
 		}
+		// stdout carries the response body, so errors stay plain text on
+		// stderr; the exit code still tells input problems apart.
 		if err := env.Explore(ctx, env.Dir, args[1:], env.Stdout); err != nil {
 			fmt.Fprintln(env.Stderr, err)
+			if errors.As(err, new(InputError)) {
+				return ExitInput
+			}
 			return ExitFailed
 		}
 		return ExitPassed
@@ -346,9 +358,16 @@ func runOutput(run evidence.Run, style config.Report) output {
 		case config.Named:
 			steps = append(steps, "Only the named tests ran. When the work is done, run `redpact test --full` before you report it.")
 		case config.Full:
-			if run.Result == evidence.Passed {
-				steps = append(steps, withStyle("Every test passed. Write the work report to a file and submit it with "+summaryHint+".", style))
+			if run.Result != evidence.Passed {
+				break
 			}
+			// The verdict then stays unverified, so a report would not be
+			// ready: the run has to cover the code as it is.
+			if slices.Contains(run.Verdict.Reasons, evidence.SourceChanged) {
+				steps = append(steps, "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile.")
+				break
+			}
+			steps = append(steps, withStyle("Every test passed. Write the work report to a file and submit it with "+summaryHint+".", style))
 		}
 	}
 	out.Next = strings.Join(steps, " ")

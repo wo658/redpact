@@ -3,6 +3,7 @@ package proc
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,6 +43,9 @@ func TestCurlRefusesArguments(t *testing.T) {
 			got, err := Curl(context.Background(), tc.args, &bytes.Buffer{})
 			if err == nil || err.Error() != tc.want || got.Method != "" {
 				t.Fatalf("Curl = %+v, %v; want no request and %q", got, err, tc.want)
+			}
+			if !errors.As(err, new(CurlArgError)) {
+				t.Fatalf("Curl err = %T, want a CurlArgError the caller can tell apart", err)
 			}
 		})
 	}

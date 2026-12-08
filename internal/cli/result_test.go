@@ -325,3 +325,37 @@ func TestResultSaysHowToWriteTheReport(t *testing.T) {
 		"error": {"code": "invalid_request", "message": "the settings ask for html reports, and notes.md is markdown"},
 		"next": "Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `+"`redpact guide report`"+` says. Pass it with `+"`redpact result --summary-file report.html`"+`."}`)
 }
+
+// An empty summary is refused as empty, not as a summary in the wrong
+// format, and the runtime is not asked.
+func TestResultRefusesAnEmptySummary(t *testing.T) {
+	html := func(context.Context, string) config.Report { return config.Report{Format: config.FormatHTML} }
+	tests := []struct {
+		name string
+		args []string
+		file string
+	}{
+		{name: "flag", args: []string{"result", "--summary", ""}},
+		{name: "blank flag", args: []string{"result", "--summary", " \n"}},
+		{name: "empty file", args: []string{"result", "--summary-file", "report.html"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reporter := &fakeReporter{}
+			var stdout, stderr bytes.Buffer
+			env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: reporter, ReportStyle: html, ReadFile: func(string) ([]byte, error) { return nil, nil }}
+			if code := Run(context.Background(), tt.args, env); code != ExitInput {
+				t.Fatalf("exit code = %d, want %d", code, ExitInput)
+			}
+			var out struct {
+				Error struct{ Code, Message string }
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if out.Error.Code != "invalid_request" || out.Error.Message != "the summary is empty" {
+				t.Fatalf("error = %+v, want invalid_request: the summary is empty", out.Error)
+			}
+		})
+	}
+}

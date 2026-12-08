@@ -126,6 +126,13 @@ func result(ctx context.Context, args []string, env Env) int {
 		req.Summary = string(data)
 	}
 	style := env.reportStyle(ctx)
+	if req.Submit && strings.TrimSpace(req.Summary) == "" {
+		printJSON(env, resultOutput{
+			Error: &errorOut{Code: "invalid_request", Message: "the summary is empty"},
+			Next:  withStyle(resultNext["invalid_request"], style),
+		})
+		return ExitInput
+	}
 	if req.Submit {
 		req.Format = report.FormatOf(file, req.Summary)
 		if !style.Accepts(req.Format) {

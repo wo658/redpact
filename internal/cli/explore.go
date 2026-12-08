@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -34,15 +35,18 @@ type Explorer struct {
 	Now   func() time.Time
 }
 
+// input is a mistake in how explore was called: it exits 2.
+func input(msg string) error { return InputError{Err: errors.New(msg)} }
+
 // Run fits Env.Explore: it starts, adds a request to or finishes the
 // worktree's active session.
 func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("expected explore start, curl or finish")
+		return input("expected explore start, curl or finish")
 	}
 	root, err := e.Git.Root(ctx, dir)
 	if err != nil {
-		return err
+		return InputError{Err: fmt.Errorf("run redpact explore inside a git worktree: %w", err)}
 	}
 	id := evidence.CheckoutID(root)
 	unlock, err := e.Store.LockExplorations(id)
@@ -59,10 +63,10 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 	switch args[0] {
 	case "start":
 		if active {
-			return errors.New("finish the active exploration first")
+			return input("finish the active exploration first")
 		}
 		if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
-			return errors.New("expected explore start <title>")
+			return input("expected explore start <title>")
 		}
 		sha, err := e.Git.Head(ctx, root)
 		if err != nil {
@@ -72,9 +76,12 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 		sessions = append([]evidence.Exploration{session}, sessions...)
 	case "curl":
 		if !active {
-			return errors.New("start an exploration first")
+			return input("start an exploration first")
 		}
 		entry, err := proc.Curl(ctx, args[1:], out)
+		if errors.As(err, new(proc.CurlArgError)) {
+			return InputError{Err: err}
+		}
 		if entry.Method == "" {
 			return err
 		}
@@ -82,12 +89,12 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 		requestErr = err
 	case "finish":
 		if !active {
-			return errors.New("start an exploration first")
+			return input("start an exploration first")
 		}
 		result, note := "observed", ""
 		for i := 1; i < len(args); i += 2 {
 			if i+1 == len(args) {
-				return errors.New("expected a value after " + args[i])
+				return input("expected a value after " + args[i])
 			}
 			switch args[i] {
 			case "--result":
@@ -95,16 +102,16 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 			case "--note":
 				note = args[i+1]
 			default:
-				return errors.New("unknown option " + args[i])
+				return input("unknown option " + args[i])
 			}
 		}
 		if result != "pass" && result != "fail" && result != "observed" {
-			return errors.New("result must be pass, fail or observed")
+			return input("result must be pass, fail or observed")
 		}
 		sessions[0].Result = result
 		sessions[0].Note = note
 	default:
-		return errors.New("expected explore start, curl or finish")
+		return input("expected explore start, curl or finish")
 	}
 	if err := e.Store.SaveExplorations(id, sessions); err != nil {
 		return err

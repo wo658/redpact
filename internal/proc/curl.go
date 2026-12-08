@@ -2,7 +2,6 @@ package proc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -14,6 +13,11 @@ import (
 
 	"github.com/wo658/redpact/internal/evidence"
 )
+
+// CurlArgError is an argument Curl does not take; no request was sent.
+type CurlArgError string
+
+func (e CurlArgError) Error() string { return string(e) }
 
 // Curl sends one HTTP request with curl, as `redpact explore curl` takes it,
 // and copies the response to out. The exchange keeps a preview of the
@@ -31,7 +35,7 @@ func Curl(ctx context.Context, args []string, out io.Writer) (evidence.Exchange,
 			headers = true
 		case "-X", "--request", "-H", "--header", "-d", "--data", "--data-raw", "--json":
 			if i+1 == len(args) {
-				return entry, fmt.Errorf("missing value for %s", arg)
+				return entry, CurlArgError("missing value for " + arg)
 			}
 			i++
 			value := args[i]
@@ -40,7 +44,7 @@ func Curl(ctx context.Context, args []string, out io.Writer) (evidence.Exchange,
 				method = value
 			case "-d", "--data", "--data-raw", "--json":
 				if strings.HasPrefix(value, "@") && arg != "--data-raw" {
-					return entry, errors.New("use literal request data")
+					return entry, CurlArgError("use literal request data")
 				}
 				if arg == "--json" {
 					flags = append(flags, "-H", "Content-Type: application/json", "-H", "Accept: application/json")
@@ -51,14 +55,14 @@ func Curl(ctx context.Context, args []string, out io.Writer) (evidence.Exchange,
 			flags = append(flags, arg, value)
 		default:
 			if strings.HasPrefix(arg, "-") || rawURL != "" {
-				return entry, fmt.Errorf("unexpected curl argument %q", arg)
+				return entry, CurlArgError(fmt.Sprintf("unexpected curl argument %q", arg))
 			}
 			rawURL = arg
 		}
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return entry, errors.New("expected one HTTP URL")
+		return entry, CurlArgError("expected one HTTP URL")
 	}
 	temp, err := os.MkdirTemp("", "redpact-explore")
 	if err != nil {

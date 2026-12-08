@@ -113,7 +113,9 @@ func (s *Service) Submit(ctx context.Context, dir, text, format string) (View, e
 		return View{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
 	}
 	c, ok := s.deps.Checkouts.Get(evidence.CheckoutID(root))
-	if !ok {
+	// A report sums up tested work: a worktree the runtime knows but never
+	// ran, such as a new worktree of a known repository, has nothing to show.
+	if !ok || c.LastRunID == nil {
 		return View{}, fmt.Errorf("%w: %s", ErrNotTested, root)
 	}
 	base := s.baseTip(ctx, c)
