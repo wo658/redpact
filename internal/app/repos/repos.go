@@ -121,11 +121,6 @@ func (s *Service) List(ctx context.Context) ([]history.Repo, error) {
 	return list, nil
 }
 
-// Get returns one repository.
-func (s *Service) Get(ctx context.Context, id string) (history.Repo, error) {
-	return s.repoFrom(ctx, id, s.checkouts.List())
-}
-
 func (s *Service) repoFrom(ctx context.Context, id string, all []evidence.Checkout) (history.Repo, error) {
 	c, err := findCheckout(id, all)
 	if err != nil {
@@ -260,23 +255,6 @@ func (s *Service) checkout(id string) (evidence.Checkout, error) {
 		return evidence.Checkout{}, fmt.Errorf("%w: unknown checkout", ErrNotFound)
 	}
 	return c, nil
-}
-
-// CheckoutGraph returns the branch's commits since it left the base, newest
-// first; none when the repository has no base.
-func (s *Service) CheckoutGraph(ctx context.Context, id string) ([]history.Commit, error) {
-	c, err := s.checkout(id)
-	if err != nil {
-		return nil, err
-	}
-	base, err := s.git.Base(ctx, c.Repo)
-	if err != nil {
-		return nil, err
-	}
-	if base == "" {
-		return []history.Commit{}, nil
-	}
-	return s.git.Log(ctx, c.Path, base, history.MaxCommits)
 }
 
 // CheckoutChanges returns what the worktree's branch committed since it left

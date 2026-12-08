@@ -1,18 +1,5 @@
 import { messages } from "./messages";
-import type { ChangeRequest, Report, ReportState, VerdictReason, VerdictState } from "../api/types";
-
-export const reasonLabels: Record<VerdictReason, string> = {
-  new_failures: "new failures",
-  conflict: "merge conflict",
-  schema_conflict: "schema conflict",
-  perf_regression: "performance regression",
-  base_moved: "base moved",
-  source_changed: "source changed after the run",
-  not_run: "not run",
-  not_compared: "not compared with base",
-  flaky: "flaky",
-  partial: "not every test ran",
-};
+import type { ChangeRequest, Report, ReportState, VerdictState } from "../api/types";
 
 // Tone names a chip's color; ui/chips.tsx maps each to its classes.
 export type Tone = "ok" | "bad" | "warn" | "info" | "plain";

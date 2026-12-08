@@ -566,17 +566,6 @@ describe("mock reports", () => {
       "capture_is_idempotent",
     );
   });
-
-  it("answers what changed from the version before", async () => {
-    const api = createMockClient();
-    const id = await idOf(api, "fix/payment-timeout");
-    const d = await api.getVersionDiff(id, 2);
-    expect(d).toMatchObject({ reportId: id, version: 2, from: { version: 1 }, to: { version: 2 }, rewritten: false });
-    expect(d.commits.length).toBeGreaterThan(0);
-    expect(d.changeRequests).toMatchObject([{ id: 1, open: false }]);
-    await expect(api.getVersionDiff(id, 1)).rejects.toMatchObject({ code: "first_version", status: 422 });
-    await expect(api.getVersionDiff(id, 3)).rejects.toMatchObject({ code: "unknown_version", status: 404 });
-  });
 });
 
 describe("mock client", () => {

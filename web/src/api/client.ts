@@ -6,7 +6,6 @@ import type {
   AgentSignIn,
   AgentSignInCheck,
   Checkout,
-  Commit,
   Delivery,
   DeliveryOptions,
   Diagram,
@@ -28,7 +27,6 @@ import type {
   SkillsOverview,
   Stack,
   UpdateView,
-  VersionDiff,
   WorkBoard,
 } from "./types";
 
@@ -46,7 +44,6 @@ export interface FailureChoice {
 export interface Client {
   listCheckouts(): Promise<Checkout[]>;
   getCheckout(id: string): Promise<Checkout>;
-  getGraph(checkoutId: string): Promise<Commit[]>;
   // A repository's history; `repo` is the repository id.
   getRepoGraph(repo: string): Promise<RepoGraph>;
   // draft: a repository's agent worktrees as tasks against its base branch;
@@ -61,7 +58,6 @@ export interface Client {
   // "wip:<checkout>" reads the worktree as it is now.
   getTree(repo: string, sha: string): Promise<string[]>;
   getFile(repo: string, sha: string, path: string): Promise<string[] | null>;
-  listRuns(checkoutId: string): Promise<Run[]>;
   getRun(id: string): Promise<Run>;
   retest(checkoutId: string): Promise<Run>;
   // A checkout's work report; its id is the checkout's. A checkout
@@ -70,10 +66,6 @@ export interface Client {
   // Ask the agent for changes; an empty body is refused (400). `failures`
   // adds a text the runtime builds from those failed cases, after the body.
   requestChanges(checkoutId: string, body: string, failures?: FailureChoice): Promise<Report>;
-  // What changed from version n-1 to n. Version
-  // 1 is refused with first_version (422), an unknown one with
-  // unknown_version (404).
-  getVersionDiff(checkoutId: string, version: number): Promise<VersionDiff>;
   // Ask the merge manager to land a worktree's branch on the local branch
   // `into`, or to push it and open a pull request on origin's `into`:
   // the person's decision on the report `version` they read.
@@ -203,7 +195,6 @@ export function createHttpClient(base = ""): Client {
   return {
     listCheckouts: () => call("GET", "/api/checkouts"),
     getCheckout: (c) => call("GET", `/api/checkouts/${id(c)}`),
-    getGraph: (c) => call("GET", `/api/checkouts/${id(c)}/graph`),
     getRepoGraph: (r) => call("GET", `/api/repos/${id(r)}/graph`),
     getWork: async (r) => {
       const board = await call<WorkBoard>("GET", `/api/repos/${id(r)}/work`);
@@ -224,16 +215,11 @@ export function createHttpClient(base = ""): Client {
         throw e;
       }
     },
-    listRuns: (c) => call("GET", `/api/runs?checkout=${id(c)}`),
     getRun: (r) => call("GET", `/api/runs/${id(r)}`),
     retest: (c) => call("POST", `/api/checkouts/${id(c)}/runs`, {}),
     getReport: async (c) => whole(await call("GET", `/api/reports/${id(c)}`)),
     requestChanges: async (c, body, failures) =>
       whole(await call("POST", `/api/reports/${id(c)}/change-requests`, failures ? { body, failures } : { body })),
-    getVersionDiff: async (c, version) => {
-      const d = await call<VersionDiff>("GET", `/api/reports/${id(c)}/versions/${version}/diff`);
-      return { ...d, commits: d.commits ?? [], files: d.files ?? [], changeRequests: d.changeRequests ?? [], base: d.base ?? null };
-    },
     deliver: async (c, version, how, into, autoResolve = true, remote) =>
       wholeDelivery(
         await call(

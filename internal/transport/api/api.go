@@ -42,14 +42,10 @@ const signInCodeTTL = time.Minute
 // accept.
 const cookieMaxAge = 400 * 24 * 60 * 60
 
-// defaultLimit caps run lists when the client names no limit.
-const defaultLimit = 50
-
 // Runs starts and reads runs.
 type Runs interface {
 	Submit(ctx context.Context, req record.Request) (evidence.Run, error)
 	Retest(ctx context.Context, checkoutID string) (evidence.Run, error)
-	Runs(checkout string, limit int) ([]evidence.Run, error)
 	Run(id string) (evidence.Run, error)
 	Log(id, test string) ([]byte, error)
 }
@@ -165,7 +161,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/update", h.applyUpdate)
 	api.HandleFunc("POST /api/sign-in-codes", h.signInCode)
 	api.HandleFunc("POST /api/runs", h.createRun)
-	api.HandleFunc("GET /api/runs", h.listRuns)
 	api.HandleFunc("GET /api/runs/{id}", h.getRun)
 	api.HandleFunc("GET /api/runs/{id}/logs/{test}", h.getLog)
 	api.HandleFunc("GET /api/checkouts", h.listCheckouts)
@@ -173,13 +168,11 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/checkouts/{id}", h.getCheckout)
 	api.HandleFunc("DELETE /api/checkouts/{id}", h.removeCheckout)
 	api.HandleFunc("POST /api/checkouts/{id}/runs", h.retest)
-	api.HandleFunc("GET /api/checkouts/{id}/graph", h.checkoutGraph)
 	api.HandleFunc("GET /api/checkouts/{id}/changes", h.checkoutChanges)
 	api.HandleFunc("GET /api/checkouts/{id}/tree", h.checkoutTree)
 	api.HandleFunc("GET /api/checkouts/{id}/files", h.checkoutFile)
 	api.HandleFunc("POST /api/checkouts/{id}/reveal", h.reveal)
 	api.HandleFunc("GET /api/repos", h.listRepos)
-	api.HandleFunc("GET /api/repos/{repo}", h.getRepo)
 	api.HandleFunc("GET /api/repos/{repo}/graph", h.repoGraph)
 	api.HandleFunc("GET /api/repos/{repo}/work", h.work)
 	api.HandleFunc("GET /api/repos/{repo}/tests", h.repoTests)
@@ -205,13 +198,11 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/agents/sign-in/login", h.startLogin)
 	api.HandleFunc("DELETE /api/agents/sign-in/login", h.cancelLogin)
 	api.HandleFunc("POST /api/agents/sign-in/login/code", h.submitCode)
-	api.HandleFunc("GET /api/agents/{id}", h.getAgent)
 	api.HandleFunc("GET /api/agents/{id}/output", h.agentOutput)
 	api.HandleFunc("POST /api/agents/{id}/stop", h.stopAgent)
 	api.HandleFunc("POST /api/reports", h.submitReport)
 	api.HandleFunc("GET /api/reports/{id}", h.getReport)
 	api.HandleFunc("POST /api/reports/{id}/change-requests", h.requestChanges)
-	api.HandleFunc("GET /api/reports/{id}/versions/{n}/diff", h.versionDiff)
 	api.HandleFunc("GET /api/projects", h.listProjects)
 	api.HandleFunc("GET /api/projects/{project}/stack", h.projectStack)
 	api.HandleFunc("GET /api/projects/{project}/inbox", h.projectInbox)
@@ -392,24 +383,6 @@ func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, run)
-}
-
-func (h *handler) listRuns(w http.ResponseWriter, r *http.Request) {
-	limit := defaultLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		n, err := strconv.Atoi(s)
-		if err != nil || n < 1 {
-			writeError(w, http.StatusBadRequest, "invalid_request", "limit must be a positive number")
-			return
-		}
-		limit = n
-	}
-	runs, err := h.Runs.Runs(r.URL.Query().Get("checkout"), limit)
-	if err != nil {
-		writeAppError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, runs)
 }
 
 func (h *handler) getRun(w http.ResponseWriter, r *http.Request) {

@@ -47,7 +47,6 @@ describe("http client", () => {
       path: "/api/reports/co-1/change-requests",
       body: { body: "", failures: { run: "run-1", test: "api", cases: [0, 2] } },
     },
-    { name: "version diff", call: (c) => c.getVersionDiff("co-1", 2), method: "GET", path: "/api/reports/co-1/versions/2/diff" },
     {
       name: "delivery",
       call: (c) => c.deliver("co-1", 2, "merge", "main"),

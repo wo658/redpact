@@ -31,9 +31,6 @@ type Recorder interface {
 // Records reads stored runs and logs. Missing ones are fs.ErrNotExist
 // errors.
 type Records interface {
-	// Latest lists runs newest first, optionally for one checkout and at
-	// most limit (0 means all), without reading every record.
-	Latest(checkout string, limit int) []evidence.Run
 	LoadRun(id string) (evidence.Run, error)
 	ReadLog(id, test string) ([]byte, error)
 }
@@ -170,12 +167,6 @@ func (s *Service) Retest(ctx context.Context, checkoutID string) (evidence.Run, 
 		return evidence.Run{}, fmt.Errorf("checkout %s: %w", checkoutID, ErrNotFound)
 	}
 	return s.Submit(ctx, record.Request{Dir: c.Path, Scope: scope.Full, Env: s.deps.Env})
-}
-
-// Runs lists runs newest first, optionally for one checkout and at most
-// limit (0 means all).
-func (s *Service) Runs(checkout string, limit int) ([]evidence.Run, error) {
-	return s.deps.Records.Latest(checkout, limit), nil
 }
 
 // Run returns one run.

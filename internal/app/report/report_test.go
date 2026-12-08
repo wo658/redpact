@@ -280,41 +280,12 @@ type fakeGit struct {
 	logged  string
 	diffed  string
 
-	tips       map[string]string
-	ranged     []history.Commit
-	rangeErr   error
-	rangedArgs string
-	stat       []domain.FileStat
-	statArgs   string
-	counts     map[string]int
+	tips map[string]string
 }
 
 // Resolve answers from tips: a revision it does not hold names nothing.
 func (g *fakeGit) Resolve(_ context.Context, _, rev string) (string, error) {
 	return g.tips[rev], nil
-}
-
-func (g *fakeGit) Range(_ context.Context, dir, from, to string, limit int) ([]history.Commit, error) {
-	g.rangedArgs = fmt.Sprintf("%s %s %s %d", dir, from, to, limit)
-	return slices.Clone(g.ranged), g.rangeErr
-}
-
-func (g *fakeGit) RangeStat(_ context.Context, dir, from, to string) ([]domain.FileStat, error) {
-	g.statArgs = fmt.Sprintf("%s %s %s", dir, from, to)
-	return g.stat, nil
-}
-
-// IsAncestor calls every branch rewritten.
-func (g *fakeGit) IsAncestor(context.Context, string, string, string) (bool, error) {
-	return false, nil
-}
-
-func (g *fakeGit) Count(_ context.Context, _, from, to string) (int, error) {
-	n, ok := g.counts[from+".."+to]
-	if !ok {
-		return 0, errors.New("no count")
-	}
-	return n, nil
 }
 
 // Root answers the worktree root for any folder below it.

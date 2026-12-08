@@ -1,4 +1,4 @@
-import type { AgentItem, ReportState, Run, VerdictState, VersionDiff } from "../api/types";
+import type { AgentItem, ReportState, Run, VerdictState } from "../api/types";
 
 // The rules of the Report tab and the work header: which actions a piece of
 // work offers, what a fix request is built from,
@@ -85,21 +85,4 @@ export function fixNote(run: Pick<Run, "tests"> | null): string {
 // null for patterns and anything else.
 export function toolFile(item: AgentItem): string | null {
   return item.kind === "tool" && item.tool === "Read" && item.text ? item.text : null;
-}
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-// diffLine sums up what changed from the version before.
-export function diffLine(d: VersionDiff): string {
-  const parts: string[] = [];
-  if (d.commits.length > 0) {
-    parts.push(plural(d.commits.length, "commit", "commits") + (d.commitsTruncated ? " or more" : ""));
-  }
-  if (d.totals.changed > 0) {
-    parts.push(`${plural(d.totals.changed, "file", "files")} changed (+${d.totals.insertions} −${d.totals.deletions})`);
-  }
-  if (d.rewritten) {
-    parts.push("history rewritten");
-  }
-  return `Since v${d.from.version}: ${parts.length > 0 ? parts.join(", ") : "no code changes"}`;
 }

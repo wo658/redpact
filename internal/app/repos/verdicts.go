@@ -54,17 +54,3 @@ type Judged struct {
 func (j Judged) Graph(ctx context.Context, id string) (history.Graph, error) {
 	return j.graph(ctx, id, &j.Verdicts)
 }
-
-// CheckoutGraph is Service.CheckoutGraph with commit verdicts.
-func (j Judged) CheckoutGraph(ctx context.Context, id string) ([]history.Commit, error) {
-	commits, err := j.Service.CheckoutGraph(ctx, id)
-	if err != nil {
-		return commits, err
-	}
-	c, err := j.checkout(id)
-	if err != nil {
-		return commits, err
-	}
-	j.Verdicts.Fill(ctx, c.Path, commits)
-	return commits, nil
-}

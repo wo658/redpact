@@ -29,9 +29,6 @@ var (
 	ErrUncommitted = errors.New("commit the changes first; a report covers committed work only")
 	// ErrInvalid: a summary or a change request without text.
 	ErrInvalid = errors.New("invalid request")
-	// ErrUnknownVersion and ErrFirstVersion refuse a version diff.
-	ErrUnknownVersion = domain.ErrUnknownVersion
-	ErrFirstVersion   = domain.ErrFirstVersion
 )
 
 // Git reads a worktree.
@@ -43,15 +40,6 @@ type Git interface {
 	DiffStat(ctx context.Context, dir, base string) (domain.Files, error)
 	// Resolve returns the commit a revision names, "" when none.
 	Resolve(ctx context.Context, dir, rev string) (string, error)
-	// Range returns up to limit commits to has that from lacks, newest
-	// first.
-	Range(ctx context.Context, dir, from, to string, limit int) ([]history.Commit, error)
-	// RangeStat lists the files that differ between two commits.
-	RangeStat(ctx context.Context, dir, from, to string) ([]domain.FileStat, error)
-	// IsAncestor reports whether of already holds commit.
-	IsAncestor(ctx context.Context, dir, commit, of string) (bool, error)
-	// Count counts the commits to has that from lacks.
-	Count(ctx context.Context, dir, from, to string) (int, error)
 }
 
 // Checkouts reads a known checkout as it stands now.
@@ -341,4 +329,17 @@ func (s *Service) view(ctx context.Context, c evidence.Checkout, r domain.Report
 		}
 	}
 	return domain.NewView(c.ID, r, now, facts)
+}
+
+// baseTip is the commit c's base branch is at now, "" when it has none or
+// it cannot be read: a missing base only leaves the record shorter.
+func (s *Service) baseTip(ctx context.Context, c evidence.Checkout) string {
+	if c.Base == nil || *c.Base == "" {
+		return ""
+	}
+	tip, err := s.deps.Git.Resolve(ctx, c.Path, *c.Base+"^{commit}")
+	if err != nil {
+		return ""
+	}
+	return tip
 }

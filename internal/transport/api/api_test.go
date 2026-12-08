@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/wo658/redpact/internal/domain/config"
 	"io"
 	"net/http"
@@ -337,19 +336,6 @@ func TestCreateRun(t *testing.T) {
 
 func TestReadRuns(t *testing.T) {
 	s := newServer(t, nil)
-	if body := readBody(t, s.do(t, "GET", "/api/runs?checkout=aaaaaaaaaaaa&limit=5", "", nil)); !strings.HasPrefix(body, `[{"id":"r1"`) {
-		t.Fatalf("runs = %s, want a bare array", body)
-	}
-	if s.runs.listed != "aaaaaaaaaaaa/5" {
-		t.Fatalf("listed %q, want the checkout and limit", s.runs.listed)
-	}
-	s.do(t, "GET", "/api/runs", "", nil)
-	if s.runs.listed != "/50" {
-		t.Fatalf("listed %q, want the default limit 50", s.runs.listed)
-	}
-	if resp := s.do(t, "GET", "/api/runs?limit=x", "", nil); resp.StatusCode != 400 {
-		t.Fatalf("bad limit: status %d, want 400", resp.StatusCode)
-	}
 	if body := readBody(t, s.do(t, "GET", "/api/runs/r1", "", nil)); !strings.Contains(body, `"name":"unit"`) {
 		t.Fatalf("run = %s, want its tests", body)
 	}
@@ -482,7 +468,6 @@ type fakeRuns struct {
 	log       []byte
 	err       error
 	submitted record.Request
-	listed    string
 	retested  string
 }
 
@@ -497,11 +482,6 @@ func (f *fakeRuns) Submit(_ context.Context, req record.Request) (evidence.Run, 
 func (f *fakeRuns) Retest(_ context.Context, checkout string) (evidence.Run, error) {
 	f.retested = checkout
 	return evidence.Run{Info: evidence.Info{ID: "r2"}}, nil
-}
-
-func (f *fakeRuns) Runs(checkout string, limit int) ([]evidence.Run, error) {
-	f.listed = fmt.Sprintf("%s/%d", checkout, limit)
-	return []evidence.Run{{Info: evidence.Info{ID: "r1"}}}, nil
 }
 
 func (f *fakeRuns) Run(id string) (evidence.Run, error) {

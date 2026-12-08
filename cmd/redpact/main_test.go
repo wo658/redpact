@@ -368,12 +368,6 @@ func TestRuntimeRecoversAbandonedRuns(t *testing.T) {
 	if !slices.Contains(got.Warnings, evidence.AbandonedWarning) {
 		t.Fatalf("warnings = %q, want the abandoned warning", got.Warnings)
 	}
-	// The run list comes from the index, which must see the recovered record.
-	var list []struct{ ID, Status string }
-	apiGet(t, info, "/api/runs", &list)
-	if len(list) != 1 || list[0].ID != id || list[0].Status != "canceled" {
-		t.Fatalf("run list = %+v, want the recovered run canceled", list)
-	}
 }
 
 // TestRebuiltBinaryReplacesRuntime runs two different dev builds one after
