@@ -65,8 +65,13 @@ type Env struct {
 	Settings        SettingsReader
 	Installer       Installer
 	Connector       Connector
-	Setup           Setup
-	// Projects sets up projects' service lists.
+	// SetupScanner guesses test commands from build files.
+	SetupScanner SetupScanner
+	// Setup checks and writes proposed settings.
+	Setup Setup
+	// ProjectScanner drafts projects' service lists.
+	ProjectScanner ProjectScanner
+	// Projects checks, keeps and saves projects' service lists.
 	Projects Projects
 	// Diagrams hands projects' architecture diagrams to the runtime;
 	// nil when this machine has no data folder.

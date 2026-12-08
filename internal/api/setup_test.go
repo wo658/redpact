@@ -21,16 +21,26 @@ func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message st
 	return evidence.AgentRecord{ID: "20261203-090000-000002", Checkout: checkoutID, Role: evidence.RoleSetup, State: evidence.AgentRunning, Session: "s2", Message: message}, nil
 }
 
-// fakeSetup remembers what it was asked and answers with err.
+// fakeSetup remembers what it was asked and answers with err, or with
+// checked when it is set. A check tells its observer about one test.
 type fakeSetup struct {
-	calls []string
-	err   error
+	calls   []string
+	err     error
+	checked *setup.CheckResult
 }
 
 func (f *fakeSetup) Check(_ context.Context, req setup.CheckRequest) (setup.CheckResult, error) {
 	f.calls = append(f.calls, "check "+req.Dir+" "+string(req.Content)+" "+reqEnv(req.Env))
 	if f.err != nil {
 		return setup.CheckResult{}, f.err
+	}
+	if req.Observer != nil {
+		req.Observer.TestStarted("unit", "go test ./...")
+		req.Observer.TestOutput("unit", []byte("FAIL\n"))
+		req.Observer.TestFinished(runner.TestRun{Name: "unit", Status: runner.Failed, ExitCode: 1})
+	}
+	if f.checked != nil {
+		return *f.checked, nil
 	}
 	return setup.CheckResult{Root: req.Dir, State: setup.Failing, Tests: []setup.Checked{
 		{Name: "unit", Command: "go test ./...", Status: runner.Status("failed"), ExitCode: 1, LogTail: "FAIL"},

@@ -114,6 +114,8 @@ type Config struct {
 	Updates Updates
 	// Releaser removes worktrees' workspace volumes on request.
 	Releaser Releaser
+	// Lists checks, keeps and saves projects' service lists.
+	Lists Lists
 }
 
 // Settings is the data folder's machine settings and local values;
@@ -195,6 +197,11 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/checkouts/{id}/setup-questions", h.askSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/check", h.checkSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/apply", h.applySetup)
+	api.HandleFunc("POST /api/setup/check", h.checkSetupIn)
+	api.HandleFunc("POST /api/setup/apply", h.applySetupIn)
+	api.HandleFunc("POST /api/project-lists/check", h.checkList)
+	api.HandleFunc("POST /api/project-lists/apply", h.applyList)
+	api.HandleFunc("POST /api/project-lists/save", h.saveList)
 	api.HandleFunc("GET /api/agents", h.listAgents)
 	api.HandleFunc("GET /api/agents/limits", h.agentLimits)
 	api.HandleFunc("GET /api/agents/sign-in", h.signInState)

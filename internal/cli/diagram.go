@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -81,7 +82,7 @@ func projectDiagram(ctx context.Context, env Env, args []string) int {
 		return diagramError(env, code, message)
 	}
 	at := got.Diagram.UpdatedAt
-	printJSON(env, projectOutput{
+	printJSON(env, api.ProjectOutput{
 		OK:        true,
 		Project:   got.Diagram.ProjectID,
 		UpdatedAt: &at,
@@ -93,6 +94,6 @@ func projectDiagram(ctx context.Context, env Env, args []string) int {
 }
 
 func diagramError(env Env, code, message string) int {
-	printJSON(env, projectOutput{Error: &errorOut{Code: code, Message: message}, Next: diagramNext[code]})
+	printJSON(env, api.ProjectOutput{Error: &api.Problem{Code: code, Message: message}, Next: diagramNext[code]})
 	return exitFor(runner.Code(code))
 }

@@ -100,11 +100,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
 	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForGuide
-	env.Setup = setupService(home, err, services)
-	env.Projects = projectLists(home, err)
+	// Scans only read repositories, so they run here, data folder or not.
+	env.SetupScanner = setup.Service{Worktree: git.CLI{}, Files: store.FS{}, Scanner: setup.FileScanner{}}
+	env.ProjectScanner = setup.Lists{Repos: git.CLI{}, Files: store.FS{}, Compose: docker.Reader{}}
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
 		env.Tester, env.Vault = missing, missing
+		noRuntime := func(context.Context) (api.Client, error) { return api.Client{}, err }
+		env.Setup = cli.RuntimeSetup{Connect: noRuntime}
+		env.Projects = cli.RuntimeProjects{Connect: noRuntime}
 		env.Serve, env.Open = missing.Run, missing.Run
 		return cli.Run(ctx, args, env)
 	}
@@ -121,6 +125,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
 	env.Vault = locals(home)
 	env.Releaser = cli.RuntimeReleaser{Connect: connect}
+	env.Setup = cli.RuntimeSetup{Connect: connect}
+	env.Projects = cli.RuntimeProjects{Connect: connect}
 	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner("", nil), Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
 		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
@@ -141,36 +147,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // setupService checks proposed settings and keeps the checks in the data
-// folder; without one, scan still works and check and apply report why not.
-func setupService(home string, homeErr error, services *runner.Services) setup.Service {
-	var checks setup.Checks = store.Unavailable{Err: homeErr}
-	tests := testRunner("", nil)
-	if homeErr == nil {
-		checks = store.New(home)
-		tests = testRunner(home, services)
-	}
+// folder.
+func setupService(home string, services *runner.Services) setup.Service {
 	return setup.Service{
 		Worktree: git.CLI{},
 		Files:    store.FS{},
 		Scanner:  setup.FileScanner{},
-		Runner:   tests,
-		Checks:   checks,
+		Runner:   testRunner(home, services),
+		Checks:   store.New(home),
 		Clock:    systemClock{},
 	}
 }
 
-// projectLists sets projects up and keeps their lists in the data folder;
-// without one, scan still works and the rest report why not.
-func projectLists(home string, homeErr error) setup.Lists {
-	var lists setup.ListStore = store.Unavailable{Err: homeErr}
-	if homeErr == nil {
-		lists = store.New(home)
-	}
+// projectLists sets projects up and keeps their lists in the data folder.
+func projectLists(home string) setup.Lists {
 	return setup.Lists{
 		Repos:   git.CLI{},
 		Files:   store.FS{},
 		Compose: docker.Reader{},
-		Store:   lists,
+		Store:   store.New(home),
 		Clock:   systemClock{},
 	}
 }

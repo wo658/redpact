@@ -110,11 +110,11 @@ func releaseAnswer(got runner.Released, err error) (int, ReleaseOutput) {
 }
 
 // list keeps an empty list in the output as [].
-func list(names []string) *[]string {
-	if names == nil {
-		names = []string{}
+func list[T any](items []T) *[]T {
+	if items == nil {
+		items = []T{}
 	}
-	return &names
+	return &items
 }
 
 // Release removes the workspace volume of the worktree holding dir. A
