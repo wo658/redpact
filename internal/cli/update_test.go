@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/setup"
 )
 
@@ -56,6 +59,57 @@ func TestUpdate(t *testing.T) {
 			}
 			if tt.updater.applied != tt.wantApplied {
 				t.Fatalf("applied = %v, want %v", tt.updater.applied, tt.wantApplied)
+			}
+		})
+	}
+}
+
+func TestRuntimeUpdaterRestartsTheRuntime(t *testing.T) {
+	newer := setup.Status{Current: "v1", Latest: "v2", Available: true}
+	same := setup.Status{Current: "v1", Latest: "v1"}
+	// current answers health checks as a runtime of v2.
+	current := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"version": "v2"}`))
+	}))
+	defer current.Close()
+	for _, tc := range []struct {
+		name string
+		// addr is the runtime runtime.json names; empty writes none.
+		addr      string
+		status    setup.Status
+		spawnErr  error
+		wantSpawn bool
+		wantLog   string
+	}{
+		{name: "nothing was updated", addr: "127.0.0.1:1", status: same},
+		{name: "no runtime runs", status: newer},
+		{name: "the runtime runs the new build", addr: strings.TrimPrefix(current.URL, "http://"), status: newer, wantLog: "redpact: the runtime now runs v2\n"},
+		{name: "the runtime cannot start", addr: "127.0.0.1:1", status: newer, spawnErr: errors.New("no binary"), wantSpawn: true, wantLog: "redpact: the runtime was not restarted: cannot start the runtime: no binary\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			if tc.addr != "" {
+				if err := api.WriteInfo(home, api.Info{Version: "v1", PID: 1, Addr: tc.addr}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			spawned := false
+			var log bytes.Buffer
+			u := RuntimeUpdater{
+				Updater: &fakeUpdater{status: tc.status},
+				Home:    home,
+				Spawn: func() error {
+					spawned = true
+					return tc.spawnErr
+				},
+				Log: &log,
+			}
+			st, err := u.Apply(context.Background())
+			if err != nil || st.Updated != tc.status.Available {
+				t.Fatalf("Apply = %+v, %v; want the updater's status", st, err)
+			}
+			if spawned != tc.wantSpawn || log.String() != tc.wantLog {
+				t.Fatalf("spawned = %v, log = %q; want %v, %q", spawned, log.String(), tc.wantSpawn, tc.wantLog)
 			}
 		})
 	}

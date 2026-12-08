@@ -44,14 +44,10 @@ const keptEvents = 10000
 // to stop.
 const lockWait = 5 * time.Second
 
-// updateCheckEvery is how often the runtime asks whether a new day began;
-// the check itself runs once a local day.
-const updateCheckEvery = time.Hour
-
 // serve runs the runtime until it is asked to stop (finishing its runs) or
 // gets a signal (stopping its runs). After an update from the web UI it
 // starts a runtime on the new binary once it has let go of the data folder.
-func serve(ctx context.Context, p paths, services *runner.Services, stderr io.Writer) error {
+func serve(ctx context.Context, p runtimeConfig, services *runner.Services, stderr io.Writer) error {
 	var restart atomic.Bool
 	if err := runRuntime(ctx, p, services, stderr, &restart); err != nil || !restart.Load() {
 		return err
@@ -60,17 +56,22 @@ func serve(ctx context.Context, p paths, services *runner.Services, stderr io.Wr
 	return api.Spawner(p.home)()
 }
 
-// paths are the folders run reads once.
-type paths struct {
+// runtimeConfig is what run reads from the machine once for the runtime.
+type runtimeConfig struct {
 	// home is the data folder.
 	home string
 	// dataDir is home made absolute, as an agent's sandbox needs.
 	dataDir string
 	// userHome is the user's home folder, or "" when it is unknown.
 	userHome string
+	// version is this build's, as runtimes compare it.
+	version string
+	// updates follows the published builds; a build from source never
+	// asks.
+	updates setup.UpdateService
 }
 
-func runRuntime(ctx context.Context, p paths, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
+func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
 	home := p.home
 	release, err := lock(ctx, home)
 	if errors.Is(err, api.ErrLocked) {
@@ -261,7 +262,7 @@ func runRuntime(ctx context.Context, p paths, starter *runner.Services, stderr i
 		Machine:   checkup(dockerFinder(home)),
 		Checkouts: checkouts,
 		Files:     store.FS{},
-		Runtime:   setup.Runtime{Version: currentVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
+		Runtime:   setup.Runtime{Version: p.version, OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
 		Now:       func() time.Time { return time.Now().UTC() },
 	}
 	repoService.Engine = environment
@@ -269,18 +270,24 @@ func runRuntime(ctx context.Context, p paths, starter *runner.Services, stderr i
 	shutdown := make(chan struct{})
 	var once sync.Once
 	stop := func() { once.Do(func() { close(shutdown) }) }
-	updates := updateWatch(home, func() {
-		restart.Store(true)
-		stop()
-	})
-	updateTicker := time.NewTicker(updateCheckEvery)
+	// The published builds are checked once a local day.
+	updates := &setup.Watch{
+		Service: p.updates,
+		Memory:  st.UpdateChecks(),
+		Now:     time.Now,
+		Restart: func() {
+			restart.Store(true)
+			stop()
+		},
+	}
+	updateTicker := time.NewTicker(setup.UpdateCheckEvery)
 	defer updateTicker.Stop()
-	go watchUpdates(runCtx, updates, updateTicker.C, stderr)
+	go updates.Run(runCtx, updateTicker.C, stderr)
 	streamsDone := make(chan struct{})
 	srv := &http.Server{
 		Handler: api.New(api.Config{
 			Explorations: st.Explorations,
-			Version:      currentVersion(),
+			Version:      p.version,
 			Token:        token,
 			Runs:         runs,
 			Checkouts:    checkouts,
@@ -325,14 +332,14 @@ func runRuntime(ctx context.Context, p paths, starter *runner.Services, stderr i
 
 	pid := os.Getpid()
 	addr := ln.Addr().String()
-	if err := api.WriteInfo(home, api.Info{Version: currentVersion(), PID: pid, Addr: addr, Token: token, StartedAt: started}); err != nil {
+	if err := api.WriteInfo(home, api.Info{Version: p.version, PID: pid, Addr: addr, Token: token, StartedAt: started}); err != nil {
 		srv.Close()
 		return err
 	}
 	// runtime.json stays while runs finish so new clients of the same
 	// version see the runtime is busy rather than start a second one.
 	defer api.RemoveInfo(home, pid)
-	fmt.Fprintf(stderr, "redpact: runtime %s listening on http://%s\n", currentVersion(), addr)
+	fmt.Fprintf(stderr, "redpact: runtime %s listening on http://%s\n", p.version, addr)
 	// Look once in the background so runtime.log says early which engine
 	// stacks will use, without holding up the start.
 	go func() {
@@ -379,29 +386,6 @@ func lock(ctx context.Context, home string) (func(), error) {
 		case <-time.After(50 * time.Millisecond):
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		}
-	}
-}
-
-// updateWatch checks the published builds once a local day; a build from
-// source never asks.
-func updateWatch(home string, restart func()) *setup.Watch {
-	svc, ok := updateService()
-	if !ok {
-		svc = setup.UpdateService{Current: currentVersion(), FromSource: true}
-	}
-	return &setup.Watch{Service: svc, Memory: store.New(home).UpdateChecks(), Now: time.Now, Restart: restart}
-}
-
-func watchUpdates(ctx context.Context, w *setup.Watch, every <-chan time.Time, log io.Writer) {
-	for {
-		if err := w.Tick(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(log, "redpact: update check: %v\n", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-every:
 		}
 	}
 }

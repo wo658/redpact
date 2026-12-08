@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/setup"
 )
 
@@ -11,6 +13,37 @@ import (
 type Updater interface {
 	Check(ctx context.Context) (setup.Status, error)
 	Apply(ctx context.Context) (setup.Status, error)
+}
+
+// RuntimeUpdater restarts a running runtime on the new binary right after
+// `redpact update`, so the dashboard does not keep the old build until a
+// later command reaches the runtime.
+type RuntimeUpdater struct {
+	Updater
+	// Home is the data folder whose runtime is restarted.
+	Home string
+	// Spawn starts `redpact serve` in the background.
+	Spawn func() error
+	Log   io.Writer
+}
+
+// Apply installs the newest build, then reaches the runtime as that build.
+func (u RuntimeUpdater) Apply(ctx context.Context) (setup.Status, error) {
+	st, err := u.Updater.Apply(ctx)
+	if err != nil || !st.Updated {
+		return st, err
+	}
+	if _, err := api.ReadInfo(u.Home); err != nil {
+		// No runtime: the next command starts the new one.
+		return st, nil
+	}
+	c := api.Connector{Home: u.Home, Version: st.Latest, Spawn: u.Spawn}
+	if _, err := c.Connect(ctx); err != nil {
+		fmt.Fprintf(u.Log, "redpact: the runtime was not restarted: %v\n", err)
+		return st, nil
+	}
+	fmt.Fprintf(u.Log, "redpact: the runtime now runs %s\n", st.Latest)
+	return st, nil
 }
 
 // updateCommand replaces this binary with the newest build of main. It is

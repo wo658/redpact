@@ -1,8 +1,10 @@
 package setup
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -162,5 +164,39 @@ func TestWatchApply(t *testing.T) {
 				t.Fatalf("view %+v, want %+v", v, tt.wantView)
 			}
 		})
+	}
+}
+
+func TestWatchRun(t *testing.T) {
+	asked := 0
+	w := &Watch{
+		Service: UpdateService{Current: "v0.1.0", Source: countingSource{fakeSource: fakeSource{err: errors.New("offline")}, asked: &asked}},
+		Memory:  &fakeMemory{},
+		Now:     time.Now,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	every := make(chan time.Time)
+	var log bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		w.Run(ctx, every, &log)
+		close(done)
+	}()
+	// The loop takes a tick only once it has checked at the start.
+	every <- time.Time{}
+	cancel()
+	<-done
+	if asked < 1 {
+		t.Fatalf("asked %d times, want a check at the start", asked)
+	}
+	if !strings.HasPrefix(log.String(), "redpact: update check: offline\n") {
+		t.Fatalf("log = %q, want the failed check", log.String())
+	}
+
+	// A check cut short by the end of the runtime is not worth a line.
+	log.Reset()
+	w.Run(ctx, nil, &log)
+	if log.Len() != 0 {
+		t.Fatalf("log after the end = %q, want nothing", log.String())
 	}
 }

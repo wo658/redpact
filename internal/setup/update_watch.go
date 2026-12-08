@@ -3,6 +3,8 @@ package setup
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"sync"
 	"time"
 )
@@ -30,6 +32,10 @@ type View struct {
 	// on it once its runs end.
 	Updating bool `json:"updating"`
 }
+
+// UpdateCheckEvery is how often the runtime asks whether a new day began;
+// the check itself runs once a local day.
+const UpdateCheckEvery = time.Hour
 
 // Watch asks for the newest release once a local day and installs it when a
 // person asks the runtime to.
@@ -84,6 +90,21 @@ func (w *Watch) Tick(ctx context.Context) error {
 	}
 	w.remember(latest, now)
 	return nil
+}
+
+// Run checks at the start and on every tick until ctx ends; a failed
+// check is logged and tried again on the next tick.
+func (w *Watch) Run(ctx context.Context, every <-chan time.Time, log io.Writer) {
+	for {
+		if err := w.Tick(ctx); err != nil && ctx.Err() == nil {
+			fmt.Fprintf(log, "redpact: update check: %v\n", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-every:
+		}
+	}
 }
 
 // Apply installs the newest build and asks the runtime to restart on it.

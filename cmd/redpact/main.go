@@ -7,14 +7,12 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"time"
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
@@ -31,7 +29,7 @@ import (
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
-var version = devVersion
+var version = setup.DevVersion
 
 // noRuntimeEnv makes `redpact test` run in its own process instead of the
 // runtime. Tests and debugging use it.
@@ -52,12 +50,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	// A missing home only matters to user-scope skill installs, which report it.
 	userHome, _ := os.UserHomeDir()
+	// Without its own path this binary cannot be replaced, so it has no
+	// updates, and a dev build keeps its plain version.
+	exe, exeErr := os.Executable()
+	current := setup.Executable{Path: exe}.Version(version)
+	updates := setup.NewUpdateService(version, current, exe, os.Getenv("REDPACT_DOWNLOAD_URL"))
+	if exeErr != nil {
+		// The runtime then watches for no builds either.
+		updates.FromSource = true
+	}
 	tests := testRunner("", nil)
 	env := cli.Env{
 		Dir:       dir,
 		Stdout:    stdout,
 		Stderr:    stderr,
-		Version:   currentVersion(),
+		Version:   current,
 		Home:      userHome,
 		Skills:    skills.FS(),
 		Settings:  tests,
@@ -73,7 +80,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ReadSecret: func(prompt string) (string, error) {
 			return cli.ReadSecret(os.Stdin, stderr, prompt)
 		},
-		Updater: updater(),
+	}
+	if exeErr == nil {
+		env.Updater = updates
 	}
 	// Only the commands that record or reach the runtime need the data
 	// folder, so status, guide and skills still work without one.
@@ -99,12 +108,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Serve, env.Open = missing.Run, missing.Run
 		return cli.Run(ctx, args, env)
 	}
-	if svc, ok := updateService(); ok {
-		env.Updater = runtimeUpdater{UpdateService: svc, home: home, log: stderr}
+	if exeErr == nil {
+		env.Updater = cli.RuntimeUpdater{Updater: updates, Home: home, Spawn: api.Spawner(home), Log: stderr}
 	}
 	env.Explore = explore(home)
 	env.Doctor = checkup(dockerFinder(home))
-	connect := runtimeConnector(home).Connect
+	connect := runtimeConnector(home, current).Connect
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
 	portHost, _ := dockerEnv().Published()
@@ -123,69 +132,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if absErr != nil {
 		dataDir = home
 	}
-	p := paths{home: home, dataDir: dataDir, userHome: userHome}
+	p := runtimeConfig{home: home, dataDir: dataDir, userHome: userHome, version: current, updates: updates}
 	env.Serve = func(ctx context.Context) error { return serve(ctx, p, services, stderr) }
-	env.Open = func(ctx context.Context) error { return open(ctx, home, stderr) }
+	env.Open = func(ctx context.Context) error { return open(ctx, home, current, stderr) }
 	return cli.Run(ctx, args, env)
-}
-
-// updater follows the newest release. REDPACT_DOWNLOAD_URL, which
-// install.sh also reads, points it at a mirror.
-func updater() cli.Updater {
-	svc, ok := updateService()
-	if !ok {
-		return nil
-	}
-	return svc
-}
-
-// runtimeUpdater restarts a running runtime on the new binary right after
-// `redpact update`, so the dashboard does not keep the old build until a
-// later command reaches the runtime.
-type runtimeUpdater struct {
-	setup.UpdateService
-	home string
-	log  io.Writer
-}
-
-func (u runtimeUpdater) Apply(ctx context.Context) (setup.Status, error) {
-	st, err := u.UpdateService.Apply(ctx)
-	if err != nil || !st.Updated {
-		return st, err
-	}
-	if _, err := api.ReadInfo(u.home); err != nil {
-		// No runtime: the next command starts the new one.
-		return st, nil
-	}
-	c := api.Connector{Home: u.home, Version: st.Latest, Spawn: api.Spawner(u.home)}
-	if _, err := c.Connect(ctx); err != nil {
-		fmt.Fprintf(u.log, "redpact: the runtime was not restarted: %v\n", err)
-		return st, nil
-	}
-	fmt.Fprintf(u.log, "redpact: the runtime now runs %s\n", st.Latest)
-	return st, nil
-}
-
-func updateService() (setup.UpdateService, bool) {
-	exe, err := os.Executable()
-	if err != nil {
-		return setup.UpdateService{}, false
-	}
-	base := os.Getenv("REDPACT_DOWNLOAD_URL")
-	if base == "" {
-		base = setup.LatestURL
-	}
-	return setup.UpdateService{
-		Current:    currentVersion(),
-		FromSource: version == devVersion,
-		Source: setup.Channel{
-			BaseURL: base,
-			OS:      runtime.GOOS,
-			Arch:    runtime.GOARCH,
-			Client:  &http.Client{Timeout: 5 * time.Minute},
-		},
-		Binary: setup.Executable{Path: exe},
-	}, true
 }
 
 // setupService checks proposed settings and keeps the checks in the data
@@ -330,13 +280,13 @@ func recorder(home string, services *runner.Services) runner.Recorder {
 	}
 }
 
-func runtimeConnector(home string) api.Connector {
-	return api.Connector{Home: home, Version: currentVersion(), Spawn: api.Spawner(home)}
+func runtimeConnector(home, version string) api.Connector {
+	return api.Connector{Home: home, Version: version, Spawn: api.Spawner(home)}
 }
 
 // open signs the browser in to the runtime's web UI.
-func open(ctx context.Context, home string, stderr io.Writer) error {
-	client, err := runtimeConnector(home).Connect(ctx)
+func open(ctx context.Context, home, version string, stderr io.Writer) error {
+	client, err := runtimeConnector(home, version).Connect(ctx)
 	if err != nil {
 		return err
 	}
