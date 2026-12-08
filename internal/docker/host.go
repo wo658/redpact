@@ -70,6 +70,18 @@ func (h Host) PortHost() string {
 	return u.Hostname()
 }
 
+// Published says where published ports are reached and the IP to publish
+// them on. A local engine publishes on 127.0.0.1 only, so ports are
+// reached at that address; a remote one publishes on every address,
+// reached at its host.
+func (h Host) Published() (portHost, publishIP string) {
+	host := h.PortHost()
+	if host == "localhost" {
+		return "127.0.0.1", "127.0.0.1"
+	}
+	return host, ""
+}
+
 // Candidates lists the places to look for a Docker engine, in the order the
 // Docker CLI and testcontainers use: DOCKER_HOST, the current docker context,
 // then the well-known sockets of Docker, rootless Docker and Podman.

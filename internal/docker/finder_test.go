@@ -66,3 +66,42 @@ func TestFinderOverride(t *testing.T) {
 		t.Errorf("pings = %v, want only the override", pings)
 	}
 }
+
+func TestFinderErr(t *testing.T) {
+	pinged := false
+	f := &Finder{
+		Env: fakeEnv(nil, nil),
+		Err: errors.New("config.json: docker.host must start with unix:// or tcp://"),
+		Ping: func(context.Context, Host) error {
+			pinged = true
+			return nil
+		},
+	}
+	if _, err := f.Host(context.Background()); err == nil || err.Error() != f.Err.Error() {
+		t.Fatalf("Host error = %v, want %v", err, f.Err)
+	}
+	if _, err := f.Addr(context.Background()); err == nil || err.Error() != f.Err.Error() {
+		t.Fatalf("Addr error = %v, want %v", err, f.Err)
+	}
+	if pinged {
+		t.Error("a finder that cannot read its settings looked for an engine")
+	}
+}
+
+func TestFinderAddr(t *testing.T) {
+	f := &Finder{
+		Env:      fakeEnv(nil, nil),
+		Override: "tcp://build:2375",
+		Ping:     func(context.Context, Host) error { return nil },
+	}
+	if addr, err := f.Addr(context.Background()); err != nil || addr != "tcp://build:2375" {
+		t.Fatalf("Addr = %q, %v", addr, err)
+	}
+}
+
+func TestNewFinder(t *testing.T) {
+	f := NewFinder("tcp://build:2375")
+	if f.Override != "tcp://build:2375" || f.Ping == nil || f.Env.Getenv == nil || f.Err != nil {
+		t.Fatalf("NewFinder is not wired to this machine: %+v", f)
+	}
+}

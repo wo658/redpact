@@ -195,7 +195,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	go follow(runCtx, deliveries)
 	// Commits, branch switches and new worktrees, as they happen.
 	go watchGit(runCtx, checkouts, bus, stderr)
-	findDocker := dockerLookup(home)
+	findDocker := dockerFinder(home)
 	repoService.Lists = st
 	repoService.Runs = runs
 	repoService.Instances = starter
@@ -215,7 +215,13 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	started := time.Now().UTC()
 	// One cached check serves the environment banner and the services'
 	// health.
-	environment := environmentWatch(home, checkouts, started)
+	environment := &setup.DoctorWatch{
+		Machine:   checkup(dockerFinder(home)),
+		Checkouts: checkouts,
+		Files:     store.FS{},
+		Runtime:   setup.Runtime{Version: currentVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
+		Now:       func() time.Time { return time.Now().UTC() },
+	}
 	repoService.Engine = environment
 
 	shutdown := make(chan struct{})
@@ -288,7 +294,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Look once in the background so runtime.log says early which engine
 	// stacks will use, without holding up the start.
 	go func() {
-		if h, err := findDocker(runCtx); err == nil {
+		if h, err := findDocker.Host(runCtx); err == nil {
 			fmt.Fprintf(stderr, "redpact: Docker at %s (%s)\n", h.Addr, h.Source)
 		} else {
 			fmt.Fprintf(stderr, "redpact: %v\n", err)

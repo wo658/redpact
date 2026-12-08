@@ -23,10 +23,7 @@ func sessionServices(home string) func(context.Context, string) (map[string]map[
 		if err != nil {
 			return nil, err
 		}
-		host := docker.Host{Addr: os.Getenv("DOCKER_HOST")}.PortHost()
-		if host == "localhost" {
-			host = "127.0.0.1"
-		}
+		host, _ := docker.Host{Addr: os.Getenv("DOCKER_HOST")}.Published()
 		services := map[string]map[int]string{}
 		for _, item := range items {
 			name := item.Labels[docker.LabelService]

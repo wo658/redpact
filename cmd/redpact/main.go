@@ -67,7 +67,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		},
 		ReadFile: os.ReadFile,
 		Environ:  os.Environ(),
-		Doctor:   checkup(""),
+		Doctor:   checkup(docker.NewFinder("")),
 		ReadSecret: func(prompt string) (string, error) {
 			return cli.ReadSecret(os.Stdin, stderr, prompt)
 		},
@@ -100,7 +100,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Updater = runtimeUpdater{UpdateService: svc, home: home, log: stderr}
 	}
 	env.Explore = explore(home)
-	env.Doctor = checkup(home)
+	env.Doctor = checkup(dockerFinder(home))
 	connect := runtimeConnector(home).Connect
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
@@ -228,6 +228,21 @@ func testRunner(home string) runner.Service {
 		s.Containers = workspaceRunner(home)
 	}
 	return s
+}
+
+// dockerFinder looks for Docker the way the Docker CLI does, unless
+// config.json in the data folder names a docker.host. A config.json that
+// cannot be read is reported where Docker is asked for.
+func dockerFinder(home string) *docker.Finder {
+	local, err := store.New(home).Local()
+	f := docker.NewFinder(local.DockerHost)
+	f.Err = err
+	return f
+}
+
+// checkup is what `redpact doctor` runs.
+func checkup(finder *docker.Finder) setup.DoctorService {
+	return setup.DoctorService{System: proc.System{}, Settings: testRunner(""), Docker: finder, OS: runtime.GOOS}
 }
 
 func locals(home string) setup.VaultService {

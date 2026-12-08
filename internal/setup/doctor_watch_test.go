@@ -76,6 +76,30 @@ func TestWatch(t *testing.T) {
 	}
 }
 
+func TestWatchDefaultTTL(t *testing.T) {
+	tests := []struct {
+		name      string
+		after     time.Duration
+		wantCalls int
+	}{
+		{name: "within the default", after: DefaultEnvironmentTTL - time.Second, wantCalls: 1},
+		{name: "past the default", after: DefaultEnvironmentTTL, wantCalls: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+			machine := &fakeMachine{}
+			w := &DoctorWatch{Machine: machine, Checkouts: fakeCheckouts{}, Files: fakeDoctorFiles{}, Now: func() time.Time { return now }}
+			w.State(context.Background(), false)
+			now = now.Add(tt.after)
+			w.State(context.Background(), false)
+			if machine.calls != tt.wantCalls {
+				t.Fatalf("checks = %d, want %d", machine.calls, tt.wantCalls)
+			}
+		})
+	}
+}
+
 // A canceled request must not leave a canceled check in the cache.
 func TestWatchReachable(t *testing.T) {
 	tests := []struct {

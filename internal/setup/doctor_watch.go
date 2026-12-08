@@ -27,6 +27,10 @@ type DoctorFiles interface {
 	Exists(path string) (bool, error)
 }
 
+// DefaultEnvironmentTTL is the TTL when none is set: a page polls the
+// state, and a Docker engine that is down takes seconds to give up on.
+const DefaultEnvironmentTTL = 10 * time.Second
+
 // DoctorWatch keeps the environment state a web page polls. Every field but TTL
 // is required; it is safe for concurrent use.
 type DoctorWatch struct {
@@ -35,7 +39,8 @@ type DoctorWatch struct {
 	Files     DoctorFiles
 	Runtime   Runtime
 	Now       func() time.Time
-	// TTL is how long a state is answered again before it is checked anew.
+	// TTL is how long a state is answered again before it is checked anew;
+	// zero means DefaultEnvironmentTTL.
 	TTL time.Duration
 
 	mu   sync.Mutex
@@ -48,7 +53,11 @@ func (w *DoctorWatch) State(ctx context.Context, fresh bool) Environment {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.Now()
-	if !fresh && w.last != nil && now.Sub(w.last.CheckedAt) < w.TTL {
+	ttl := w.TTL
+	if ttl == 0 {
+		ttl = DefaultEnvironmentTTL
+	}
+	if !fresh && w.last != nil && now.Sub(w.last.CheckedAt) < ttl {
 		return *w.last
 	}
 	// The state is cached for others, so one caller giving up must not

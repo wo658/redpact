@@ -22,6 +22,7 @@ import (
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
@@ -101,7 +102,7 @@ type Config struct {
 	// Heartbeat is how often idle event streams send a comment.
 	Heartbeat time.Duration
 	// Docker finds the Docker engine; an error means none is usable.
-	Docker func(context.Context) (DockerHost, error)
+	Docker DockerFinder
 	// Reveal shows a folder in the system's file manager.
 	Reveal func(ctx context.Context, dir string) error
 	// Now is the clock for sign-in codes; nil means time.Now.
@@ -113,6 +114,11 @@ type Config struct {
 	LocalNames func(repoID string) ([]string, error)
 	// Updates checks for and installs newer published builds.
 	Updates Updates
+}
+
+// DockerFinder finds the Docker engine; *docker.Finder is one.
+type DockerFinder interface {
+	Host(ctx context.Context) (docker.Host, error)
 }
 
 // DockerHost is the Docker engine the runtime uses and where published
@@ -319,12 +325,12 @@ func (h *handler) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) docker(w http.ResponseWriter, r *http.Request) {
-	host, err := h.Docker(r.Context())
+	host, err := h.Docker.Host(r.Context())
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "docker_unavailable", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, host)
+	writeJSON(w, http.StatusOK, DockerHost{Source: host.Source, Addr: host.Addr, PortHost: host.PortHost()})
 }
 
 // Environment checks the machine the way `redpact doctor` does, at most

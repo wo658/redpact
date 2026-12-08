@@ -24,12 +24,7 @@ func serviceStarter(home string) *runner.Services {
 	defer startersMu.Unlock()
 	s, ok := starters[home]
 	if !ok {
-		// A local engine publishes ports on 127.0.0.1 only; a remote one on
-		// every address, reached at its host.
-		host, publish := docker.Host{Addr: os.Getenv("DOCKER_HOST")}.PortHost(), ""
-		if host == "localhost" {
-			host, publish = "127.0.0.1", "127.0.0.1"
-		}
+		host, publish := docker.Host{Addr: os.Getenv("DOCKER_HOST")}.Published()
 		s = &runner.Services{
 			Lists:   store.New(home),
 			Git:     git.CLI{},

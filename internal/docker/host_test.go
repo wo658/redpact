@@ -228,6 +228,29 @@ func TestPortHost(t *testing.T) {
 	}
 }
 
+func TestPublished(t *testing.T) {
+	tests := []struct {
+		addr        string
+		wantHost    string
+		wantPublish string
+	}{
+		// A local engine publishes on loopback only.
+		{addr: "", wantHost: "127.0.0.1", wantPublish: "127.0.0.1"},
+		{addr: "unix:///var/run/docker.sock", wantHost: "127.0.0.1", wantPublish: "127.0.0.1"},
+		// A remote engine publishes on every address, reached at its host.
+		{addr: "tcp://10.0.0.5:2375", wantHost: "10.0.0.5", wantPublish: ""},
+		{addr: "tcp://build.local:2376", wantHost: "build.local", wantPublish: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.addr, func(t *testing.T) {
+			host, publish := (Host{Addr: tt.addr}).Published()
+			if host != tt.wantHost || publish != tt.wantPublish {
+				t.Errorf("Published = %q, %q; want %q, %q", host, publish, tt.wantHost, tt.wantPublish)
+			}
+		})
+	}
+}
+
 // serve answers /_ping on a fresh unix socket with the given status.
 func serve(t *testing.T, status int) string {
 	t.Helper()

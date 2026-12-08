@@ -18,6 +18,7 @@ import (
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -81,7 +82,7 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 		Done:        s.done,
 		Heartbeat:   time.Hour,
 		Now:         func() time.Time { return s.now },
-		Docker:      func(context.Context) (DockerHost, error) { return s.docker.host, s.docker.err },
+		Docker:      dockerFunc(func(context.Context) (docker.Host, error) { return s.docker.host, s.docker.err }),
 		Reveal: func(_ context.Context, dir string) error {
 			s.revealed = dir
 			return s.revealErr
@@ -527,20 +528,32 @@ func TestEventsRejectsBadLastEventID(t *testing.T) {
 }
 
 type fakeDocker struct {
-	host DockerHost
+	host docker.Host
 	err  error
 }
 
+type dockerFunc func(context.Context) (docker.Host, error)
+
+func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ctx) }
+
 func TestDocker(t *testing.T) {
 	s := newServer(t, nil)
-	s.docker = fakeDocker{host: DockerHost{Source: `context "colima"`, Addr: "unix:///c.sock", PortHost: "localhost"}}
-	resp := s.do(t, "GET", "/api/docker", "", nil)
-	if body := strings.TrimSpace(readBody(t, resp)); resp.StatusCode != http.StatusOK || body != `{"source":"context \"colima\"","addr":"unix:///c.sock","portHost":"localhost"}` {
-		t.Fatalf("docker = %d %s", resp.StatusCode, body)
+	for _, tt := range []struct {
+		host docker.Host
+		want string
+	}{
+		{host: docker.Host{Source: `context "colima"`, Addr: "unix:///c.sock"}, want: `{"source":"context \"colima\"","addr":"unix:///c.sock","portHost":"localhost"}`},
+		{host: docker.Host{Source: "DOCKER_HOST", Addr: "tcp://build:2375"}, want: `{"source":"DOCKER_HOST","addr":"tcp://build:2375","portHost":"build"}`},
+	} {
+		s.docker = fakeDocker{host: tt.host}
+		resp := s.do(t, "GET", "/api/docker", "", nil)
+		if body := strings.TrimSpace(readBody(t, resp)); resp.StatusCode != http.StatusOK || body != tt.want {
+			t.Fatalf("docker = %d %s, want %s", resp.StatusCode, body, tt.want)
+		}
 	}
 
 	s.docker = fakeDocker{err: errors.New("no Docker host answered:\n  default socket (unix:///var/run/docker.sock): refused")}
-	resp = s.do(t, "GET", "/api/docker", "", nil)
+	resp := s.do(t, "GET", "/api/docker", "", nil)
 	body := strings.TrimSpace(readBody(t, resp))
 	if resp.StatusCode != http.StatusServiceUnavailable || body != `{"error":{"code":"docker_unavailable","message":"no Docker host answered:\n  default socket (unix:///var/run/docker.sock): refused"}}` {
 		t.Fatalf("docker = %d %s", resp.StatusCode, body)
