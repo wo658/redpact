@@ -1,8 +1,4 @@
-// Package watch tells when the git state of a repository's worktrees
-// changes: a commit, a branch switch, staged files, a moved branch or a
-// worktree added or removed. It watches git's own files, never the code,
-// so its cost does not grow with the size of a worktree.
-package watch
+package git
 
 import (
 	"os"
@@ -14,16 +10,16 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// Change names what moved. Worktree is the worktree whose HEAD or index
+// StateChange names what moved. Worktree is the worktree whose HEAD or index
 // changed; it is empty when something every worktree of Repo shares moved,
 // such as a branch or the list of worktrees.
-type Change struct {
+type StateChange struct {
 	Repo     string
 	Worktree string
 }
 
-// Options tune a Watcher; zero values take the defaults.
-type Options struct {
+// WatchOptions tune a Watcher; zero values take the defaults.
+type WatchOptions struct {
 	// Quiet is how long a change waits for more before it is reported, so
 	// git's lock-then-rename writes come out as one.
 	Quiet time.Duration
@@ -62,7 +58,7 @@ type target struct {
 // Watcher reports changes to the repositories given to Sync. It is safe
 // for concurrent use.
 type Watcher struct {
-	report func(Change)
+	report func(StateChange)
 	quiet  time.Duration
 	budget int
 	fs     *fsnotify.Watcher
@@ -72,14 +68,14 @@ type Watcher struct {
 	repos   map[string]bool
 	used    int
 	full    bool
-	pending map[Change]*time.Timer
+	pending map[StateChange]*time.Timer
 	closed  bool
 	done    chan struct{}
 }
 
-// New starts a watcher that calls report, from its own goroutine, after
+// NewWatcher starts a watcher that calls report, from its own goroutine, after
 // each change has been quiet for a moment.
-func New(report func(Change), o Options) (*Watcher, error) {
+func NewWatcher(report func(StateChange), o WatchOptions) (*Watcher, error) {
 	fs, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
@@ -87,7 +83,7 @@ func New(report func(Change), o Options) (*Watcher, error) {
 	w := &Watcher{
 		report: report, quiet: o.Quiet, budget: o.Budget, fs: fs,
 		targets: map[string]target{}, repos: map[string]bool{},
-		pending: map[Change]*time.Timer{}, done: make(chan struct{}),
+		pending: map[StateChange]*time.Timer{}, done: make(chan struct{}),
 	}
 	if w.quiet <= 0 {
 		w.quiet = defaultQuiet
@@ -297,7 +293,7 @@ func (w *Watcher) heard(e fsnotify.Event) {
 		if gone, ok := w.targets[e.Name]; ok && (e.Has(fsnotify.Remove) || e.Has(fsnotify.Rename)) {
 			w.forget(e.Name)
 			if gone.kind == gitdir {
-				w.later(Change{Repo: gone.repo})
+				w.later(StateChange{Repo: gone.repo})
 			}
 		}
 		return
@@ -306,27 +302,27 @@ func (w *Watcher) heard(e fsnotify.Event) {
 	case common:
 		switch name {
 		case "HEAD", "index":
-			w.later(Change{Repo: t.repo, Worktree: t.worktree})
+			w.later(StateChange{Repo: t.repo, Worktree: t.worktree})
 		case "packed-refs":
-			w.later(Change{Repo: t.repo})
+			w.later(StateChange{Repo: t.repo})
 		case "worktrees":
 			// The first linked worktree made the folder.
 			w.addWorktrees(t.repo)
-			w.later(Change{Repo: t.repo})
+			w.later(StateChange{Repo: t.repo})
 		}
 	case gitdir:
 		if name == "HEAD" || name == "index" {
-			w.later(Change{Repo: t.repo, Worktree: t.worktree})
+			w.later(StateChange{Repo: t.repo, Worktree: t.worktree})
 		}
 	case refs:
 		if info, err := os.Stat(e.Name); err == nil && info.IsDir() {
 			w.addTree(e.Name, t.repo)
 		}
-		w.later(Change{Repo: t.repo})
+		w.later(StateChange{Repo: t.repo})
 		w.checkedOut(t.repo, e.Name)
 	case worktrees:
 		w.addWorktrees(t.repo)
-		w.later(Change{Repo: t.repo})
+		w.later(StateChange{Repo: t.repo})
 	}
 }
 
@@ -346,13 +342,13 @@ func (w *Watcher) checkedOut(repo, path string) {
 		}
 		head, err := os.ReadFile(filepath.Join(dir, "HEAD"))
 		if err == nil && strings.TrimSpace(string(head)) == ref {
-			w.later(Change{Repo: repo, Worktree: t.worktree})
+			w.later(StateChange{Repo: repo, Worktree: t.worktree})
 		}
 	}
 }
 
 // later reports c once it has been quiet for w.quiet. w.mu is held.
-func (w *Watcher) later(c Change) {
+func (w *Watcher) later(c StateChange) {
 	if t, ok := w.pending[c]; ok {
 		t.Reset(w.quiet)
 		return

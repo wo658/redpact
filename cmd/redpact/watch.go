@@ -9,7 +9,7 @@ import (
 	"github.com/wo658/redpact/internal/app/events"
 	"github.com/wo658/redpact/internal/app/registry"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/watch"
+	"github.com/wo658/redpact/internal/infra/git"
 )
 
 // watchSync is how often the watched repositories are matched with the
@@ -21,9 +21,9 @@ const watchSync = 15 * time.Second
 // It runs until ctx ends. Without a watcher the web still asks from time
 // to time, so a failure here only costs freshness.
 func watchGit(ctx context.Context, checkouts *registry.Registry, bus *events.Bus, stderr io.Writer) {
-	w, err := watch.New(func(c watch.Change) {
+	w, err := git.NewWatcher(func(c git.StateChange) {
 		bus.Publish(changeEvent(c, time.Now().UTC()))
-	}, watch.Options{})
+	}, git.WatchOptions{})
 	if err != nil {
 		fmt.Fprintf(stderr, "redpact: cannot watch git for changes: %v\n", err)
 		return
@@ -48,7 +48,7 @@ func watchGit(ctx context.Context, checkouts *registry.Registry, bus *events.Bus
 
 // changeEvent is the event for a change: of one checkout, or of every
 // checkout of a repository when no worktree is named.
-func changeEvent(c watch.Change, at time.Time) evidence.Event {
+func changeEvent(c git.StateChange, at time.Time) evidence.Event {
 	e := evidence.Event{Type: evidence.CheckoutChanged, At: at}
 	if c.Worktree != "" {
 		e.CheckoutID = evidence.CheckoutID(c.Worktree)
