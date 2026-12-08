@@ -11,8 +11,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/wo658/redpact/internal/history"
 )
 
 // Tracked is a CLI that follows the branches of every repository it is asked
@@ -83,7 +81,7 @@ type snapshot struct {
 	// "refs/remotes/origin/", or "".
 	originHead string
 	// worktrees as git lists them, before gone folders are left out.
-	worktrees []history.Worktree
+	worktrees []Worktree
 }
 
 // place is where a worktree folder's git data is.
@@ -284,7 +282,7 @@ func (t *Tracked) keep(key string, v any) {
 	t.pairs[key] = v
 }
 
-// Base returns the branch work in repo is merged into (history.Base).
+// Base returns the branch work in repo is merged into (Base).
 func (t *Tracked) Base(ctx context.Context, repo string) (string, error) {
 	at, s, ok := t.snapshotOf(ctx, repo)
 	if !ok {
@@ -300,21 +298,21 @@ func (t *Tracked) Base(ctx context.Context, repo string) (string, error) {
 	if current == line {
 		current = ""
 	}
-	f := history.BaseFacts{OriginHead: s.originHead, Current: current, Local: []string{}}
+	f := BaseFacts{OriginHead: s.originHead, Current: current, Local: []string{}}
 	for ref := range s.refs {
 		if name, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
 			f.Local = append(f.Local, name)
 		}
 	}
 	slices.Sort(f.Local)
-	return history.Base(f), nil
+	return Base(f), nil
 }
 
 // Worktrees lists the worktrees of the repository at repo, the main one
 // first, leaving out bare ones and those whose folder is gone. A folder
 // deleted without git noticing leaves .git as it was, so that is checked
 // on every call.
-func (t *Tracked) Worktrees(ctx context.Context, repo string) ([]history.Worktree, error) {
+func (t *Tracked) Worktrees(ctx context.Context, repo string) ([]Worktree, error) {
 	_, s, ok := t.snapshotOf(ctx, repo)
 	if !ok {
 		return t.CLI.Worktrees(ctx, repo)
@@ -406,7 +404,7 @@ func (t *Tracked) countBranches(ctx context.Context, dir, baseCommit string) err
 
 // Log returns up to limit commits on HEAD in dir that base does not have,
 // newest first.
-func (t *Tracked) Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error) {
+func (t *Tracked) Log(ctx context.Context, dir, base string, limit int) ([]Commit, error) {
 	tip, baseCommit, ok := t.tips(ctx, dir, base)
 	if !ok {
 		return t.CLI.Log(ctx, dir, base, limit)
@@ -418,12 +416,12 @@ func (t *Tracked) Log(ctx context.Context, dir, base string, limit int) ([]histo
 		return nil, err
 	}
 	// Callers own what they get; the kept answer is shared.
-	return slices.Clone(v.([]history.Commit)), nil
+	return slices.Clone(v.([]Commit)), nil
 }
 
 // BranchFiles lists up to limit files the branch in dir changed since it
 // left base (CLI.BranchFiles).
-func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) ([]history.FileStat, error) {
+func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) ([]FileStat, error) {
 	tip, baseCommit, ok := t.tips(ctx, dir, base)
 	if !ok {
 		return t.CLI.BranchFiles(ctx, dir, base, limit)
@@ -434,7 +432,7 @@ func (t *Tracked) BranchFiles(ctx context.Context, dir, base string, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	return slices.Clone(v.([]history.FileStat)), nil
+	return slices.Clone(v.([]FileStat)), nil
 }
 
 // Start returns the commit the branch checked out in dir was made at, from

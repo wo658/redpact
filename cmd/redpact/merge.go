@@ -9,7 +9,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/ask"
-	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -58,7 +57,7 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service
 		Recorder:    p.Recorder,
 		Env:         os.Environ(),
 		Events:      p.Events,
-		Clock:       clock.System{},
+		Clock:       systemClock{},
 		Dir:         mergeDir(home),
 		// The one CLI Redpact can sandbox today; a setting comes with a
 		// second one.
@@ -114,7 +113,7 @@ func launcher(home string, events launch.Publisher) *launch.Service {
 	return &launch.Service{
 		Exec:   agent.CLI{},
 		Store:  store.New(home),
-		Clock:  clock.System{},
+		Clock:  systemClock{},
 		Random: rand.Reader,
 		Env:    os.Environ(),
 		Token:  signIns(home).Token,
@@ -134,7 +133,7 @@ func questions(ctx context.Context, home string, agents *launch.Service, p ask.D
 	p.Runs = st
 	p.Records = st
 	p.Files = store.FS{}
-	p.Clock = clock.System{}
+	p.Clock = systemClock{}
 	p.Random = rand.Reader
 	p.Home = userHome
 	p.DataDir = absDir(home)

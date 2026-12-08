@@ -12,7 +12,6 @@ import (
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/port"
 	"github.com/wo658/redpact/internal/proc"
-	"github.com/wo658/redpact/internal/resource"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/services"
 	"github.com/wo658/redpact/internal/store"
@@ -50,7 +49,7 @@ func serviceStarter(home string) serviceRunner {
 			Network:  port.Checker{},
 			Locks:    store.FS{},
 			AppsDir:  filepath.Join(home, "state", "apps"),
-			Labels:   map[string]string{resource.LabelHome: evidence.RepoID(home)},
+			Labels:   map[string]string{docker.LabelHome: evidence.RepoID(home)},
 			PortHost: host,
 			BaseDir:  filepath.Join(home, "state", "base"),
 		}

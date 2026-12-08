@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 // Lists reads the project lists kept on this machine.
@@ -473,23 +473,23 @@ func (s *Service) containerSpec(ctx context.Context, root string, svc config.Ser
 
 func (s *Service) startContainer(ctx context.Context, list config.ServiceList, svc config.Service, spec ContainerSpec, ready []string, req Request, out io.Writer) (running, error) {
 	spec.Labels = map[string]string{
-		resource.LabelKind:     resource.KindService,
-		resource.LabelProject:  list.Name,
-		resource.LabelService:  svc.Name,
-		resource.LabelWorktree: req.Root,
-		resource.LabelCheckout: evidence.CheckoutID(req.Root),
+		docker.LabelKind:     docker.KindService,
+		docker.LabelProject:  list.Name,
+		docker.LabelService:  svc.Name,
+		docker.LabelWorktree: req.Root,
+		docker.LabelCheckout: evidence.CheckoutID(req.Root),
 	}
 	maps.Copy(spec.Labels, s.Labels)
 	spec.Network = req.Network
 	if req.Keep {
-		spec.Labels[resource.LabelKeep] = string(config.KeepSession)
+		spec.Labels[docker.LabelKeep] = string(config.KeepSession)
 		data, err := json.Marshal(spec)
 		if err != nil {
 			return running{}, err
 		}
-		spec.Labels[resource.LabelSpec] = fmt.Sprintf("%x", sha256.Sum256(data))
+		spec.Labels[docker.LabelSpec] = fmt.Sprintf("%x", sha256.Sum256(data))
 	} else if req.Run != "" {
-		spec.Labels[resource.LabelRun] = req.Run
+		spec.Labels[docker.LabelRun] = req.Run
 	}
 	fmt.Fprintf(out, "redpact: starting %s (%s)\n", svc.Name, spec.Image)
 	c, err := s.Containers.Start(ctx, spec)

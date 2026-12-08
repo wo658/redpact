@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/wo658/redpact/internal/resource"
 )
 
 // Spec is a container to start.
@@ -90,9 +88,9 @@ func (d Docker) Start(ctx context.Context, s Spec) (Started, error) {
 		}
 		s.Image = image
 		s.Labels = maps.Clone(s.Labels)
-		s.Labels[resource.LabelSpec] += "-" + image
+		s.Labels[LabelSpec] += "-" + image
 	}
-	if s.Labels[resource.LabelKeep] == "session" {
+	if s.Labels[LabelKeep] == "session" {
 		return d.sessionService(ctx, s)
 	}
 	name := randomName()
@@ -104,15 +102,15 @@ func (d Docker) Start(ctx context.Context, s Spec) (Started, error) {
 
 func (d Docker) sessionService(ctx context.Context, s Spec) (Started, error) {
 	labels := map[string]string{}
-	for _, key := range []string{resource.LabelHome, resource.LabelCheckout, resource.LabelWorktree, resource.LabelKind, resource.LabelService, resource.LabelKeep} {
+	for _, key := range []string{LabelHome, LabelCheckout, LabelWorktree, LabelKind, LabelService, LabelKeep} {
 		labels[key] = s.Labels[key]
 	}
-	service := labels[resource.LabelService]
+	service := labels[LabelService]
 	if service == "ws" {
 		// A period cannot appear in a service name. Reserve -ws for the workspace.
 		service = "service.ws"
 	}
-	name := "redpact-" + labels[resource.LabelHome] + "-" + labels[resource.LabelCheckout] + "-" + service
+	name := "redpact-" + labels[LabelHome] + "-" + labels[LabelCheckout] + "-" + service
 	found, err := d.Containers(ctx, labels)
 	if err != nil {
 		return Started{}, err
@@ -124,7 +122,7 @@ func (d Docker) sessionService(ctx context.Context, s Spec) (Started, error) {
 		c := found[0]
 		// A crash can leave a newly created container with a partial restore.
 		incomplete := s.Snapshot != nil && c.State == "created"
-		if !incomplete && c.Labels[resource.LabelSpec] == s.Labels[resource.LabelSpec] {
+		if !incomplete && c.Labels[LabelSpec] == s.Labels[LabelSpec] {
 			if c.State != "running" {
 				if _, err := d.run(ctx, "start", c.ID); err != nil {
 					return Started{}, err

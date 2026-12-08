@@ -23,7 +23,6 @@ import (
 	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/checkout"
-	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/daemon"
@@ -101,7 +100,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// one tracker answers those reads from a snapshot per repository, so
 	// git starts only when something in it moved.
 	tracked := git.NewTracked()
-	checkouts := checkout.New(tracked, st, clock.System{})
+	checkouts := checkout.New(tracked, st, systemClock{})
 	checkouts.UseAdded(st)
 	// The web lists checkouts on every event and from every tab; they
 	// share git's answers for a moment, and an event that says a checkout
@@ -170,7 +169,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		Runs:      index,
 		Verdicts:  verdicts,
 		Store:     report.Files{Dir: st.Dir},
-		Clock:     clock.System{},
+		Clock:     systemClock{},
 		Events:    bus,
 	})
 	checkouts.UseReports(reports)
@@ -216,7 +215,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		Git:       git.CLI{},
 		ProjectOf: repoService.ProjectOf,
 		Store:     st,
-		Clock:     clock.System{},
+		Clock:     systemClock{},
 		Events:    bus,
 	})
 	started := time.Now().UTC()

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 func tested(tree string, state evidence.State) evidence.Run {
@@ -14,7 +14,7 @@ func tested(tree string, state evidence.State) evidence.Run {
 	return evidence.Run{Info: evidence.Info{Status: evidence.Finished, Verdict: evidence.Verdict{State: state}, Source: &evidence.Source{Start: at, End: at}}}
 }
 
-func verdictOf(c history.Commit) string {
+func verdictOf(c git.Commit) string {
 	if c.Verdict == nil {
 		return ""
 	}
@@ -36,7 +36,7 @@ func TestVerdictsFill(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			commits := []history.Commit{{SHA: sha}}
+			commits := []git.Commit{{SHA: sha}}
 			Verdicts{Git: tt.trees, Runs: tt.runs}.Fill(context.Background(), "/r1", commits)
 			if got := verdictOf(commits[0]); got != tt.want {
 				t.Fatalf("verdict = %q, want %q", got, tt.want)

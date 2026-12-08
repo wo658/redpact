@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 const root = "/wt/feature"
@@ -70,11 +70,11 @@ func TestFacts(t *testing.T) {
 	h := newHarness()
 	ready := evidence.Ready
 	at := t0.Add(-time.Hour)
-	h.git.commits = []history.Commit{
+	h.git.commits = []git.Commit{
 		{SHA: "k2", Parents: []string{"k1"}, Message: "second", Author: "sora", At: at},
 		{SHA: "k1", Parents: []string{"b"}, Message: "first", Author: "sora", At: at},
 	}
-	h.git.files = history.DiffStat{Changed: 3, Insertions: 10, Deletions: 2}
+	h.git.files = git.DiffStat{Changed: 3, Insertions: 10, Deletions: 2}
 	*h.runs = fakeRuns{
 		{Info: evidence.Info{ID: "r3", CheckoutID: id, Status: evidence.Running}},
 		{
@@ -99,7 +99,7 @@ func TestFacts(t *testing.T) {
 			{SHA: "k2", Message: "second", Author: "sora", At: at, Verdict: &ready},
 			{SHA: "k1", Message: "first", Author: "sora", At: at},
 		},
-		Files:       history.DiffStat{Changed: 3, Insertions: 10, Deletions: 2},
+		Files:       git.DiffStat{Changed: 3, Insertions: 10, Deletions: 2},
 		Uncommitted: true,
 		Verdict:     &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 		RunID:       &run,
@@ -272,8 +272,8 @@ type fakeGit struct {
 	source  evidence.SourceState
 	err     error
 	rootErr error
-	commits []history.Commit
-	files   history.DiffStat
+	commits []git.Commit
+	files   git.DiffStat
 	logged  string
 	diffed  string
 
@@ -303,12 +303,12 @@ func (g *fakeGit) Source(context.Context, string) (evidence.SourceState, error) 
 	return g.source, nil
 }
 
-func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]history.Commit, error) {
+func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]git.Commit, error) {
 	g.logged = fmt.Sprintf("%s %s %d", dir, base, limit)
 	return g.commits, g.err
 }
 
-func (g *fakeGit) DiffStat(_ context.Context, dir, base string) (history.DiffStat, error) {
+func (g *fakeGit) DiffStat(_ context.Context, dir, base string) (git.DiffStat, error) {
 	g.diffed = dir + " " + base
 	return g.files, g.err
 }
@@ -327,7 +327,7 @@ func (r *fakeRuns) Latest(string, int) []evidence.Run { return *r }
 // fakeVerdicts calls the newest commit ready.
 type fakeVerdicts struct{}
 
-func (fakeVerdicts) Fill(_ context.Context, _ string, commits []history.Commit) {
+func (fakeVerdicts) Fill(_ context.Context, _ string, commits []git.Commit) {
 	if len(commits) > 0 {
 		ready := evidence.Ready
 		commits[0].Verdict = &ready

@@ -15,23 +15,21 @@ linters:
         vocabulary:
           list-mode: strict
           files:
-            - "**/internal/{config,diagram,evidence,history,instruction,prereq,release,resource,setuptoken,toolchain}/**"
+            - "**/internal/{config,diagram,evidence,instruction,prereq,release,setuptoken,toolchain}/**"
           allow:
             - $gostd
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/evidence$
-            - github.com/wo658/redpact/internal/history$
             - github.com/wo658/redpact/internal/instruction$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
-            - github.com/wo658/redpact/internal/resource$
             - github.com/wo658/redpact/internal/setuptoken$
             - github.com/wo658/redpact/internal/toolchain$
         external:
           list-mode: strict
           files:
-            - "**/internal/{channel,clock,docker,git,github,port,proc,result,store,term}/**"
+            - "**/internal/{channel,docker,git,github,port,proc,result,store,term}/**"
           allow:
             - $gostd
             - github.com/creack/pty
@@ -39,15 +37,12 @@ linters:
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/evidence$
-            - github.com/wo658/redpact/internal/history$
             - github.com/wo658/redpact/internal/instruction$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
-            - github.com/wo658/redpact/internal/resource$
             - github.com/wo658/redpact/internal/setuptoken$
             - github.com/wo658/redpact/internal/toolchain$
             - github.com/wo658/redpact/internal/channel$
-            - github.com/wo658/redpact/internal/clock$
             - github.com/wo658/redpact/internal/docker$
             - github.com/wo658/redpact/internal/git$
             - github.com/wo658/redpact/internal/github$
@@ -59,7 +54,7 @@ linters:
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,diagram,evidence,history,instruction,prereq,release,resource,setuptoken,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
+            - "!**/internal/{config,diagram,evidence,instruction,prereq,release,setuptoken,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

@@ -10,7 +10,6 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 func sessionServices(home string) func(context.Context, string) (map[string]map[int]string, error) {
@@ -18,8 +17,8 @@ func sessionServices(home string) func(context.Context, string) (map[string]map[
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		items, err := (docker.Docker{}).Containers(ctx, map[string]string{
-			resource.LabelHome: evidence.RepoID(home), resource.LabelCheckout: evidence.CheckoutID(root),
-			resource.LabelKind: resource.KindService, resource.LabelKeep: string(config.KeepSession),
+			docker.LabelHome: evidence.RepoID(home), docker.LabelCheckout: evidence.CheckoutID(root),
+			docker.LabelKind: docker.KindService, docker.LabelKeep: string(config.KeepSession),
 		})
 		if err != nil {
 			return nil, err
@@ -30,7 +29,7 @@ func sessionServices(home string) func(context.Context, string) (map[string]map[
 		}
 		services := map[string]map[int]string{}
 		for _, item := range items {
-			name := item.Labels[resource.LabelService]
+			name := item.Labels[docker.LabelService]
 			if item.State != "running" || name == "" {
 				continue
 			}

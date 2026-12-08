@@ -19,7 +19,6 @@ import (
 	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/channel"
 	"github.com/wo658/redpact/internal/cli"
-	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/daemon"
@@ -205,7 +204,7 @@ func setupService(home string, homeErr error) setup.Service {
 		Scanner:  store.FS{},
 		Runner:   tests,
 		Checks:   checks,
-		Clock:    clock.System{},
+		Clock:    systemClock{},
 	}
 }
 
@@ -221,7 +220,7 @@ func projectLists(home string, homeErr error) project.Lists {
 		Files:   store.FS{},
 		Compose: docker.Reader{},
 		Store:   lists,
-		Clock:   clock.System{},
+		Clock:   systemClock{},
 	}
 }
 
@@ -283,7 +282,7 @@ func recorder(home string) record.Service {
 		Runner:   tests,
 		Worktree: git.CLI{},
 		Store:    store.New(home),
-		Clock:    clock.System{},
+		Clock:    systemClock{},
 		Random:   rand.Reader,
 		// Base worktrees are a cache: they can be made again.
 		Base: baseline.New(git.CLI{}, testRunner(home), filepath.Join(home, "state", "base")),

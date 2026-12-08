@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 // View is a report as the runtime API and `redpact result` show it: the
@@ -45,7 +45,7 @@ type Facts struct {
 	Ahead       int               `json:"ahead"`
 	Behind      int               `json:"behind"`
 	Commits     []Commit          `json:"commits"`
-	Files       history.DiffStat  `json:"files"`
+	Files       git.DiffStat      `json:"files"`
 	Uncommitted bool              `json:"uncommitted"`
 	Verdict     *evidence.Verdict `json:"verdict"`
 	RunID       *string           `json:"runId"`

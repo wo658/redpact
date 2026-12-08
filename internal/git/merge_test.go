@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/wo658/redpact/internal/history"
 )
 
 func TestConflicts(t *testing.T) {
@@ -93,7 +91,7 @@ func TestDiffStat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DiffStat: %v", err)
 	}
-	if want := (history.DiffStat{Changed: 2, Insertions: 1, Deletions: 1}); got != want {
+	if want := (DiffStat{Changed: 2, Insertions: 1, Deletions: 1}); got != want {
 		t.Fatalf("DiffStat = %+v, want %+v", got, want)
 	}
 
@@ -113,7 +111,7 @@ func TestDiffStat(t *testing.T) {
 	}
 	// .gitignore +1, new.txt +1, b.txt -1, a.txt +1, staged.txt +1,
 	// untracked.txt +2, blob.bin counted without lines.
-	if want := (history.DiffStat{Changed: 7, Insertions: 6, Deletions: 1}); got != want {
+	if want := (DiffStat{Changed: 7, Insertions: 6, Deletions: 1}); got != want {
 		t.Fatalf("DiffStat with uncommitted work = %+v, want %+v", got, want)
 	}
 }
@@ -129,7 +127,7 @@ func TestBranchFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BranchFiles: %v", err)
 	}
-	want := []history.FileStat{{Path: "b.txt", Deletions: 1}, {Path: "new.txt", Insertions: 1}}
+	want := []FileStat{{Path: "b.txt", Deletions: 1}, {Path: "new.txt", Insertions: 1}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("BranchFiles = %+v, want %+v", got, want)
 	}

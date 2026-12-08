@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 var at = time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
@@ -24,8 +24,8 @@ func checkout() evidence.Checkout {
 func TestNewItem(t *testing.T) {
 	tests := []struct {
 		name            string
-		commits         []history.Commit
-		working         []history.FileChange
+		commits         []git.Commit
+		working         []git.FileChange
 		changedAt       time.Time
 		wantTitle       string
 		wantForkedFrom  string
@@ -37,7 +37,7 @@ func TestNewItem(t *testing.T) {
 		},
 		{
 			name: "titled by the branch, not its first commit",
-			commits: []history.Commit{
+			commits: []git.Commit{
 				{SHA: "c2", Parents: []string{"c1"}, Message: "Rank by score"},
 				{SHA: "c1", Parents: []string{"b0"}, Message: "Add search index"},
 			},
@@ -46,16 +46,16 @@ func TestNewItem(t *testing.T) {
 		},
 		{
 			name: "uncommitted changes are counted",
-			working: []history.FileChange{
-				{Path: "a.go", Status: history.Modified, Old: []string{"x", "y"}, New: []string{"x", "z", "w"}},
-				{Path: "b.go", Status: history.Added, New: []string{"1"}},
+			working: []git.FileChange{
+				{Path: "a.go", Status: git.Modified, Old: []string{"x", "y"}, New: []string{"x", "z", "w"}},
+				{Path: "b.go", Status: git.Added, New: []string{"1"}},
 			},
 			wantTitle:       "feature/search",
 			wantUncommitted: &Uncommitted{Files: 2, Insertions: 3, Deletions: 1, At: at},
 		},
 		{
 			name:            "uncommitted changes are dated by the files, not the last run",
-			working:         []history.FileChange{{Path: "b.go", Status: history.Added, New: []string{"1"}}},
+			working:         []git.FileChange{{Path: "b.go", Status: git.Added, New: []string{"1"}}},
 			changedAt:       at.Add(time.Hour),
 			wantTitle:       "feature/search",
 			wantUncommitted: &Uncommitted{Files: 1, Insertions: 1, At: at.Add(time.Hour)},
@@ -63,7 +63,7 @@ func TestNewItem(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			it := NewItem(checkout(), "main", tt.commits, history.Changes{Files: tt.working, ChangedAt: tt.changedAt})
+			it := NewItem(checkout(), "main", tt.commits, git.Changes{Files: tt.working, ChangedAt: tt.changedAt})
 			if it.CheckoutID != "c1" || it.Path != "/wt/c1" || it.Branch != "feature/search" || it.Base != "main" {
 				t.Fatalf("item = %+v", it)
 			}
@@ -86,7 +86,7 @@ func TestNewItem(t *testing.T) {
 func TestItemCarriesTheDelivery(t *testing.T) {
 	c := checkout()
 	c.Delivery = &evidence.Delivery{State: evidence.DeliveryMerged, How: evidence.HowMerge, Into: "main", Commit: "m1"}
-	it := NewItem(c, "main", nil, history.Changes{})
+	it := NewItem(c, "main", nil, git.Changes{})
 	if it.Delivery.State != evidence.DeliveryMerged || it.Delivery.Commit != "m1" || it.Delivery.Conflicts == nil {
 		t.Fatalf("delivery = %+v, want the checkout's with a list of conflicts", it.Delivery)
 	}
@@ -94,7 +94,7 @@ func TestItemCarriesTheDelivery(t *testing.T) {
 
 // The web reads a list, never null, for an item's files.
 func TestItemJSON(t *testing.T) {
-	b, err := json.Marshal(NewItem(checkout(), "main", nil, history.Changes{}))
+	b, err := json.Marshal(NewItem(checkout(), "main", nil, git.Changes{}))
 	if err != nil {
 		t.Fatal(err)
 	}

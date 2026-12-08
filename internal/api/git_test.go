@@ -10,7 +10,7 @@ import (
 
 	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 func TestGitEndpoints(t *testing.T) {
@@ -94,8 +94,8 @@ func (fakeRepos) List(context.Context) ([]board.Repo, error) {
 	return []board.Repo{testRepo}, nil
 }
 
-func (fakeRepos) Graph(_ context.Context, id string) (history.Graph, error) {
-	return history.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []history.Commit{}, Branches: []history.Branch{}}, nil
+func (fakeRepos) Graph(_ context.Context, id string) (git.Graph, error) {
+	return git.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []git.Commit{}, Branches: []git.Branch{}}, nil
 }
 
 func (fakeRepos) Projects(context.Context) ([]board.Project, error) {
@@ -124,49 +124,49 @@ func (fakeRepos) Work(_ context.Context, id string) (board.Board, error) {
 }
 
 func checkSHA(sha string) error {
-	if !history.ValidSHA(sha) {
+	if !git.ValidSHA(sha) {
 		return fmt.Errorf("%w: bad sha", board.ErrInvalid)
 	}
 	return nil
 }
 
-func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (history.Changes, error) {
+func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (git.Changes, error) {
 	if err := checkSHA(sha); err != nil {
-		return history.Changes{}, err
+		return git.Changes{}, err
 	}
-	return history.Changes{Files: []history.FileChange{{Path: "bin", Status: history.Added}}}, nil
+	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.Added}}}, nil
 }
 
-func (fakeRepos) Tree(_ context.Context, id, sha string) (history.Tree, error) {
-	return history.Tree{Paths: []string{"a.txt"}}, checkSHA(sha)
+func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {
+	return git.Tree{Paths: []string{"a.txt"}}, checkSHA(sha)
 }
 
-func (fakeRepos) File(_ context.Context, id, sha, path string) (history.File, error) {
-	if !history.ValidPath(path) {
-		return history.File{}, board.ErrInvalid
+func (fakeRepos) File(_ context.Context, id, sha, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, board.ErrInvalid
 	}
-	return history.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
+	return git.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
 }
 
-func (fakeRepos) CheckoutChanges(_ context.Context, id string) (history.Changes, error) {
+func (fakeRepos) CheckoutChanges(_ context.Context, id string) (git.Changes, error) {
 	if id != "aaaaaaaaaaaa" {
-		return history.Changes{}, board.ErrNotFound
+		return git.Changes{}, board.ErrNotFound
 	}
-	return history.Changes{Files: []history.FileChange{}, Truncated: true}, nil
+	return git.Changes{Files: []git.FileChange{}, Truncated: true}, nil
 }
 
-func (fakeRepos) CheckoutTree(_ context.Context, id string) (history.Tree, error) {
+func (fakeRepos) CheckoutTree(_ context.Context, id string) (git.Tree, error) {
 	if id != "aaaaaaaaaaaa" {
-		return history.Tree{}, board.ErrNotFound
+		return git.Tree{}, board.ErrNotFound
 	}
-	return history.Tree{Paths: []string{"w.txt"}}, nil
+	return git.Tree{Paths: []string{"w.txt"}}, nil
 }
 
-func (fakeRepos) CheckoutFile(_ context.Context, id, path string) (history.File, error) {
-	if !history.ValidPath(path) {
-		return history.File{}, board.ErrInvalid
+func (fakeRepos) CheckoutFile(_ context.Context, id, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, board.ErrInvalid
 	}
-	return history.File{Path: path, Lines: []string{"now"}}, nil
+	return git.File{Path: path, Lines: []string{"now"}}, nil
 }
 
 func (fakeRepos) Tests(_ context.Context, id string) (config.Listing, error) {

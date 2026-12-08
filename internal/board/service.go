@@ -11,7 +11,7 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/memo"
 )
 
@@ -24,20 +24,20 @@ var (
 // Git reads repositories and worktrees.
 type Git interface {
 	Base(ctx context.Context, repo string) (string, error)
-	Graph(ctx context.Context, repo string, limit int) ([]history.Commit, []history.Branch, bool, error)
+	Graph(ctx context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error)
 	HasCommit(ctx context.Context, repo, sha string) (bool, error)
-	CommitChanges(ctx context.Context, repo, sha string, limit int) (history.Changes, error)
-	Tree(ctx context.Context, repo, sha string, limit int) (history.Tree, error)
+	CommitChanges(ctx context.Context, repo, sha string, limit int) (git.Changes, error)
+	Tree(ctx context.Context, repo, sha string, limit int) (git.Tree, error)
 	File(ctx context.Context, repo, sha, path string) ([]string, bool, error)
-	Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error)
-	WorkingChanges(ctx context.Context, dir string, limit int) (history.Changes, error)
+	Log(ctx context.Context, dir, base string, limit int) ([]git.Commit, error)
+	WorkingChanges(ctx context.Context, dir string, limit int) (git.Changes, error)
 	// BranchChanges returns what the branch in dir committed since it left
 	// base, compared with that fork point.
-	BranchChanges(ctx context.Context, dir, base string, limit int) (history.Changes, error)
+	BranchChanges(ctx context.Context, dir, base string, limit int) (git.Changes, error)
 	// BranchFiles lists the files the branch in dir changed since it left
 	// base, committed changes only.
-	BranchFiles(ctx context.Context, dir, base string, limit int) ([]history.FileStat, error)
-	WorkingTree(ctx context.Context, dir string, limit int) (history.Tree, error)
+	BranchFiles(ctx context.Context, dir, base string, limit int) ([]git.FileStat, error)
+	WorkingTree(ctx context.Context, dir string, limit int) (git.Tree, error)
 	WorkingFile(ctx context.Context, dir, path string) ([]string, bool, error)
 	// Checkout returns the main worktree of the repository dir is in.
 	Checkout(ctx context.Context, dir string) (repo, branch string, err error)
@@ -155,19 +155,19 @@ func findCheckout(id string, all []evidence.Checkout) (evidence.Checkout, error)
 
 // Graph returns the repository's commit graph, newest first, marking the
 // branches Redpact knows a checkout on.
-func (s *Service) Graph(ctx context.Context, id string) (history.Graph, error) {
+func (s *Service) Graph(ctx context.Context, id string) (git.Graph, error) {
 	return s.graph(ctx, id, nil)
 }
 
-func (s *Service) graph(ctx context.Context, id string, verdicts *Verdicts) (history.Graph, error) {
+func (s *Service) graph(ctx context.Context, id string, verdicts *Verdicts) (git.Graph, error) {
 	all := s.checkouts.List()
 	repo, err := s.repoFrom(ctx, id, all)
 	if err != nil {
-		return history.Graph{}, err
+		return git.Graph{}, err
 	}
-	commits, branches, truncated, err := s.git.Graph(ctx, repo.Path, history.MaxCommits)
+	commits, branches, truncated, err := s.git.Graph(ctx, repo.Path, git.MaxCommits)
 	if err != nil {
-		return history.Graph{}, err
+		return git.Graph{}, err
 	}
 	// The list is newest first, so a stale entry for a reused branch loses.
 	onBranch := map[string]string{}
@@ -187,12 +187,12 @@ func (s *Service) graph(ctx context.Context, id string, verdicts *Verdicts) (his
 	if verdicts != nil {
 		verdicts.Fill(ctx, repo.Path, commits)
 	}
-	return history.Graph{RepoID: id, Repo: repo.Name, Base: repo.Base, Commits: commits, Branches: branches, Truncated: truncated}, nil
+	return git.Graph{RepoID: id, Repo: repo.Name, Base: repo.Base, Commits: commits, Branches: branches, Truncated: truncated}, nil
 }
 
 // commit resolves a repository and checks that sha is one of its commits.
 func (s *Service) commit(ctx context.Context, id, sha string) (string, error) {
-	if !history.ValidSHA(sha) {
+	if !git.ValidSHA(sha) {
 		return "", fmt.Errorf("%w: a commit must be a full 40-character lowercase ID", ErrInvalid)
 	}
 	c, err := s.anyCheckout(id)
@@ -210,40 +210,40 @@ func (s *Service) commit(ctx context.Context, id, sha string) (string, error) {
 }
 
 // CommitChanges returns what a commit changed against its first parent.
-func (s *Service) CommitChanges(ctx context.Context, id, sha string) (history.Changes, error) {
+func (s *Service) CommitChanges(ctx context.Context, id, sha string) (git.Changes, error) {
 	repo, err := s.commit(ctx, id, sha)
 	if err != nil {
-		return history.Changes{}, err
+		return git.Changes{}, err
 	}
-	return s.git.CommitChanges(ctx, repo, sha, history.MaxFiles)
+	return s.git.CommitChanges(ctx, repo, sha, git.MaxFiles)
 }
 
 // Tree returns the file paths at a commit.
-func (s *Service) Tree(ctx context.Context, id, sha string) (history.Tree, error) {
+func (s *Service) Tree(ctx context.Context, id, sha string) (git.Tree, error) {
 	repo, err := s.commit(ctx, id, sha)
 	if err != nil {
-		return history.Tree{}, err
+		return git.Tree{}, err
 	}
-	return s.git.Tree(ctx, repo, sha, history.MaxFiles)
+	return s.git.Tree(ctx, repo, sha, git.MaxFiles)
 }
 
 // File returns one file's lines at a commit.
-func (s *Service) File(ctx context.Context, id, sha, path string) (history.File, error) {
-	if !history.ValidPath(path) {
-		return history.File{}, fmt.Errorf("%w: path must be relative and slash-separated, without empty, . or .. segments", ErrInvalid)
+func (s *Service) File(ctx context.Context, id, sha, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, fmt.Errorf("%w: path must be relative and slash-separated, without empty, . or .. segments", ErrInvalid)
 	}
 	repo, err := s.commit(ctx, id, sha)
 	if err != nil {
-		return history.File{}, err
+		return git.File{}, err
 	}
 	lines, found, err := s.git.File(ctx, repo, sha, path)
 	if err != nil {
-		return history.File{}, err
+		return git.File{}, err
 	}
 	if !found {
-		return history.File{}, fmt.Errorf("%w: no such file at that commit", ErrNotFound)
+		return git.File{}, fmt.Errorf("%w: no such file at that commit", ErrNotFound)
 	}
-	return history.File{Path: path, Lines: lines}, nil
+	return git.File{Path: path, Lines: lines}, nil
 }
 
 func (s *Service) checkout(id string) (evidence.Checkout, error) {
@@ -258,47 +258,47 @@ func (s *Service) checkout(id string) (evidence.Checkout, error) {
 // the base, compared with that fork point, as a merge would bring it. Changes
 // not committed are not part of it: they are not merged. Without a base there
 // is nothing to compare with.
-func (s *Service) CheckoutChanges(ctx context.Context, id string) (history.Changes, error) {
+func (s *Service) CheckoutChanges(ctx context.Context, id string) (git.Changes, error) {
 	c, err := s.checkout(id)
 	if err != nil {
-		return history.Changes{}, err
+		return git.Changes{}, err
 	}
 	base, err := s.git.Base(ctx, c.Repo)
 	if err != nil {
-		return history.Changes{}, err
+		return git.Changes{}, err
 	}
 	if base == "" {
-		return history.Changes{Files: []history.FileChange{}}, nil
+		return git.Changes{Files: []git.FileChange{}}, nil
 	}
-	return s.git.BranchChanges(ctx, c.Path, base, history.MaxFiles)
+	return s.git.BranchChanges(ctx, c.Path, base, git.MaxFiles)
 }
 
 // CheckoutTree returns the file paths in the worktree as it is now.
-func (s *Service) CheckoutTree(ctx context.Context, id string) (history.Tree, error) {
+func (s *Service) CheckoutTree(ctx context.Context, id string) (git.Tree, error) {
 	c, err := s.checkout(id)
 	if err != nil {
-		return history.Tree{}, err
+		return git.Tree{}, err
 	}
-	return s.git.WorkingTree(ctx, c.Path, history.MaxFiles)
+	return s.git.WorkingTree(ctx, c.Path, git.MaxFiles)
 }
 
 // CheckoutFile returns one file's lines in the worktree as it is now.
-func (s *Service) CheckoutFile(ctx context.Context, id, path string) (history.File, error) {
-	if !history.ValidPath(path) {
-		return history.File{}, fmt.Errorf("%w: path must be relative and slash-separated, without empty, . or .. segments", ErrInvalid)
+func (s *Service) CheckoutFile(ctx context.Context, id, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, fmt.Errorf("%w: path must be relative and slash-separated, without empty, . or .. segments", ErrInvalid)
 	}
 	c, err := s.checkout(id)
 	if err != nil {
-		return history.File{}, err
+		return git.File{}, err
 	}
 	lines, found, err := s.git.WorkingFile(ctx, c.Path, path)
 	if err != nil {
-		return history.File{}, err
+		return git.File{}, err
 	}
 	if !found {
-		return history.File{}, fmt.Errorf("%w: no such file in the worktree", ErrNotFound)
+		return git.File{}, fmt.Errorf("%w: no such file in the worktree", ErrNotFound)
 	}
-	return history.File{Path: path, Lines: lines}, nil
+	return git.File{Path: path, Lines: lines}, nil
 }
 
 // Tests returns the tests a repository declares, read from the settings in

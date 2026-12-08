@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/wo658/redpact/internal/resource"
 )
 
 // Container is a container found by its labels.
@@ -29,12 +27,12 @@ type Volume struct {
 }
 
 // errNoHome keeps a list from reaching another data folder's resources.
-var errNoHome = errors.New("listing engine resources needs the " + resource.LabelHome + " label")
+var errNoHome = errors.New("listing engine resources needs the " + LabelHome + " label")
 
 // Containers lists the containers, running or not, that carry every label.
-// The labels must include resource.LabelHome.
+// The labels must include LabelHome.
 func (d Docker) Containers(ctx context.Context, labels map[string]string) ([]Container, error) {
-	if labels[resource.LabelHome] == "" {
+	if labels[LabelHome] == "" {
 		return nil, errNoHome
 	}
 	out, err := d.run(ctx, append([]string{"ps", "-a", "-q", "--no-trunc"}, filters(labels)...)...)
@@ -75,9 +73,9 @@ func (d Docker) Containers(ctx context.Context, labels map[string]string) ([]Con
 }
 
 // Volumes lists the volumes that carry every label. The labels must include
-// resource.LabelHome.
+// LabelHome.
 func (d Docker) Volumes(ctx context.Context, labels map[string]string) ([]Volume, error) {
-	if labels[resource.LabelHome] == "" {
+	if labels[LabelHome] == "" {
 		return nil, errNoHome
 	}
 	out, err := d.run(ctx, append([]string{"volume", "ls", "-q"}, filters(labels)...)...)

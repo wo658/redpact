@@ -10,7 +10,7 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/memo"
 )
 
@@ -25,7 +25,7 @@ type Git interface {
 	// Resolve returns the object a revision names, or "" when none.
 	Resolve(ctx context.Context, dir, rev string) (string, error)
 	// Worktrees lists a repository's worktrees.
-	Worktrees(ctx context.Context, repo string) ([]history.Worktree, error)
+	Worktrees(ctx context.Context, repo string) ([]git.Worktree, error)
 	// Root returns the top folder of the worktree that holds dir.
 	Root(ctx context.Context, dir string) (string, error)
 }

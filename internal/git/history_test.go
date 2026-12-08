@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/history"
 )
 
 // historyRepo builds a repository with main and a feature worktree:
@@ -159,25 +157,25 @@ func TestCommitChanges(t *testing.T) {
 		name      string
 		sha       string
 		limit     int
-		want      []history.FileChange
+		want      []FileChange
 		truncated bool
 	}{
-		{"root commit", sha["first"], 10, []history.FileChange{
-			{Path: "a.txt", Status: history.Added, New: []string{"one", "two"}},
-			{Path: "b.txt", Status: history.Added, New: []string{"bee"}},
-			{Path: "dir/c.txt", Status: history.Added, New: []string{}},
+		{"root commit", sha["first"], 10, []FileChange{
+			{Path: "a.txt", Status: Added, New: []string{"one", "two"}},
+			{Path: "b.txt", Status: Added, New: []string{"bee"}},
+			{Path: "dir/c.txt", Status: Added, New: []string{}},
 		}, false},
-		{"edit and binary", sha["second"], 10, []history.FileChange{
-			{Path: "a.txt", Status: history.Modified, Old: []string{"one", "two"}, New: []string{"one", "2"}},
-			{Path: "bin.dat", Status: history.Added},
+		{"edit and binary", sha["second"], 10, []FileChange{
+			{Path: "a.txt", Status: Modified, Old: []string{"one", "two"}, New: []string{"one", "2"}},
+			{Path: "bin.dat", Status: Added},
 		}, false},
-		{"add and delete", sha["f1"], 10, []history.FileChange{
-			{Path: "b.txt", Status: history.Deleted, Old: []string{"bee"}},
-			{Path: "new.txt", Status: history.Added, New: []string{"fresh"}},
+		{"add and delete", sha["f1"], 10, []FileChange{
+			{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
+			{Path: "new.txt", Status: Added, New: []string{"fresh"}},
 		}, false},
-		{"capped", sha["first"], 2, []history.FileChange{
-			{Path: "a.txt", Status: history.Added, New: []string{"one", "two"}},
-			{Path: "b.txt", Status: history.Added, New: []string{"bee"}},
+		{"capped", sha["first"], 2, []FileChange{
+			{Path: "a.txt", Status: Added, New: []string{"one", "two"}},
+			{Path: "b.txt", Status: Added, New: []string{"bee"}},
 		}, true},
 	}
 	for _, tt := range tests {
@@ -202,13 +200,13 @@ func TestBranchChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BranchChanges: %v", err)
 	}
-	assertChanges(t, got, []history.FileChange{
-		{Path: "b.txt", Status: history.Deleted, Old: []string{"bee"}},
-		{Path: "new.txt", Status: history.Added, New: []string{"fresh"}},
+	assertChanges(t, got, []FileChange{
+		{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
+		{Path: "new.txt", Status: Added, New: []string{"fresh"}},
 	}, false)
 	got, _ = CLI{}.BranchChanges(ctx, wt, "main", 1)
-	assertChanges(t, got, []history.FileChange{
-		{Path: "b.txt", Status: history.Deleted, Old: []string{"bee"}},
+	assertChanges(t, got, []FileChange{
+		{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
 	}, true)
 	// The base branch itself has nothing of its own.
 	got, err = CLI{}.BranchChanges(ctx, repo, "main", 10)
@@ -217,7 +215,7 @@ func TestBranchChanges(t *testing.T) {
 	}
 }
 
-func assertChanges(t *testing.T, got history.Changes, want []history.FileChange, truncated bool) {
+func assertChanges(t *testing.T, got Changes, want []FileChange, truncated bool) {
 	t.Helper()
 	if got.Truncated != truncated || len(got.Files) != len(want) {
 		t.Fatalf("changes = %+v, want %+v truncated %v", got, want, truncated)
@@ -320,12 +318,12 @@ func TestWorkingChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WorkingChanges: %v", err)
 	}
-	assertChanges(t, got, []history.FileChange{
-		{Path: ".gitignore", Status: history.Added, New: []string{"*.log"}},
-		{Path: "a.txt", Status: history.Modified, Old: []string{"one", "two"}, New: []string{"one", "three"}},
-		{Path: "new.txt", Status: history.Deleted, Old: []string{"fresh"}},
-		{Path: "staged.txt", Status: history.Added, New: []string{"s"}},
-		{Path: "untracked/u.txt", Status: history.Added, New: []string{"u"}},
+	assertChanges(t, got, []FileChange{
+		{Path: ".gitignore", Status: Added, New: []string{"*.log"}},
+		{Path: "a.txt", Status: Modified, Old: []string{"one", "two"}, New: []string{"one", "three"}},
+		{Path: "new.txt", Status: Deleted, Old: []string{"fresh"}},
+		{Path: "staged.txt", Status: Added, New: []string{"s"}},
+		{Path: "untracked/u.txt", Status: Added, New: []string{"u"}},
 	}, false)
 
 	got, _ = CLI{}.WorkingChanges(ctx, wt, 2)
@@ -447,7 +445,7 @@ func TestWorktrees(t *testing.T) {
 		}
 		return r
 	}
-	want := []history.Worktree{{Path: real(repo), Branch: "main"}, {Path: real(wt), Branch: "feature"}, {Path: real(detached)}}
+	want := []Worktree{{Path: real(repo), Branch: "main"}, {Path: real(wt), Branch: "feature"}, {Path: real(detached)}}
 	// Asked from a linked worktree, the answer is the same.
 	for _, dir := range []string{repo, wt} {
 		got, err := CLI{}.Worktrees(ctx, dir)

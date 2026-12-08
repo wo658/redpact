@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -43,7 +42,7 @@ func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 		Uses:     workspaceUses(home),
 		Paths:    store.FS{},
 		Worktree: git.CLI{},
-		Now:      clock.System{}.Now,
+		Now:      systemClock{}.Now,
 		TryLock: func(checkout string) (func(), bool, error) {
 			if !evidence.ValidCheckoutID(checkout) {
 				return nil, false, errors.New("invalid checkout ID")

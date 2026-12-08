@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 var (
@@ -23,7 +23,7 @@ var (
 // Two checkouts of repo r1 (main worktree /r1) and one of r2; listed newest
 // first, as the registry does.
 func newService() (*Service, *fakeGit) {
-	git := &fakeGit{bases: map[string]string{"/r1": "main", "/r2": ""}}
+	fg := &fakeGit{bases: map[string]string{"/r1": "main", "/r2": ""}}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", ProjectID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature"},
 		{ID: "c2", RepoID: "r2", ProjectID: "r2", Repo: "/r2", Path: "/r2", Branch: "main"},
@@ -31,7 +31,7 @@ func newService() (*Service, *fakeGit) {
 		{ID: "gone", Path: "/wt/gone"},
 	}
 	files := fakeFiles{"/r1/.redpact/settings.json": `{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`}
-	return NewService(git, files, checkouts), git
+	return NewService(fg, files, checkouts), fg
 }
 
 type fakeFiles map[string]string
@@ -61,8 +61,8 @@ func TestListAndGet(t *testing.T) {
 }
 
 func TestGraph(t *testing.T) {
-	s, git := newService()
-	git.branches = []history.Branch{
+	s, fg := newService()
+	fg.branches = []git.Branch{
 		{Name: "main", SHA: sha},
 		{Name: "feature", SHA: sha},
 		{Name: "origin/feature", SHA: sha, Remote: true},
@@ -72,8 +72,8 @@ func TestGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.RepoID != "r1" || g.Repo != "r1" || g.Base != "main" || git.limit != history.MaxCommits {
-		t.Fatalf("graph = %+v, limit %d", g, git.limit)
+	if g.RepoID != "r1" || g.Repo != "r1" || g.Base != "main" || fg.limit != git.MaxCommits {
+		t.Fatalf("graph = %+v, limit %d", g, fg.limit)
 	}
 	ids := map[string]string{}
 	for _, b := range g.Branches {
@@ -143,16 +143,16 @@ func TestFile(t *testing.T) {
 }
 
 func TestCheckoutChanges(t *testing.T) {
-	s, git := newService()
+	s, fg := newService()
 	ctx := context.Background()
 	// The branch's commits against where it left the base.
-	if _, err := s.CheckoutChanges(ctx, "c1"); err != nil || git.branched != "/wt/c1 main" || git.limit != history.MaxFiles {
-		t.Fatalf("CheckoutChanges error %v, read %q limit %d", err, git.branched, git.limit)
+	if _, err := s.CheckoutChanges(ctx, "c1"); err != nil || fg.branched != "/wt/c1 main" || fg.limit != git.MaxFiles {
+		t.Fatalf("CheckoutChanges error %v, read %q limit %d", err, fg.branched, fg.limit)
 	}
 	// Without a base there is nothing to compare with.
-	git.branched = ""
-	if got, err := s.CheckoutChanges(ctx, "c2"); err != nil || got.Files == nil || len(got.Files) != 0 || git.branched != "" {
-		t.Fatalf("CheckoutChanges(c2) = %+v, %v, read %q; want no files", got, err, git.branched)
+	fg.branched = ""
+	if got, err := s.CheckoutChanges(ctx, "c2"); err != nil || got.Files == nil || len(got.Files) != 0 || fg.branched != "" {
+		t.Fatalf("CheckoutChanges(c2) = %+v, %v, read %q; want no files", got, err, fg.branched)
 	}
 	for _, id := range []string{"nope", "gone"} {
 		if _, err := s.CheckoutChanges(ctx, id); !errors.Is(err, ErrNotFound) {
@@ -190,11 +190,11 @@ func TestProjects(t *testing.T) {
 }
 
 func TestCheckoutTreeAndFile(t *testing.T) {
-	s, git := newService()
+	s, fg := newService()
 	ctx := context.Background()
 	tree, err := s.CheckoutTree(ctx, "c1")
-	if err != nil || !slices.Equal(tree.Paths, []string{"w.txt"}) || git.working != "/wt/c1" || git.limit != history.MaxFiles {
-		t.Fatalf("CheckoutTree = %+v, %v; read %q limit %d", tree, err, git.working, git.limit)
+	if err != nil || !slices.Equal(tree.Paths, []string{"w.txt"}) || fg.working != "/wt/c1" || fg.limit != git.MaxFiles {
+		t.Fatalf("CheckoutTree = %+v, %v; read %q limit %d", tree, err, fg.working, fg.limit)
 	}
 	f, err := s.CheckoutFile(ctx, "c1", "w.txt")
 	if err != nil || f.Path != "w.txt" || !slices.Equal(f.Lines, []string{"now"}) {
@@ -240,7 +240,7 @@ func TestTests(t *testing.T) {
 // A repository's board holds its checkouts off the base: not the base
 // branch itself and not a checkout that is gone.
 func TestWork(t *testing.T) {
-	s, git := newService()
+	s, fg := newService()
 	ctx := context.Background()
 	b, err := s.Work(ctx, "r1")
 	if err != nil {
@@ -252,12 +252,12 @@ func TestWork(t *testing.T) {
 	if len(b.Items) != 1 || b.Items[0].CheckoutID != "c1" || b.Items[0].Base != "main" {
 		t.Fatalf("items = %+v, want c1 only", b.Items)
 	}
-	if git.logged != "/wt/c1 main" || git.working != "/wt/c1" {
-		t.Fatalf("read log %q and changes %q, want /wt/c1", git.logged, git.working)
+	if fg.logged != "/wt/c1 main" || fg.working != "/wt/c1" {
+		t.Fatalf("read log %q and changes %q, want /wt/c1", fg.logged, fg.working)
 	}
 	// The files the branch's commits changed since it left the base.
-	if want := []history.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}; !reflect.DeepEqual(b.Items[0].Files, want) || git.branched != "/wt/c1 main" {
-		t.Fatalf("files = %+v from %q, want %+v from /wt/c1 main", b.Items[0].Files, git.branched, want)
+	if want := []git.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}; !reflect.DeepEqual(b.Items[0].Files, want) || fg.branched != "/wt/c1 main" {
+		t.Fatalf("files = %+v from %q, want %+v from /wt/c1 main", b.Items[0].Files, fg.branched, want)
 	}
 	// Without a base there is nothing to be off.
 	if b, err := s.Work(ctx, "r2"); err != nil || len(b.Items) != 0 {
@@ -289,7 +289,7 @@ type fakeGit struct {
 	failFiles   string
 	resolved    []string
 	bases       map[string]string
-	branches    []history.Branch
+	branches    []git.Branch
 	limit       int
 	logged      string
 	working     string
@@ -309,14 +309,14 @@ func (g *fakeGit) logs() int {
 	return g.nlogs
 }
 
-func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]history.FileStat, error) {
+func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]git.FileStat, error) {
 	g.mu.Lock()
 	g.branched = dir + " " + base
 	g.mu.Unlock()
 	if dir == g.failFiles {
 		return nil, errors.New("git diff failed")
 	}
-	return []history.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}, nil
+	return []git.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}, nil
 }
 
 func (g *fakeGit) Base(_ context.Context, repo string) (string, error) { return g.bases[repo], nil }
@@ -331,19 +331,19 @@ func (g *fakeGit) Checkout(_ context.Context, dir string) (string, string, error
 	return filepath.Clean(dir), "", nil
 }
 
-func (g *fakeGit) Graph(_ context.Context, repo string, limit int) ([]history.Commit, []history.Branch, bool, error) {
+func (g *fakeGit) Graph(_ context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error) {
 	g.limit = limit
-	return []history.Commit{{SHA: sha}}, slices.Clone(g.branches), false, nil
+	return []git.Commit{{SHA: sha}}, slices.Clone(g.branches), false, nil
 }
 
 func (g *fakeGit) HasCommit(_ context.Context, repo, s string) (bool, error) { return s == sha, nil }
 
-func (g *fakeGit) CommitChanges(_ context.Context, repo, s string, limit int) (history.Changes, error) {
-	return history.Changes{Files: []history.FileChange{}}, nil
+func (g *fakeGit) CommitChanges(_ context.Context, repo, s string, limit int) (git.Changes, error) {
+	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) Tree(_ context.Context, repo, s string, limit int) (history.Tree, error) {
-	return history.Tree{Paths: []string{"a.txt"}}, nil
+func (g *fakeGit) Tree(_ context.Context, repo, s string, limit int) (git.Tree, error) {
+	return git.Tree{Paths: []string{"a.txt"}}, nil
 }
 
 func (g *fakeGit) File(_ context.Context, repo, s, path string) ([]string, bool, error) {
@@ -353,7 +353,7 @@ func (g *fakeGit) File(_ context.Context, repo, s, path string) ([]string, bool,
 	return []string{"x"}, true, nil
 }
 
-func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]history.Commit, error) {
+func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]git.Commit, error) {
 	g.mu.Lock()
 	g.logged = dir + " " + base
 	g.nlogs++
@@ -365,27 +365,27 @@ func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]history
 	if dir == g.failLog {
 		return nil, errors.New("git log failed")
 	}
-	return []history.Commit{{SHA: sha}}, nil
+	return []git.Commit{{SHA: sha}}, nil
 }
 
-func (g *fakeGit) BranchChanges(_ context.Context, dir, base string, limit int) (history.Changes, error) {
+func (g *fakeGit) BranchChanges(_ context.Context, dir, base string, limit int) (git.Changes, error) {
 	g.branched, g.limit = dir+" "+base, limit
-	return history.Changes{Files: []history.FileChange{}}, nil
+	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) WorkingChanges(_ context.Context, dir string, limit int) (history.Changes, error) {
+func (g *fakeGit) WorkingChanges(_ context.Context, dir string, limit int) (git.Changes, error) {
 	g.mu.Lock()
 	g.working, g.limit = dir, limit
 	g.mu.Unlock()
 	if dir == g.failWorking {
-		return history.Changes{}, errors.New("git status failed")
+		return git.Changes{}, errors.New("git status failed")
 	}
-	return history.Changes{Files: []history.FileChange{}}, nil
+	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) WorkingTree(_ context.Context, dir string, limit int) (history.Tree, error) {
+func (g *fakeGit) WorkingTree(_ context.Context, dir string, limit int) (git.Tree, error) {
 	g.working, g.limit = dir, limit
-	return history.Tree{Paths: []string{"w.txt"}}, nil
+	return git.Tree{Paths: []string{"w.txt"}}, nil
 }
 
 func (g *fakeGit) WorkingFile(_ context.Context, dir, path string) ([]string, bool, error) {

@@ -1,4 +1,4 @@
-package history
+package git
 
 import (
 	"slices"
@@ -56,7 +56,7 @@ func TestValidPath(t *testing.T) {
 	}
 }
 
-func TestBase(t *testing.T) {
+func TestBaseFacts(t *testing.T) {
 	tests := []struct {
 		name  string
 		facts BaseFacts

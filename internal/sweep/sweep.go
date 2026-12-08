@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 // MaxIdle is how long a workspace volume no run used is kept.
@@ -92,7 +92,7 @@ type Worktree interface {
 // Service sweeps one data folder's resources. Sweep needs Engine, Runs,
 // Uses, Paths and Now; Release needs Engine, Runs, Uses and Worktree.
 type Service struct {
-	// Home is the data folder's ID, the value of resource.LabelHome.
+	// Home is the data folder's ID, the value of docker.LabelHome.
 	Home     string
 	Engine   Engine
 	Runs     Runs
@@ -113,7 +113,7 @@ type Service struct {
 	missing map[string]int
 }
 
-// Swept counts what one sweep removed, per resource.LabelKind.
+// Swept counts what one sweep removed, per docker.LabelKind.
 type Swept struct {
 	Containers map[string]int `json:"containers"`
 	Volumes    map[string]int `json:"volumes"`
@@ -175,9 +175,9 @@ func (s *Service) sweep(ctx context.Context, only string) (Swept, error) {
 		// used, nor which containers are a live run's.
 		return swept, fmt.Errorf("list runs: %w", err)
 	}
-	labels := map[string]string{resource.LabelHome: s.Home}
+	labels := map[string]string{docker.LabelHome: s.Home}
 	if only != "" {
-		labels[resource.LabelCheckout] = only
+		labels[docker.LabelCheckout] = only
 	}
 	containers, err := s.Engine.Containers(ctx, labels)
 	if err != nil {
@@ -186,30 +186,30 @@ func (s *Service) sweep(ctx context.Context, only string) (Swept, error) {
 	}
 	sessions := map[string][]Container{}
 	for _, c := range containers {
-		if c.Labels[resource.LabelKind] == resource.KindSnapshotBuilder {
+		if c.Labels[docker.LabelKind] == docker.KindSnapshotBuilder {
 			s.sweepBuilder(ctx, c, &swept)
 			continue
 		}
-		if c.Labels[resource.LabelKeep] == string(config.KeepSession) && c.Labels[resource.LabelCheckout] != "" {
-			checkout := c.Labels[resource.LabelCheckout]
+		if c.Labels[docker.LabelKeep] == string(config.KeepSession) && c.Labels[docker.LabelCheckout] != "" {
+			checkout := c.Labels[docker.LabelCheckout]
 			sessions[checkout] = append(sessions[checkout], c)
 			continue
 		}
-		run := c.Labels[resource.LabelRun]
+		run := c.Labels[docker.LabelRun]
 		if run != "" && !s.Runs.Live(run) {
 			if err := s.Engine.RemoveContainer(ctx, c.ID); err != nil {
 				s.logf("cannot remove container %s of run %s: %v", c.ID, run, err)
 			} else {
-				swept.Containers[c.Labels[resource.LabelKind]]++
+				swept.Containers[c.Labels[docker.LabelKind]]++
 				continue
 			}
 		}
-		if !c.Stopped() && c.Labels[resource.LabelCheckout] != "" {
-			held.checkouts[c.Labels[resource.LabelCheckout]] = true
+		if !c.Stopped() && c.Labels[docker.LabelCheckout] != "" {
+			held.checkouts[c.Labels[docker.LabelCheckout]] = true
 		}
 	}
 
-	labels[resource.LabelKind] = resource.KindWorkspace
+	labels[docker.LabelKind] = docker.KindWorkspace
 	volumes, err := s.Engine.Volumes(ctx, labels)
 	if err != nil {
 		return swept, fmt.Errorf("list volumes: %w", err)
@@ -220,7 +220,7 @@ func (s *Service) sweep(ctx context.Context, only string) (Swept, error) {
 	}
 	now := s.Now()
 	for _, v := range volumes {
-		checkout := v.Labels[resource.LabelCheckout]
+		checkout := v.Labels[docker.LabelCheckout]
 		s.sweepWorkspace(ctx, v, sessions[checkout], held, missing, now, &swept)
 		delete(sessions, checkout)
 	}
@@ -239,7 +239,7 @@ func (s *Service) sweep(ctx context.Context, only string) (Swept, error) {
 
 // A builder is never reused. Its lock also covers setup checks without a run ID.
 func (s *Service) sweepBuilder(ctx context.Context, c Container, swept *Swept) {
-	unlock, locked, err := s.lock(resource.SnapshotBuilderLock(c.Labels))
+	unlock, locked, err := s.lock(docker.SnapshotBuilderLock(c.Labels))
 	if err != nil {
 		s.logf("cannot check snapshot builder %s: %v", c.ID, err)
 		return
@@ -252,12 +252,12 @@ func (s *Service) sweepBuilder(ctx context.Context, c Container, swept *Swept) {
 		s.logf("cannot remove snapshot builder %s: %v", c.ID, err)
 		return
 	}
-	swept.Containers[resource.KindSnapshotBuilder]++
+	swept.Containers[docker.KindSnapshotBuilder]++
 }
 
 // sweepWorkspace acts on one checkout under the same lock as its runner.
 func (s *Service) sweepWorkspace(ctx context.Context, v Volume, session []Container, held busy, missing map[string]int, now time.Time, swept *Swept) {
-	checkout, root := v.Labels[resource.LabelCheckout], v.Labels[resource.LabelWorktree]
+	checkout, root := v.Labels[docker.LabelCheckout], v.Labels[docker.LabelWorktree]
 	gone := missing != nil && s.worktreeGone(v, missing)
 	if held.holds(checkout, root) {
 		return
@@ -273,7 +273,7 @@ func (s *Service) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 	defer unlock()
 	age, known := s.age(v, checkout, now)
 	end := gone || (known && age > MaxIdle)
-	isSession := len(session) > 0 || v.Labels[resource.LabelKeep] == string(config.KeepSession)
+	isSession := len(session) > 0 || v.Labels[docker.LabelKeep] == string(config.KeepSession)
 	if !end && isSession && s.Merged != nil && root != "" && !s.deleted(root) {
 		end, err = s.Merged(ctx, root)
 		if err != nil {
@@ -300,7 +300,7 @@ func (s *Service) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 			removed = false
 			continue
 		}
-		swept.Containers[c.Labels[resource.LabelKind]]++
+		swept.Containers[c.Labels[docker.LabelKind]]++
 	}
 	if !removed {
 		return
@@ -310,7 +310,7 @@ func (s *Service) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 			s.logf("cannot remove volume %s: %v", v.Name, err)
 			return
 		}
-		swept.Volumes[resource.KindWorkspace]++
+		swept.Volumes[docker.KindWorkspace]++
 	}
 	delete(missing, checkout)
 	if checkout != "" {
@@ -322,8 +322,8 @@ func (s *Service) sweepWorkspace(ctx context.Context, v Volume, session []Contai
 
 func idleTimeout(session []Container) time.Duration {
 	for _, c := range session {
-		if c.Labels[resource.LabelKind] == resource.KindWorkspace {
-			if d, err := time.ParseDuration(c.Labels[resource.LabelIdle]); err == nil && d > 0 {
+		if c.Labels[docker.LabelKind] == docker.KindWorkspace {
+			if d, err := time.ParseDuration(c.Labels[docker.LabelIdle]); err == nil && d > 0 {
 				return d
 			}
 		}
@@ -341,11 +341,11 @@ func (s *Service) lock(checkout string) (func(), bool, error) {
 // worktreeGone counts one more sweep that found the volume's worktree
 // deleted, into next, and reports whether that makes two in a row.
 func (s *Service) worktreeGone(v Volume, next map[string]int) bool {
-	path := v.Labels[resource.LabelWorktree]
+	path := v.Labels[docker.LabelWorktree]
 	if path == "" || !s.deleted(path) {
 		return false
 	}
-	checkout := v.Labels[resource.LabelCheckout]
+	checkout := v.Labels[docker.LabelCheckout]
 	next[checkout] = s.missing[checkout] + 1
 	return next[checkout] >= missingSweeps
 }
@@ -455,13 +455,13 @@ func (s *Service) Release(ctx context.Context, dir string) (Released, error) {
 		return out, &Error{Code: Busy, Err: errors.New("the workspace is in use")}
 	}
 	defer unlock()
-	labels := map[string]string{resource.LabelHome: s.Home, resource.LabelCheckout: out.Checkout}
+	labels := map[string]string{docker.LabelHome: s.Home, docker.LabelCheckout: out.Checkout}
 	containers, err := s.Engine.Containers(ctx, labels)
 	if err != nil {
 		return out, &Error{Code: EngineFailed, Err: err}
 	}
 	for _, c := range containers {
-		if !c.Stopped() && c.Labels[resource.LabelKeep] != string(config.KeepSession) {
+		if !c.Stopped() && c.Labels[docker.LabelKeep] != string(config.KeepSession) {
 			return out, &Error{Code: Busy, Err: fmt.Errorf("container %s of this worktree is %s", c.ID, c.State)}
 		}
 	}
@@ -473,7 +473,7 @@ func (s *Service) Release(ctx context.Context, dir string) (Released, error) {
 		}
 		out.Containers = append(out.Containers, c.ID)
 	}
-	labels[resource.LabelKind] = resource.KindWorkspace
+	labels[docker.LabelKind] = docker.KindWorkspace
 	volumes, err := s.Engine.Volumes(ctx, labels)
 	if err != nil {
 		return out, &Error{Code: EngineFailed, Err: err}

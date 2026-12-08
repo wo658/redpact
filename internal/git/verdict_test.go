@@ -1,4 +1,4 @@
-package history
+package git
 
 import (
 	"testing"
@@ -10,7 +10,7 @@ func TestJudge(t *testing.T) {
 	commits := []Commit{{SHA: "c3"}, {SHA: "c2"}, {SHA: "c1"}, {SHA: "c0"}}
 	trees := map[string]string{"c3": "t3", "c2": "t2", "c1": "t2"}
 	verdicts := map[string]evidence.State{"t2": evidence.Ready, "t9": evidence.Blocked}
-	Judge(commits, trees, verdicts)
+	JudgeCommits(commits, trees, verdicts)
 
 	want := []string{"", "ready", "ready", ""}
 	for i, c := range commits {

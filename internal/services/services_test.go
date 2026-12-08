@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 const list = `{
@@ -142,7 +142,7 @@ func (c *fakeContainers) Start(_ context.Context, spec ContainerSpec) (Container
 	for i, p := range spec.Ports {
 		ports[p] = 50000 + i
 	}
-	svc := spec.Labels[resource.LabelService]
+	svc := spec.Labels[docker.LabelService]
 	return Container{ID: "c-" + svc, Name: "redpact-" + svc, Ports: ports}, nil
 }
 
@@ -457,12 +457,12 @@ func TestStartContainerOnANetwork(t *testing.T) {
 	}{
 		{
 			"on the host", Request{Root: "/wt/ca", Uses: []string{"mysql"}}, "",
-			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: evidence.CheckoutID("/wt/ca")},
+			map[string]string{docker.LabelWorktree: "/wt/ca", docker.LabelCheckout: evidence.CheckoutID("/wt/ca")},
 			map[string]string{"MYSQL_HOST": "localhost", "MYSQL_PORT": "50000", "MYSQL_PORT_3306": "50000", "DB_URL": "mysql://localhost:50000/test"},
 		},
 		{
 			"on a run's network", Request{Root: "/wt/ca", Uses: []string{"mysql"}, Network: "redpact-h", Run: "r1"}, "redpact-h",
-			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: evidence.CheckoutID("/wt/ca"), resource.LabelRun: "r1"},
+			map[string]string{docker.LabelWorktree: "/wt/ca", docker.LabelCheckout: evidence.CheckoutID("/wt/ca"), docker.LabelRun: "r1"},
 			map[string]string{"MYSQL_HOST": "redpact-mysql", "MYSQL_PORT": "3306", "MYSQL_PORT_3306": "3306", "DB_URL": "mysql://redpact-mysql:3306/test"},
 		},
 	}
@@ -478,8 +478,8 @@ func TestStartContainerOnANetwork(t *testing.T) {
 			if spec.Network != tt.network {
 				t.Errorf("network = %q, want %q", spec.Network, tt.network)
 			}
-			labels := map[string]string{"redpact.home": "h1", resource.LabelKind: resource.KindService,
-				resource.LabelProject: "community", resource.LabelService: "mysql"}
+			labels := map[string]string{"redpact.home": "h1", docker.LabelKind: docker.KindService,
+				docker.LabelProject: "community", docker.LabelService: "mysql"}
 			maps.Copy(labels, tt.labels)
 			if !maps.Equal(spec.Labels, labels) {
 				t.Errorf("labels = %v\nwant %v", spec.Labels, labels)
@@ -584,10 +584,10 @@ func TestSessionContainerOutlivesTest(t *testing.T) {
 		}
 		stop()
 		labels := f.containers.started[len(f.containers.started)-1].Labels
-		if labels[resource.LabelRun] != "" || labels[resource.LabelKeep] != "session" || labels[resource.LabelSpec] == "" || (spec != "" && labels[resource.LabelSpec] != spec) || len(f.containers.removed) > 0 {
+		if labels[docker.LabelRun] != "" || labels[docker.LabelKeep] != "session" || labels[docker.LabelSpec] == "" || (spec != "" && labels[docker.LabelSpec] != spec) || len(f.containers.removed) > 0 {
 			t.Fatalf("session labels = %v, removed = %v", labels, f.containers.removed)
 		}
-		spec = labels[resource.LabelSpec]
+		spec = labels[docker.LabelSpec]
 	}
 }
 

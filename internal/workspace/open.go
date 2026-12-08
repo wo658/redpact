@@ -12,8 +12,8 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 // Spec is the idle container a run's commands execute in.
@@ -58,7 +58,7 @@ type Engine interface {
 type Found struct {
 	ID      string
 	Running bool
-	// Spec is its resource.LabelSpec.
+	// Spec is its docker.LabelSpec.
 	Spec string
 }
 
@@ -67,7 +67,7 @@ type Found struct {
 func specHash(spec Spec) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%t\x00", spec.Image, spec.Network, spec.Docker)
-	fmt.Fprintf(h, "%s\x00", spec.Labels[resource.LabelIdle])
+	fmt.Fprintf(h, "%s\x00", spec.Labels[docker.LabelIdle])
 	for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
 		fmt.Fprintf(h, "%s=%s\x00", k, spec.Volumes[k])
 	}
@@ -118,16 +118,16 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fre
 		o.OnUse(checkout)
 	}
 	labels := func(kind string) map[string]string {
-		return map[string]string{resource.LabelHome: o.Home, resource.LabelKind: kind,
-			resource.LabelCheckout: checkout, resource.LabelWorktree: root}
+		return map[string]string{docker.LabelHome: o.Home, docker.LabelKind: kind,
+			docker.LabelCheckout: checkout, docker.LabelWorktree: root}
 	}
-	network := resource.Network(o.Home)
-	if err := o.Engine.EnsureNetwork(ctx, network, map[string]string{resource.LabelHome: o.Home, resource.LabelKind: resource.KindNetwork}); err != nil {
+	network := docker.Network(o.Home)
+	if err := o.Engine.EnsureNetwork(ctx, network, map[string]string{docker.LabelHome: o.Home, docker.LabelKind: docker.KindNetwork}); err != nil {
 		return nil, err
 	}
-	vol := resource.WorkspaceVolume(o.Home, checkout)
+	vol := docker.WorkspaceVolume(o.Home, checkout)
 	spec := Spec{Image: ws.Image, Network: network, Docker: ws.Docker,
-		Volumes: map[string]string{vol: config.WorkspaceDir}, Labels: labels(resource.KindWorkspace)}
+		Volumes: map[string]string{vol: config.WorkspaceDir}, Labels: labels(docker.KindWorkspace)}
 	caches := map[string]map[string]string{}
 	if len(ws.Cache) > 0 {
 		main, err := o.Repo(ctx, root)
@@ -136,17 +136,17 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fre
 		}
 		repo := evidence.RepoID(main)
 		for _, p := range ws.Cache {
-			name := resource.CacheVolume(o.Home, repo, p)
-			caches[name] = map[string]string{resource.LabelHome: o.Home, resource.LabelKind: resource.KindCache, resource.LabelRepo: repo}
+			name := docker.CacheVolume(o.Home, repo, p)
+			caches[name] = map[string]string{docker.LabelHome: o.Home, docker.LabelKind: docker.KindCache, docker.LabelRepo: repo}
 			spec.Volumes[name] = p
 		}
 	}
 	keep := ws.Keep != config.KeepRun
 	var found Found
 	have := false
-	owner := labels(resource.KindWorkspace)
-	owner[resource.LabelKeep] = string(config.KeepSession)
-	name := resource.WorkspaceContainer(o.Home, checkout)
+	owner := labels(docker.KindWorkspace)
+	owner[docker.LabelKeep] = string(config.KeepSession)
+	name := docker.WorkspaceContainer(o.Home, checkout)
 	var err error
 	found, have, err = o.Engine.Find(ctx, name, owner)
 	if err != nil {
@@ -154,20 +154,20 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fre
 	}
 	if keep {
 		spec.Name = name
-		spec.Labels[resource.LabelKeep] = string(config.KeepSession)
-		spec.Labels[resource.LabelIdle] = ws.Idle.String()
-		spec.Labels[resource.LabelSpec] = specHash(spec)
+		spec.Labels[docker.LabelKeep] = string(config.KeepSession)
+		spec.Labels[docker.LabelIdle] = ws.Idle.String()
+		spec.Labels[docker.LabelSpec] = specHash(spec)
 	} else if run != "" {
-		spec.Labels[resource.LabelRun] = run
+		spec.Labels[docker.LabelRun] = run
 	}
-	if have && (!keep || fresh || found.Spec != spec.Labels[resource.LabelSpec]) {
+	if have && (!keep || fresh || found.Spec != spec.Labels[docker.LabelSpec]) {
 		if err := o.Engine.Remove(ctx, found.ID); err != nil {
 			return nil, fmt.Errorf("remove the old workspace container: %w", err)
 		}
 		have = false
 	}
 	if fresh || !keep {
-		owner[resource.LabelKind] = resource.KindService
+		owner[docker.LabelKind] = docker.KindService
 		ids, err := o.Engine.KeptServices(ctx, owner)
 		if err != nil {
 			return nil, err
@@ -183,9 +183,9 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fre
 			return nil, fmt.Errorf("start from a new workspace volume: %w", err)
 		}
 	}
-	volumeLabels := labels(resource.KindWorkspace)
+	volumeLabels := labels(docker.KindWorkspace)
 	if keep {
-		volumeLabels[resource.LabelKeep] = string(config.KeepSession)
+		volumeLabels[docker.LabelKeep] = string(config.KeepSession)
 	}
 	if err := o.Engine.EnsureVolume(ctx, vol, volumeLabels); err != nil {
 		return nil, err

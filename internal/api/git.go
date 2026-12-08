@@ -7,19 +7,19 @@ import (
 
 	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 // Repos reads repositories and checkouts through Git (M4).
 type Repos interface {
 	List(ctx context.Context) ([]board.Repo, error)
-	Graph(ctx context.Context, id string) (history.Graph, error)
-	CommitChanges(ctx context.Context, id, sha string) (history.Changes, error)
-	Tree(ctx context.Context, id, sha string) (history.Tree, error)
-	File(ctx context.Context, id, sha, path string) (history.File, error)
-	CheckoutChanges(ctx context.Context, id string) (history.Changes, error)
-	CheckoutTree(ctx context.Context, id string) (history.Tree, error)
-	CheckoutFile(ctx context.Context, id, path string) (history.File, error)
+	Graph(ctx context.Context, id string) (git.Graph, error)
+	CommitChanges(ctx context.Context, id, sha string) (git.Changes, error)
+	Tree(ctx context.Context, id, sha string) (git.Tree, error)
+	File(ctx context.Context, id, sha, path string) (git.File, error)
+	CheckoutChanges(ctx context.Context, id string) (git.Changes, error)
+	CheckoutTree(ctx context.Context, id string) (git.Tree, error)
+	CheckoutFile(ctx context.Context, id, path string) (git.File, error)
 	Tests(ctx context.Context, repoID string) (config.Listing, error)
 	Projects(ctx context.Context) ([]board.Project, error)
 	Stack(ctx context.Context, projectID string) (board.Stack, error)

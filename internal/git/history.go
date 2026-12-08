@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/wo658/redpact/internal/history"
 )
 
 // Requests name commits and paths, so every argument built from one comes
@@ -27,9 +25,9 @@ const logFormat = "--format=%H%x1f%P%x1f%an%x1f%cI%x1f%s"
 // zeroOID is how Git writes a missing object.
 const zeroOID = "0000000000000000000000000000000000000000"
 
-// Base returns the branch work in repo is merged into (history.Base).
+// Base returns the branch work in repo is merged into (Base).
 func (CLI) Base(ctx context.Context, repo string) (string, error) {
-	var f history.BaseFacts
+	var f BaseFacts
 	// Missing or not symbolic: no remote default.
 	if ref, err := output(ctx, repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); err == nil {
 		f.OriginHead = strings.TrimPrefix(strings.TrimSpace(ref), "refs/remotes/origin/")
@@ -44,23 +42,23 @@ func (CLI) Base(ctx context.Context, repo string) (string, error) {
 		return "", err
 	}
 	f.Current = strings.TrimSpace(current)
-	return history.Base(f), nil
+	return Base(f), nil
 }
 
 // Graph returns up to limit commits reachable from local and remote-tracking
 // branches, newest first, the branches, and whether commits were left out.
-func (CLI) Graph(ctx context.Context, repo string, limit int) ([]history.Commit, []history.Branch, bool, error) {
+func (CLI) Graph(ctx context.Context, repo string, limit int) ([]Commit, []Branch, bool, error) {
 	refs, err := output(ctx, repo, "for-each-ref", "--format=%(refname)%09%(objectname)%09%(symref)", "refs/heads", "refs/remotes")
 	if err != nil {
 		return nil, nil, false, err
 	}
-	branches := []history.Branch{}
+	branches := []Branch{}
 	for _, line := range strings.Split(refs, "\n") {
 		parts := strings.Split(line, "\t")
 		if len(parts) != 3 || parts[2] != "" {
 			continue
 		}
-		b := history.Branch{SHA: parts[1]}
+		b := Branch{SHA: parts[1]}
 		if name, ok := strings.CutPrefix(parts[0], "refs/heads/"); ok {
 			b.Name = name
 		} else {
@@ -69,7 +67,7 @@ func (CLI) Graph(ctx context.Context, repo string, limit int) ([]history.Commit,
 		branches = append(branches, b)
 	}
 	if len(branches) == 0 {
-		return []history.Commit{}, branches, false, nil
+		return []Commit{}, branches, false, nil
 	}
 	out, err := output(ctx, repo, "log", "-z", "--date-order", logFormat, "-n", strconv.Itoa(limit+1), "--branches", "--remotes", "--")
 	if err != nil {
@@ -85,8 +83,8 @@ func (CLI) Graph(ctx context.Context, repo string, limit int) ([]history.Commit,
 	return commits, branches, false, nil
 }
 
-func parseCommits(out string) ([]history.Commit, error) {
-	commits := []history.Commit{}
+func parseCommits(out string) ([]Commit, error) {
+	commits := []Commit{}
 	for _, rec := range strings.Split(out, "\x00") {
 		rec = strings.TrimPrefix(rec, "\n")
 		if rec == "" {
@@ -104,14 +102,14 @@ func parseCommits(out string) ([]history.Commit, error) {
 		if parents == nil {
 			parents = []string{}
 		}
-		commits = append(commits, history.Commit{SHA: f[0], Parents: parents, Author: f[2], At: at.UTC(), Message: f[4]})
+		commits = append(commits, Commit{SHA: f[0], Parents: parents, Author: f[2], At: at.UTC(), Message: f[4]})
 	}
 	return commits, nil
 }
 
 // HasCommit reports whether sha names a commit in repo.
 func (CLI) HasCommit(ctx context.Context, repo, sha string) (bool, error) {
-	if !history.ValidSHA(sha) {
+	if !ValidSHA(sha) {
 		return false, fmt.Errorf("not a full commit ID: %q", sha)
 	}
 	kind, err := output(ctx, repo, "cat-file", "-t", sha)
@@ -124,13 +122,13 @@ func (CLI) HasCommit(ctx context.Context, repo, sha string) (bool, error) {
 
 // CommitChanges returns what sha changed against its first parent, up to
 // limit files.
-func (CLI) CommitChanges(ctx context.Context, repo, sha string, limit int) (history.Changes, error) {
-	if !history.ValidSHA(sha) {
-		return history.Changes{}, fmt.Errorf("not a full commit ID: %q", sha)
+func (CLI) CommitChanges(ctx context.Context, repo, sha string, limit int) (Changes, error) {
+	if !ValidSHA(sha) {
+		return Changes{}, fmt.Errorf("not a full commit ID: %q", sha)
 	}
 	parents, err := output(ctx, repo, "rev-list", "--parents", "-n", "1", sha, "--")
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 	if ids := strings.Fields(parents); len(ids) > 1 {
 		return treeChanges(ctx, repo, limit, ids[1], sha)
@@ -141,29 +139,29 @@ func (CLI) CommitChanges(ctx context.Context, repo, sha string, limit int) (hist
 // BranchChanges returns up to limit files the branch in dir changed since it
 // left base, compared with that fork point: committed work only, so neither
 // changes not committed yet nor what base gained later show.
-func (c CLI) BranchChanges(ctx context.Context, dir, base string, limit int) (history.Changes, error) {
+func (c CLI) BranchChanges(ctx context.Context, dir, base string, limit int) (Changes, error) {
 	root, err := c.Root(ctx, dir)
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 	fork, err := output(ctx, root, "merge-base", "--end-of-options", base, "HEAD")
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 	return treeChanges(ctx, root, limit, strings.TrimSpace(fork), "HEAD")
 }
 
 // treeChanges reads what git diff-tree reports between two trees, with each
 // file's lines before and after; trees are diff-tree's tree arguments.
-func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (history.Changes, error) {
+func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (Changes, error) {
 	args := []string{"diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames", "--no-commit-id"}
 	out, err := output(ctx, repo, append(append(args, trees...), "--")...)
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 
 	type entry struct {
-		change           history.FileChange
+		change           FileChange
 		oldOID, newOID   string
 		oldMode, newMode string
 	}
@@ -173,14 +171,14 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 		// ":<old mode> <new mode> <old oid> <new oid> <status>" then the path.
 		f := strings.Fields(strings.TrimPrefix(tokens[i], ":"))
 		if len(f) != 5 || f[4] == "" {
-			return history.Changes{}, fmt.Errorf("git diff-tree: unexpected record %q", tokens[i])
+			return Changes{}, fmt.Errorf("git diff-tree: unexpected record %q", tokens[i])
 		}
-		status, ok := history.ChangeStatus(f[4][0])
+		status, ok := ChangeStatus(f[4][0])
 		if !ok {
 			continue
 		}
 		entries = append(entries, entry{
-			change:  history.FileChange{Path: tokens[i+1], Status: status},
+			change:  FileChange{Path: tokens[i+1], Status: status},
 			oldMode: f[0], newMode: f[1], oldOID: f[2], newOID: f[3],
 		})
 	}
@@ -193,20 +191,20 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	}
 	blobs, err := readBlobs(ctx, repo, oids)
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
-	files := make([]history.FileChange, 0, len(entries))
+	files := make([]FileChange, 0, len(entries))
 	for _, e := range entries {
 		c := e.change
-		if c.Status != history.Added {
+		if c.Status != Added {
 			c.Old = blobLines(blobs, e.oldOID, e.oldMode)
 		}
-		if c.Status != history.Deleted {
+		if c.Status != Deleted {
 			c.New = blobLines(blobs, e.newOID, e.newMode)
 		}
 		files = append(files, c)
 	}
-	return history.Changes{Files: files, Truncated: truncated}, nil
+	return Changes{Files: files, Truncated: truncated}, nil
 }
 
 // blobLines returns a blob's lines; submodule commits have none.
@@ -218,7 +216,7 @@ func blobLines(blobs map[string][]byte, oid, mode string) []string {
 	if !ok {
 		return nil
 	}
-	return history.Lines(data)
+	return Lines(data)
 }
 
 // readBlobs reads blobs with one `git cat-file --batch`. A blob larger than
@@ -228,7 +226,7 @@ func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]by
 	blobs := map[string][]byte{}
 	var want []string
 	for _, oid := range oids {
-		if history.ValidSHA(oid) && oid != zeroOID && !slices.Contains(want, oid) {
+		if ValidSHA(oid) && oid != zeroOID && !slices.Contains(want, oid) {
 			want = append(want, oid)
 		}
 	}
@@ -264,7 +262,7 @@ func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]by
 			if err != nil {
 				return err
 			}
-			keep := min(size, history.MaxFileBytes+1)
+			keep := min(size, MaxFileBytes+1)
 			data := make([]byte, keep)
 			if _, err := io.ReadFull(r, data); err != nil {
 				return err
@@ -288,13 +286,13 @@ func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]by
 }
 
 // Tree returns up to limit file paths at sha.
-func (CLI) Tree(ctx context.Context, repo, sha string, limit int) (history.Tree, error) {
-	if !history.ValidSHA(sha) {
-		return history.Tree{}, fmt.Errorf("not a full commit ID: %q", sha)
+func (CLI) Tree(ctx context.Context, repo, sha string, limit int) (Tree, error) {
+	if !ValidSHA(sha) {
+		return Tree{}, fmt.Errorf("not a full commit ID: %q", sha)
 	}
 	out, err := output(ctx, repo, "ls-tree", "-r", "-z", "--name-only", "--full-tree", sha)
 	if err != nil {
-		return history.Tree{}, err
+		return Tree{}, err
 	}
 	paths := []string{}
 	for _, p := range strings.Split(out, "\x00") {
@@ -303,15 +301,15 @@ func (CLI) Tree(ctx context.Context, repo, sha string, limit int) (history.Tree,
 		}
 	}
 	if len(paths) > limit {
-		return history.Tree{Paths: paths[:limit], Truncated: true}, nil
+		return Tree{Paths: paths[:limit], Truncated: true}, nil
 	}
-	return history.Tree{Paths: paths}, nil
+	return Tree{Paths: paths}, nil
 }
 
 // File returns the lines of the file at path in sha, and false when no such
 // file exists there.
 func (CLI) File(ctx context.Context, repo, sha, path string) ([]string, bool, error) {
-	if !history.ValidSHA(sha) || !history.ValidPath(path) {
+	if !ValidSHA(sha) || !ValidPath(path) {
 		return nil, false, fmt.Errorf("invalid commit or path: %q %q", sha, path)
 	}
 	out, err := output(ctx, repo, "--literal-pathspecs", "ls-tree", "-z", "--full-tree", sha, "--", path)
@@ -336,12 +334,12 @@ func (CLI) File(ctx context.Context, repo, sha, path string) ([]string, bool, er
 
 // Log returns up to limit commits on HEAD in dir that base does not have,
 // newest first.
-func (CLI) Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error) {
+func (CLI) Log(ctx context.Context, dir, base string, limit int) ([]Commit, error) {
 	return logRange(ctx, dir, base, "HEAD", limit)
 }
 
 // logRange is Log up to the commit tip names instead of HEAD.
-func logRange(ctx context.Context, dir, base, tip string, limit int) ([]history.Commit, error) {
+func logRange(ctx context.Context, dir, base, tip string, limit int) ([]Commit, error) {
 	out, err := output(ctx, dir, "log", "-z", logFormat, "-n", strconv.Itoa(limit), "--end-of-options", base+".."+tip, "--")
 	if err != nil {
 		return nil, err
@@ -374,18 +372,18 @@ func divergence(ctx context.Context, dir, base, tip string) (int, int, error) {
 }
 
 // MergeBase returns the commit where HEAD in dir left base.
-func (CLI) MergeBase(ctx context.Context, dir, base string) (history.Commit, error) {
+func (CLI) MergeBase(ctx context.Context, dir, base string) (Commit, error) {
 	sha, err := output(ctx, dir, "merge-base", "--end-of-options", base, "HEAD")
 	if err != nil {
-		return history.Commit{}, err
+		return Commit{}, err
 	}
 	out, err := output(ctx, dir, "log", "-z", logFormat, "-n", "1", "--end-of-options", strings.TrimSpace(sha), "--")
 	if err != nil {
-		return history.Commit{}, err
+		return Commit{}, err
 	}
 	commits, err := parseCommits(out)
 	if err != nil || len(commits) != 1 {
-		return history.Commit{}, fmt.Errorf("git merge-base: no commit: %w", err)
+		return Commit{}, fmt.Errorf("git merge-base: no commit: %w", err)
 	}
 	return commits[0], nil
 }
@@ -393,17 +391,17 @@ func (CLI) MergeBase(ctx context.Context, dir, base string) (history.Commit, err
 // WorkingChanges returns up to limit uncommitted changes in the worktree that
 // contains dir: tracked and untracked files that are not ignored, compared
 // with HEAD. It opens only files git status lists.
-func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history.Changes, error) {
+func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes, error) {
 	root, err := c.Root(ctx, dir)
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 	out, err := output(ctx, root, "status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames")
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
 	type entry struct {
-		change  history.FileChange
+		change  FileChange
 		oldOID  string
 		oldMode string
 		gone    bool
@@ -415,7 +413,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history
 		var e entry
 		switch {
 		case strings.HasPrefix(tok, "? "):
-			e.change = history.FileChange{Path: tok[2:], Status: history.Added}
+			e.change = FileChange{Path: tok[2:], Status: Added}
 		case strings.HasPrefix(tok, "1 "), strings.HasPrefix(tok, "2 "):
 			// "1 XY sub mH mI mW hH hI path"; type 2 adds a score and
 			// the original path as the next token.
@@ -426,7 +424,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history
 			}
 			f := strings.SplitN(tok, " ", n)
 			if len(f) != n {
-				return history.Changes{}, fmt.Errorf("git status: unexpected record %q", tok)
+				return Changes{}, fmt.Errorf("git status: unexpected record %q", tok)
 			}
 			xy := f[1]
 			e.change.Path = f[n-1]
@@ -434,19 +432,19 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history
 			e.gone = xy[1] == 'D' || (xy[0] == 'D' && xy[1] == '.')
 			switch {
 			case e.gone:
-				e.change.Status = history.Deleted
+				e.change.Status = Deleted
 			case e.oldMode == "000000":
-				e.change.Status = history.Added
+				e.change.Status = Added
 			default:
-				e.change.Status = history.Modified
+				e.change.Status = Modified
 			}
 		case strings.HasPrefix(tok, "u "):
 			// "u XY sub m1 m2 m3 mW h1 h2 h3 path": compare with ours.
 			f := strings.SplitN(tok, " ", 11)
 			if len(f) != 11 {
-				return history.Changes{}, fmt.Errorf("git status: unexpected record %q", tok)
+				return Changes{}, fmt.Errorf("git status: unexpected record %q", tok)
 			}
-			e.change = history.FileChange{Path: f[10], Status: history.Modified}
+			e.change = FileChange{Path: f[10], Status: Modified}
 			e.oldMode, e.oldOID = f[4], f[8]
 		default:
 			continue
@@ -463,13 +461,13 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history
 	}
 	blobs, err := readBlobs(ctx, root, oids)
 	if err != nil {
-		return history.Changes{}, err
+		return Changes{}, err
 	}
-	files := make([]history.FileChange, 0, len(entries))
+	files := make([]FileChange, 0, len(entries))
 	var changedAt time.Time
 	for _, e := range entries {
 		ch := e.change
-		if ch.Status != history.Added {
+		if ch.Status != Added {
 			ch.Old = blobLines(blobs, e.oldOID, e.oldMode)
 		}
 		if !e.gone {
@@ -480,12 +478,12 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (history
 		}
 		files = append(files, ch)
 	}
-	return history.Changes{Files: files, Truncated: truncated, ChangedAt: changedAt}, nil
+	return Changes{Files: files, Truncated: truncated, ChangedAt: changedAt}, nil
 }
 
 // modTime is when a file git listed was last written, or zero.
 func modTime(root, rel string) time.Time {
-	if !history.ValidPath(rel) {
+	if !ValidPath(rel) {
 		return time.Time{}
 	}
 	info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
@@ -498,18 +496,18 @@ func modTime(root, rel string) time.Time {
 // WorkingTree returns up to limit file paths in the worktree that contains
 // dir as it is now: tracked files that still exist and untracked files that
 // are not ignored, in path order.
-func (c CLI) WorkingTree(ctx context.Context, dir string, limit int) (history.Tree, error) {
+func (c CLI) WorkingTree(ctx context.Context, dir string, limit int) (Tree, error) {
 	root, err := c.Root(ctx, dir)
 	if err != nil {
-		return history.Tree{}, err
+		return Tree{}, err
 	}
 	listed, err := output(ctx, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if err != nil {
-		return history.Tree{}, err
+		return Tree{}, err
 	}
 	deleted, err := output(ctx, root, "ls-files", "-z", "--deleted")
 	if err != nil {
-		return history.Tree{}, err
+		return Tree{}, err
 	}
 	gone := map[string]bool{}
 	for _, p := range strings.Split(deleted, "\x00") {
@@ -525,16 +523,16 @@ func (c CLI) WorkingTree(ctx context.Context, dir string, limit int) (history.Tr
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
 	if len(paths) > limit {
-		return history.Tree{Paths: paths[:limit], Truncated: true}, nil
+		return Tree{Paths: paths[:limit], Truncated: true}, nil
 	}
-	return history.Tree{Paths: paths}, nil
+	return Tree{Paths: paths}, nil
 }
 
 // WorkingFile returns the lines of the file at path in the worktree that
 // contains dir, and false when git lists no such file there or it is gone.
 // Like WorkingChanges it opens only files git itself lists.
 func (c CLI) WorkingFile(ctx context.Context, dir, path string) ([]string, bool, error) {
-	if !history.ValidPath(path) {
+	if !ValidPath(path) {
 		return nil, false, fmt.Errorf("invalid path: %q", path)
 	}
 	root, err := c.Root(ctx, dir)
@@ -557,7 +555,7 @@ func (c CLI) WorkingFile(ctx context.Context, dir, path string) ([]string, bool,
 // workingLines reads a file git listed in the worktree at root without
 // following symlinks out of it: a symlink shows its target, as Git stores it.
 func workingLines(root, rel string) []string {
-	if !history.ValidPath(rel) {
+	if !ValidPath(rel) {
 		return nil
 	}
 	full := filepath.Join(root, filepath.FromSlash(rel))
@@ -579,25 +577,25 @@ func workingLines(root, rel string) []string {
 		if err != nil {
 			return nil
 		}
-		return history.Lines([]byte(target))
+		return Lines([]byte(target))
 	case info.Mode().IsRegular():
 		f, err := os.Open(full)
 		if err != nil {
 			return nil
 		}
 		defer f.Close()
-		data, err := io.ReadAll(io.LimitReader(f, history.MaxFileBytes+1))
+		data, err := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
 		if err != nil {
 			return nil
 		}
-		return history.Lines(data)
+		return Lines(data)
 	}
 	return nil
 }
 
 // Worktrees lists the worktrees of the repository at repo, the main one
 // first, leaving out bare ones and those whose folder is gone.
-func (CLI) Worktrees(ctx context.Context, repo string) ([]history.Worktree, error) {
+func (CLI) Worktrees(ctx context.Context, repo string) ([]Worktree, error) {
 	out, err := output(ctx, repo, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, err
@@ -607,11 +605,11 @@ func (CLI) Worktrees(ctx context.Context, repo string) ([]history.Worktree, erro
 
 // parseWorktrees reads "git worktree list --porcelain -z", leaving out bare
 // and prunable worktrees.
-func parseWorktrees(out string) []history.Worktree {
-	var list []history.Worktree
+func parseWorktrees(out string) []Worktree {
+	var list []Worktree
 	// Records end with an empty field; fields are "<name>[ <value>]".
 	for _, rec := range strings.Split(out, "\x00\x00") {
-		var w history.Worktree
+		var w Worktree
 		skip := false
 		for _, field := range strings.Split(rec, "\x00") {
 			name, value, _ := strings.Cut(field, " ")
@@ -634,8 +632,8 @@ func parseWorktrees(out string) []history.Worktree {
 
 // present resolves the worktrees' folders, leaving out those that are gone
 // though git has not noticed yet.
-func present(list []history.Worktree) []history.Worktree {
-	var out []history.Worktree
+func present(list []Worktree) []Worktree {
+	var out []Worktree
 	for _, w := range list {
 		resolved, err := filepath.EvalSymlinks(w.Path)
 		if err != nil {

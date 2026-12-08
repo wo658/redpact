@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/memo"
 )
 
@@ -79,16 +79,16 @@ func (s *Service) item(ctx context.Context, c evidence.Checkout, base string) (I
 	// Merged by git, whoever merged it. A branch whose start cannot be read
 	// is not claimed merged; its delivery or report may still say so.
 	if start, tip, err := s.git.Start(ctx, c.Path); err == nil {
-		it.Landed = history.Landed(start, tip, it.Ahead)
+		it.Landed = git.Landed(start, tip, it.Ahead)
 	}
 	return WithAgent(it, s.now(), agentID), nil
 }
 
 // checkoutGit is what git says about a checkout against its base branch.
 type checkoutGit struct {
-	commits []history.Commit
-	working history.Changes
-	files   []history.FileStat
+	commits []git.Commit
+	working git.Changes
+	files   []git.FileStat
 }
 
 // gitOf reads what git says about the checkout at dir, through the board
@@ -105,15 +105,15 @@ func (s *Service) gitOf(ctx context.Context, dir, base string) (checkoutGit, err
 }
 
 func (s *Service) readGit(ctx context.Context, dir, base string) (checkoutGit, error) {
-	commits, err := s.git.Log(ctx, dir, base, history.MaxCommits)
+	commits, err := s.git.Log(ctx, dir, base, git.MaxCommits)
 	if err != nil {
 		return checkoutGit{}, err
 	}
-	working, err := s.git.WorkingChanges(ctx, dir, history.MaxFiles)
+	working, err := s.git.WorkingChanges(ctx, dir, git.MaxFiles)
 	if err != nil {
 		return checkoutGit{}, err
 	}
-	files, err := s.git.BranchFiles(ctx, dir, base, history.MaxFiles)
+	files, err := s.git.BranchFiles(ctx, dir, base, git.MaxFiles)
 	if err != nil {
 		return checkoutGit{}, err
 	}

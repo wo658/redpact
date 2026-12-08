@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 )
 
 type fakeEngine struct {
@@ -29,12 +29,12 @@ type fakeEngine struct {
 }
 
 func (e *fakeEngine) EnsureNetwork(_ context.Context, name string, labels map[string]string) error {
-	e.steps = append(e.steps, "network "+name+" "+labels[resource.LabelKind])
+	e.steps = append(e.steps, "network "+name+" "+labels[docker.LabelKind])
 	return nil
 }
 
 func (e *fakeEngine) EnsureVolume(_ context.Context, name string, labels map[string]string) error {
-	e.steps = append(e.steps, "volume "+name+" "+labels[resource.LabelKind])
+	e.steps = append(e.steps, "volume "+name+" "+labels[docker.LabelKind])
 	return nil
 }
 
@@ -135,11 +135,11 @@ func TestOpen(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	checkout, repo := evidence.CheckoutID(wt), evidence.RepoID("/repos/app")
-	cache := resource.CacheVolume("h0me", repo, "/root/.gradle")
+	cache := docker.CacheVolume("h0me", repo, "/root/.gradle")
 	want := []string{
 		"network redpact-h0me network",
-		"find " + resource.WorkspaceContainer("h0me", checkout),
-		"volume " + resource.WorkspaceVolume("h0me", checkout) + " workspace",
+		"find " + docker.WorkspaceContainer("h0me", checkout),
+		"volume " + docker.WorkspaceVolume("h0me", checkout) + " workspace",
 		"volume " + cache + " cache",
 		"start eclipse-temurin:21-jdk",
 		"sync c1",
@@ -148,11 +148,11 @@ func TestOpen(t *testing.T) {
 		t.Fatalf("steps:\n%s\nwant:\n%s", strings.Join(e.steps, "\n"), strings.Join(want, "\n"))
 	}
 	if e.spec.Network != "redpact-h0me" || !e.spec.Docker ||
-		!maps.Equal(e.spec.Volumes, map[string]string{resource.WorkspaceVolume("h0me", checkout): config.WorkspaceDir, cache: "/root/.gradle"}) {
+		!maps.Equal(e.spec.Volumes, map[string]string{docker.WorkspaceVolume("h0me", checkout): config.WorkspaceDir, cache: "/root/.gradle"}) {
 		t.Fatalf("spec = %+v", e.spec)
 	}
-	if e.spec.Labels[resource.LabelRun] != "run-1" || e.spec.Labels[resource.LabelHome] != "h0me" ||
-		e.spec.Labels[resource.LabelCheckout] != checkout || e.spec.Labels[resource.LabelKind] != resource.KindWorkspace {
+	if e.spec.Labels[docker.LabelRun] != "run-1" || e.spec.Labels[docker.LabelHome] != "h0me" ||
+		e.spec.Labels[docker.LabelCheckout] != checkout || e.spec.Labels[docker.LabelKind] != docker.KindWorkspace {
 		t.Fatalf("labels = %v", e.spec.Labels)
 	}
 	if !slices.Equal(*used, []string{checkout}) {
@@ -193,7 +193,7 @@ func TestOpenFreshReplacesTheWorkspaceVolume(t *testing.T) {
 	if _, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, true, "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	vol := resource.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
+	vol := docker.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
 	i, j := slices.Index(e.steps, "rm volume "+vol), slices.Index(e.steps, "volume "+vol+" workspace")
 	if i < 0 || j < i {
 		t.Fatalf("steps %q: want the volume removed, then made again", e.steps)
@@ -240,13 +240,13 @@ func sessionSteps(t *testing.T, found map[string]Found, fresh bool) (*fakeEngine
 }
 
 func TestOpenSession(t *testing.T) {
-	name := resource.WorkspaceContainer("h0me", evidence.CheckoutID(wt))
-	vol := resource.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
+	name := docker.WorkspaceContainer("h0me", evidence.CheckoutID(wt))
+	vol := docker.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
 	e, _ := sessionSteps(t, nil, false)
 	spec := e.spec
 	want := specHash(spec)
-	if spec.Name != name || spec.Labels[resource.LabelKeep] != string(config.KeepSession) ||
-		spec.Labels[resource.LabelSpec] != want || spec.Labels[resource.LabelRun] != "" {
+	if spec.Name != name || spec.Labels[docker.LabelKeep] != string(config.KeepSession) ||
+		spec.Labels[docker.LabelSpec] != want || spec.Labels[docker.LabelRun] != "" {
 		t.Fatalf("spec = %+v; want the session's name and labels, no run label", spec)
 	}
 	tests := []struct {

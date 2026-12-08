@@ -10,7 +10,7 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -25,9 +25,9 @@ func run(id, checkout, path string, status evidence.Status, started time.Time) e
 }
 
 func TestNote(t *testing.T) {
-	git := &fakeGit{branches: map[string]string{"/wt/a": "feature-a"}}
+	fg := &fakeGit{branches: map[string]string{"/wt/a": "feature-a"}}
 	store := &fakeStore{}
-	r := New(git, store, fakeClock{})
+	r := New(fg, store, fakeClock{})
 	ctx := context.Background()
 
 	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, time.Time{}))
@@ -67,11 +67,11 @@ func TestNote(t *testing.T) {
 // The other worktrees of a known repository are listed before their first
 // run, and are never written to the cache.
 func TestDiscoversWorktrees(t *testing.T) {
-	git := &fakeGit{branches: map[string]string{"/wt/a": "feature-a"}}
+	fg := &fakeGit{branches: map[string]string{"/wt/a": "feature-a"}}
 	store := &fakeStore{}
-	r := New(git, store, fakeClock{})
+	r := New(fg, store, fakeClock{})
 	ctx := context.Background()
-	git.worktrees = []history.Worktree{{Path: "/repo", Branch: "main"}, {Path: "/wt/a", Branch: "feature-a"}, {Path: "/wt/new", Branch: "feature-new"}}
+	fg.worktrees = []git.Worktree{{Path: "/repo", Branch: "main"}, {Path: "/wt/a", Branch: "feature-a"}, {Path: "/wt/new", Branch: "feature-new"}}
 
 	if got := r.List(); len(got) != 0 {
 		t.Fatalf("list = %+v, want nothing before any repository is known", got)
@@ -120,20 +120,20 @@ func TestDiscoversWorktrees(t *testing.T) {
 	}
 
 	// A worktree git no longer lists is gone.
-	git.worktrees = git.worktrees[:2]
+	fg.worktrees = fg.worktrees[:2]
 	if _, ok := r.Get(main); !ok {
 		t.Fatal("the main worktree is not listed")
 	}
-	git.worktrees = nil
+	fg.worktrees = nil
 	if _, ok := r.Get(main); ok {
-		t.Fatal("a worktree git no longer lists is still found")
+		t.Fatal("a worktree fg no longer lists is still found")
 	}
 }
 
 func TestLoadAndList(t *testing.T) {
-	git := &fakeGit{branches: map[string]string{}}
+	fg := &fakeGit{branches: map[string]string{}}
 	store := &fakeStore{}
-	r := New(git, store, fakeClock{})
+	r := New(fg, store, fakeClock{})
 	// Newest first, as the store lists them.
 	runs := []evidence.Run{
 		run("r3", "bbbbbbbbbbbb", "/wt/b", evidence.Finished, t0.Add(2*time.Hour)),
@@ -148,8 +148,8 @@ func TestLoadAndList(t *testing.T) {
 	if *list[1].LastRunID != "r2" {
 		t.Fatalf("a's last run = %s, want r2", *list[1].LastRunID)
 	}
-	if git.calls != 2 {
-		t.Fatalf("git asked %d times, want once per checkout", git.calls)
+	if fg.calls != 2 {
+		t.Fatalf("git asked %d times, want once per checkout", fg.calls)
 	}
 	if len(store.saved) != 1 {
 		t.Fatalf("saved %d times during load, want once", len(store.saved))
@@ -238,7 +238,7 @@ type fakeGit struct {
 	sourceErr  error
 	baseCommit string
 	// worktrees is what git lists for every repository.
-	worktrees []history.Worktree
+	worktrees []git.Worktree
 	// roots maps a folder to the top of its worktree; nil makes every
 	// folder its own top.
 	roots map[string]string
@@ -282,7 +282,7 @@ func (g *fakeGit) Checkout(_ context.Context, dir string) (string, string, error
 	return "/repo", g.branches[dir], g.err
 }
 
-func (g *fakeGit) Worktrees(_ context.Context, repo string) ([]history.Worktree, error) {
+func (g *fakeGit) Worktrees(_ context.Context, repo string) ([]git.Worktree, error) {
 	return g.worktrees, g.err
 }
 
@@ -356,7 +356,7 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			git := &fakeGit{
+			fg := &fakeGit{
 				branches:   map[string]string{"/wt/a": tt.branch},
 				source:     map[string]evidence.SourceState{"/wt/a": tt.now},
 				sourceErr:  tt.sourceErr,
@@ -367,9 +367,9 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 			finished.Source = &evidence.Source{Start: &tested, End: &tested}
 			finished.Base = &evidence.BaseRef{Branch: "main", Commit: "b1"}
 
-			noted := New(git, store, fakeClock{})
+			noted := New(fg, store, fakeClock{})
 			noted.Note(context.Background(), finished)
-			loaded := New(git, store, fakeClock{})
+			loaded := New(fg, store, fakeClock{})
 			loaded.Load(context.Background(), []evidence.Run{finished})
 			for name, r := range map[string]*Registry{"noted": noted, "loaded": loaded} {
 				got, _ := r.Get("aaaaaaaaaaaa")
@@ -391,10 +391,10 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 // Ahead and behind are counted when the checkout is read, so a commit made
 // after the last run shows.
 func TestDivergenceIsReadFresh(t *testing.T) {
-	git := &countingGit{fakeGit: &fakeGit{branches: map[string]string{"/wt/a": "feature"}}, ahead: 1}
-	r := New(git, &fakeStore{}, fakeClock{})
+	fg := &countingGit{fakeGit: &fakeGit{branches: map[string]string{"/wt/a": "feature"}}, ahead: 1}
+	r := New(fg, &fakeStore{}, fakeClock{})
 	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0))
-	git.ahead = 3
+	fg.ahead = 3
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if got.Ahead == nil || *got.Ahead != 3 {
 		t.Fatalf("ahead = %v, want 3 as of now", got.Ahead)

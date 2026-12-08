@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/memo"
 )
 
@@ -58,12 +58,12 @@ func (g cachedGit) Resolve(ctx context.Context, dir, rev string) (string, error)
 }
 
 // Worktrees hands each caller its own copy, since the answer is shared.
-func (g cachedGit) Worktrees(ctx context.Context, repo string) ([]history.Worktree, error) {
+func (g cachedGit) Worktrees(ctx context.Context, repo string) ([]git.Worktree, error) {
 	v, err := g.reads.Do(key("worktrees", repo), func() (any, error) {
 		return g.Git.Worktrees(ctx, repo)
 	})
-	w, _ := v.([]history.Worktree)
-	return append([]history.Worktree(nil), w...), err
+	w, _ := v.([]git.Worktree)
+	return append([]git.Worktree(nil), w...), err
 }
 
 // CacheReads makes List reuse what git answered for up to ttl, and share

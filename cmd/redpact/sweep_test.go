@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/resource"
 	"github.com/wo658/redpact/internal/sweep"
 )
 
@@ -30,7 +30,7 @@ func TestSweepLoop(t *testing.T) {
 		if err != nil {
 			return sweep.Swept{}, err
 		}
-		return sweep.Swept{Containers: map[string]int{resource.KindService: 2}, Volumes: map[string]int{}}, nil
+		return sweep.Swept{Containers: map[string]int{docker.KindService: 2}, Volumes: map[string]int{}}, nil
 	}
 	var log bytes.Buffer
 	done := make(chan struct{})

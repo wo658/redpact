@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/resource"
 	"github.com/wo658/redpact/internal/store"
 )
 
@@ -126,17 +125,17 @@ func (d Docker) privateSnapshot(ctx context.Context, target string, s Spec, dir 
 func (d Docker) prepareArchive(ctx context.Context, s Spec, dir string) (*os.File, error) {
 	seed := s.Snapshot
 	if d.LockBuilder != nil {
-		unlock, err := d.LockBuilder(resource.SnapshotBuilderLock(s.Labels))
+		unlock, err := d.LockBuilder(SnapshotBuilderLock(s.Labels))
 		if err != nil {
 			return nil, err
 		}
 		defer unlock()
 	}
-	args := []string{"create", "--network", "none", "--volume", seed.Volume, "--label", resource.LabelKind + "=" + resource.KindSnapshotBuilder}
+	args := []string{"create", "--network", "none", "--volume", seed.Volume, "--label", LabelKind + "=" + KindSnapshotBuilder}
 	if seed.Run != "" {
-		args = append(args, "--label", resource.LabelRun+"="+seed.Run)
+		args = append(args, "--label", LabelRun+"="+seed.Run)
 	}
-	for _, key := range []string{resource.LabelHome, resource.LabelProject, resource.LabelService, resource.LabelCheckout, resource.LabelWorktree} {
+	for _, key := range []string{LabelHome, LabelProject, LabelService, LabelCheckout, LabelWorktree} {
 		if v := s.Labels[key]; v != "" {
 			args = append(args, "--label", key+"="+v)
 		}

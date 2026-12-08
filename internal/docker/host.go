@@ -2,7 +2,8 @@
 // command: it starts and removes the containers of a test's services and
 // workspaces, and reads services from a Compose file through
 // `docker compose config`, which resolves interpolation, extends and
-// relative paths the way Compose itself does.
+// relative paths the way Compose itself does. It names what Redpact creates
+// on the engine and the labels it finds them by again.
 package docker
 
 import (

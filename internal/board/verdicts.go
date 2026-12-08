@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 // Runs lists stored runs newest first, optionally for one checkout and at
@@ -27,7 +27,7 @@ type Verdicts struct {
 // Fill sets the verdict of each commit a run tested, reading Git in dir. A
 // verdict is an extra: when the trees cannot be read the commits are still
 // worth showing, so they keep null.
-func (v Verdicts) Fill(ctx context.Context, dir string, commits []history.Commit) {
+func (v Verdicts) Fill(ctx context.Context, dir string, commits []git.Commit) {
 	// Runs of every checkout count: the same tree is the same code.
 	verdicts := evidence.TreeVerdicts(v.Runs.Latest("", 0))
 	if len(verdicts) == 0 || len(commits) == 0 {
@@ -41,7 +41,7 @@ func (v Verdicts) Fill(ctx context.Context, dir string, commits []history.Commit
 	if err != nil {
 		return
 	}
-	history.Judge(commits, trees, verdicts)
+	git.JudgeCommits(commits, trees, verdicts)
 }
 
 // Judged is a Service whose graphs carry commit verdicts.
@@ -51,6 +51,6 @@ type Judged struct {
 }
 
 // Graph is Service.Graph with commit verdicts.
-func (j Judged) Graph(ctx context.Context, id string) (history.Graph, error) {
+func (j Judged) Graph(ctx context.Context, id string) (git.Graph, error) {
 	return j.graph(ctx, id, &j.Verdicts)
 }

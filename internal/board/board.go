@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 // AgentState is whether an agent is working in the checkout.
@@ -56,14 +56,14 @@ type Item struct {
 	// ForkedFrom is the base commit the branch left from, when known.
 	ForkedFrom string `json:"forkedFrom"`
 	Ahead      *int   `json:"ahead"`
-	// Landed: the branch's own commits are on its base (history.Landed),
+	// Landed: the branch's own commits are on its base (git.Landed),
 	// merged through Redpact or not.
 	Landed        bool                `json:"landed"`
 	Behind        *int                `json:"behind"`
 	Verdict       *evidence.Verdict   `json:"verdict"`
 	Report        *evidence.ReportRef `json:"report"`
 	QueuePosition *int                `json:"queuePosition"`
-	Files         []history.FileStat  `json:"files"`
+	Files         []git.FileStat      `json:"files"`
 	Uncommitted   *Uncommitted        `json:"uncommitted"`
 	UpdatedAt     time.Time           `json:"updatedAt"`
 }
@@ -78,7 +78,7 @@ type Uncommitted struct {
 
 // NewItem builds a checkout's item from its commits since the base, newest
 // first, and its uncommitted changes.
-func NewItem(c evidence.Checkout, base string, commits []history.Commit, working history.Changes) Item {
+func NewItem(c evidence.Checkout, base string, commits []git.Commit, working git.Changes) Item {
 	it := Item{
 		CheckoutID:    c.ID,
 		Path:          c.Path,
@@ -92,7 +92,7 @@ func NewItem(c evidence.Checkout, base string, commits []history.Commit, working
 		Verdict:       c.Verdict,
 		Report:        c.Report,
 		QueuePosition: c.QueuePosition,
-		Files:         []history.FileStat{},
+		Files:         []git.FileStat{},
 		UpdatedAt:     c.UpdatedAt,
 	}
 	if c.Delivery != nil {

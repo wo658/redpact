@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 )
 
 // Errors the API and the CLI map to codes.
@@ -30,9 +30,9 @@ var (
 type Git interface {
 	Root(ctx context.Context, dir string) (string, error)
 	Source(ctx context.Context, dir string) (evidence.SourceState, error)
-	Log(ctx context.Context, dir, base string, limit int) ([]history.Commit, error)
+	Log(ctx context.Context, dir, base string, limit int) ([]git.Commit, error)
 	// DiffStat sums what differs between the merge base and the worktree.
-	DiffStat(ctx context.Context, dir, base string) (history.DiffStat, error)
+	DiffStat(ctx context.Context, dir, base string) (git.DiffStat, error)
 	// Resolve returns the commit a revision names, "" when none.
 	Resolve(ctx context.Context, dir, rev string) (string, error)
 }
@@ -50,7 +50,7 @@ type Runs interface {
 
 // Verdicts gives commits the verdict of the run that tested their tree.
 type Verdicts interface {
-	Fill(ctx context.Context, dir string, commits []history.Commit)
+	Fill(ctx context.Context, dir string, commits []git.Commit)
 }
 
 // Store keeps the stored part of reports, by checkout ID.

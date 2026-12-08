@@ -1,6 +1,8 @@
 // Package git runs the git command line and watches git's own files to tell
 // when a repository's worktrees change: a commit, a branch switch, staged
-// files, a moved branch or a worktree added or removed.
+// files, a moved branch or a worktree added or removed. It also holds the
+// shapes the runtime API reads a repository's history in (Commit, Graph,
+// DiffStat) and the rules for them.
 package git
 
 import (

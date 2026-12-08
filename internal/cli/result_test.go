@@ -12,7 +12,7 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/history"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -126,7 +126,7 @@ func TestResultOutput(t *testing.T) {
 	facts := report.Facts{
 		Branch: "feature", Base: "main", Head: "c1", Ahead: 1,
 		Commits: []report.Commit{{SHA: "c1", Message: "first", Author: "sora", At: at}},
-		Files:   history.DiffStat{Changed: 1, Insertions: 2},
+		Files:   git.DiffStat{Changed: 1, Insertions: 2},
 		Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}, RunID: &run,
 	}
 	reporter := &fakeReporter{view: report.NewView("816fc349d3fa", stored, code, facts), link: "http://127.0.0.1:1/#/reports/816fc349d3fa"}

@@ -1,6 +1,4 @@
-// Package resource names what Redpact creates on the container engine and
-// the labels it finds them by again.
-package resource
+package docker
 
 import (
 	"crypto/sha256"

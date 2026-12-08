@@ -1,6 +1,4 @@
-// Package history holds the rules and shapes for reading a repository's
-// Git history through the runtime API.
-package history
+package git
 
 import (
 	"bytes"
