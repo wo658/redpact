@@ -191,3 +191,15 @@ func TestSaveChanged(t *testing.T) {
 		t.Fatal("SaveChanged accepted an invalid run id")
 	}
 }
+
+// An id that is not a run id names no run, so readers see a missing run and
+// the API answers 404, not 500.
+func TestMalformedRunIDIsMissing(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	if _, err := s.LoadRun("nope"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("LoadRun(nope): err = %v, want fs.ErrNotExist", err)
+	}
+	if _, err := s.ReadLog("../x", "unit"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("ReadLog(../x): err = %v, want fs.ErrNotExist", err)
+	}
+}

@@ -30,12 +30,14 @@ type harness struct {
 	events *fakeEvents
 	clock  *fakeClock
 	runs   *fakeRuns
+	// checkouts is what the runtime knows, by checkout id.
+	checkouts fakeCheckouts
 }
 
 // newHarness knows one checkout, on branch feature two commits ahead of
 // main, whose last finished run was ready.
 func newHarness() *harness {
-	base, ahead, behind := "main", 2, 1
+	base, ahead, behind, run := "main", 2, 1, "r1"
 	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	h := &harness{
 		git:    &fakeGit{source: headA},
@@ -44,8 +46,8 @@ func newHarness() *harness {
 		clock:  &fakeClock{now: t0},
 		runs:   &fakeRuns{},
 	}
-	checkouts := fakeCheckouts{id: {ID: id, Repo: "/repo", Path: root, Branch: "feature", Base: &base, Ahead: &ahead, Behind: &behind, Verdict: &ready}}
-	h.Service = New(Deps{Git: h.git, Checkouts: checkouts, Runs: h.runs, Verdicts: fakeVerdicts{}, Store: h.store, Clock: h.clock, Events: h.events})
+	h.checkouts = fakeCheckouts{id: {ID: id, Repo: "/repo", Path: root, Branch: "feature", Base: &base, Ahead: &ahead, Behind: &behind, Verdict: &ready, LastRunID: &run}}
+	h.Service = New(Deps{Git: h.git, Checkouts: h.checkouts, Runs: h.runs, Verdicts: fakeVerdicts{}, Store: h.store, Clock: h.clock, Events: h.events})
 	return h
 }
 
@@ -171,7 +173,12 @@ func TestSubmitRefusals(t *testing.T) {
 		{name: "an empty summary", dir: root, text: " \n", wantErr: ErrInvalid},
 		{name: "an unknown format", dir: root, text: "s", format: "pdf", wantErr: ErrInvalid},
 		{name: "outside a worktree", dir: "/elsewhere", text: "s", break_: func(h *harness) { h.git.rootErr = errors.New("not a git repository") }, wantErr: ErrNoWorktree},
-		{name: "a worktree without a run", dir: "/wt/other", text: "s", wantErr: ErrNotTested},
+		{name: "a worktree the runtime does not know", dir: "/wt/other", text: "s", wantErr: ErrNotTested},
+		{name: "a known worktree that never ran", dir: root, text: "s", break_: func(h *harness) {
+			c := h.checkouts[id]
+			c.LastRunID = nil
+			h.checkouts[id] = c
+		}, wantErr: ErrNotTested},
 		{name: "changes not committed", dir: root, text: "s", break_: func(h *harness) { h.git.source = evidence.SourceState{Commit: "c1", Changes: "h", Tree: "td"} }, wantErr: ErrUncommitted},
 		{name: "a worktree that cannot be read", dir: root, text: "s", break_: func(h *harness) { h.git.err = errBroken }, wantErr: errBroken},
 		{name: "a report that cannot be saved", dir: root, text: "s", break_: func(h *harness) { h.store.saveErr = errBroken }, wantErr: errBroken},

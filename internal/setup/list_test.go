@@ -359,3 +359,27 @@ func codeOf(err error) ProjectCode {
 	}
 	return ""
 }
+
+// A service's detail names what it runs, one word apart.
+func TestCheckDetailOfInlineServices(t *testing.T) {
+	tests := []struct {
+		name, service, want string
+	}{
+		{name: "container", service: `{"provider": "container", "image": "redis:8"}`, want: "container redis:8"},
+		{name: "container with a command", service: `{"provider": "container", "image": "opensearch:3.3.2", "command": "opensearch -Ediscovery.type=single-node"}`, want: "container opensearch:3.3.2 opensearch -Ediscovery.type=single-node"},
+		{name: "process", service: `{"provider": "process", "command": "./mock-llm"}`, want: "process ./mock-llm"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l, _, _ := newLists()
+			list := `{"name": "community", "repos": {"web": "/src/web"}, "services": {"svc": ` + tt.service + `}}`
+			res, err := l.Check(context.Background(), []byte(list))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(res.Services) != 1 || res.Services[0].Detail != tt.want {
+				t.Fatalf("services = %+v, want detail %q", res.Services, tt.want)
+			}
+		})
+	}
+}

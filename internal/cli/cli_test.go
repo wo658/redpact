@@ -66,11 +66,13 @@ func TestRunTestPassesRequest(t *testing.T) {
 
 func TestRunTestNextAfterPassing(t *testing.T) {
 	tests := []struct {
-		name  string
-		scope config.Scope
-		style config.Report
-		want  string
+		name    string
+		scope   config.Scope
+		style   config.Report
+		reasons []evidence.Reason
+		want    string
 	}{
+		{name: "full while the code changed", scope: config.Full, reasons: []evidence.Reason{evidence.SourceChanged}, want: "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."},
 		{name: "full", scope: config.Full, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
 		{name: "full in Korean", scope: config.Full, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
 		{name: "before scopes", want: ""},
@@ -81,6 +83,9 @@ func TestRunTestNextAfterPassing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			run := passedRun()
 			run.Scope = tt.scope
+			if tt.reasons != nil {
+				run.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: tt.reasons}
+			}
 			var stdout, stderr bytes.Buffer
 			style := func(context.Context, string) config.Report { return tt.style }
 			Run(context.Background(), []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: &fakeTester{run: run}, ReportStyle: style})
