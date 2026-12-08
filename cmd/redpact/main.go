@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"time"
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
@@ -105,8 +104,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.ProjectScanner = setup.Lists{Repos: git.CLI{}, Files: store.FS{}, Compose: docker.Reader{}}
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
-		env.Tester, env.Vault = missing, missing
+		env.Tester = missing
 		noRuntime := func(context.Context) (api.Client, error) { return api.Client{}, err }
+		env.Vault = cli.RuntimeVault{Connect: noRuntime}
 		env.Setup = cli.RuntimeSetup{Connect: noRuntime}
 		env.Projects = cli.RuntimeProjects{Connect: noRuntime}
 		env.Serve, env.Open = missing.Run, missing.Run
@@ -115,15 +115,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if exeErr == nil {
 		env.Updater = cli.RuntimeUpdater{Updater: updates, Home: home, Spawn: api.Spawner(home), Log: stderr}
 	}
-	env.Explore = cli.Explorer{Store: store.New(home), Git: git.CLI{}, Now: time.Now}.Run
 	env.Doctor = checkup(dockerFinder(home))
 	connect := api.Connector{Home: home, Version: current, Spawn: api.Spawner(home)}.Connect
+	env.Explore = cli.Explorer{Records: cli.RuntimeExplorations{Connect: connect}}.Run
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
 	portHost, _ := dockerEnv().Published()
 	env.SessionServices = runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: portHost}.List
 	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
-	env.Vault = locals(home)
+	env.Vault = cli.RuntimeVault{Connect: connect}
 	env.Releaser = cli.RuntimeReleaser{Connect: connect}
 	env.Setup = cli.RuntimeSetup{Connect: connect}
 	env.Projects = cli.RuntimeProjects{Connect: connect}

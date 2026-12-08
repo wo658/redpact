@@ -3,36 +3,69 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
-	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/proc"
 )
 
-// ExplorationStore keeps each checkout's exploratory sessions, newest
-// first.
-type ExplorationStore interface {
-	LockExplorations(id string) (func(), error)
-	Explorations(id string) ([]evidence.Exploration, error)
-	SaveExplorations(id string, list []evidence.Exploration) error
+// Explorations keeps the exploratory sessions of the worktree holding a
+// folder and answers as the runtime does.
+type Explorations interface {
+	State(ctx context.Context, dir string) (api.ExploreOutput, error)
+	Start(ctx context.Context, dir, title string) (api.ExploreOutput, error)
+	Add(ctx context.Context, dir string, entry evidence.Exchange) (api.ExploreOutput, error)
+	Finish(ctx context.Context, dir, result, note string) (api.ExploreOutput, error)
 }
 
-// ExploreGit finds the worktree of a folder and the commit it explores.
-type ExploreGit interface {
-	Root(ctx context.Context, dir string) (string, error)
-	// Head fails before the first commit: a session names its code.
-	Head(ctx context.Context, dir string) (string, error)
+// RuntimeExplorations asks the runtime, which owns the data folder the
+// sessions are kept in and the lock that keeps two commands in one
+// worktree from dropping each other's requests.
+type RuntimeExplorations struct {
+	Connect Connect
+}
+
+func (r RuntimeExplorations) State(ctx context.Context, dir string) (api.ExploreOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ExploreOutput{}, err
+	}
+	return client.ExplorationState(ctx, dir)
+}
+
+func (r RuntimeExplorations) Start(ctx context.Context, dir, title string) (api.ExploreOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ExploreOutput{}, err
+	}
+	return client.StartExploration(ctx, dir, title)
+}
+
+func (r RuntimeExplorations) Add(ctx context.Context, dir string, entry evidence.Exchange) (api.ExploreOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ExploreOutput{}, err
+	}
+	return client.AddExploredRequest(ctx, dir, entry)
+}
+
+func (r RuntimeExplorations) Finish(ctx context.Context, dir, result, note string) (api.ExploreOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ExploreOutput{}, err
+	}
+	return client.FinishExploration(ctx, dir, result, note)
 }
 
 // Explorer records exploratory HTTP requests as evidence for the worktree
-// that holds a folder.
+// that holds a folder. The runtime keeps the record; the request itself is
+// sent from here, so it leaves from the agent's own network and sandbox,
+// its body streams to the agent's stdout as curl writes it, and the
+// runtime never fetches a URL an agent names.
 type Explorer struct {
-	Store ExplorationStore
-	Git   ExploreGit
-	Now   func() time.Time
+	Records Explorations
 }
 
 // input is a mistake in how explore was called: it exits 2.
@@ -44,49 +77,40 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 	if len(args) == 0 {
 		return input("expected explore start, curl or finish")
 	}
-	root, err := e.Git.Root(ctx, dir)
-	if err != nil {
-		return InputError{Err: fmt.Errorf("run redpact explore inside a git worktree: %w", err)}
-	}
-	id := evidence.CheckoutID(root)
-	unlock, err := e.Store.LockExplorations(id)
+	// The state comes first so the worktree is checked, and a request is
+	// never sent outside a session.
+	state, err := answered(e.Records.State(ctx, dir))
 	if err != nil {
 		return err
 	}
-	defer unlock()
-	sessions, err := e.Store.Explorations(id)
-	if err != nil {
-		return err
-	}
-	active := len(sessions) > 0 && sessions[0].Result == "active"
-	var requestErr error
+	active := state.Active != nil && *state.Active
 	switch args[0] {
 	case "start":
 		if active {
 			return input("finish the active exploration first")
 		}
+		// The runtime checks the title and result too; checking them here
+		// first keeps the order of today's messages.
 		if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
 			return input("expected explore start <title>")
 		}
-		sha, err := e.Git.Head(ctx, root)
-		if err != nil {
-			return err
-		}
-		session := evidence.Exploration{Title: args[1], Commit: sha, Started: e.Now().UTC().Format(time.RFC3339Nano), Result: "active", Requests: []evidence.Exchange{}}
-		sessions = append([]evidence.Exploration{session}, sessions...)
+		_, err := answered(e.Records.Start(ctx, dir, args[1]))
+		return err
 	case "curl":
 		if !active {
 			return input("start an exploration first")
 		}
-		entry, err := proc.Curl(ctx, args[1:], out)
-		if errors.As(err, new(proc.CurlArgError)) {
-			return InputError{Err: err}
+		entry, requestErr := proc.Curl(ctx, args[1:], out)
+		if errors.As(requestErr, new(proc.CurlArgError)) {
+			return InputError{Err: requestErr}
 		}
 		if entry.Method == "" {
+			return requestErr
+		}
+		if _, err := answered(e.Records.Add(ctx, dir, entry)); err != nil {
 			return err
 		}
-		sessions[0].Requests = append(sessions[0].Requests, entry)
-		requestErr = err
+		return requestErr
 	case "finish":
 		if !active {
 			return input("start an exploration first")
@@ -108,13 +132,24 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 		if result != "pass" && result != "fail" && result != "observed" {
 			return input("result must be pass, fail or observed")
 		}
-		sessions[0].Result = result
-		sessions[0].Note = note
+		_, err := answered(e.Records.Finish(ctx, dir, result, note))
+		return err
 	default:
 		return input("expected explore start, curl or finish")
 	}
-	if err := e.Store.SaveExplorations(id, sessions); err != nil {
-		return err
+}
+
+// answered turns the runtime's refusal into the error explore prints: a
+// mistake in the call exits 2, anything else 1.
+func answered(out api.ExploreOutput, err error) (api.ExploreOutput, error) {
+	if err != nil {
+		return out, err
 	}
-	return requestErr
+	if out.Error == nil {
+		return out, nil
+	}
+	if out.Error.Code == "internal" {
+		return out, errors.New(out.Error.Message)
+	}
+	return out, InputError{Err: errors.New(out.Error.Message)}
 }
