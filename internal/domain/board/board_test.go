@@ -92,13 +92,18 @@ func TestItemCarriesTheDelivery(t *testing.T) {
 	}
 }
 
-// The web reads lists, never null, for an item's files and activity.
+// The web reads a list, never null, for an item's files.
 func TestItemJSON(t *testing.T) {
 	b, err := json.Marshal(NewItem(checkout(), "main", nil, history.Changes{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"files":[]`, `"activity":[]`, `"session":null`, `"uncommitted":null`, `"delivery":{"state":"none","how":"","into":"","head":"","commit":"","runId":"","reason":"","detail":"","conflicts":[],"agentId":"","url":""}`, `"agentState":"idle"`} {
+	for _, gone := range []string{`"agent"`, `"session"`, `"forkedAt"`, `"activity"`} {
+		if strings.Contains(string(b), gone+":") {
+			t.Fatalf("item JSON %s still has %s, which nothing fills", b, gone)
+		}
+	}
+	for _, want := range []string{`"files":[]`, `"uncommitted":null`, `"delivery":{"state":"none","how":"","into":"","head":"","commit":"","runId":"","reason":"","detail":"","conflicts":[],"agentId":"","url":""}`, `"agentState":"idle"`} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("item JSON %s lacks %s", b, want)
 		}

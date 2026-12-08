@@ -358,7 +358,7 @@ func (s *Service) Work(ctx context.Context, id string) (board.Board, error) {
 // A checkout git cannot read, such as one whose folder was deleted, is
 // left off with a warning, so one bad checkout does not empty the board.
 func (s *Service) work(ctx context.Context, repo history.Repo, all []evidence.Checkout) (board.Board, error) {
-	b := board.Board{Repo: repo.Name, Base: repo.Base, BaseCommits: []board.BaseCommit{}, Items: []board.Item{}, Warnings: []string{}}
+	b := board.Board{Repo: repo.Name, Base: repo.Base, Items: []board.Item{}, Warnings: []string{}}
 	if repo.Base == "" {
 		return b, nil
 	}

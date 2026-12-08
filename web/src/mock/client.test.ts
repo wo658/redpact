@@ -138,7 +138,7 @@ describe("mock repo graph", () => {
 });
 
 describe("mock work board", () => {
-  it("describes every checkout as a task with its changes and activity", async () => {
+  it("describes every checkout as a task with its changes", async () => {
     const api = createMockClient();
     const board = await api.getWork("r1");
     const lanes = (await api.listCheckouts()).filter((c) => c.repoId === SHOP);
@@ -147,47 +147,42 @@ describe("mock work board", () => {
       const lane = lanes.find((l) => l.id === w.checkoutId)!;
       expect(w.title, "work is named by its branch").toBe(w.branch);
       expect(w.files.length, w.branch).toBeGreaterThan(0);
-      expect([w.ahead, w.behind]).toEqual([lane.ahead, lane.behind]);
-      expect(w.activity.filter((e) => e.kind === "commit").length, w.branch).toBe(w.ahead);
-      const times = w.activity.map((e) => Date.parse(e.at));
-      expect(
-        times.toSorted((a, b) => a - b),
-        w.branch,
-      ).toEqual(times);
-      expect(Date.parse(w.forkedAt)).toBeLessThanOrEqual(times[0]);
+      expect([w.ahead, w.behind, w.updatedAt]).toEqual([lane.ahead, lane.behind, lane.updatedAt]);
     }
   });
 
-  it("gives every worktree an agent session, working only where the agent is working", async () => {
+  it("marks only the worktree where an agent runs as working", async () => {
     const board = await createMockClient().getWork("r1");
-    for (const w of board.items) {
-      expect(w.session, w.branch).not.toBeNull();
-      const busy = ["running", "thinking", "using_tool"].includes(w.session!.state);
-      expect(busy, w.branch).toBe(w.agentState === "working");
-    }
-    expect(board.items.find((w) => w.branch === "fix/payment-timeout")?.session?.state).toBe("awaiting_approval");
+    expect(board.items.filter((w) => w.agentState === "working").map((w) => w.branch)).toEqual(["feat/search-index"]);
   });
 
   it("has uncommitted changes newer than the last commit where a worktree is dirty", async () => {
-    const board = await createMockClient().getWork("r1");
+    const api = createMockClient();
+    const board = await api.getWork("r1");
+    const graph = await api.getRepoGraph(SHOP);
     const dirty = board.items.filter((w) => w.uncommitted);
     expect(dirty.map((w) => w.branch).toSorted()).toEqual(["feat/search-index", "fix/payment-timeout"]);
     for (const w of dirty) {
-      const lastCommit = w.activity.filter((e) => e.kind === "commit").at(-1)!;
+      const head = graph.branches.find((b) => b.checkoutId === w.checkoutId)!.sha;
+      const lastCommit = graph.commits.find((c) => c.sha === head)!;
       expect(Date.parse(w.uncommitted!.at), w.branch).toBeGreaterThan(Date.parse(lastCommit.at));
     }
   });
 
-  it("lists base commits from the oldest fork point, and each task's fork commit", async () => {
-    const board = await createMockClient().getWork("r1");
-    const mostBehind = Math.max(...board.items.map((w) => w.behind));
-    expect(board.baseCommits.length).toBe(mostBehind + 1);
+  it("forks each task from main, as many commits behind as main gained since", async () => {
+    const api = createMockClient();
+    const board = await api.getWork("r1");
+    const graph = await api.getRepoGraph(SHOP);
+    const parent = new Map(graph.commits.map((c) => [c.sha, c.parents[0]]));
     for (const w of board.items) {
-      const at = board.baseCommits.findIndex((c) => c.sha === w.forkedFrom);
-      expect(at, w.branch).toBeGreaterThanOrEqual(0);
-      // baseCommits is newest first, so the commits before the fork are the
-      // ones it is behind.
-      expect(at, w.branch).toBe(w.behind);
+      let at = graph.branches.find((b) => b.name === "main" && !b.remote)!.sha;
+      let gained = 0;
+      while (at !== w.forkedFrom) {
+        expect(at, w.branch).toBeDefined();
+        at = parent.get(at)!;
+        gained += 1;
+      }
+      expect(gained, w.branch).toBe(w.behind);
     }
   });
 });
@@ -310,7 +305,6 @@ describe("mock delivery", () => {
     const commit = after.commits.find((c) => c.sha === merged.commit)!;
     expect(commit.parents).toEqual([mainBefore, head]);
     expect(commit.message).toBe("Merge branch 'feat/coupon-api' into main");
-    expect((await api.getWork(SHOP)).baseCommits[0].sha).toBe(merged.commit);
 
     // Merging is not testing: no run is made on the merged code.
     expect(merged.runId).toBe("");

@@ -30,7 +30,7 @@ func TestGitEndpoints(t *testing.T) {
 		{"/api/projects/nope/stack", 404, `"not_found"`},
 		{"/api/projects/r1/inbox", 200, `{"projectId":"r1","counts":{},"rows":[],"warnings":[]}`},
 		{"/api/projects/nope/inbox", 404, `"not_found"`},
-		{"/api/repos/r1/work", 200, `{"repo":"r1","base":"main","baseCommits":[],"items":[],"warnings":[]}`},
+		{"/api/repos/r1/work", 200, `{"repo":"r1","base":"main","items":[],"warnings":[]}`},
 		{"/api/repos/nope/work", 404, `"not_found"`},
 		{"/api/repos/nope", 404, `"not_found"`},
 		{"/api/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
@@ -132,7 +132,7 @@ func (fakeRepos) Work(_ context.Context, id string) (board.Board, error) {
 	if id != "r1" {
 		return board.Board{}, repos.ErrNotFound
 	}
-	return board.Board{Repo: "r1", Base: "main", BaseCommits: []board.BaseCommit{}, Items: []board.Item{}, Warnings: []string{}}, nil
+	return board.Board{Repo: "r1", Base: "main", Items: []board.Item{}, Warnings: []string{}}, nil
 }
 
 func checkSHA(sha string) error {

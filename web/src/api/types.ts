@@ -198,15 +198,6 @@ export interface RepoGraph {
 // changed in the last two minutes.
 export type AgentState = "working" | "editing" | "idle";
 
-export type WorkEventKind = "started" | "commit" | "test" | "report" | "change_request" | "merge_failed" | "base_moved";
-
-export interface WorkEvent {
-  at: string;
-  kind: WorkEventKind;
-  label: string;
-  outcome?: "passed" | "failed";
-}
-
 export interface ChangedFile {
   path: string;
   insertions: number;
@@ -272,17 +263,6 @@ export interface DeliveryOptions {
   };
 }
 
-// The agent CLI session running in a worktree, as reported by the agent's
-// hooks. States follow what Git clients with agent support show.
-export type SessionState = "error" | "awaiting_approval" | "needs_response" | "using_tool" | "thinking" | "running" | "waiting_for_input";
-
-export interface AgentSession {
-  state: SessionState;
-  // What the agent is doing or asking, e.g. "Edit src/search/Ranking.kt".
-  detail: string;
-  since: string;
-}
-
 export interface WorkItem {
   checkoutId: string;
   // The worktree's folder.
@@ -291,13 +271,10 @@ export interface WorkItem {
   base: string;
   // Always the branch name; work is named by its branch.
   title: string;
-  agent: string;
   agentState: AgentState;
-  session: AgentSession | null;
   delivery: Delivery;
   // The base commit the worktree started from.
   forkedFrom: string;
-  forkedAt: string;
   ahead: number;
   behind: number;
   // The branch's own commits are on its base: merged, through Redpact or not.
@@ -309,7 +286,6 @@ export interface WorkItem {
   // Changes in the worktree that are not committed yet, like a Git client's
   // "working changes" row. Null when the worktree is clean.
   uncommitted: { files: number; insertions: number; deletions: number; at: string } | null;
-  activity: WorkEvent[];
   updatedAt: string;
 }
 
@@ -375,8 +351,6 @@ export interface Inbox {
 export interface WorkBoard {
   repo: string;
   base: string;
-  // Base commits from the oldest fork point to the head, newest first.
-  baseCommits: { sha: string; message: string; at: string }[];
   items: WorkItem[];
   // Checkouts left off because git could not read them, such as one whose
   // folder was deleted. Runtimes before this field send none.

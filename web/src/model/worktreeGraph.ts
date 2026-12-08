@@ -13,7 +13,7 @@ export function wipOwner(sha: string): string | null {
 
 // withWorkingChanges adds a row on top of each dirty worktree's branch, as if
 // the uncommitted changes were the next commit.
-export function withWorkingChanges(graph: RepoGraph, items: Pick<WorkItem, "checkoutId" | "agent" | "uncommitted">[]): RepoGraph {
+export function withWorkingChanges(graph: RepoGraph, items: Pick<WorkItem, "checkoutId" | "uncommitted">[]): RepoGraph {
   const heads = new Map(graph.branches.filter((b) => b.checkoutId).map((b) => [b.checkoutId!, b.sha]));
   const times = new Map(graph.commits.map((c) => [c.sha, Date.parse(c.at)]));
   const wip: GraphCommit[] = items.flatMap((w) => {
@@ -21,11 +21,12 @@ export function withWorkingChanges(graph: RepoGraph, items: Pick<WorkItem, "chec
     if (!w.uncommitted || !head) {
       return [];
     }
+    // Nobody is named: Redpact cannot tell who edits a worktree.
     // The row must stay above its parent: a file last written before the
     // head commit (edited, then left out of it) would otherwise sort below.
     const after = (times.get(head) ?? 0) + 1;
     const at = new Date(Math.max(Date.parse(w.uncommitted.at), after)).toISOString();
-    return [{ sha: WIP + w.checkoutId, parents: [head], message: "Working changes", author: w.agent, at, verdict: null }];
+    return [{ sha: WIP + w.checkoutId, parents: [head], message: "Working changes", author: "", at, verdict: null }];
   });
   const commits = [...wip, ...graph.commits].toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return { ...graph, commits };

@@ -150,7 +150,6 @@ describe("http client", () => {
     answer({
       repo: "shop",
       base: "main",
-      baseCommits: [],
       items: [{ checkoutId: "co-1", delivery: { state: "none" } }, { checkoutId: "co-2" }],
     });
     const board = await createHttpClient().getWork("r1");

@@ -271,7 +271,7 @@ func TestWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Repo != "r1" || b.Base != "main" || b.BaseCommits == nil {
+	if b.Repo != "r1" || b.Base != "main" {
 		t.Fatalf("board = %+v", b)
 	}
 	if len(b.Items) != 1 || b.Items[0].CheckoutID != "c1" || b.Items[0].Base != "main" {
