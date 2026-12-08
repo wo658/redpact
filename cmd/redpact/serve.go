@@ -3,17 +3,11 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
-	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
@@ -37,20 +31,19 @@ const listReadTTL = 15 * time.Second
 // keptEvents is how many events the runtime keeps for clients that resume.
 const keptEvents = 10000
 
-// lockWait covers an old runtime that is still exiting after it was asked
-// to stop.
-const lockWait = 5 * time.Second
-
 // serve runs the runtime until it is asked to stop (finishing its runs) or
 // gets a signal (stopping its runs). After an update from the web UI it
 // starts a runtime on the new binary once it has let go of the data folder.
 func serve(ctx context.Context, p runtimeConfig, services *runner.Services, stderr io.Writer) error {
-	var restart atomic.Bool
-	if err := runRuntime(ctx, p, services, stderr, &restart); err != nil || !restart.Load() {
-		return err
-	}
-	fmt.Fprintln(stderr, "redpact: restarting on the updated binary")
-	return api.Spawner(p.home)()
+	return api.Run(ctx, api.Runtime{
+		Home:     p.home,
+		Settings: store.New(p.home),
+		Log:      stderr,
+		Build: func(ctx context.Context, s api.Started) (api.Built, error) {
+			return buildRuntime(ctx, s, p, services, stderr)
+		},
+		Spawn: api.Spawner(p.home),
+	})
 }
 
 // runtimeConfig is what run reads from the machine once for the runtime.
@@ -68,31 +61,15 @@ type runtimeConfig struct {
 	updates setup.UpdateService
 }
 
-func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
+// buildRuntime assembles what the runtime serves. api.Run calls it once it
+// holds the data folder and its port, and closes what it returns.
+func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *runner.Services, stderr io.Writer) (api.Built, error) {
 	home := p.home
-	release, err := lock(ctx, home)
-	if errors.Is(err, api.ErrLocked) {
-		return fmt.Errorf("another runtime is running; see %s", filepath.Join(home, "runtime.json"))
-	}
-	if err != nil {
-		return err
-	}
-	defer release()
-
-	local, err := store.New(home).Local()
-	if err != nil {
-		return err
-	}
-	port, fixed := local.ListenPort()
-	ln, err := listen(port, fixed, stderr)
-	if err != nil {
-		return fmt.Errorf("cannot listen on runtime.port %d from config.json: %w", port, err)
-	}
-	port = ln.Addr().(*net.TCPAddr).Port
+	runCtx := s.Runs
 	st := store.New(home)
 	token, err := st.Token(rand.Reader)
 	if err != nil {
-		return fmt.Errorf("cannot keep the runtime token: %w", err)
+		return api.Built{}, fmt.Errorf("cannot keep the runtime token: %w", err)
 	}
 	bus := checkout.NewBus(keptEvents)
 	starter.OnChange = func(project string) {
@@ -113,6 +90,10 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 	// the rest of the service is filled in below.
 	repoService := checkout.NewService(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
+	skillCatalog, err := connectorCatalog(repoService, p.userHome)
+	if err != nil {
+		return api.Built{}, err
+	}
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)
 		repoService.Heard(e)
@@ -132,10 +113,6 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 		}
 		checkouts.Load(ctx, runs)
 	}
-
-	// Runs end with a signal, but not with a shutdown request.
-	runCtx, stopRuns := context.WithCancel(context.WithoutCancel(ctx))
-	defer stopRuns()
 	rec.Events = bus
 	rec.Finished = func(run evidence.Run) { checkouts.Note(context.WithoutCancel(runCtx), run) }
 	runs := runner.NewScheduler(runCtx, runner.Deps{
@@ -151,9 +128,7 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 	// outlive their worktree. No run is live yet, so the first sweep
 	// removes what a crashed runtime left.
 	sweepCtx, stopSweep := context.WithCancel(context.WithoutCancel(ctx))
-	defer stopSweep()
 	sweepTicker := time.NewTicker(runner.SweepEvery)
-	defer sweepTicker.Stop()
 	// Runs the scheduler did not start, such as a merge's or one outside
 	// the runtime, are known only from their records.
 	live := runner.RecordedRuns{
@@ -231,7 +206,6 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 	deliveries.Settle(ctx)
 	// Pull requests are merged or closed on GitHub, not here.
 	followTicker := time.NewTicker(report.FollowEvery)
-	defer followTicker.Stop()
 	go deliveries.FollowEach(runCtx, followTicker.C)
 	// Commits, branch switches and new worktrees, as they happen.
 	go checkouts.WatchGit(runCtx, bus, stderr)
@@ -241,10 +215,6 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 	repoService.Instances = starter
 	repoService.Agents = agents
 	checkouts.UseProjects(func(repo string) string { return repoService.ProjectOf(runCtx, repo) })
-	skillCatalog, err := connectorCatalog(repoService, p.userHome)
-	if err != nil {
-		return err
-	}
 	diagrams := diagram.NewService(diagram.Deps{
 		Git:       git.CLI{},
 		ProjectOf: repoService.ProjectOf,
@@ -252,37 +222,28 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 		Clock:     systemClock{},
 		Events:    bus,
 	})
-	started := time.Now().UTC()
 	// One cached check serves the environment banner and the services'
 	// health.
 	environment := &setup.DoctorWatch{
 		Machine:   checkup(dockerFinder(home)),
 		Checkouts: checkouts,
 		Files:     store.FS{},
-		Runtime:   setup.Runtime{Version: p.version, OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
+		Runtime:   setup.Runtime{Version: p.version, OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: s.At},
 		Now:       func() time.Time { return time.Now().UTC() },
 	}
 	repoService.Engine = environment
-
-	shutdown := make(chan struct{})
-	var once sync.Once
-	stop := func() { once.Do(func() { close(shutdown) }) }
 	// The published builds are checked once a local day.
 	updates := &setup.Watch{
 		Service: p.updates,
 		Memory:  st.UpdateChecks(),
 		Now:     time.Now,
-		Restart: func() {
-			restart.Store(true)
-			stop()
-		},
+		Restart: s.Restart,
 	}
 	updateTicker := time.NewTicker(setup.UpdateCheckEvery)
-	defer updateTicker.Stop()
 	go updates.Run(runCtx, updateTicker.C, stderr)
-	streamsDone := make(chan struct{})
-	srv := &http.Server{
-		Handler: api.New(api.Config{
+
+	return api.Built{
+		Config: api.Config{
 			Explorations: st.Explorations,
 			Version:      p.version,
 			Token:        token,
@@ -301,90 +262,22 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 			Environment:  environment,
 			Setup:        setupService(home, nil, starter),
 			Environ:      os.Environ(),
-			Shutdown:     stop,
 			Updates:      updates,
 			Web:          web.FS(),
-			Done:         streamsDone,
 			Docker:       findDocker,
 			Reveal:       proc.Reveal,
 			Settings:     st,
-		}, port),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
-
-	pid := os.Getpid()
-	addr := ln.Addr().String()
-	if err := api.WriteInfo(home, api.Info{Version: p.version, PID: pid, Addr: addr, Token: token, StartedAt: started}); err != nil {
-		srv.Close()
-		return err
-	}
-	// runtime.json stays while runs finish so new clients of the same
-	// version see the runtime is busy rather than start a second one.
-	defer api.RemoveInfo(home, pid)
-	fmt.Fprintf(stderr, "redpact: runtime %s listening on http://%s\n", p.version, addr)
-	// Look once in the background so runtime.log says early which engine
-	// stacks will use, without holding up the start.
-	go func() {
-		if h, err := findDocker.Host(runCtx); err == nil {
-			fmt.Fprintf(stderr, "redpact: Docker at %s (%s)\n", h.Addr, h.Source)
-		} else {
-			fmt.Fprintf(stderr, "redpact: %v\n", err)
-		}
-	}()
-
-	var serveErr error
-	select {
-	case <-shutdown:
-		fmt.Fprintln(stderr, "redpact: stopping after the current runs")
-	case <-ctx.Done():
-		fmt.Fprintln(stderr, "redpact: stopping the current runs")
-		stopRuns()
-	case serveErr = <-served:
-		stopRuns()
-	}
-	// Questions are not worth waiting for; a delivery that lands queues
-	// tests, so deliveries end before runs.
-	asks.Close()
-	deliveries.Close()
-	runs.Close()
-	close(streamsDone)
-	stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(stopCtx)
-	if errors.Is(serveErr, http.ErrServerClosed) {
-		return nil
-	}
-	return serveErr
-}
-
-func lock(ctx context.Context, home string) (func(), error) {
-	deadline := time.Now().Add(lockWait)
-	for {
-		release, err := api.Lock(home)
-		if !errors.Is(err, api.ErrLocked) || time.Now().After(deadline) {
-			return release, err
-		}
-		select {
-		case <-time.After(50 * time.Millisecond):
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-}
-
-// listen takes the runtime's port. When the default port is taken, by
-// another data folder's runtime or another program, the runtime takes any
-// free port and says so; a port the user chose in config.json is not
-// replaced.
-func listen(port int, fixed bool, warn io.Writer) (net.Listener, error) {
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if err == nil || fixed {
-		return ln, err
-	}
-	fmt.Fprintf(warn, "redpact: port %d is in use (%v); using a free port instead\n", port, err)
-	return net.Listen("tcp", "127.0.0.1:0")
+		},
+		Questions:  asks,
+		Deliveries: deliveries,
+		Runs:       runs,
+		Release: func() {
+			stopSweep()
+			sweepTicker.Stop()
+			followTicker.Stop()
+			updateTicker.Stop()
+		},
+	}, nil
 }
 
 // connectorCatalog lets the web UI install the connector skill the way
