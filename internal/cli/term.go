@@ -1,5 +1,4 @@
-// Package term reads a value from standard input without showing it.
-package term
+package cli
 
 import (
 	"bufio"

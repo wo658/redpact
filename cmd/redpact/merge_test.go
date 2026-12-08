@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/agent"
-	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -149,7 +149,7 @@ type deliveredReport struct {
 }
 
 // apiCall sends JSON and decodes whatever JSON comes back.
-func apiCall(t *testing.T, info daemon.Info, method, path, body string, out any) int {
+func apiCall(t *testing.T, info api.Info, method, path, body string, out any) int {
 	t.Helper()
 	req, _ := http.NewRequest(method, "http://"+info.Addr+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+info.Token)
@@ -169,7 +169,7 @@ func apiCall(t *testing.T, info daemon.Info, method, path, body string, out any)
 }
 
 // delivered waits until the checkout's delivery is no longer in progress.
-func delivered(t *testing.T, info daemon.Info, id string) deliveredReport {
+func delivered(t *testing.T, info api.Info, id string) deliveredReport {
 	t.Helper()
 	deadline := time.Now().Add(60 * time.Second)
 	for {

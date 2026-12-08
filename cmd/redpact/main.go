@@ -16,11 +16,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/channel"
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -30,7 +30,6 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/internal/term"
 	"github.com/wo658/redpact/internal/update"
 	"github.com/wo658/redpact/internal/vault"
 	"github.com/wo658/redpact/skills"
@@ -77,7 +76,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Environ:  os.Environ(),
 		Doctor:   checkup(""),
 		ReadSecret: func(prompt string) (string, error) {
-			return term.ReadSecret(os.Stdin, stderr, prompt)
+			return cli.ReadSecret(os.Stdin, stderr, prompt)
 		},
 		Updater: updater(),
 	}
@@ -151,11 +150,11 @@ func (u runtimeUpdater) Apply(ctx context.Context) (update.Status, error) {
 	if err != nil || !st.Updated {
 		return st, err
 	}
-	if _, err := daemon.ReadInfo(u.home); err != nil {
+	if _, err := api.ReadInfo(u.home); err != nil {
 		// No runtime: the next command starts the new one.
 		return st, nil
 	}
-	c := daemon.Connector{Home: u.home, Version: st.Latest, Spawn: daemon.Spawner(u.home)}
+	c := api.Connector{Home: u.home, Version: st.Latest, Spawn: api.Spawner(u.home)}
 	if _, err := c.Connect(ctx); err != nil {
 		fmt.Fprintf(u.log, "redpact: the runtime was not restarted: %v\n", err)
 		return st, nil
@@ -286,8 +285,8 @@ func recorder(home string) runner.Recorder {
 	}
 }
 
-func runtimeConnector(home string) daemon.Connector {
-	return daemon.Connector{Home: home, Version: currentVersion(), Spawn: daemon.Spawner(home)}
+func runtimeConnector(home string) api.Connector {
+	return api.Connector{Home: home, Version: currentVersion(), Spawn: api.Spawner(home)}
 }
 
 // failTester reports why tests cannot be recorded on this machine.
@@ -342,7 +341,7 @@ func (r remoteTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested
 	return testInRuntime(ctx, client, req, evidence.FilterEnv(r.env, passthrough))
 }
 
-// runtimeClient is the part of daemon.Client that runs tests.
+// runtimeClient is the part of api.Client that runs tests.
 type runtimeClient interface {
 	Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error)
 	Link(id string) string

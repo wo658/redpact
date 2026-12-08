@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
-// fakeClient answers like daemon.Client: on Ctrl-C it returns the queued run
+// fakeClient answers like api.Client: on Ctrl-C it returns the queued run
 // with the context's error.
 type fakeClient struct {
 	run evidence.Run
@@ -40,7 +40,7 @@ func TestTestInRuntime(t *testing.T) {
 			client:  fakeClient{run: queued, err: context.Canceled},
 			wantRun: queued.ID, wantLink: "http://127.0.0.1:1/#/runs/" + queued.ID, wantErr: context.Canceled,
 		},
-		{name: "refused", client: fakeClient{err: &daemon.Error{Code: "settings_invalid"}}, wantErr: &daemon.Error{Code: "settings_invalid"}},
+		{name: "refused", client: fakeClient{err: &api.Error{Code: "settings_invalid"}}, wantErr: &api.Error{Code: "settings_invalid"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

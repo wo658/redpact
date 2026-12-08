@@ -1,4 +1,5 @@
-// Package api is the runtime's HTTP API, event stream and web UI.
+// Package api is the runtime's HTTP API, event stream and web UI, and the
+// Client the CLI uses to find, start and talk to the per-user runtime.
 package api
 
 import (

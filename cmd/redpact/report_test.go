@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/cli"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/report"
 )
 
@@ -44,8 +44,8 @@ func TestResultInRuntime(t *testing.T) {
 	}{
 		{name: "read", req: cli.ResultRequest{Dir: "/repo/sub"}, wantCall: "get 816fc349d3fa", wantLink: "http://127.0.0.1:1/#/reports/816fc349d3fa"},
 		{name: "submit", req: cli.ResultRequest{Dir: "/repo/sub", Submit: true, Summary: "<p>s</p>", Format: "html"}, wantCall: "submit /repo html <p>s</p>", wantLink: "http://127.0.0.1:1/#/reports/816fc349d3fa"},
-		{name: "a checkout the runtime does not know has no run", req: cli.ResultRequest{Dir: "/repo"}, err: &daemon.Error{Status: 404, Code: "not_found", Message: "unknown checkout"}, wantCall: "get 816fc349d3fa", wantCode: "not_tested"},
-		{name: "other errors pass through", req: cli.ResultRequest{Dir: "/repo", Submit: true, Format: "markdown"}, err: &daemon.Error{Status: 400, Code: "invalid_request", Message: "empty"}, wantCall: "submit /repo markdown ", wantCode: "invalid_request"},
+		{name: "a checkout the runtime does not know has no run", req: cli.ResultRequest{Dir: "/repo"}, err: &api.Error{Status: 404, Code: "not_found", Message: "unknown checkout"}, wantCall: "get 816fc349d3fa", wantCode: "not_tested"},
+		{name: "other errors pass through", req: cli.ResultRequest{Dir: "/repo", Submit: true, Format: "markdown"}, err: &api.Error{Status: 400, Code: "invalid_request", Message: "empty"}, wantCall: "submit /repo markdown ", wantCode: "invalid_request"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestResultInRuntime(t *testing.T) {
 				t.Fatalf("calls = %q, want %q", client.calls, tt.wantCall)
 			}
 			if tt.wantCode != "" {
-				var apiErr *daemon.Error
+				var apiErr *api.Error
 				if !errors.As(err, &apiErr) || apiErr.Code != tt.wantCode {
 					t.Fatalf("error = %v, want code %s", err, tt.wantCode)
 				}
@@ -71,7 +71,7 @@ func TestResultInRuntime(t *testing.T) {
 // reportFlow walks a checkout's work report through its states against a
 // real runtime. The folder is the checkout's worktree,
 // whose default tests passed once.
-func reportFlow(t *testing.T, info daemon.Info, checkoutID string) {
+func reportFlow(t *testing.T, info api.Info, checkoutID string) {
 	t.Helper()
 	type view struct {
 		OK      bool
@@ -217,7 +217,7 @@ func reportFlow(t *testing.T, info daemon.Info, checkoutID string) {
 
 // apiPost posts JSON and decodes a 200 answer into out; it returns the
 // status.
-func apiPost(t *testing.T, info daemon.Info, path, body string, out any) int {
+func apiPost(t *testing.T, info api.Info, path, body string, out any) int {
 	t.Helper()
 	req, _ := http.NewRequest("POST", "http://"+info.Addr+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+info.Token)

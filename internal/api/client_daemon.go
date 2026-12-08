@@ -1,5 +1,4 @@
-// Package daemon finds, starts and talks to the per-user runtime.
-package daemon
+package api
 
 import (
 	"bufio"

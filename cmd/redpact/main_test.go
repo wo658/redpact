@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/store"
 )
@@ -393,13 +393,13 @@ func TestRebuiltBinaryReplacesRuntime(t *testing.T) {
 	home := t.TempDir()
 	dir := fixture(t, "go-basic")
 	cleaned := map[int]bool{}
-	runWith := func(bin string) daemon.Info {
+	runWith := func(bin string) api.Info {
 		t.Helper()
 		cmd := exec.Command(bin, "test")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "REDPACT_HOME="+home, noRuntimeEnv+"=")
 		out, err := cmd.CombinedOutput()
-		info, infoErr := daemon.ReadInfo(home)
+		info, infoErr := api.ReadInfo(home)
 		if infoErr == nil && !cleaned[info.PID] {
 			cleaned[info.PID] = true
 			t.Cleanup(func() {
@@ -448,7 +448,7 @@ func TestSpawnedRuntime(t *testing.T) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 
-	info, infoErr := daemon.ReadInfo(home)
+	info, infoErr := api.ReadInfo(home)
 	if infoErr == nil {
 		t.Cleanup(func() { stopProcess(t, info) })
 	}
@@ -463,20 +463,20 @@ func TestSpawnedRuntime(t *testing.T) {
 	}
 }
 
-func waitForRuntime(t *testing.T, home string) daemon.Info {
+func waitForRuntime(t *testing.T, home string) api.Info {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if info, err := daemon.ReadInfo(home); err == nil {
+		if info, err := api.ReadInfo(home); err == nil {
 			return info
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the runtime did not start")
-	return daemon.Info{}
+	return api.Info{}
 }
 
-func apiGet(t *testing.T, info daemon.Info, path string, out any) {
+func apiGet(t *testing.T, info api.Info, path string, out any) {
 	t.Helper()
 	req, _ := http.NewRequest("GET", "http://"+info.Addr+path, nil)
 	req.Header.Set("Authorization", "Bearer "+info.Token)
@@ -493,7 +493,7 @@ func apiGet(t *testing.T, info daemon.Info, path string, out any) {
 	}
 }
 
-func shutdown(t *testing.T, info daemon.Info) {
+func shutdown(t *testing.T, info api.Info) {
 	t.Helper()
 	req, _ := http.NewRequest("POST", "http://"+info.Addr+"/api/shutdown", nil)
 	req.Header.Set("Authorization", "Bearer "+info.Token)
@@ -507,7 +507,7 @@ func shutdown(t *testing.T, info daemon.Info) {
 
 // stopProcess shuts a spawned runtime down and waits until its process is
 // gone, killing it if it lingers.
-func stopProcess(t *testing.T, info daemon.Info) {
+func stopProcess(t *testing.T, info api.Info) {
 	t.Helper()
 	shutdown(t, info)
 	deadline := time.Now().Add(10 * time.Second)

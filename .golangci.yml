@@ -26,7 +26,7 @@ linters:
         external:
           list-mode: strict
           files:
-            - "**/internal/{channel,docker,git,github,proc,store,term}/**"
+            - "**/internal/{channel,docker,git,github,proc,store}/**"
           allow:
             - $gostd
             - github.com/creack/pty
@@ -42,17 +42,14 @@ linters:
             - github.com/wo658/redpact/internal/github$
             - github.com/wo658/redpact/internal/proc$
             - github.com/wo658/redpact/internal/store$
-            - github.com/wo658/redpact/internal/term$
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,github,proc,store,term,api,cli,daemon}/**"
+            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,github,proc,store,api,cli}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way
             - pkg: github.com/wo658/redpact/internal/cli$
-              desc: entry points call use cases, never the other way
-            - pkg: github.com/wo658/redpact/internal/daemon$
               desc: entry points call use cases, never the other way
   exclusions:
     # Unchecked Close, Flush, os.Remove and print calls are best effort.

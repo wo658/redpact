@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/cli"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/report"
@@ -36,7 +36,7 @@ func (r remoteReporter) Result(ctx context.Context, req cli.ResultRequest) (cli.
 	return resultInRuntime(ctx, client, root, req)
 }
 
-// reportClient is the part of daemon.Client that reaches reports.
+// reportClient is the part of api.Client that reaches reports.
 type reportClient interface {
 	Report(ctx context.Context, checkoutID string) (report.View, error)
 	SubmitReport(ctx context.Context, dir, summary, format string) (report.View, error)
@@ -53,9 +53,9 @@ func resultInRuntime(ctx context.Context, client reportClient, root string, req 
 	}
 	if err != nil {
 		// A checkout the runtime does not know has no run yet.
-		var apiErr *daemon.Error
+		var apiErr *api.Error
 		if errors.As(err, &apiErr) && apiErr.Code == "not_found" {
-			return cli.Reported{}, &daemon.Error{Status: apiErr.Status, Code: "not_tested", Message: "this worktree has no run yet: " + root}
+			return cli.Reported{}, &api.Error{Status: apiErr.Status, Code: "not_tested", Message: "this worktree has no run yet: " + root}
 		}
 		return cli.Reported{}, err
 	}

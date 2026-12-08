@@ -23,7 +23,6 @@ import (
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
-	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -61,12 +60,12 @@ func serve(ctx context.Context, home string, stderr io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(stderr, "redpact: restarting on the updated binary")
-	return daemon.Spawner(home)()
+	return api.Spawner(home)()
 }
 
 func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *atomic.Bool) error {
 	release, err := lock(ctx, home)
-	if errors.Is(err, daemon.ErrLocked) {
+	if errors.Is(err, api.ErrLocked) {
 		return fmt.Errorf("another runtime is running; see %s", filepath.Join(home, "runtime.json"))
 	}
 	if err != nil {
@@ -281,13 +280,13 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 
 	pid := os.Getpid()
 	addr := ln.Addr().String()
-	if err := daemon.WriteInfo(home, daemon.Info{Version: currentVersion(), PID: pid, Addr: addr, Token: token, StartedAt: started}); err != nil {
+	if err := api.WriteInfo(home, api.Info{Version: currentVersion(), PID: pid, Addr: addr, Token: token, StartedAt: started}); err != nil {
 		srv.Close()
 		return err
 	}
 	// runtime.json stays while runs finish so new clients of the same
 	// version see the runtime is busy rather than start a second one.
-	defer daemon.RemoveInfo(home, pid)
+	defer api.RemoveInfo(home, pid)
 	fmt.Fprintf(stderr, "redpact: runtime %s listening on http://%s\n", currentVersion(), addr)
 	// Look once in the background so runtime.log says early which engine
 	// stacks will use, without holding up the start.
@@ -327,8 +326,8 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 func lock(ctx context.Context, home string) (func(), error) {
 	deadline := time.Now().Add(lockWait)
 	for {
-		release, err := daemon.Lock(home)
-		if !errors.Is(err, daemon.ErrLocked) || time.Now().After(deadline) {
+		release, err := api.Lock(home)
+		if !errors.Is(err, api.ErrLocked) || time.Now().After(deadline) {
 			return release, err
 		}
 		select {
