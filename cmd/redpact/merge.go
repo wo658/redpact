@@ -8,46 +8,44 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/agent"
-	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/github"
-	"github.com/wo658/redpact/internal/merge"
 	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/store"
 )
 
 // mergeAgents replaces the agent CLI in tests, which never start one; nil
 // means the real CLI.
-var mergeAgents merge.Agents
+var mergeAgents report.MergeAgents
 
 // mergeParts are the runtime's services the merge manager works with.
 type mergeParts struct {
 	OnMerged  func(context.Context, string)
-	Reports   merge.Reports
-	Checkouts merge.Checkouts
+	Reports   report.MergeReports
+	Checkouts report.MergeCheckouts
 	// Recorder tests merged code when the target moved.
-	Recorder merge.Recorder
-	Events   merge.Publisher
+	Recorder report.Recorder
+	Events   report.MergePublisher
 	// Agents starts merge agents; nil means the real CLI, sandboxed.
-	Agents merge.Agents
+	Agents report.MergeAgents
 }
 
 // mergeManager wires the merge manager over the data
 // folder. Its merge worktrees are a cache beside it (mergeDir): they can be
 // made again.
-func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service {
+func mergeManager(ctx context.Context, home string, p mergeParts) *report.Merger {
 	if p.Agents == nil {
 		p.Agents = launcher(home, nil)
 	}
 	// Without a home folder the agent's credential folders cannot be
 	// named, and agent.Build refuses the start.
 	userHome, _ := os.UserHomeDir()
-	return merge.New(ctx, merge.Deps{
+	return report.NewMerger(ctx, report.MergeDeps{
 		Git:         git.CLI{},
 		OnMerged:    p.OnMerged,
-		GitHub:      ghCLI{},
+		GitHub:      report.CLI{},
 		DeliveryHow: deliveryHow(home),
 		Reports:     p.Reports,
 		Checkouts:   p.Checkouts,
@@ -63,14 +61,6 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service
 		Home:    userHome,
 		DataDir: absDir(home),
 	})
-}
-
-// ghCLI is the gh CLI as the merge manager asks it.
-type ghCLI struct{ github.CLI }
-
-func (g ghCLI) View(ctx context.Context, repo, url string) (merge.PRStatus, error) {
-	s, err := g.CLI.View(ctx, repo, url)
-	return merge.PRStatus{State: s.State, MergeCommit: s.MergeCommit}, err
 }
 
 // deliveryHow is the way of delivering a worktree's settings offer first:
@@ -91,7 +81,7 @@ func deliveryHow(home string) func(ctx context.Context, dir string) string {
 const followEvery = time.Minute
 
 // follow asks GitHub about open pull requests until ctx ends.
-func follow(ctx context.Context, deliveries *merge.Service) {
+func follow(ctx context.Context, deliveries *report.Merger) {
 	tick := time.NewTicker(followEvery)
 	defer tick.Stop()
 	for {
@@ -123,7 +113,7 @@ func launcher(home string, events agent.Publisher) *agent.Launcher {
 
 // questions wires the ask agents over the runtime's
 // launcher.
-func questions(ctx context.Context, home string, agents *agent.Launcher, p ask.Deps) *ask.Service {
+func questions(ctx context.Context, home string, agents *agent.Launcher, p report.AskDeps) *report.Asker {
 	userHome, _ := os.UserHomeDir()
 	st := store.New(home)
 	p.Agents = agents
@@ -135,7 +125,7 @@ func questions(ctx context.Context, home string, agents *agent.Launcher, p ask.D
 	p.Random = rand.Reader
 	p.Home = userHome
 	p.DataDir = absDir(home)
-	return ask.New(ctx, p)
+	return report.NewAsker(ctx, p)
 }
 
 // signIns reads and changes the agents' stored setup token in config.json.

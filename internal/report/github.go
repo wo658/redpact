@@ -1,7 +1,4 @@
-// Package github runs the gh CLI, signed in as the user, to open and
-// follow pull requests. Redpact holds no GitHub token of
-// its own.
-package github
+package report
 
 import (
 	"bytes"
@@ -17,14 +14,6 @@ import (
 // CLI runs gh from PATH. Each call runs in a repository, so gh names the
 // GitHub repository from its origin.
 type CLI struct{}
-
-// Status is where a pull request stands, as gh names it: OPEN, MERGED or
-// CLOSED.
-type Status struct {
-	State string
-	// MergeCommit is empty until GitHub merged it.
-	MergeCommit string
-}
 
 // Ready returns why gh cannot be used, or nil when it is installed and
 // signed in to github.com.
@@ -79,10 +68,10 @@ func (CLI) Comment(ctx context.Context, repo, url, body string) error {
 }
 
 // View returns where the pull request at url stands.
-func (CLI) View(ctx context.Context, repo, url string) (Status, error) {
+func (CLI) View(ctx context.Context, repo, url string) (PRStatus, error) {
 	out, err := run(ctx, repo, "", "pr", "view", url, "--json", "state,mergeCommit")
 	if err != nil {
-		return Status{}, err
+		return PRStatus{}, err
 	}
 	var v struct {
 		State       string `json:"state"`
@@ -91,9 +80,9 @@ func (CLI) View(ctx context.Context, repo, url string) (Status, error) {
 		} `json:"mergeCommit"`
 	}
 	if err := json.Unmarshal([]byte(out), &v); err != nil {
-		return Status{}, fmt.Errorf("gh pr view answered %q: %w", out, err)
+		return PRStatus{}, fmt.Errorf("gh pr view answered %q: %w", out, err)
 	}
-	s := Status{State: v.State}
+	s := PRStatus{State: v.State}
 	if v.MergeCommit != nil {
 		s.MergeCommit = v.MergeCommit.OID
 	}

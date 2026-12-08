@@ -1,4 +1,4 @@
-package merge
+package report
 
 import (
 	"context"
@@ -9,13 +9,12 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
 
 // deliver works one accepted delivery through its steps and stores
 // how it ended.
-func (s *Service) deliver(j job) {
+func (s *Merger) deliver(j job) {
 	if j.how == evidence.HowMerge && s.ctx.Err() != nil {
 		return // Leave waiting requests in their original queue order.
 	}
@@ -27,21 +26,21 @@ func (s *Service) deliver(j job) {
 	if j.how == evidence.HowPR {
 		working = evidence.DeliveryPushing
 	}
-	d, err := s.store(keep, id, func(r report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
+	d, err := s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 		if r.Delivery == nil {
 			return r, fmt.Errorf("checkout %s has no delivery to work on", id)
 		}
 		next := *r.Delivery
 		next.State = working
 		next.AutoResolve = j.autoResolve
-		return report.SetDelivery(r, next, at), nil
+		return SetDelivery(r, next, at), nil
 	})
 	if err != nil {
 		// Without a stored delivery there is nothing to tell anyone.
 		return
 	}
 
-	run := &delivery{Service: s, job: j, path: s.path(repo), d: d}
+	run := &delivery{Merger: s, job: j, path: s.path(repo), d: d}
 	var end evidence.Delivery
 	if j.how == evidence.HowPR {
 		end = run.pullRequest(s.ctx)
@@ -60,20 +59,20 @@ func (s *Service) deliver(j job) {
 		_ = s.deps.Git.CleanMerge(keep, repo, run.path)
 	}
 
-	_, _ = s.store(keep, id, func(r report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
+	_, _ = s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 		switch end.State {
 		case evidence.DeliveryMerged, evidence.DeliveryPROpen:
-			return report.Landed(r, end, at), nil
+			return Landed(r, end, at), nil
 		case evidence.DeliveryConflict:
-			return report.Conflicted(r, end, conflictRequest(j.into, end.Conflicts), at), nil
+			return Conflicted(r, end, conflictRequest(j.into, end.Conflicts), at), nil
 		}
 		switch end.Reason {
 		case evidence.ReasonTestsFailed:
-			return report.Conflicted(r, end, testsRequest(j.into, run.broken), at), nil
+			return Conflicted(r, end, testsRequest(j.into, run.broken), at), nil
 		case evidence.ReasonBaseNotMerged:
-			return report.Conflicted(r, end, baseRequest(j.into, run.base), at), nil
+			return Conflicted(r, end, baseRequest(j.into, run.base), at), nil
 		}
-		return report.SetDelivery(r, end, at), nil
+		return SetDelivery(r, end, at), nil
 	})
 	if end.State == evidence.DeliveryMerged {
 		// The target moved: other work may now be on it.
@@ -95,7 +94,7 @@ func testsRequest(into string, tests []string) string {
 
 // delivery is one job on its way through the steps.
 type delivery struct {
-	*Service
+	*Merger
 	job  job
 	path string
 	// d is the delivery as it was last stored.
@@ -125,8 +124,8 @@ func (r *delivery) internal(err error) evidence.Delivery {
 func (r *delivery) progress() {
 	want := r.d
 	// The stored report keeps its own times and version.
-	_, _ = r.store(context.WithoutCancel(r.ctx), r.job.checkout.ID, func(rep report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
-		return report.SetDelivery(rep, want, at), nil
+	_, _ = r.store(context.WithoutCancel(r.ctx), r.job.checkout.ID, func(rep Report, _ evidence.SourceState, at time.Time) (Report, error) {
+		return SetDelivery(rep, want, at), nil
 	})
 }
 
@@ -306,7 +305,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 	if tested.Status != evidence.Finished {
 		return fail("the run on the merged code ended as %s", tested.Status)
 	}
-	broken, unverified := report.Broken(tested.Tests)
+	broken, unverified := Broken(tested.Tests)
 	r.broken, r.notes = broken, nil
 	if len(unverified) > 0 {
 		r.notes = []string{fmt.Sprintf("Not verified on the merged code, because it could not run in the merge worktree: %s.", strings.Join(unverified, ", "))}
@@ -365,7 +364,7 @@ func (r *delivery) holds(ctx context.Context) *evidence.Delivery {
 		refused := r.internal(err)
 		return &refused
 	}
-	if !report.Holds(stored, r.d, now) {
+	if !Holds(stored, r.d, now) {
 		refused := r.failed(evidence.ReasonStale, "the code, the summary or the change requests moved on after the merge was asked for; read the report and merge again")
 		return &refused
 	}
@@ -428,7 +427,7 @@ func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.De
 	if err != nil {
 		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
-	if extra := report.Overreach(touched, conflicts); len(extra) > 0 {
+	if extra := Overreach(touched, conflicts); len(extra) > 0 {
 		return fail(evidence.ReasonAgentOverreach, "the merge agent changed files that did not conflict: %s", strings.Join(extra, ", "))
 	}
 	if err := git.Stage(ctx, repo, r.path, conflicts); err != nil {
@@ -470,7 +469,7 @@ func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.De
 
 // agentRequest describes the merge agent for a delivery: it works in the
 // merge worktree and may only read the repository's Git folder.
-func (s *Service) agentRequest(ctx context.Context, j job, conflicts []string) (agent.Request, error) {
+func (s *Merger) agentRequest(ctx context.Context, j job, conflicts []string) (agent.Request, error) {
 	gitDir, err := s.deps.Git.CommonDir(ctx, j.checkout.Repo)
 	if err != nil {
 		return agent.Request{}, err

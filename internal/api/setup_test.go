@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 )
@@ -52,7 +52,7 @@ func (f *fakeSetup) Apply(_ context.Context, req setup.ApplyRequest) (setup.Appl
 	return setup.ApplyResult{Path: req.Dir + "/.redpact/settings.json", Action: setup.Created}, nil
 }
 
-var askError = ask.Error{Code: "agent_running", Err: errors.New("busy")}
+var askError = report.Error{Code: "agent_running", Err: errors.New("busy")}
 
 func reqEnv(env []string) string {
 	if len(env) == 0 {

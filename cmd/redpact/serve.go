@@ -19,14 +19,12 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/merge"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
@@ -173,7 +171,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// One launcher for every agent the runtime starts, so one runs per
 	// checkout whatever its role.
 	agents := launcher(home, bus)
-	var merging merge.Agents = agents
+	var merging report.MergeAgents = agents
 	if mergeAgents != nil {
 		merging = mergeAgents
 	}
@@ -188,7 +186,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		Agents:    merging,
 	})
 	checkouts.UseMergeQueue(deliveries)
-	asks := questions(runCtx, home, agents, ask.Deps{Checkouts: checkouts, Reports: reports})
+	asks := questions(runCtx, home, agents, report.AskDeps{Checkouts: checkouts, Reports: reports})
 	// Close abandoned agent records before a recovered delivery starts an agent.
 	asks.Recover()
 	deliveries.Recover(ctx)

@@ -26,7 +26,7 @@ linters:
         external:
           list-mode: strict
           files:
-            - "**/internal/{channel,docker,git,github,proc,store}/**"
+            - "**/internal/{channel,docker,git,proc,store}/**"
           allow:
             - $gostd
             - github.com/creack/pty
@@ -39,13 +39,12 @@ linters:
             - github.com/wo658/redpact/internal/channel$
             - github.com/wo658/redpact/internal/docker$
             - github.com/wo658/redpact/internal/git$
-            - github.com/wo658/redpact/internal/github$
             - github.com/wo658/redpact/internal/proc$
             - github.com/wo658/redpact/internal/store$
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,github,proc,store,api,cli}/**"
+            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,proc,store,api,cli}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

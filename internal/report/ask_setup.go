@@ -1,4 +1,4 @@
-package ask
+package report
 
 import (
 	"context"
@@ -20,7 +20,7 @@ const settingsBytes = 8000
 // An empty session starts a conversation; otherwise the
 // question follows that conversation, which must be one of the checkout's
 // setup conversations.
-func (s *Service) Setup(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
+func (s *Asker) Setup(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
 	message, c, spec, err := s.prepare(ctx, evidence.RoleSetup, checkoutID, message)
 	if err != nil {
 		return evidence.AgentRecord{}, err
@@ -42,7 +42,7 @@ func (s *Service) Setup(ctx context.Context, checkoutID, session, message string
 
 // setupPrompt opens a setup conversation with what Redpact knows about the
 // checkout's settings and its last full run.
-func (s *Service) setupPrompt(c evidence.Checkout, message string) string {
+func (s *Asker) setupPrompt(c evidence.Checkout, message string) string {
 	var b strings.Builder
 	b.WriteString("You help a person set up Redpact, the local tool that runs a repository's own test commands in agent worktrees, judges each by its exit code and keeps its log. The person is in Redpact's web UI, looking at this Git worktree. Help them get its tests running under Redpact: answer what they ask about Redpact and their settings, and propose settings when they want a change.\n\n")
 	b.WriteString("Run `redpact guide setup` first: it says how a repository's settings are made, and `redpact guide` gives their format. `redpact setup scan` guesses test commands from the build files. Read the README, build scripts, package scripts and CI workflows to see which commands the repository really uses. You can read files and Git history. You cannot change files, run tests or reach the network, so do not offer to; this conversation covers a repository's test settings only, so send the person to their own coding agent for a project's service list, local values or installing tools.\n\n")
@@ -62,7 +62,7 @@ func (s *Service) setupPrompt(c evidence.Checkout, message string) string {
 	case err != nil:
 		fmt.Fprintf(&b, "- Its settings file %s could not be read: %v\n", config.SettingsFile, err)
 	default:
-		fmt.Fprintf(&b, "- Its settings file %s:\n<settings>\n%s\n</settings>\n", config.SettingsFile, clip(strings.TrimSpace(string(data)), settingsBytes))
+		fmt.Fprintf(&b, "- Its settings file %s:\n<settings>\n%s\n</settings>\n", config.SettingsFile, askClip(strings.TrimSpace(string(data)), settingsBytes))
 	}
 	s.writeFailures(&b, c)
 	fmt.Fprintf(&b, "\nThe person's question:\n\n%s\n", message)

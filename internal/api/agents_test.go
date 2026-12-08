@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/report"
 )
 
 // fakeQuestions remembers what it was asked and answers with err.
@@ -43,7 +43,7 @@ func (f *fakeQuestions) Stop(id string) error {
 func TestAgentRoutes(t *testing.T) {
 	const id = "aaaaaaaaaaaa"
 	const agentID = "20261203-090000-000001"
-	refused := func(code ask.Code) error { return &ask.Error{Code: code, Err: errors.New("why")} }
+	refused := func(code report.Code) error { return &report.Error{Code: code, Err: errors.New("why")} }
 	tests := []struct {
 		name     string
 		method   string
@@ -59,18 +59,18 @@ func TestAgentRoutes(t *testing.T) {
 			wantBody: `{"id":"20261203-090000-000001","checkoutId":"aaaaaaaaaaaa","role":"ask","cli":"","signIn":"","state":"running","startedAt":"0001-01-01T00:00:00Z","endedAt":null,"exitCode":null,"session":"s1","message":"why?"}`},
 		{name: "follow up", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "and?", "session": "s1"}`, want: 202, wantCall: "ask " + id + " s1 and?"},
 		{name: "ask without JSON", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "ask about an unknown checkout", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(ask.NotFound), want: 404, wantCode: "not_found", wantCall: "ask " + id + "  q"},
-		{name: "ask without a summary", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(ask.NoReport), want: 409, wantCode: "no_report", wantCall: "ask " + id + "  q"},
+		{name: "ask about an unknown checkout", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(report.NotFound), want: 404, wantCode: "not_found", wantCall: "ask " + id + "  q"},
+		{name: "ask without a summary", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(report.NoReport), want: 409, wantCode: "no_report", wantCall: "ask " + id + "  q"},
 		{name: "ask while an agent runs", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused("agent_running"), want: 409, wantCode: "agent_running", wantCall: "ask " + id + "  q"},
 		{name: "ask on codex", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused("not_supported"), want: 501, wantCode: "not_supported", wantCall: "ask " + id + "  q"},
-		{name: "ask while stopping", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(ask.Closed), want: 503, wantCode: "shutting_down", wantCall: "ask " + id + "  q"},
+		{name: "ask while stopping", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: refused(report.Closed), want: 503, wantCode: "shutting_down", wantCall: "ask " + id + "  q"},
 		{name: "ask with a broken disk", method: "POST", path: "/api/checkouts/" + id + "/questions", body: `{"message": "q"}`, err: errors.New("disk"), want: 500, wantCode: "internal", wantCall: "ask " + id + "  q"},
 		{name: "list", method: "GET", path: "/api/agents?checkout=" + id, want: 200, wantCall: "list " + id,
 			wantBody: `[{"id":"20261203-090000-000001","checkoutId":"aaaaaaaaaaaa","role":"ask","cli":"","signIn":"","state":"","startedAt":"0001-01-01T00:00:00Z","endedAt":null,"exitCode":null}]`},
 		{name: "list without a checkout", method: "GET", path: "/api/agents", want: 400, wantCode: "invalid_request"},
 		{name: "output", method: "GET", path: "/api/agents/" + agentID + "/output", want: 200, wantCall: "output " + agentID, wantBody: `[{"kind":"text","text":"Hi."}]`},
 		{name: "stop", method: "POST", path: "/api/agents/" + agentID + "/stop", want: 202, wantCall: "stop " + agentID},
-		{name: "stop an ended agent", method: "POST", path: "/api/agents/" + agentID + "/stop", err: refused(ask.NotRunning), want: 409, wantCode: "not_running", wantCall: "stop " + agentID},
+		{name: "stop an ended agent", method: "POST", path: "/api/agents/" + agentID + "/stop", err: refused(report.NotRunning), want: 409, wantCode: "not_running", wantCall: "stop " + agentID},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

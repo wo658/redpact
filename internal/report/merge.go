@@ -1,9 +1,4 @@
-// Package merge is the merge manager: it lands the work a person asked it
-// to deliver on a local branch, testing the merged code when the branch it
-// lands on moved, or pushes it and opens a pull request,
-// one delivery per repository at a time, working in a
-// worktree of its own.
-package merge
+package report
 
 import (
 	"context"
@@ -17,7 +12,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
 
@@ -25,56 +19,56 @@ import (
 // branch that keeps moving ends it.
 const MaxAttempts = 3
 
-// Code names why a request was refused.
-type Code string
+// MergeCode names why a request was refused.
+type MergeCode string
 
 const (
-	// NotFound: no checkout has that ID.
-	NotFound Code = "not_found"
-	// Invalid: the target is not a branch other than the checkout's own,
+	// MergeNotFound: no checkout has that ID.
+	MergeNotFound MergeCode = "not_found"
+	// MergeInvalid: the target is not a branch other than the checkout's own,
 	// or the way of delivering is unknown.
-	Invalid Code = "invalid_request"
+	MergeInvalid MergeCode = "invalid_request"
 	// PRUnavailable: the repository has no origin on GitHub, or gh cannot
 	// be used.
-	PRUnavailable Code = "pr_unavailable"
+	PRUnavailable MergeCode = "pr_unavailable"
 	// RemoteChanged: the request does not name origin's URL as it is now.
-	RemoteChanged Code = "remote_changed"
+	RemoteChanged MergeCode = "remote_changed"
 	// NotReviewable: the report is not waiting for review: it has no
 	// summary, a change request is open, or the work was merged or is in
 	// an open pull request.
-	NotReviewable Code = "not_reviewable"
+	NotReviewable MergeCode = "not_reviewable"
 	// VersionMismatch: a newer summary came in after the person read it.
-	VersionMismatch Code = "version_mismatch"
+	VersionMismatch MergeCode = "version_mismatch"
 	// Delivering: a delivery of the checkout is queued or running.
-	Delivering Code = "already_delivering"
+	Delivering MergeCode = "already_delivering"
 	// NoConflict: the delivery is not stopped on a conflict or on tests the
 	// merge broke.
-	NoConflict Code = "no_conflict"
-	// Closed: the runtime is stopping and takes no new deliveries.
-	Closed Code = "shutting_down"
+	NoConflict MergeCode = "no_conflict"
+	// MergeClosed: the runtime is stopping and takes no new deliveries.
+	MergeClosed MergeCode = "shutting_down"
 	// Internal: Git or the store failed.
-	Internal Code = "internal"
+	Internal MergeCode = "internal"
 )
 
-// Error is a refused request. A refused agent start carries the launch
+// MergeError is a refused request. A refused agent start carries the launch
 // code as it is (agent_running, not_supported, invalid_request).
-type Error struct {
-	Code Code
+type MergeError struct {
+	Code MergeCode
 	Err  error
 }
 
-func (e *Error) Error() string { return string(e.Code) + ": " + e.Err.Error() }
+func (e *MergeError) Error() string { return string(e.Code) + ": " + e.Err.Error() }
 
-func (e *Error) Unwrap() error { return e.Err }
+func (e *MergeError) Unwrap() error { return e.Err }
 
-func refuse(code Code, format string, args ...any) *Error {
-	return &Error{Code: code, Err: fmt.Errorf(format, args...)}
+func refuse(code MergeCode, format string, args ...any) *MergeError {
+	return &MergeError{Code: code, Err: fmt.Errorf(format, args...)}
 }
 
-// Git is what the steps do to a repository. The merge worktree is named by
+// MergeGit is what the steps do to a repository. The merge worktree is named by
 // the repository and its path, so every call can check it is still the
 // repository's own.
-type Git interface {
+type MergeGit interface {
 	// LocalBranch returns the commit of a local branch, or "" when the
 	// repository has no branch of that name.
 	LocalBranch(ctx context.Context, repo, name string) (string, error)
@@ -137,33 +131,34 @@ const (
 	PRClosed = "CLOSED"
 )
 
-// PRStatus is where a pull request stands on GitHub.
+// PRStatus is where a pull request stands on GitHub, as gh names it:
+// OPEN, MERGED or CLOSED.
 type PRStatus struct {
 	State string
 	// MergeCommit is the commit GitHub merged it with; empty until then.
 	MergeCommit string
 }
 
-// Reports keeps the delivery in each checkout's report.
-type Reports interface {
+// MergeReports keeps the delivery in each checkout's report.
+type MergeReports interface {
 	// Change applies one transition, saves it and announces report.updated.
-	Change(ctx context.Context, checkoutID string, apply func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error)) (report.View, error)
+	Change(ctx context.Context, checkoutID string, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (View, error)
 	// Stored returns the stored report and the code the worktree holds now.
-	Stored(ctx context.Context, checkoutID string) (report.Report, evidence.SourceState, error)
+	Stored(ctx context.Context, checkoutID string) (Report, evidence.SourceState, error)
 	// Delivering lists the checkouts whose stored delivery is in progress.
 	Delivering() ([]string, error)
 	// Saved returns the stored report without reading the worktree.
-	Saved(checkoutID string) (report.Report, error)
+	Saved(checkoutID string) (Report, error)
 }
 
-// Checkouts reads known checkouts as they stand now.
-type Checkouts interface {
+// MergeCheckouts reads known checkouts as they stand now.
+type MergeCheckouts interface {
 	Get(id string) (evidence.Checkout, bool)
 	List() []evidence.Checkout
 }
 
-// Agents starts the merge agent; internal/launch satisfies it.
-type Agents interface {
+// MergeAgents starts the merge agent; internal/launch satisfies it.
+type MergeAgents interface {
 	// Check reports whether Start would refuse the request now.
 	Check(req agent.Request) error
 	Start(ctx context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
@@ -177,20 +172,20 @@ type Recorder interface {
 	ExecuteOn(ctx context.Context, run evidence.Run, env []string, base *runner.Ref) (evidence.Run, error)
 }
 
-// Publisher receives merge.state events.
-type Publisher interface {
+// MergePublisher receives merge.state events.
+type MergePublisher interface {
 	Publish(e evidence.Event)
 }
 
-// Clock tells the time.
-type Clock interface {
+// MergeClock tells the time.
+type MergeClock interface {
 	Now() time.Time
 }
 
-// Deps are what the merge manager works with. Every field is required but
+// MergeDeps are what the merge manager works with. Every field is required but
 // Events, GitHub and DeliveryHow.
-type Deps struct {
-	Git Git
+type MergeDeps struct {
+	Git MergeGit
 	// OnMerged releases a landed checkout's workspace session.
 	OnMerged func(context.Context, string)
 	// GitHub opens pull requests; nil leaves them unavailable.
@@ -198,17 +193,17 @@ type Deps struct {
 	// DeliveryHow is the way of delivering a worktree's settings offer
 	// first; nil means merge.
 	DeliveryHow func(ctx context.Context, dir string) string
-	Reports     Reports
-	Checkouts   Checkouts
-	Agents      Agents
+	Reports     MergeReports
+	Checkouts   MergeCheckouts
+	Agents      MergeAgents
 	// Recorder tests the merged code when the target moved, and Env is the
 	// environment of that run, filtered per test by
 	// the runner.
 	Recorder Recorder
 	Env      []string
 	// Events hears of every change of a delivery; nil means nobody listens.
-	Events Publisher
-	Clock  Clock
+	Events MergePublisher
+	Clock  MergeClock
 	// Dir holds one merge worktree per repository, named by its repo ID.
 	Dir string
 	// Harness is the CLI a merge agent runs on, and Home the user's home
@@ -220,9 +215,9 @@ type Deps struct {
 	DataDir string
 }
 
-// Service is safe for concurrent use.
-type Service struct {
-	deps Deps
+// Merger is safe for concurrent use.
+type Merger struct {
+	deps MergeDeps
 	// ctx bounds every delivery: canceling it stops the steps.
 	ctx context.Context
 
@@ -263,9 +258,9 @@ type Ask struct {
 	AutoResolve bool
 }
 
-// New returns a merge manager whose deliveries live as long as ctx.
-func New(ctx context.Context, deps Deps) *Service {
-	return &Service{deps: deps, ctx: ctx, queues: map[string][]job{}, working: map[string]bool{}}
+// NewMerger returns a merge manager whose deliveries live as long as ctx.
+func NewMerger(ctx context.Context, deps MergeDeps) *Merger {
+	return &Merger{deps: deps, ctx: ctx, queues: map[string][]job{}, working: map[string]bool{}}
 }
 
 // Request asks to land a checkout's branch on the local branch ask.Into,
@@ -273,11 +268,11 @@ func New(ctx context.Context, deps Deps) *Service {
 // on ask.Version of its report, which must still be the current one. An
 // accepted request is queued and answers the checkout's delivery; a
 // refused one is an *Error.
-func (s *Service) Request(ctx context.Context, checkoutID string, ask Ask) (evidence.Delivery, error) {
+func (s *Merger) Request(ctx context.Context, checkoutID string, ask Ask) (evidence.Delivery, error) {
 	switch ask.How {
 	case evidence.HowMerge, evidence.HowPR:
 	default:
-		return evidence.Delivery{}, refuse(Invalid, "how must be \"merge\" or \"pr\", not %q", ask.How)
+		return evidence.Delivery{}, refuse(MergeInvalid, "how must be \"merge\" or \"pr\", not %q", ask.How)
 	}
 	c, err := s.checkout(checkoutID)
 	if err != nil {
@@ -286,11 +281,11 @@ func (s *Service) Request(ctx context.Context, checkoutID string, ask Ask) (evid
 	into := ask.Into
 	switch {
 	case c.Branch == "":
-		return evidence.Delivery{}, refuse(Invalid, "the worktree is on no branch, so there is nothing to deliver")
+		return evidence.Delivery{}, refuse(MergeInvalid, "the worktree is on no branch, so there is nothing to deliver")
 	case into == "":
-		return evidence.Delivery{}, refuse(Invalid, "into is required: the branch to deliver into")
+		return evidence.Delivery{}, refuse(MergeInvalid, "into is required: the branch to deliver into")
 	case into == c.Branch:
-		return evidence.Delivery{}, refuse(Invalid, "into is the checkout's own branch %q", into)
+		return evidence.Delivery{}, refuse(MergeInvalid, "into is the checkout's own branch %q", into)
 	}
 	if ask.How == evidence.HowPR {
 		return s.requestPR(ctx, c, ask)
@@ -298,61 +293,61 @@ func (s *Service) Request(ctx context.Context, checkoutID string, ask Ask) (evid
 	autoResolve := ask.AutoResolve
 	tip, err := s.deps.Git.LocalBranch(ctx, c.Repo, into)
 	if err != nil {
-		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
+		return evidence.Delivery{}, &MergeError{Code: Internal, Err: err}
 	}
 	if tip == "" {
-		return evidence.Delivery{}, refuse(Invalid, "%q is not a local branch of the repository", into)
+		return evidence.Delivery{}, refuse(MergeInvalid, "%q is not a local branch of the repository", into)
 	}
 	version := ask.Version
-	return s.accept(ctx, job{checkout: c, how: evidence.HowMerge, into: into, autoResolve: autoResolve}, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
+	return s.accept(ctx, job{checkout: c, how: evidence.HowMerge, into: into, autoResolve: autoResolve}, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: into}
-		return report.RequestDelivery(r, version, now, want, at)
+		return RequestDelivery(r, version, now, want, at)
 	})
 }
 
 // Fix sends a delivery that stopped on a conflict, or on tests the merge
 // broke, to the merge agent: it is queued again and, when that happens
 // again, the agent fixes it.
-func (s *Service) Fix(ctx context.Context, checkoutID string) (evidence.Delivery, error) {
+func (s *Merger) Fix(ctx context.Context, checkoutID string) (evidence.Delivery, error) {
 	c, err := s.checkout(checkoutID)
 	if err != nil {
 		return evidence.Delivery{}, err
 	}
 	stored, now, err := s.deps.Reports.Stored(ctx, c.ID)
 	if err != nil {
-		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
+		return evidence.Delivery{}, &MergeError{Code: Internal, Err: err}
 	}
-	d := report.Standing(stored, now)
+	d := Standing(stored, now)
 	// A pull request's branch is merged by its own agent, never here.
 	if (d.State != evidence.DeliveryConflict && d.Reason != evidence.ReasonTestsFailed) || d.How == evidence.HowPR {
-		return evidence.Delivery{}, &Error{Code: NoConflict, Err: report.ErrNoConflict}
+		return evidence.Delivery{}, &MergeError{Code: NoConflict, Err: ErrNoConflict}
 	}
 	// The agent starts later, in the queue; what would refuse it then is
 	// answered now, while the person still waits.
 	j := job{checkout: c, how: evidence.HowMerge, into: d.Into, autoResolve: true}
 	req, err := s.agentRequest(ctx, j, d.Conflicts)
 	if err != nil {
-		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
+		return evidence.Delivery{}, &MergeError{Code: Internal, Err: err}
 	}
 	if err := s.deps.Agents.Check(req); err != nil {
 		return evidence.Delivery{}, launchError(err)
 	}
-	return s.accept(ctx, j, report.RequestFix)
+	return s.accept(ctx, j, RequestFix)
 }
 
 // launchError keeps a refused agent start's code as it is.
 func launchError(err error) error {
 	var refused *agent.Error
 	if errors.As(err, &refused) {
-		return &Error{Code: Code(refused.Code), Err: refused.Err}
+		return &MergeError{Code: MergeCode(refused.Code), Err: refused.Err}
 	}
-	return &Error{Code: Internal, Err: err}
+	return &MergeError{Code: Internal, Err: err}
 }
 
-func (s *Service) checkout(id string) (evidence.Checkout, error) {
+func (s *Merger) checkout(id string) (evidence.Checkout, error) {
 	c, ok := s.deps.Checkouts.Get(id)
 	if !ok || c.Repo == "" {
-		return evidence.Checkout{}, refuse(NotFound, "unknown checkout")
+		return evidence.Checkout{}, refuse(MergeNotFound, "unknown checkout")
 	}
 	return c, nil
 }
@@ -360,11 +355,11 @@ func (s *Service) checkout(id string) (evidence.Checkout, error) {
 // accept stores a delivery as queued through transition, which refuses
 // what the report's state does not allow, and puts it in its repository's
 // queue.
-func (s *Service) accept(ctx context.Context, j job, transition func(report.Report, evidence.SourceState, time.Time) (report.Report, error)) (evidence.Delivery, error) {
+func (s *Merger) accept(ctx context.Context, j job, transition func(Report, evidence.SourceState, time.Time) (Report, error)) (evidence.Delivery, error) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return evidence.Delivery{}, refuse(Closed, "the runtime is shutting down")
+		return evidence.Delivery{}, refuse(MergeClosed, "the runtime is shutting down")
 	}
 	// Counted before it is stored, so Close waits for it.
 	s.wg.Add(1)
@@ -372,7 +367,7 @@ func (s *Service) accept(ctx context.Context, j job, transition func(report.Repo
 
 	// Once accepted, the delivery is stored whether or not the client
 	// waits.
-	d, err := s.store(context.WithoutCancel(ctx), j.checkout.ID, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
+	d, err := s.store(context.WithoutCancel(ctx), j.checkout.ID, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		next, err := transition(r, now, at)
 		if err == nil {
 			next.Delivery.AutoResolve = j.autoResolve
@@ -382,23 +377,23 @@ func (s *Service) accept(ctx context.Context, j job, transition func(report.Repo
 	if err != nil {
 		s.wg.Done()
 		switch {
-		case errors.Is(err, report.ErrNotReviewable):
-			return evidence.Delivery{}, &Error{Code: NotReviewable, Err: err}
-		case errors.Is(err, report.ErrVersionMismatch):
-			return evidence.Delivery{}, &Error{Code: VersionMismatch, Err: err}
-		case errors.Is(err, report.ErrDelivering):
-			return evidence.Delivery{}, &Error{Code: Delivering, Err: err}
-		case errors.Is(err, report.ErrNoConflict):
-			return evidence.Delivery{}, &Error{Code: NoConflict, Err: err}
+		case errors.Is(err, ErrNotReviewable):
+			return evidence.Delivery{}, &MergeError{Code: NotReviewable, Err: err}
+		case errors.Is(err, ErrVersionMismatch):
+			return evidence.Delivery{}, &MergeError{Code: VersionMismatch, Err: err}
+		case errors.Is(err, ErrDelivering):
+			return evidence.Delivery{}, &MergeError{Code: Delivering, Err: err}
+		case errors.Is(err, ErrNoConflict):
+			return evidence.Delivery{}, &MergeError{Code: NoConflict, Err: err}
 		}
-		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
+		return evidence.Delivery{}, &MergeError{Code: Internal, Err: err}
 	}
 
 	s.enqueue(j)
 	return d, nil
 }
 
-func (s *Service) enqueue(j job) {
+func (s *Merger) enqueue(j job) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	repo := j.checkout.Repo
@@ -411,7 +406,7 @@ func (s *Service) enqueue(j job) {
 
 // work delivers a repository's queue in order, one at a time, so every
 // merge is tested on the branch the one before it left behind.
-func (s *Service) work(repo string) {
+func (s *Merger) work(repo string) {
 	for {
 		s.mu.Lock()
 		queue := s.queues[repo]
@@ -431,7 +426,7 @@ func (s *Service) work(repo string) {
 // QueuePositions returns, for each checkout with a delivery waiting, its
 // place in its repository's queue (1 is next).
 // The delivery under way has left the queue, so it has no place.
-func (s *Service) QueuePositions() map[string]int {
+func (s *Merger) QueuePositions() map[string]int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := map[string]int{}
@@ -445,9 +440,9 @@ func (s *Service) QueuePositions() map[string]int {
 
 // store applies one transition to a checkout's report and announces the
 // delivery it leaves.
-func (s *Service) store(ctx context.Context, checkoutID string, transition func(report.Report, evidence.SourceState, time.Time) (report.Report, error)) (evidence.Delivery, error) {
+func (s *Merger) store(ctx context.Context, checkoutID string, transition func(Report, evidence.SourceState, time.Time) (Report, error)) (evidence.Delivery, error) {
 	var stored evidence.Delivery
-	view, err := s.deps.Reports.Change(ctx, checkoutID, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
+	view, err := s.deps.Reports.Change(ctx, checkoutID, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		next, err := transition(r, now, at)
 		if err == nil && next.Delivery != nil {
 			stored = next.Delivery.Whole()
@@ -469,12 +464,12 @@ func (s *Service) store(ctx context.Context, checkoutID string, transition func(
 }
 
 // path is where a repository's merge worktree is kept.
-func (s *Service) path(repo string) string {
+func (s *Merger) path(repo string) string {
 	return filepath.Join(s.deps.Dir, evidence.RepoID(repo))
 }
 
 // Recover rebuilds local merge queues before the runtime accepts requests.
-func (s *Service) Recover(ctx context.Context) {
+func (s *Merger) Recover(ctx context.Context) {
 	ids, err := s.deps.Reports.Delivering()
 	if err != nil {
 		return
@@ -499,8 +494,8 @@ func (s *Service) Recover(ctx context.Context) {
 				_ = s.deps.Git.CleanMerge(ctx, c.Repo, s.path(c.Repo))
 				cleaned[c.Repo] = true
 			}
-			_, _ = s.store(ctx, id, func(r report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
-				next, _ := report.Interrupted(r, at)
+			_, _ = s.store(ctx, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+				next, _ := Interrupted(r, at)
 				return next, nil
 			})
 			continue
@@ -530,7 +525,7 @@ func (s *Service) Recover(ctx context.Context) {
 // merged outside Redpact, as merged without a new commit: nothing is left
 // for them to deliver. Reports in a delivery, already merged, or without a
 // summary are left alone.
-func (s *Service) Settle(ctx context.Context) {
+func (s *Merger) Settle(ctx context.Context) {
 	for _, c := range s.deps.Checkouts.List() {
 		if c.Base == nil || c.Repo == "" || c.Branch == "" {
 			continue
@@ -539,8 +534,8 @@ func (s *Service) Settle(ctx context.Context) {
 		if err != nil || stored.Summary == nil || now.Commit == "" {
 			continue
 		}
-		switch report.StateOf(stored, now) {
-		case report.StateMerging, report.StateMerged, report.StatePROpen:
+		switch StateOf(stored, now) {
+		case StateMerging, StateMerged, StatePROpen:
 			// An open pull request is Follow's to close.
 			continue
 		}
@@ -553,15 +548,15 @@ func (s *Service) Settle(ctx context.Context) {
 		}
 		into := *c.Base
 		// Best effort: a report that cannot be changed is settled next time.
-		_, _ = s.store(ctx, c.ID, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
+		_, _ = s.store(ctx, c.ID, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 			done := evidence.Delivery{State: evidence.DeliveryMerged, How: evidence.HowMerge, Into: into, Head: now.Commit, Conflicts: []string{}, Version: r.Version}
-			return report.Landed(r, done, at), nil
+			return Landed(r, done, at), nil
 		})
 	}
 }
 
 // Close stops taking deliveries and waits for the accepted ones.
-func (s *Service) Close() {
+func (s *Merger) Close() {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()

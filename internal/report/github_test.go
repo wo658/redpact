@@ -1,4 +1,4 @@
-package github
+package report
 
 import (
 	"context"
@@ -100,7 +100,7 @@ func TestComment(t *testing.T) {
 	}
 }
 
-func TestView(t *testing.T) {
+func TestGitHubView(t *testing.T) {
 	fakeGH(t, `echo '{"state":"MERGED","mergeCommit":{"oid":"abc123"}}'`)
 	got, err := CLI{}.View(context.Background(), t.TempDir(), "https://github.com/acme/shop/pull/7")
 	if err != nil || got.State != "MERGED" || got.MergeCommit != "abc123" {

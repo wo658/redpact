@@ -1,6 +1,3 @@
-// Package report keeps each checkout's work report: it stores what agents
-// and people say, reads the facts Redpact knows and joins both into the
-// report the API and the CLI show.
 package report
 
 import (

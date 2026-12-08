@@ -1,4 +1,4 @@
-package merge
+package report
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 )
 
 // This file delivers work a person asked for as a pull request:
@@ -32,7 +31,7 @@ type PROption struct {
 
 // Options answers which ways of delivering a checkout's work the web UI
 // offers, and which it picks first.
-func (s *Service) Options(ctx context.Context, checkoutID string) (Options, error) {
+func (s *Merger) Options(ctx context.Context, checkoutID string) (Options, error) {
 	c, err := s.checkout(checkoutID)
 	if err != nil {
 		return Options{}, err
@@ -43,14 +42,14 @@ func (s *Service) Options(ctx context.Context, checkoutID string) (Options, erro
 	}
 	remote, reason, err := s.prAvailable(ctx, c.Repo)
 	if err != nil {
-		return Options{}, &Error{Code: Internal, Err: err}
+		return Options{}, &MergeError{Code: Internal, Err: err}
 	}
 	return Options{How: how, PR: PROption{Available: reason == "", Reason: reason, Remote: remote}}, nil
 }
 
 // prAvailable returns origin's URL and why a pull request cannot be opened
 // from repo, "" when it can.
-func (s *Service) prAvailable(ctx context.Context, repo string) (remote, reason string, err error) {
+func (s *Merger) prAvailable(ctx context.Context, repo string) (remote, reason string, err error) {
 	remote, err = s.deps.Git.Remote(ctx, repo)
 	if err != nil {
 		return "", "", err
@@ -70,10 +69,10 @@ func (s *Service) prAvailable(ctx context.Context, repo string) (remote, reason 
 }
 
 // requestPR checks what only a pull request needs and queues it.
-func (s *Service) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (evidence.Delivery, error) {
+func (s *Merger) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (evidence.Delivery, error) {
 	remote, reason, err := s.prAvailable(ctx, c.Repo)
 	if err != nil {
-		return evidence.Delivery{}, &Error{Code: Internal, Err: err}
+		return evidence.Delivery{}, &MergeError{Code: Internal, Err: err}
 	}
 	if reason != "" {
 		return evidence.Delivery{}, refuse(PRUnavailable, "%s", reason)
@@ -87,14 +86,14 @@ func (s *Service) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (
 		return evidence.Delivery{}, refuse(PRUnavailable, "origin cannot be fetched: %v", err)
 	}
 	if base == "" {
-		return evidence.Delivery{}, refuse(Invalid, "origin has no branch %q", ask.Into)
+		return evidence.Delivery{}, refuse(MergeInvalid, "origin has no branch %q", ask.Into)
 	}
 	// The merge agent has no part in a pull request.
 	j := job{checkout: c, how: evidence.HowPR, into: ask.Into}
 	version := ask.Version
-	return s.accept(ctx, j, func(r report.Report, now evidence.SourceState, at time.Time) (report.Report, error) {
+	return s.accept(ctx, j, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowPR, Into: ask.Into}
-		return report.RequestDelivery(r, version, now, want, at)
+		return RequestDelivery(r, version, now, want, at)
 	})
 }
 
@@ -168,7 +167,7 @@ func (r *delivery) openPR(ctx context.Context, base, head string) (string, error
 	if err != nil {
 		return "", err
 	}
-	body := report.PullRequestBody(stored)
+	body := PullRequestBody(stored)
 	url, err := gh.FindPR(ctx, c.Repo, c.Branch)
 	if err != nil {
 		return "", err
@@ -185,7 +184,7 @@ func (r *delivery) openPR(ctx context.Context, base, head string) (string, error
 
 // Follow asks GitHub about every open pull request and closes the
 // delivery of one that was merged or closed.
-func (s *Service) Follow(ctx context.Context) {
+func (s *Merger) Follow(ctx context.Context) {
 	if s.deps.GitHub == nil {
 		return
 	}
@@ -200,7 +199,7 @@ func (s *Service) Follow(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		d := report.Standing(stored, evidence.SourceState{})
+		d := Standing(stored, evidence.SourceState{})
 		if d.State != evidence.DeliveryPROpen || d.URL == "" {
 			continue
 		}
@@ -209,7 +208,7 @@ func (s *Service) Follow(ctx context.Context) {
 			continue
 		}
 		// Best effort: one that cannot be changed is followed next time.
-		_, _ = s.store(ctx, c.ID, func(r report.Report, _ evidence.SourceState, at time.Time) (report.Report, error) {
+		_, _ = s.store(ctx, c.ID, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 			// The pull request may have been replaced meanwhile.
 			if r.Delivery == nil || r.Delivery.State != evidence.DeliveryPROpen || r.Delivery.URL != d.URL {
 				return r, nil
@@ -217,10 +216,10 @@ func (s *Service) Follow(ctx context.Context) {
 			next := *r.Delivery
 			if status.State == PRMerged {
 				next.State, next.Commit = evidence.DeliveryMerged, status.MergeCommit
-				return report.Landed(r, next, at), nil
+				return Landed(r, next, at), nil
 			}
 			next.State, next.Reason, next.Detail = evidence.DeliveryFailed, evidence.ReasonPRClosed, "the pull request was closed without merging"
-			return report.SetDelivery(r, next, at), nil
+			return SetDelivery(r, next, at), nil
 		})
 	}
 }

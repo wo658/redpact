@@ -2,6 +2,15 @@
 // about a checkout's work, the changes a person asked for, and the rule
 // that turns both into a state. Merging the work is the person's decision:
 // there is no approval apart from it.
+//
+// Service stores what agents and people say and joins it with the facts
+// Redpact knows into the report the API and the CLI show. Merger delivers
+// the work a person asked for: it lands it on a local branch, testing the
+// merged code when that branch moved, or pushes it and opens a pull request
+// through the gh CLI signed in as the user, one delivery per repository at a
+// time in a worktree of its own. Asker lets a person review the work or set
+// the checkout up with a read-only agent, and reads back what any agent
+// Redpact started said and did.
 package report
 
 import (

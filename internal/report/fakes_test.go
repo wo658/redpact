@@ -1,4 +1,4 @@
-package merge
+package report
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
 
@@ -24,39 +23,39 @@ const (
 )
 
 var (
-	id       = evidence.CheckoutID(feature)
+	mergeID  = evidence.CheckoutID(feature)
 	secondID = evidence.CheckoutID(second)
 	// mergePath is the repository's merge worktree.
 	mergePath = stateDir + "/" + evidence.RepoID(repo)
 
-	t0 = time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	mergeT0 = time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 
-	codeA = evidence.SourceState{Commit: "h1", Tree: "tree-h1"}
-	codeB = evidence.SourceState{Commit: "h2", Tree: "tree-h2"}
+	mergeCodeA = evidence.SourceState{Commit: "h1", Tree: "tree-h1"}
+	mergeCodeB = evidence.SourceState{Commit: "h2", Tree: "tree-h2"}
 )
 
-type harness struct {
-	*Service
-	git       *fakeGit
+type mergeHarness struct {
+	*Merger
+	git       *fakeMergeGit
 	github    *fakeGitHub
-	reports   *fakeReports
-	agents    *fakeAgents
+	reports   *fakeMergeReports
+	agents    *fakeMergeAgents
 	recorder  *fakeRecorder
-	events    *fakeEvents
-	checkouts fakeCheckouts
+	events    *fakeMergeEvents
+	checkouts fakeMergeCheckouts
 	cancel    context.CancelFunc
 }
 
-// newHarness knows the checkout "feature" of /repo, in review at version 1
+// newMergeHarness knows the checkout "feature" of /repo, in review at version 1
 // on codeA, which its last run tested with unit passing. main is at "m0",
 // which the branch heads already hold, and checked out nowhere.
-func newHarness(t *testing.T) *harness {
+func newMergeHarness(t *testing.T) *mergeHarness {
 	t.Helper()
 	base := "main"
 	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
-	h := &harness{
-		git: &fakeGit{
-			source:     map[string]evidence.SourceState{feature: codeA, second: codeB},
+	h := &mergeHarness{
+		git: &fakeMergeGit{
+			source:     map[string]evidence.SourceState{feature: mergeCodeA, second: mergeCodeB},
 			branches:   map[string]string{"main": "m0", "feature": "h1", "second": "h2"},
 			merged:     map[string]bool{},
 			held:       map[string]bool{"m0": true},
@@ -66,50 +65,50 @@ func newHarness(t *testing.T) *harness {
 			remote:     map[string]string{"main": "om"},
 		},
 		github:   &fakeGitHub{open: map[string]string{}, status: map[string]PRStatus{}},
-		agents:   &fakeAgents{state: evidence.AgentExited},
+		agents:   &fakeMergeAgents{state: evidence.AgentExited},
 		recorder: &fakeRecorder{},
-		events:   &fakeEvents{},
-		checkouts: fakeCheckouts{
-			{ID: id, Repo: repo, RepoID: evidence.RepoID(repo), Path: feature, Branch: "feature", Base: &base, Verdict: &ready},
+		events:   &fakeMergeEvents{},
+		checkouts: fakeMergeCheckouts{
+			{ID: mergeID, Repo: repo, RepoID: evidence.RepoID(repo), Path: feature, Branch: "feature", Base: &base, Verdict: &ready},
 			{ID: secondID, Repo: repo, RepoID: evidence.RepoID(repo), Path: second, Branch: "second", Base: &base, Verdict: &ready},
 		},
 	}
-	h.reports = &fakeReports{git: h.git, paths: map[string]string{id: feature, secondID: second}, reports: map[string]report.Report{
-		id:       reviewed(codeA),
-		secondID: reviewed(codeB),
+	h.reports = &fakeMergeReports{git: h.git, paths: map[string]string{mergeID: feature, secondID: second}, reports: map[string]Report{
+		mergeID:  mergeReviewed(mergeCodeA),
+		secondID: mergeReviewed(mergeCodeB),
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel = cancel
 	t.Cleanup(cancel)
-	h.Service = New(ctx, Deps{
+	h.Merger = NewMerger(ctx, MergeDeps{
 		Git: h.git, GitHub: h.github, Reports: h.reports, Checkouts: h.checkouts,
 		DeliveryHow: func(context.Context, string) string { return "pr" },
-		Agents:      h.agents, Recorder: h.recorder, Env: []string{"PATH=/bin"}, Events: h.events, Clock: fakeClock{},
+		Agents:      h.agents, Recorder: h.recorder, Env: []string{"PATH=/bin"}, Events: h.events, Clock: fakeMergeClock{},
 		Dir: stateDir, Harness: evidence.Claude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
 	})
 	return h
 }
 
-func reviewed(code evidence.SourceState) report.Report {
-	return report.Report{Version: 1, Summary: &report.Summary{Text: "done", At: t0, Source: code}}
+func mergeReviewed(code evidence.SourceState) Report {
+	return Report{Version: 1, Summary: &Summary{Text: "done", At: mergeT0, Source: code}}
 }
 
 // deliver asks for a merge into main and waits until the queue is empty.
-func (h *harness) deliver(t *testing.T, autoResolve bool) evidence.Delivery {
+func (h *mergeHarness) deliver(t *testing.T, autoResolve bool) evidence.Delivery {
 	t.Helper()
-	if _, err := h.Request(context.Background(), id, Ask{Version: 1, How: "merge", Into: "main", AutoResolve: autoResolve}); err != nil {
+	if _, err := h.Request(context.Background(), mergeID, Ask{Version: 1, How: "merge", Into: "main", AutoResolve: autoResolve}); err != nil {
 		t.Fatalf("Request: %v", err)
 	}
 	h.Close()
-	return h.delivery(id)
+	return h.delivery(mergeID)
 }
 
 // wait blocks until the accepted deliveries are done, leaving the manager
 // open for more.
-func (h *harness) wait() { h.wg.Wait() }
+func (h *mergeHarness) wait() { h.wg.Wait() }
 
 // delivery is the stored delivery of a checkout.
-func (h *harness) delivery(checkout string) evidence.Delivery {
+func (h *mergeHarness) delivery(checkout string) evidence.Delivery {
 	h.reports.mu.Lock()
 	defer h.reports.mu.Unlock()
 	if d := h.reports.reports[checkout].Delivery; d != nil {
@@ -119,20 +118,20 @@ func (h *harness) delivery(checkout string) evidence.Delivery {
 }
 
 // state is the checkout's report state as of its worktree now.
-func (h *harness) state(checkout string) report.State {
+func (h *mergeHarness) state(checkout string) State {
 	r, now, _ := h.reports.Stored(context.Background(), checkout)
-	return report.StateOf(r, now)
+	return StateOf(r, now)
 }
 
-type fakeClock struct{}
+type fakeMergeClock struct{}
 
-func (fakeClock) Now() time.Time { return t0 }
+func (fakeMergeClock) Now() time.Time { return mergeT0 }
 
-type fakeCheckouts []evidence.Checkout
+type fakeMergeCheckouts []evidence.Checkout
 
-func (f fakeCheckouts) List() []evidence.Checkout { return f }
+func (f fakeMergeCheckouts) List() []evidence.Checkout { return f }
 
-func (f fakeCheckouts) Get(id string) (evidence.Checkout, bool) {
+func (f fakeMergeCheckouts) Get(id string) (evidence.Checkout, bool) {
 	for _, c := range f {
 		if c.ID == id {
 			return c, true
@@ -141,12 +140,12 @@ func (f fakeCheckouts) Get(id string) (evidence.Checkout, bool) {
 	return evidence.Checkout{}, false
 }
 
-type fakeEvents struct {
+type fakeMergeEvents struct {
 	mu   sync.Mutex
 	list []evidence.Event
 }
 
-func (e *fakeEvents) Publish(ev evidence.Event) {
+func (e *fakeMergeEvents) Publish(ev evidence.Event) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.list = append(e.list, ev)
@@ -154,7 +153,7 @@ func (e *fakeEvents) Publish(ev evidence.Event) {
 
 // states lists "<delivery state>/<report state>" of a checkout's
 // merge.state events, in order.
-func (e *fakeEvents) states(checkout string) []string {
+func (e *fakeMergeEvents) states(checkout string) []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var out []string
@@ -166,35 +165,35 @@ func (e *fakeEvents) states(checkout string) []string {
 	return out
 }
 
-// fakeReports keeps reports in memory and moves them with the domain's own
+// fakeMergeReports keeps reports in memory and moves them with the domain's own
 // rules; a report's code is what the fake Git says the worktree holds.
-type fakeReports struct {
+type fakeMergeReports struct {
 	mu      sync.Mutex
-	git     *fakeGit
+	git     *fakeMergeGit
 	paths   map[string]string
-	reports map[string]report.Report
+	reports map[string]Report
 	// onStored runs before the nth read (from 1), outside the lock.
 	onStored func(n int)
 	stored   int
 }
 
-func (f *fakeReports) Change(_ context.Context, id string, apply func(report.Report, evidence.SourceState, time.Time) (report.Report, error)) (report.View, error) {
+func (f *fakeMergeReports) Change(_ context.Context, id string, apply func(Report, evidence.SourceState, time.Time) (Report, error)) (View, error) {
 	now := f.git.sourceOf(f.paths[id])
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.reports[id]
 	if !ok {
-		return report.View{}, errors.New("unknown checkout")
+		return View{}, errors.New("unknown checkout")
 	}
-	next, err := apply(r, now, t0)
+	next, err := apply(r, now, mergeT0)
 	if err != nil {
-		return report.View{}, err
+		return View{}, err
 	}
 	f.reports[id] = next
-	return report.NewView(id, next, now, report.Facts{}), nil
+	return NewView(id, next, now, Facts{}), nil
 }
 
-func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evidence.SourceState, error) {
+func (f *fakeMergeReports) Stored(_ context.Context, id string) (Report, evidence.SourceState, error) {
 	f.mu.Lock()
 	f.stored++
 	n, hook := f.stored, f.onStored
@@ -207,13 +206,13 @@ func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evide
 	return f.reports[id], f.git.sourceOf(f.paths[id]), nil
 }
 
-func (f *fakeReports) Saved(id string) (report.Report, error) {
+func (f *fakeMergeReports) Saved(id string) (Report, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.reports[id], nil
 }
 
-func (f *fakeReports) Delivering() ([]string, error) {
+func (f *fakeMergeReports) Delivering() ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var ids []string
@@ -227,14 +226,14 @@ func (f *fakeReports) Delivering() ([]string, error) {
 }
 
 // openRequests returns the open change requests of a checkout.
-func (f *fakeReports) requests(id string) []report.ChangeRequest {
+func (f *fakeMergeReports) requests(id string) []ChangeRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.reports[id].ChangeRequests
 }
 
-// fakeGit is a repository as the merge manager sees it.
-type fakeGit struct {
+// fakeMergeGit is a repository as the merge manager sees it.
+type fakeMergeGit struct {
 	mu sync.Mutex
 	// source is the code each worktree holds.
 	source map[string]evidence.SourceState
@@ -266,12 +265,12 @@ type fakeGit struct {
 	calls []string
 }
 
-func (g *fakeGit) note(format string, args ...any) {
+func (g *fakeMergeGit) note(format string, args ...any) {
 	g.calls = append(g.calls, fmt.Sprintf(format, args...))
 }
 
 // did returns the calls that start with prefix.
-func (g *fakeGit) did(prefix string) []string {
+func (g *fakeMergeGit) did(prefix string) []string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var out []string
@@ -283,88 +282,88 @@ func (g *fakeGit) did(prefix string) []string {
 	return out
 }
 
-func (g *fakeGit) branch(name string) string {
+func (g *fakeMergeGit) branch(name string) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.branches[name]
 }
 
-func (g *fakeGit) set(change func()) {
+func (g *fakeMergeGit) set(change func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	change()
 }
 
-func (g *fakeGit) sourceOf(path string) evidence.SourceState {
+func (g *fakeMergeGit) sourceOf(path string) evidence.SourceState {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.source[path]
 }
 
-func (g *fakeGit) LocalBranch(ctx context.Context, _, name string) (string, error) {
+func (g *fakeMergeGit) LocalBranch(ctx context.Context, _, name string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.branches[name], ctx.Err()
 }
 
-func (g *fakeGit) Resolve(_ context.Context, _, rev string) (string, error) {
+func (g *fakeMergeGit) Resolve(_ context.Context, _, rev string) (string, error) {
 	return "tree-of-" + strings.TrimSuffix(rev, "^{tree}"), nil
 }
 
-func (g *fakeGit) IsAncestor(_ context.Context, _, commit, of string) (bool, error) {
+func (g *fakeMergeGit) IsAncestor(_ context.Context, _, commit, of string) (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.merged[commit] || g.held[commit], nil
 }
 
-func (g *fakeGit) MergeWorktree(ctx context.Context, repo, path, commit string) error {
+func (g *fakeMergeGit) MergeWorktree(ctx context.Context, repo, path, commit string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("worktree %s %s at %s", repo, path, commit)
 	return ctx.Err()
 }
 
-func (g *fakeGit) CleanMerge(_ context.Context, repo, path string) error {
+func (g *fakeMergeGit) CleanMerge(_ context.Context, repo, path string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("clean %s %s", repo, path)
 	return nil
 }
 
-func (g *fakeGit) Merge(_ context.Context, _, path, head string) ([]string, error) {
+func (g *fakeMergeGit) Merge(_ context.Context, _, path, head string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("merge %s in %s", head, path)
 	return g.conflicts, g.mergeErr
 }
 
-func (g *fakeGit) Markers(_ context.Context, _, _ string, paths []string) ([]string, error) {
+func (g *fakeMergeGit) Markers(_ context.Context, _, _ string, paths []string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("markers %s", strings.Join(paths, ","))
 	return g.markers, g.verifyErr
 }
 
-func (g *fakeGit) Touched(context.Context, string, string) ([]string, error) {
+func (g *fakeMergeGit) Touched(context.Context, string, string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.touched, nil
 }
 
-func (g *fakeGit) Stage(_ context.Context, _, _ string, paths []string) error {
+func (g *fakeMergeGit) Stage(_ context.Context, _, _ string, paths []string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("stage %s", strings.Join(paths, ","))
 	return nil
 }
 
-func (g *fakeGit) Unmerged(context.Context, string, string) ([]string, error) {
+func (g *fakeMergeGit) Unmerged(context.Context, string, string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.unmerged, nil
 }
 
-func (g *fakeGit) CommitMerge(_ context.Context, _, _, message string) (string, error) {
+func (g *fakeMergeGit) CommitMerge(_ context.Context, _, _, message string) (string, error) {
 	g.mu.Lock()
 	g.commits++
 	n, hook, err := g.commits, g.beforeLand, g.commitErr
@@ -376,7 +375,7 @@ func (g *fakeGit) CommitMerge(_ context.Context, _, _, message string) (string, 
 	return fmt.Sprintf("m%d", n), err
 }
 
-func (g *fakeGit) UpdateRef(_ context.Context, _, branch, commit, old string) error {
+func (g *fakeMergeGit) UpdateRef(_ context.Context, _, branch, commit, old string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("update-ref %s %s from %s", branch, commit, old)
@@ -387,19 +386,19 @@ func (g *fakeGit) UpdateRef(_ context.Context, _, branch, commit, old string) er
 	return nil
 }
 
-func (g *fakeGit) BranchWorktree(_ context.Context, _, branch string) (string, error) {
+func (g *fakeMergeGit) BranchWorktree(_ context.Context, _, branch string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.checkedOut[branch], nil
 }
 
-func (g *fakeGit) Dirty(_ context.Context, dir string) (bool, error) {
+func (g *fakeMergeGit) Dirty(_ context.Context, dir string) (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.dirty[dir], nil
 }
 
-func (g *fakeGit) FastForward(_ context.Context, dir, commit string) error {
+func (g *fakeMergeGit) FastForward(_ context.Context, dir, commit string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("ff %s to %s", dir, commit)
@@ -418,20 +417,20 @@ func (g *fakeGit) FastForward(_ context.Context, dir, commit string) error {
 	return nil
 }
 
-func (g *fakeGit) Remote(context.Context, string) (string, error) {
+func (g *fakeMergeGit) Remote(context.Context, string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.origin, nil
 }
 
-func (g *fakeGit) Fetch(_ context.Context, _, branch string) (string, error) {
+func (g *fakeMergeGit) Fetch(_ context.Context, _, branch string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("fetch %s", branch)
 	return g.remote[branch], nil
 }
 
-func (g *fakeGit) Push(_ context.Context, _, commit, branch string) error {
+func (g *fakeMergeGit) Push(_ context.Context, _, commit, branch string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.note("push %s to %s", commit, branch)
@@ -442,7 +441,7 @@ func (g *fakeGit) Push(_ context.Context, _, commit, branch string) error {
 	return nil
 }
 
-func (g *fakeGit) FirstSubject(_ context.Context, _, base, head string) (string, error) {
+func (g *fakeMergeGit) FirstSubject(_ context.Context, _, base, head string) (string, error) {
 	return "Make checkout survive a slow gateway", nil
 }
 
@@ -491,7 +490,7 @@ func (f *fakeGitHub) View(_ context.Context, _, url string) (PRStatus, error) {
 	return f.status[url], f.ghErr
 }
 
-func (g *fakeGit) CommonDir(context.Context, string) (string, error) { return repo + "/.git", nil }
+func (g *fakeMergeGit) CommonDir(context.Context, string) (string, error) { return repo + "/.git", nil }
 
 // fakeRecorder records the runs on merged code. results are the tests of
 // each run in turn; past them, every run passes unit.
@@ -538,10 +537,10 @@ func (f *fakeRecorder) runs() []runner.RecordRequest {
 // broke is a run's tests where the merge broke unit.
 var broke = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "failed", State: evidence.NewFailure, Cases: []evidence.Case{{Name: "TestSubmit", Message: "not enough arguments in call to Submit"}}}}
 
-// fakeAgents stands in for the launcher: no agent CLI is ever started. work
+// fakeMergeAgents stands in for the launcher: no agent CLI is ever started. work
 // plays the agent, changing what the fake Git reports of the merge
 // worktree.
-type fakeAgents struct {
+type fakeMergeAgents struct {
 	mu       sync.Mutex
 	checkErr error
 	startErr error
@@ -551,14 +550,14 @@ type fakeAgents struct {
 	started  []agent.Request
 }
 
-func (f *fakeAgents) Check(req agent.Request) error {
+func (f *fakeMergeAgents) Check(req agent.Request) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, req)
 	return f.checkErr
 }
 
-func (f *fakeAgents) Start(_ context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
+func (f *fakeMergeAgents) Start(_ context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -577,7 +576,7 @@ func (f *fakeAgents) Start(_ context.Context, req agent.Request) (evidence.Agent
 	return rec, done, nil
 }
 
-func (f *fakeAgents) starts() []agent.Request {
+func (f *fakeMergeAgents) starts() []agent.Request {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.started

@@ -1,4 +1,4 @@
-package ask
+package report
 
 import (
 	"bytes"
@@ -12,15 +12,14 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 )
 
 const (
-	checkoutID = "aaaaaaaaaaaa"
-	otherID    = "bbbbbbbbbbbb"
-	draftID    = "cccccccccccc"
-	runID      = "20261203-080000-000001"
-	session    = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	askCheckoutID = "aaaaaaaaaaaa"
+	otherID       = "bbbbbbbbbbbb"
+	draftID       = "cccccccccccc"
+	runID         = "20261203-080000-000001"
+	session       = "0f8fad5b-d9cb-469f-a165-70867728950e"
 )
 
 type fakeAgents struct {
@@ -57,25 +56,25 @@ func (a *fakeAgents) Stop(id string) bool {
 	return true
 }
 
-type fakeCheckouts map[string]evidence.Checkout
+type fakeAskCheckouts map[string]evidence.Checkout
 
-func (c fakeCheckouts) Get(id string) (evidence.Checkout, bool) {
+func (c fakeAskCheckouts) Get(id string) (evidence.Checkout, bool) {
 	ch, ok := c[id]
 	return ch, ok
 }
 
-type fakeGit struct{}
+type fakeAskGit struct{}
 
-func (fakeGit) CommonDir(_ context.Context, dir string) (string, error) {
+func (fakeAskGit) CommonDir(_ context.Context, dir string) (string, error) {
 	return dir + ".git", nil
 }
 
-type fakeRuns struct {
+type fakeAskRuns struct {
 	runs map[string]evidence.Run
 	logs map[string]string
 }
 
-func (r fakeRuns) LoadRun(id string) (evidence.Run, error) {
+func (r fakeAskRuns) LoadRun(id string) (evidence.Run, error) {
 	run, ok := r.runs[id]
 	if !ok {
 		return evidence.Run{}, fs.ErrNotExist
@@ -83,7 +82,7 @@ func (r fakeRuns) LoadRun(id string) (evidence.Run, error) {
 	return run, nil
 }
 
-func (r fakeRuns) ReadLog(id, test string) ([]byte, error) {
+func (r fakeAskRuns) ReadLog(id, test string) ([]byte, error) {
 	log, ok := r.logs[id+"/"+test]
 	if !ok {
 		return nil, fs.ErrNotExist
@@ -91,9 +90,9 @@ func (r fakeRuns) ReadLog(id, test string) ([]byte, error) {
 	return []byte(log), nil
 }
 
-type fakeReports map[string]report.Report
+type fakeReports map[string]Report
 
-func (r fakeReports) Stored(_ context.Context, id string) (report.Report, evidence.SourceState, error) {
+func (r fakeReports) Stored(_ context.Context, id string) (Report, evidence.SourceState, error) {
 	return r[id], evidence.SourceState{}, nil
 }
 
@@ -130,25 +129,25 @@ func (r *fakeRecords) SaveAgent(rec evidence.AgentRecord) error {
 	return nil
 }
 
-type fakeClock struct{}
+type fakeAskClock struct{}
 
-func (fakeClock) Now() time.Time { return time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC) }
+func (fakeAskClock) Now() time.Time { return time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC) }
 
 func ptr[T any](v T) *T { return &v }
 
-func newService(agents *fakeAgents, records *fakeRecords) *Service {
+func newService(agents *fakeAgents, records *fakeRecords) *Asker {
 	exit1 := 1
 	long := strings.Repeat("noise\n", 100) + "expected 10, got 9\n"
-	return New(context.Background(), Deps{
+	return NewAsker(context.Background(), AskDeps{
 		Agents: agents,
-		Checkouts: fakeCheckouts{
-			checkoutID: {ID: checkoutID, Path: "/work/shop-refund", Branch: "feat/refund", Base: ptr("main"), LastFullRunID: ptr(runID),
+		Checkouts: fakeAskCheckouts{
+			askCheckoutID: {ID: askCheckoutID, Path: "/work/shop-refund", Branch: "feat/refund", Base: ptr("main"), LastFullRunID: ptr(runID),
 				Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{"new_failure"}}},
 			otherID: {ID: otherID, Path: "/work/shop-other", Branch: "feat/other"},
 			draftID: {ID: draftID, Path: "/work/shop-draft", Branch: "feat/draft"},
 		},
-		Git: fakeGit{},
-		Runs: fakeRuns{
+		Git: fakeAskGit{},
+		Runs: fakeAskRuns{
 			runs: map[string]evidence.Run{runID: {Tests: []evidence.Test{
 				{Name: "lint", Command: "make lint", Result: "passed"},
 				{Name: "unit", Command: "go test ./...", Result: "failed", ExitCode: &exit1, State: "new_failure"},
@@ -156,12 +155,12 @@ func newService(agents *fakeAgents, records *fakeRecords) *Service {
 			logs: map[string]string{runID + "/unit": long},
 		},
 		Reports: fakeReports{
-			checkoutID: {Version: 2, Summary: &report.Summary{Text: "Adds refunds."}},
-			otherID:    {Version: 1, Summary: &report.Summary{Text: "Other work."}},
-			draftID:    {},
+			askCheckoutID: {Version: 2, Summary: &Summary{Text: "Adds refunds."}},
+			otherID:       {Version: 1, Summary: &Summary{Text: "Other work."}},
+			draftID:       {},
 		},
 		Records: records,
-		Clock:   fakeClock{},
+		Clock:   fakeAskClock{},
 		Random:  bytes.NewReader(bytes.Repeat([]byte{0x11}, 64)),
 		Home:    "/Users/me",
 		DataDir: "/Users/me/.redpact",
@@ -171,7 +170,7 @@ func newService(agents *fakeAgents, records *fakeRecords) *Service {
 func TestAskStartsAConversation(t *testing.T) {
 	agents := &fakeAgents{}
 	s := newService(agents, &fakeRecords{})
-	rec, err := s.Ask(context.Background(), checkoutID, "", "  Why does unit fail?  ")
+	rec, err := s.Ask(context.Background(), askCheckoutID, "", "  Why does unit fail?  ")
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
@@ -180,7 +179,7 @@ func TestAskStartsAConversation(t *testing.T) {
 	}
 	req := agents.reqs[0]
 	want := agent.Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
-	if req.Spec != want || req.Checkout != checkoutID || req.Message != "Why does unit fail?" || req.ReportVersion != 2 {
+	if req.Spec != want || req.Checkout != askCheckoutID || req.Message != "Why does unit fail?" || req.ReportVersion != 2 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}
 	for _, fact := range []string{
@@ -218,9 +217,9 @@ func TestAskWithoutFacts(t *testing.T) {
 
 func TestAskFollowsUp(t *testing.T) {
 	agents := &fakeAgents{}
-	records := &fakeRecords{list: []evidence.AgentRecord{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: evidence.RoleAsk, Session: session, ReportVersion: 1}}}
+	records := &fakeRecords{list: []evidence.AgentRecord{{ID: "20261203-085000-000009", Checkout: askCheckoutID, Role: evidence.RoleAsk, Session: session, ReportVersion: 1}}}
 	s := newService(agents, records)
-	if _, err := s.Ask(context.Background(), checkoutID, session, "And the fix?"); err != nil {
+	if _, err := s.Ask(context.Background(), askCheckoutID, session, "And the fix?"); err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
 	req := agents.reqs[0]
@@ -233,7 +232,7 @@ func TestAskFollowsUp(t *testing.T) {
 func TestAskRefuses(t *testing.T) {
 	records := &fakeRecords{list: []evidence.AgentRecord{
 		{ID: "20261203-085000-000009", Checkout: otherID, Role: evidence.RoleAsk, Session: session},
-		{ID: "20261203-085000-000008", Checkout: checkoutID, Role: evidence.RoleMerge, Session: "11111111-1111-4111-8111-111111111111"},
+		{ID: "20261203-085000-000008", Checkout: askCheckoutID, Role: evidence.RoleMerge, Session: "11111111-1111-4111-8111-111111111111"},
 	}}
 	tests := []struct {
 		name     string
@@ -244,13 +243,13 @@ func TestAskRefuses(t *testing.T) {
 		want     Code
 	}{
 		{name: "unknown checkout", checkout: "dddddddddddd", message: "q", want: NotFound},
-		{name: "empty message", checkout: checkoutID, message: " \n", want: Invalid},
+		{name: "empty message", checkout: askCheckoutID, message: " \n", want: Invalid},
 		{name: "no summary to review", checkout: draftID, message: "q", want: NoReport},
-		{name: "message too long", checkout: checkoutID, message: strings.Repeat("x", maxMessage+1), want: Invalid},
-		{name: "another checkout's session", checkout: checkoutID, session: session, message: "q", want: Invalid},
-		{name: "a merge agent's session", checkout: checkoutID, session: "11111111-1111-4111-8111-111111111111", message: "q", want: Invalid},
-		{name: "agent running", checkout: checkoutID, message: "q", startErr: &agent.Error{Code: agent.Busy, Err: errors.New("busy")}, want: Code(agent.Busy)},
-		{name: "not supported", checkout: checkoutID, message: "q", startErr: &agent.Error{Code: agent.NotSupported, Err: errors.New("no")}, want: Code(agent.NotSupported)},
+		{name: "message too long", checkout: askCheckoutID, message: strings.Repeat("x", maxMessage+1), want: Invalid},
+		{name: "another checkout's session", checkout: askCheckoutID, session: session, message: "q", want: Invalid},
+		{name: "a merge agent's session", checkout: askCheckoutID, session: "11111111-1111-4111-8111-111111111111", message: "q", want: Invalid},
+		{name: "agent running", checkout: askCheckoutID, message: "q", startErr: &agent.Error{Code: agent.Busy, Err: errors.New("busy")}, want: Code(agent.Busy)},
+		{name: "not supported", checkout: askCheckoutID, message: "q", startErr: &agent.Error{Code: agent.NotSupported, Err: errors.New("no")}, want: Code(agent.NotSupported)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -265,7 +264,7 @@ func TestAskRefuses(t *testing.T) {
 	t.Run("after close", func(t *testing.T) {
 		s := newService(&fakeAgents{}, records)
 		s.Close()
-		_, err := s.Ask(context.Background(), checkoutID, "", "q")
+		_, err := s.Ask(context.Background(), askCheckoutID, "", "q")
 		var e *Error
 		if !errors.As(err, &e) || e.Code != Closed {
 			t.Fatalf("Ask error = %v, want %s", err, Closed)
@@ -276,14 +275,14 @@ func TestAskRefuses(t *testing.T) {
 func TestReads(t *testing.T) {
 	records := &fakeRecords{
 		list: []evidence.AgentRecord{
-			{ID: "20261203-091000-000003", Checkout: checkoutID, Role: evidence.RoleAsk},
+			{ID: "20261203-091000-000003", Checkout: askCheckoutID, Role: evidence.RoleAsk},
 			{ID: "20261203-090500-000002", Checkout: otherID, Role: evidence.RoleAsk},
-			{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleMerge},
+			{ID: "20261203-090000-000001", Checkout: askCheckoutID, Role: evidence.RoleMerge},
 		},
 		logs: map[string]string{"20261203-091000-000003": `{"type":"assistant","message":{"content":[{"type":"text","text":"Hi."}]}}` + "\nnot json\n"},
 	}
 	s := newService(&fakeAgents{running: map[string]bool{"20261203-091000-000003": true}}, records)
-	list, err := s.List(checkoutID)
+	list, err := s.List(askCheckoutID)
 	if err != nil || len(list) != 2 || list[0].ID != "20261203-091000-000003" || list[1].ID != "20261203-090000-000001" {
 		t.Fatalf("List = %+v, %v", list, err)
 	}
@@ -309,8 +308,8 @@ func TestReads(t *testing.T) {
 
 func TestRecover(t *testing.T) {
 	records := &fakeRecords{list: []evidence.AgentRecord{
-		{ID: "20261203-091000-000003", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning},
-		{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentExited},
+		{ID: "20261203-091000-000003", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning},
+		{ID: "20261203-090000-000001", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentExited},
 	}}
 	s := newService(&fakeAgents{}, records)
 	s.Recover()

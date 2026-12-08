@@ -7,16 +7,16 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/merge"
+	"github.com/wo658/redpact/internal/report"
 )
 
 // Deliveries lands work through the merge manager. Asking for a delivery is
 // the person's decision on the report's
 // version.
 type Deliveries interface {
-	Request(ctx context.Context, checkoutID string, ask merge.Ask) (evidence.Delivery, error)
+	Request(ctx context.Context, checkoutID string, ask report.Ask) (evidence.Delivery, error)
 	Fix(ctx context.Context, checkoutID string) (evidence.Delivery, error)
-	Options(ctx context.Context, checkoutID string) (merge.Options, error)
+	Options(ctx context.Context, checkoutID string) (report.Options, error)
 }
 
 func (h *handler) requestDelivery(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +41,7 @@ func (h *handler) requestDelivery(w http.ResponseWriter, r *http.Request) {
 	}
 	autoResolve := req.AutoResolve == nil || *req.AutoResolve
 	// Once accepted, a delivery goes on whether or not the client waits.
-	ask := merge.Ask{Version: *req.Version, How: req.How, Into: req.Into, Remote: req.Remote, AutoResolve: autoResolve}
+	ask := report.Ask{Version: *req.Version, How: req.How, Into: req.Into, Remote: req.Remote, AutoResolve: autoResolve}
 	d, err := h.Deliveries.Request(context.WithoutCancel(r.Context()), r.PathValue("id"), ask)
 	writeDelivery(w, d, err)
 }
@@ -82,22 +82,22 @@ func writeDelivery(w http.ResponseWriter, d evidence.Delivery, err error) {
 
 // writeDeliveryError maps the merge manager's refusal.
 func writeDeliveryError(w http.ResponseWriter, err error) {
-	var refused *merge.Error
+	var refused *report.MergeError
 	if !errors.As(err, &refused) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	status := http.StatusInternalServerError
 	switch refused.Code {
-	case merge.NotFound:
+	case report.MergeNotFound:
 		status = http.StatusNotFound
-	case merge.Invalid:
+	case report.MergeInvalid:
 		status = http.StatusBadRequest
-	case merge.Code(agent.NotSupported):
+	case report.MergeCode(agent.NotSupported):
 		status = http.StatusNotImplemented
-	case merge.NotReviewable, merge.VersionMismatch, merge.Delivering, merge.NoConflict, merge.PRUnavailable, merge.RemoteChanged, merge.Code(agent.Busy):
+	case report.NotReviewable, report.VersionMismatch, report.Delivering, report.NoConflict, report.PRUnavailable, report.RemoteChanged, report.MergeCode(agent.Busy):
 		status = http.StatusConflict
-	case merge.Closed:
+	case report.MergeClosed:
 		status = http.StatusServiceUnavailable
 	}
 	writeError(w, status, string(refused.Code), refused.Err.Error())

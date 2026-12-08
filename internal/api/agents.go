@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/report"
 )
 
 // Questions answers questions about a checkout through an ask or setup
@@ -59,22 +59,22 @@ func writeAgent(w http.ResponseWriter, status int, v any, err error) {
 		writeJSON(w, status, v)
 		return
 	}
-	var refused *ask.Error
+	var refused *report.Error
 	if !errors.As(err, &refused) {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	status = http.StatusInternalServerError
 	switch refused.Code {
-	case ask.NotFound:
+	case report.NotFound:
 		status = http.StatusNotFound
-	case ask.Invalid:
+	case report.Invalid:
 		status = http.StatusBadRequest
-	case ask.NotRunning, ask.NoReport, "agent_running":
+	case report.NotRunning, report.NoReport, "agent_running":
 		status = http.StatusConflict
 	case "not_supported":
 		status = http.StatusNotImplemented
-	case ask.Closed:
+	case report.Closed:
 		status = http.StatusServiceUnavailable
 	}
 	writeError(w, status, string(refused.Code), refused.Err.Error())
