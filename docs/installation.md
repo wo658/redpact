@@ -1,0 +1,111 @@
+---
+title: Installation
+description: Install Redpact on macOS or Linux, keep it up to date, or build it from source.
+---
+
+## Requirements
+
+- macOS or Linux, on x86-64 or ARM64.
+- Git.
+- Docker, running, for tests that use a container workspace or services.
+  Tests that run on the host without services do not need it.
+- A coding agent to do the work: Claude Code or Codex.
+- The `claude` CLI, signed in, for the agents Redpact starts itself: the
+  Ask chat beside a report and the merge agent that resolves conflicts.
+
+`redpact doctor` checks Git, the programs your declared tests call, Docker
+and the agent CLIs, and says how to install what is missing.
+
+## Install script
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
+redpact version
+```
+
+The script downloads the newest
+[release](https://github.com/wo658/redpact/releases/latest) for your system,
+checks it against the release's `checksums.txt` and installs the `redpact`
+binary to `~/.local/bin`. If that folder is not on your `PATH`, the script
+prints the line to add to your shell profile.
+
+Two environment variables change what it does:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `REDPACT_INSTALL_DIR` | `~/.local/bin` | The folder to install into. |
+| `REDPACT_VERSION` | `latest` | The release tag to install, for example `v0.1.0`. |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_INSTALL_DIR=/usr/local/bin sh
+```
+
+Then open the dashboard:
+
+```sh
+redpact open
+```
+
+`redpact open` starts the background runtime if it is not running and opens
+the web UI in your browser.
+
+## Ask your coding agent to install it
+
+You can also paste this into Claude Code or Codex, opened in the repository
+you want to test:
+
+```text
+Install Redpact and set it up for this repository.
+1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
+   Put the folder it reports on PATH if needed and check with `redpact version`.
+2. Install the skill in this repository: `redpact connect` for Claude Code, or
+   `redpact skills install --target codex --scope repo` for Codex.
+3. Read `redpact guide setup` and follow it. Ask me before applying the settings.
+```
+
+[Connect a repository](./connect.md) describes what the agent does in steps
+2 and 3.
+
+## Updates
+
+Every change to `main` that adds a feature or fixes a bug is released as the
+next version.
+
+- **Dashboard:** Redpact looks for a new release once a day and shows
+  "Update available" in the sidebar. Install it from Settings → App →
+  Version.
+- **Terminal:** `redpact update` installs the newest release.
+  `redpact update --check` only says whether there is one.
+
+A running runtime restarts on the new release once its runs end.
+
+Releases follow SemVer from `v0.1.0`. Before 1.0, a minor release may change
+commands or settings.
+
+## Other ways to install
+
+### `go install`
+
+With Go 1.26.5 or later:
+
+```sh
+go install github.com/wo658/redpact/cmd/redpact@latest
+```
+
+This build has the command line but no dashboard.
+
+### From source, with the dashboard
+
+You need Git, Go and Node.js 24 with npm:
+
+```sh
+git clone https://github.com/wo658/redpact.git
+cd redpact
+(cd web && npm ci && npm run build)
+go install -tags webdist ./cmd/redpact
+```
+
+## Where Redpact keeps its data
+
+Redpact keeps its runs, logs, reports and machine settings in `~/.redpact`.
+Set `REDPACT_HOME` to use another folder.

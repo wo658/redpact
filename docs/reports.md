@@ -1,0 +1,102 @@
+---
+title: Work reports and merging
+description: How agents submit a work report, how you review it on the Git graph, and how Redpact merges the branch.
+---
+
+Every worktree has one work report. It joins the agent's summary of the work
+with what Redpact knows: the commits, the changed files and the verdict of
+the last run. You read it and either ask for changes or ask Redpact to merge
+the work. Asking Redpact to merge is the decision: there is no separate
+approval step.
+
+## The agent submits a report
+
+After `redpact test --full` passes, the agent commits the tested changes and
+submits its summary:
+
+```sh
+redpact result --summary-file report.html
+redpact result --summary "Stop the login redirect loop for expired sessions."
+```
+
+- A report covers committed work only: `redpact result` refuses a worktree
+  with uncommitted changes.
+- The summary is an HTML page by default, or Markdown, as the repository's
+  `report.format` setting asks (see [Settings](./settings.md#reports-and-delivery)).
+  `redpact guide report` tells the agent how to make the page.
+- A summary does not change the verdict.
+- `redpact result` with no flag prints the report as JSON: its `state`,
+  `version`, `facts`, open `changeRequests` and `delivery`. The shape is in
+  [`schema/result-output.schema.json`](../schema/result-output.schema.json).
+
+A report moves through these states: `draft` (no summary yet), `review`
+(waiting for you), `merging`, `merged`, `merge_failed` and `pr_open`.
+
+## Review it on the Git graph
+
+Run `redpact open`. The dashboard shows every worktree as a branch on the
+Git graph, titled by its branch name and the subject of its first commit.
+Select one to see:
+
+- **Report:** the agent's page, shown in a sandboxed frame. It follows the
+  dashboard's light or dark theme, and its links can open a changed file.
+- **Changes:** the diff, file by file.
+- **Tests:** the runs, their logs and the comparison with the base branch.
+
+### Ask about the work
+
+"Ask about this report" opens a chat beside the report. An agent, started by
+Redpact with your signed-in `claude` CLI, reads the worktree and
+answers your questions. It changes nothing. When a newer version of the
+report comes in, the next question starts a new conversation on it.
+
+### Ask for changes
+
+"Fix" opens a change request: write what should change. The agent reads it
+through `redpact status`, makes the changes, runs `redpact test --full`
+again and submits a new summary, which you review again.
+
+## Request the merge
+
+When the report is ready, press **Merge**. Its menu offers the two ways to
+deliver the work:
+
+- **Merge into `<base>` here:** Redpact merges the branch locally, in a
+  worktree of its own, and moves the base branch. If the base branch moved
+  since the branch left it, Redpact first runs the default tests on the
+  merged code and refuses the merge if it broke a test that passes on the
+  base branch.
+- **Open a pull request into `origin/<base>`:** Redpact pushes the branch
+  with your Git credentials and opens a pull request with your signed-in
+  `gh` CLI. It asks you once per repository and remote before the first
+  push. It pushes only a branch that already holds `origin/<base>`, so the
+  code people review on GitHub is the code the run tested.
+
+Which way the button offers first comes from the `delivery.how` setting.
+
+With **Resolve merge conflicts automatically** checked, a merge that
+conflicts is handed to Redpact's merge agent, which resolves the conflicts
+in Redpact's merge worktree. If it cannot, or changes files that did not
+conflict, nothing is merged.
+
+The merge is bound to the commit and the report version you read. If the
+agent commits again, or a new summary comes in while the merge waits,
+nothing is merged and the report says so.
+
+### When a merge fails
+
+Nothing reaches the base branch when a merge fails. The report shows why,
+for example a conflict, tests the merge broke, or a base branch that kept
+moving. For a conflict or broken tests Redpact opens a change request for
+the branch's agent, which merges the base branch in, fixes what broke and
+submits a new summary for you to review.
+
+## Who writes to Git
+
+Only Redpact writes to Git on the agents' behalf. The agent that did the
+work never merges or pushes it: it commits in its own worktree and submits a
+report. The agents Redpact starts, for Ask and for merge conflicts, run
+inside the CLI's sandbox and never get a sandbox bypass flag.
+
+After the merge, Redpact cleans up the worktree's workspace session and its
+services.
