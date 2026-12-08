@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/store"
 )
 
 // reportStyle returns how work reports are written in dir: the
@@ -14,7 +15,7 @@ func reportStyle(home string, repo func(ctx context.Context, dir string) config.
 	return func(ctx context.Context, dir string) config.Report {
 		var machine config.Report
 		if home != "" {
-			if local, err := loadLocal(home); err == nil {
+			if local, err := store.New(home).Local(); err == nil {
 				machine = local.Report
 			}
 		}

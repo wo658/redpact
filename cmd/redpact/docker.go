@@ -2,16 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"runtime"
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/setup"
@@ -39,30 +34,12 @@ func dockerLookup(home string) func(context.Context) (api.DockerHost, error) {
 // config.json in the data folder names a docker.host.
 func dockerFinder(home string) (*docker.Finder, error) {
 	f := &docker.Finder{Env: docker.FromOS(), Ping: docker.Ping}
-	local, err := loadLocal(home)
+	local, err := store.New(home).Local()
 	if err != nil {
 		return f, err
 	}
 	f.Override = local.DockerHost
 	return f, nil
-}
-
-// loadLocal reads config.json in the data folder; without one every
-// setting has its default.
-func loadLocal(home string) (config.Local, error) {
-	path := filepath.Join(home, "config.json")
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return config.Local{}, nil
-	}
-	if err != nil {
-		return config.Local{}, err
-	}
-	local, err := config.ParseLocal(data)
-	if err != nil {
-		return config.Local{}, fmt.Errorf("%s: %w", path, err)
-	}
-	return local, nil
 }
 
 // dockerAddr gives `redpact doctor` the engine the runtime would use.

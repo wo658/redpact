@@ -24,9 +24,7 @@ func workspaceRunner(home string) *runner.Opener {
 		Home: evidence.RepoID(home),
 		// The sweep keeps a volume a run used in the last 7 days.
 		// Best effort: a use not recorded only lets the volume go sooner.
-		OnUse: func(checkout string) { _ = workspaceUses(home).Touch(checkout) },
-		Lock: func(checkout string) (func(), error) {
-			return (store.FS{}).Lock(sessionLockPath(home, checkout))
-		},
+		OnUse: func(checkout string) { _ = store.New(home).Uses().Touch(checkout) },
+		Lock:  store.New(home).LockSession,
 	}
 }

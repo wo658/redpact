@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +13,7 @@ import (
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/store"
 )
 
 func TestSweepLoop(t *testing.T) {
@@ -65,9 +65,6 @@ func TestSweeperIsScopedToTheDataFolder(t *testing.T) {
 	s := sweeper(home, nil, nil)
 	if s.Home != evidence.RepoID(home) {
 		t.Errorf("Home = %q, want %q", s.Home, evidence.RepoID(home))
-	}
-	if got := workspaceUses(home).Dir; got != filepath.Join(home, "state", "workspaces") {
-		t.Errorf("uses in %s", got)
 	}
 }
 
@@ -121,7 +118,7 @@ func TestWorkspaceRunnerRecordsEachUse(t *testing.T) {
 		t.Fatal("no OnUse")
 	}
 	w.OnUse("0123456789ab")
-	if _, ok, err := workspaceUses(home).LastUsed("0123456789ab"); !ok || err != nil {
+	if _, ok, err := store.New(home).Uses().LastUsed("0123456789ab"); !ok || err != nil {
 		t.Fatalf("use not recorded: %v, %v", ok, err)
 	}
 }

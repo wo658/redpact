@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/wo658/redpact/internal/docker"
@@ -38,16 +37,16 @@ func serviceStarter(home string) *runner.Services {
 			Compose: docker.Reader{},
 			Containers: docker.Docker{
 				PublishIP:   publish,
-				SnapshotDir: filepath.Join(home, "state", "snapshots"),
-				LockBuilder: func(id string) (func(), error) { return (store.FS{}).Lock(sessionLockPath(home, id)) },
+				SnapshotDir: store.New(home).SnapshotDir(),
+				LockBuilder: store.New(home).LockSession,
 			},
 			Shell:    proc.Shell{},
 			Network:  runner.PortChecker{},
 			Locks:    store.FS{},
-			AppsDir:  filepath.Join(home, "state", "apps"),
+			AppsDir:  store.New(home).AppsDir(),
 			Labels:   map[string]string{docker.LabelHome: evidence.RepoID(home)},
 			PortHost: host,
-			BaseDir:  filepath.Join(home, "state", "base"),
+			BaseDir:  store.New(home).BaseDir(),
 		}
 		starters[home] = s
 	}

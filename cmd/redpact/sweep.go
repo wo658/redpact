@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -21,17 +19,6 @@ import (
 // sweepEvery is how often the runtime sweeps.
 const sweepEvery = 10 * time.Minute
 
-// workspaceUses records when each checkout's workspace volume was last
-// used. The runner touches it at the start of a container run and the
-// sweep reads it, so both must use this one.
-func workspaceUses(home string) store.Uses {
-	return store.Uses{Dir: filepath.Join(home, "state", "workspaces")}
-}
-
-func sessionLockPath(home, checkout string) string {
-	return filepath.Join(home, "state", "session-locks", checkout+".lock")
-}
-
 // sweeper cleans up the data folder's resources on the engine; runs says
 // which runs the runtime is running, and may be nil for a release.
 func sweeper(home string, runs runner.Runs, log io.Writer) *runner.Sweeper {
@@ -39,16 +26,11 @@ func sweeper(home string, runs runner.Runs, log io.Writer) *runner.Sweeper {
 		Home:     evidence.RepoID(home),
 		Engine:   docker.Docker{},
 		Runs:     runs,
-		Uses:     workspaceUses(home),
+		Uses:     store.New(home).Uses(),
 		Paths:    store.FS{},
 		Worktree: git.CLI{},
 		Now:      systemClock{}.Now,
-		TryLock: func(checkout string) (func(), bool, error) {
-			if !evidence.ValidCheckoutID(checkout) {
-				return nil, false, errors.New("invalid checkout ID")
-			}
-			return (store.FS{}).TryLock(sessionLockPath(home, checkout))
-		},
+		TryLock:  store.New(home).TryLockSession,
 		Merged: func(ctx context.Context, root string) (bool, error) {
 			r, _, err := report.Files{Dir: home}.LoadReport(evidence.CheckoutID(root))
 			if err != nil {

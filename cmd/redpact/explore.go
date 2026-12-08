@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,21 +17,6 @@ import (
 	"github.com/wo658/redpact/internal/store"
 )
 
-func explorationPath(home, id string) string { return filepath.Join(home, "explorations", id+".json") }
-
-func explorations(home, id string) ([]evidence.Exploration, error) {
-	sessions := []evidence.Exploration{}
-	data, err := os.ReadFile(explorationPath(home, id))
-	if errors.Is(err, os.ErrNotExist) {
-		return sessions, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	err = json.Unmarshal(data, &sessions)
-	return sessions, err
-}
-
 func explore(home string) func(context.Context, string, []string, io.Writer) error {
 	return func(ctx context.Context, dir string, args []string, out io.Writer) error {
 		if len(args) == 0 {
@@ -43,13 +27,13 @@ func explore(home string) func(context.Context, string, []string, io.Writer) err
 			return err
 		}
 		id := evidence.CheckoutID(root)
-		path := explorationPath(home, id)
-		unlock, err := (store.FS{}).Lock(path + ".lock")
+		st := store.New(home)
+		unlock, err := st.LockExplorations(id)
 		if err != nil {
 			return err
 		}
 		defer unlock()
-		sessions, err := explorations(home, id)
+		sessions, err := st.Explorations(id)
 		if err != nil {
 			return err
 		}
@@ -107,11 +91,7 @@ func explore(home string) func(context.Context, string, []string, io.Writer) err
 		default:
 			return errors.New("expected explore start, curl or finish")
 		}
-		data, err := json.Marshal(sessions)
-		if err != nil {
-			return err
-		}
-		if err := store.WriteFileAtomic(path, data, 0600); err != nil {
+		if err := st.SaveExplorations(id, sessions); err != nil {
 			return err
 		}
 		return requestErr

@@ -33,7 +33,7 @@ type mergeParts struct {
 }
 
 // mergeManager wires the merge manager over the data
-// folder. Its merge worktrees are a cache beside it (mergeDir): they can be
+// folder. Its merge worktrees are a cache beside it (store.MergeDir): they can be
 // made again.
 func mergeManager(ctx context.Context, home string, p mergeParts) *report.Merger {
 	if p.Agents == nil {
@@ -54,7 +54,7 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *report.Merger
 		Env:         os.Environ(),
 		Events:      p.Events,
 		Clock:       systemClock{},
-		Dir:         mergeDir(home),
+		Dir:         store.New(home).MergeDir(),
 		// The one CLI Redpact can sandbox today; a setting comes with a
 		// second one.
 		Harness: evidence.Claude,
@@ -69,7 +69,7 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *report.Merger
 func deliveryHow(home string) func(ctx context.Context, dir string) string {
 	return func(ctx context.Context, dir string) string {
 		var machine config.Delivery
-		if local, err := loadLocal(home); err == nil {
+		if local, err := store.New(home).Local(); err == nil {
 			machine = local.Delivery
 		}
 		loaded, _ := testRunner("").Settings(ctx, dir)
@@ -152,12 +152,6 @@ func userHome() string {
 
 // absDir makes a REDPACT_HOME given as a relative path absolute, as an
 // agent's sandbox needs; it is left as it is when that fails.
-// mergeDir holds the merge worktrees beside the data folder, not in it: the
-// merge agent works in them and may not read the data folder.
-func mergeDir(home string) string {
-	return absDir(home) + "-merge"
-}
-
 func absDir(dir string) string {
 	if abs, err := filepath.Abs(dir); err == nil {
 		return abs

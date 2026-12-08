@@ -70,7 +70,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	}
 	defer release()
 
-	local, err := loadLocal(home)
+	local, err := store.New(home).Local()
 	if err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	streamsDone := make(chan struct{})
 	srv := &http.Server{
 		Handler: api.New(api.Config{
-			Explorations: func(id string) ([]evidence.Exploration, error) { return explorations(home, id) },
+			Explorations: st.Explorations,
 			Version:      currentVersion(),
 			Token:        token,
 			Runs:         runs,

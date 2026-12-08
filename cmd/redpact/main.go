@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"syscall"
 	"time"
@@ -92,10 +91,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Setup = setupService(home, err)
 	env.Projects = projectLists(home, err)
 	if err != nil {
-		fail := func(context.Context) error { return err }
-		env.Tester = failTester{err: err}
-		env.Vault = failVault{err: err}
-		env.Serve, env.Open = fail, fail
+		missing := cli.Unavailable{Err: err}
+		env.Tester, env.Vault = missing, missing
+		env.Serve, env.Open = missing.Run, missing.Run
 		return cli.Run(ctx, args, env)
 	}
 	if svc, ok := updateService(); ok {
@@ -183,7 +181,7 @@ func updateService() (setup.UpdateService, bool) {
 // setupService checks proposed settings and keeps the checks in the data
 // folder; without one, scan still works and check and apply report why not.
 func setupService(home string, homeErr error) setup.Service {
-	var checks setup.Checks = failChecks{err: homeErr}
+	var checks setup.Checks = store.Unavailable{Err: homeErr}
 	tests := testRunner("")
 	if homeErr == nil {
 		checks = store.New(home)
@@ -202,7 +200,7 @@ func setupService(home string, homeErr error) setup.Service {
 // projectLists sets projects up and keeps their lists in the data folder;
 // without one, scan still works and the rest report why not.
 func projectLists(home string, homeErr error) setup.Lists {
-	var lists setup.ListStore = failLists{err: homeErr}
+	var lists setup.ListStore = store.Unavailable{Err: homeErr}
 	if homeErr == nil {
 		lists = store.New(home)
 	}
@@ -214,22 +212,6 @@ func projectLists(home string, homeErr error) setup.Lists {
 		Clock:   systemClock{},
 	}
 }
-
-// failLists reports why project lists cannot be kept on this machine.
-type failLists struct{ err error }
-
-func (f failLists) SaveList(string, []byte) error        { return f.err }
-func (f failLists) LoadList(string) ([]byte, error)      { return nil, f.err }
-func (f failLists) ListNames() ([]string, error)         { return nil, nil }
-func (f failLists) ListPath(string) string               { return "" }
-func (f failLists) SaveListCheck(string, []byte) error   { return f.err }
-func (f failLists) LoadListCheck(string) ([]byte, error) { return nil, f.err }
-
-// failChecks reports why checks cannot be kept on this machine.
-type failChecks struct{ err error }
-
-func (f failChecks) SaveCheck(string, []byte) error   { return f.err }
-func (f failChecks) LoadCheck(string) ([]byte, error) { return nil, f.err }
 
 // testRunner runs tests; with a data folder, they also get the
 // repository's local values.
@@ -252,17 +234,6 @@ func locals(home string) setup.VaultService {
 	return setup.VaultService{Repos: git.CLI{}, Store: store.New(home)}
 }
 
-// failVault reports why local values cannot be kept on this machine.
-type failVault struct{ err error }
-
-func (f failVault) Set(context.Context, string, string, string) (string, error) { return "", f.err }
-
-func (f failVault) Unset(context.Context, string, string) (string, bool, error) {
-	return "", false, f.err
-}
-
-func (f failVault) Names(context.Context, string) (string, []string, error) { return "", nil, f.err }
-
 // recorder runs tests in this process and records them in the data folder.
 // Only recorded runs read what changed since the base: checks that merely
 // plan a run need not pay for it.
@@ -276,19 +247,12 @@ func recorder(home string) runner.Recorder {
 		Clock:    systemClock{},
 		Random:   rand.Reader,
 		// Base worktrees are a cache: they can be made again.
-		Base: runner.NewBaseline(git.CLI{}, testRunner(home), filepath.Join(home, "state", "base")),
+		Base: runner.NewBaseline(git.CLI{}, testRunner(home), store.New(home).BaseDir()),
 	}
 }
 
 func runtimeConnector(home string) api.Connector {
 	return api.Connector{Home: home, Version: currentVersion(), Spawn: api.Spawner(home)}
-}
-
-// failTester reports why tests cannot be recorded on this machine.
-type failTester struct{ err error }
-
-func (f failTester) Test(context.Context, cli.TestRequest) (cli.Tested, error) {
-	return cli.Tested{}, f.err
 }
 
 // open signs the browser in to the runtime's web UI.
