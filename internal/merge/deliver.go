@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/agent"
-	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // deliver works one accepted delivery through its steps and stores
@@ -295,13 +294,13 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 	if err != nil {
 		return fail("%v", err)
 	}
-	queued, err := r.deps.Recorder.Queue(ctx, record.Request{Dir: r.path, Env: r.deps.Env, Checkout: r.job.checkout.ID, Purpose: evidence.PurposeMerge})
+	queued, err := r.deps.Recorder.Queue(ctx, runner.RecordRequest{Dir: r.path, Env: r.deps.Env, Checkout: r.job.checkout.ID, Purpose: evidence.PurposeMerge})
 	if err != nil {
 		return fail("the merged code cannot be tested: %v", err)
 	}
 	r.d.RunID = queued.ID
 	r.progress()
-	tested, err := r.deps.Recorder.ExecuteOn(ctx, queued, r.deps.Env, &baseline.Ref{Repo: repo, Branch: r.job.into, Commit: tip, Tree: tree})
+	tested, err := r.deps.Recorder.ExecuteOn(ctx, queued, r.deps.Env, &runner.Ref{Repo: repo, Branch: r.job.into, Commit: tip, Tree: tree})
 	if err != nil {
 		return fail("%v", err)
 	}

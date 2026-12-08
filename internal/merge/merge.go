@@ -15,11 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // MaxAttempts is how often a delivery is merged and tested before a target
@@ -173,9 +172,9 @@ type Agents interface {
 // Recorder records the run on merged code like any run;
 // internal/record satisfies it.
 type Recorder interface {
-	Queue(ctx context.Context, req record.Request) (evidence.Run, error)
+	Queue(ctx context.Context, req runner.RecordRequest) (evidence.Run, error)
 	// ExecuteOn compares failures with base, the target branch.
-	ExecuteOn(ctx context.Context, run evidence.Run, env []string, base *baseline.Ref) (evidence.Run, error)
+	ExecuteOn(ctx context.Context, run evidence.Run, env []string, base *runner.Ref) (evidence.Run, error)
 }
 
 // Publisher receives merge.state events.

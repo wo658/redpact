@@ -32,7 +32,7 @@ import (
 	"github.com/wo658/redpact/internal/merge"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
-	"github.com/wo658/redpact/internal/scheduler"
+	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/store"
 	"github.com/wo658/redpact/internal/update"
 	"github.com/wo658/redpact/skills"
@@ -92,7 +92,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		return fmt.Errorf("cannot keep the runtime token: %w", err)
 	}
 	bus := events.NewBus(keptEvents)
-	starter := serviceStarter(home).s
+	starter := serviceStarter(home)
 	starter.OnChange = func(project string) {
 		bus.Publish(evidence.Event{Type: evidence.StackChanged, At: time.Now().UTC(), ProjectID: project})
 	}
@@ -136,13 +136,13 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	defer stopRuns()
 	rec.Events = bus
 	rec.Finished = func(run evidence.Run) { checkouts.Note(context.WithoutCancel(runCtx), run) }
-	runs := scheduler.New(runCtx, scheduler.Deps{
+	runs := runner.NewScheduler(runCtx, runner.Deps{
 		Recorder:  rec,
 		Records:   index,
 		Checkouts: checkouts,
 		Env:       os.Environ(),
 		// A constant until config.json (M2) makes it a setting.
-		Limit: scheduler.DefaultLimit(runtime.NumCPU()),
+		Limit: runner.DefaultLimit(runtime.NumCPU()),
 	})
 	checkouts.UseQueue(runs)
 	// Container runs leave containers when a runtime dies and volumes that

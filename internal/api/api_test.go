@@ -18,9 +18,7 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/scheduler"
 	"github.com/wo658/redpact/internal/signin"
 )
 
@@ -292,7 +290,7 @@ func TestCreateRun(t *testing.T) {
 	if run.ID != "r1" {
 		t.Fatalf("run = %+v, want the queued run", run)
 	}
-	want := record.Request{Dir: "/wt/a/sub", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}}
+	want := runner.RecordRequest{Dir: "/wt/a/sub", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}}
 	if !reflect.DeepEqual(s.runs.submitted, want) {
 		t.Fatalf("submitted %+v, want %+v", s.runs.submitted, want)
 	}
@@ -313,7 +311,7 @@ func TestCreateRun(t *testing.T) {
 		{name: "relative dir", body: `{"dir": "sub"}`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "unknown scope", body: `{"dir": "/wt", "scope": "named"}`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "settings problem", body: `{"dir": "/wt"}`, err: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad")}, wantCode: 422, wantErr: "settings_invalid"},
-		{name: "closing", body: `{"dir": "/wt"}`, err: scheduler.ErrClosed, wantCode: 503, wantErr: "shutting_down"},
+		{name: "closing", body: `{"dir": "/wt"}`, err: runner.ErrClosed, wantCode: 503, wantErr: "shutting_down"},
 		{name: "unexpected", body: `{"dir": "/wt"}`, err: errors.New("boom"), wantCode: 500, wantErr: "internal"},
 	}
 	for _, tt := range tests {
@@ -466,11 +464,11 @@ type fakeRuns struct {
 	run       *evidence.Run
 	log       []byte
 	err       error
-	submitted record.Request
+	submitted runner.RecordRequest
 	retested  string
 }
 
-func (f *fakeRuns) Submit(_ context.Context, req record.Request) (evidence.Run, error) {
+func (f *fakeRuns) Submit(_ context.Context, req runner.RecordRequest) (evidence.Run, error) {
 	f.submitted = req
 	if f.err != nil {
 		return evidence.Run{}, f.err
@@ -485,7 +483,7 @@ func (f *fakeRuns) Retest(_ context.Context, checkout string) (evidence.Run, err
 
 func (f *fakeRuns) Run(id string) (evidence.Run, error) {
 	if id != "r1" {
-		return evidence.Run{}, scheduler.ErrNotFound
+		return evidence.Run{}, runner.ErrNotFound
 	}
 	if f.run != nil {
 		return *f.run, nil

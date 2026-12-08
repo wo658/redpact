@@ -9,12 +9,12 @@ import (
 
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
-	"github.com/wo658/redpact/internal/scheduler"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // notFoundf is an error writeAppError answers with not_found.
 func notFoundf(format string, args ...any) error {
-	return fmt.Errorf("%w: "+format, append([]any{scheduler.ErrNotFound}, args...)...)
+	return fmt.Errorf("%w: "+format, append([]any{runner.ErrNotFound}, args...)...)
 }
 
 // getLog serves a test's log, or part of it: ?case=<index> gives the lines

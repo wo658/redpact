@@ -20,14 +20,14 @@ type fakeServices struct {
 	stopped      bool
 }
 
-func (f *fakeServices) Start(_ context.Context, req ServiceRequest) (map[string]string, func(), error) {
+func (f *fakeServices) Start(_ context.Context, req ServiceRequest) (Started, func(), error) {
 	f.got = append([]string{req.Root, fmt.Sprint(req.Locals)}, req.Uses...)
 	f.network, f.run = req.Network, req.Run
 	if f.err != nil {
-		return nil, nil, f.err
+		return Started{}, nil, f.err
 	}
 	_, _ = io.WriteString(req.Out, "redpact: mysql is ready\n")
-	return f.exports, func() { f.stopped = true }, nil
+	return Started{Env: f.exports}, func() { f.stopped = true }, nil
 }
 
 type svcExecutor struct {
@@ -64,7 +64,7 @@ func TestRunStartsTheServicesATestUses(t *testing.T) {
 func TestRunFailsWhenServicesCannotStart(t *testing.T) {
 	tests := []struct {
 		name     string
-		services Services
+		services ServiceStarter
 		want     string
 	}{
 		{"start fails", &fakeServices{err: errors.New("mysql: not ready after 1m0s")}, "cannot start the services this test uses: mysql: not ready after 1m0s"},

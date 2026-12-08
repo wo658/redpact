@@ -22,9 +22,7 @@ import (
 	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/prereq"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/scheduler"
 )
 
 // cookieName holds the session token in the browser.
@@ -43,7 +41,7 @@ const cookieMaxAge = 400 * 24 * 60 * 60
 
 // Runs starts and reads runs.
 type Runs interface {
-	Submit(ctx context.Context, req record.Request) (evidence.Run, error)
+	Submit(ctx context.Context, req runner.RecordRequest) (evidence.Run, error)
 	Retest(ctx context.Context, checkoutID string) (evidence.Run, error)
 	Run(id string) (evidence.Run, error)
 	Log(id, test string) ([]byte, error)
@@ -376,7 +374,7 @@ func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The run belongs to the runtime, not to this request.
-	run, err := h.Runs.Submit(context.WithoutCancel(r.Context()), record.Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: req.Env})
+	run, err := h.Runs.Submit(context.WithoutCancel(r.Context()), runner.RecordRequest{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: req.Env})
 	if err != nil {
 		writeAppError(w, err)
 		return
@@ -604,9 +602,9 @@ func writeAppError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &rerr):
 		writeError(w, http.StatusUnprocessableEntity, string(rerr.Code), rerr.Err.Error())
-	case errors.Is(err, scheduler.ErrNotFound):
+	case errors.Is(err, runner.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
-	case errors.Is(err, scheduler.ErrClosed):
+	case errors.Is(err, runner.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "shutting_down", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())

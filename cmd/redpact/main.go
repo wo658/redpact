@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/channel"
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
@@ -27,9 +26,7 @@ import (
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/project"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/report"
-	"github.com/wo658/redpact/internal/result"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
@@ -247,7 +244,7 @@ func testRunner(home string) runner.Service {
 		Worktree: git.CLI{},
 		Files:    store.FS{},
 		Executor: proc.Shell{},
-		Results:  result.Reader{},
+		Results:  runner.Reader{},
 	}
 	if home != "" {
 		s.Locals = locals(home)
@@ -275,17 +272,17 @@ func (f failVault) Names(context.Context, string) (string, []string, error) { re
 // recorder runs tests in this process and records them in the data folder.
 // Only recorded runs read what changed since the base: checks that merely
 // plan a run need not pay for it.
-func recorder(home string) record.Service {
+func recorder(home string) runner.Recorder {
 	tests := testRunner(home)
 	tests.Changes = git.CLI{}
-	return record.Service{
+	return runner.Recorder{
 		Runner:   tests,
 		Worktree: git.CLI{},
 		Store:    store.New(home),
 		Clock:    systemClock{},
 		Random:   rand.Reader,
 		// Base worktrees are a cache: they can be made again.
-		Base: baseline.New(git.CLI{}, testRunner(home), filepath.Join(home, "state", "base")),
+		Base: runner.NewBaseline(git.CLI{}, testRunner(home), filepath.Join(home, "state", "base")),
 	}
 }
 
@@ -300,7 +297,7 @@ func (f failTester) Test(context.Context, cli.TestRequest) (cli.Tested, error) {
 	return cli.Tested{}, f.err
 }
 
-// publishFunc adapts a progress callback to record.Publisher.
+// publishFunc adapts a progress callback to runner.Publisher.
 type publishFunc func(evidence.Event)
 
 func (f publishFunc) Publish(e evidence.Event) { f(e) }
@@ -316,7 +313,7 @@ func (l localTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested,
 	if req.Progress != nil {
 		rec.Events = publishFunc(req.Progress)
 	}
-	run, err := rec.Test(ctx, record.Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: l.env})
+	run, err := rec.Test(ctx, runner.RecordRequest{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: l.env})
 	return cli.Tested{Run: run}, err
 }
 

@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/wo658/redpact/internal/sweep"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // Releaser removes the workspace volume of the worktree holding a folder.
 type Releaser interface {
-	Release(ctx context.Context, dir string) (sweep.Released, error)
+	Release(ctx context.Context, dir string) (runner.Released, error)
 }
 
 // releaseOutput follows schema/release-output.schema.json.
@@ -32,13 +32,13 @@ type failure struct {
 }
 
 // releaseCodes are the error codes release-output.schema.json lists.
-var releaseCodes = []string{string(sweep.NoWorktree), string(sweep.Busy), string(sweep.Partial), string(sweep.EngineFailed), "internal"}
+var releaseCodes = []string{string(runner.ReleaseNoWorktree), string(runner.ReleaseBusy), string(runner.ReleasePartial), string(runner.ReleaseEngineFailed), "internal"}
 
-var releaseNext = map[sweep.Code]string{
-	sweep.NoWorktree:   "Run redpact release inside the worktree whose volume you want to release.",
-	sweep.Busy:         "Wait for the run to end, then run `redpact release` again.",
-	sweep.Partial:      "Some of the worktree's containers or volumes could not be removed (see failed). Run `redpact release` again; if it keeps failing, tell the user.",
-	sweep.EngineFailed: "Ask the user to start Docker, then run `redpact release` again.",
+var releaseNext = map[runner.ReleaseCode]string{
+	runner.ReleaseNoWorktree:   "Run redpact release inside the worktree whose volume you want to release.",
+	runner.ReleaseBusy:         "Wait for the run to end, then run `redpact release` again.",
+	runner.ReleasePartial:      "Some of the worktree's containers or volumes could not be removed (see failed). Run `redpact release` again; if it keeps failing, tell the user.",
+	runner.ReleaseEngineFailed: "Ask the user to start Docker, then run `redpact release` again.",
 }
 
 // release removes the worktree's workspace volume: the
@@ -54,13 +54,13 @@ func release(ctx context.Context, args []string, env Env) int {
 	}
 	got, err := env.Releaser.Release(ctx, env.Dir)
 	if err != nil {
-		var serr *sweep.Error
+		var serr *runner.ReleaseError
 		if !errors.As(err, &serr) {
 			writeReleaseJSON(env, releaseOutput{Error: &errorOut{Code: "internal", Message: err.Error()}})
 			return ExitEnv
 		}
 		out := releaseOutput{Error: &errorOut{Code: string(serr.Code), Message: serr.Err.Error()}, Next: releaseNext[serr.Code]}
-		if serr.Code == sweep.Partial {
+		if serr.Code == runner.ReleasePartial {
 			// Say what went as well as what did not.
 			out.Worktree, out.CheckoutID = got.Worktree, got.Checkout
 			out.Containers, out.Volumes = list(got.Containers), list(got.Volumes)
@@ -69,7 +69,7 @@ func release(ctx context.Context, args []string, env Env) int {
 			}
 		}
 		writeReleaseJSON(env, out)
-		if serr.Code == sweep.NoWorktree {
+		if serr.Code == runner.ReleaseNoWorktree {
 			return ExitInput
 		}
 		return ExitEnv

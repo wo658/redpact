@@ -14,8 +14,8 @@ import (
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/internal/sweep"
 )
 
 // sweepEvery is how often the runtime sweeps.
@@ -34,8 +34,8 @@ func sessionLockPath(home, checkout string) string {
 
 // sweeper cleans up the data folder's resources on the engine; runs says
 // which runs the runtime is running, and may be nil for a release.
-func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
-	return &sweep.Service{
+func sweeper(home string, runs runner.Runs, log io.Writer) *runner.Sweeper {
+	return &runner.Sweeper{
 		Home:     evidence.RepoID(home),
 		Engine:   engine{docker.Docker{}},
 		Runs:     runs,
@@ -68,7 +68,7 @@ func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 
 // sweepLoop sweeps once now and then on every tick until ctx ends. A
 // failure that repeats, such as Docker not running, is logged once.
-func sweepLoop(ctx context.Context, pass func(context.Context) (sweep.Swept, error), every <-chan time.Time, log io.Writer) {
+func sweepLoop(ctx context.Context, pass func(context.Context) (runner.Swept, error), every <-chan time.Time, log io.Writer) {
 	last := ""
 	for {
 		swept, err := pass(ctx)
@@ -90,7 +90,7 @@ func sweepLoop(ctx context.Context, pass func(context.Context) (sweep.Swept, err
 	}
 }
 
-func sweptText(s sweep.Swept) string {
+func sweptText(s runner.Swept) string {
 	var parts []string
 	for _, group := range []struct {
 		what   string
@@ -130,43 +130,43 @@ func (r recordedRuns) Live(id string) bool {
 	return err == nil && run.Unfinished()
 }
 
-func (r recordedRuns) Active() ([]sweep.Run, error) {
+func (r recordedRuns) Active() ([]runner.Run, error) {
 	runs, err := r.runs()
 	if err != nil {
 		return nil, err
 	}
-	var active []sweep.Run
+	var active []runner.Run
 	for _, run := range runs {
 		if run.Unfinished() {
-			active = append(active, sweep.Run{ID: run.ID, Checkout: run.CheckoutID, Worktree: run.Worktree})
+			active = append(active, runner.Run{ID: run.ID, Checkout: run.CheckoutID, Worktree: run.Worktree})
 		}
 	}
 	return active, nil
 }
 
-// engine adapts docker.Docker to sweep.Engine.
+// engine adapts docker.Docker to runner.Engine.
 type engine struct{ docker.Docker }
 
-func (e engine) Containers(ctx context.Context, labels map[string]string) ([]sweep.Container, error) {
+func (e engine) Containers(ctx context.Context, labels map[string]string) ([]runner.Container, error) {
 	found, err := e.Docker.Containers(ctx, labels)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]sweep.Container, 0, len(found))
+	out := make([]runner.Container, 0, len(found))
 	for _, c := range found {
-		out = append(out, sweep.Container{ID: c.ID, Labels: c.Labels, State: c.State, CreatedAt: c.CreatedAt})
+		out = append(out, runner.Container{ID: c.ID, Labels: c.Labels, State: c.State, CreatedAt: c.CreatedAt})
 	}
 	return out, nil
 }
 
-func (e engine) Volumes(ctx context.Context, labels map[string]string) ([]sweep.Volume, error) {
+func (e engine) Volumes(ctx context.Context, labels map[string]string) ([]runner.Volume, error) {
 	found, err := e.Docker.Volumes(ctx, labels)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]sweep.Volume, 0, len(found))
+	out := make([]runner.Volume, 0, len(found))
 	for _, v := range found {
-		out = append(out, sweep.Volume{Name: v.Name, Labels: v.Labels, CreatedAt: v.CreatedAt})
+		out = append(out, runner.Volume{Name: v.Name, Labels: v.Labels, CreatedAt: v.CreatedAt})
 	}
 	return out, nil
 }

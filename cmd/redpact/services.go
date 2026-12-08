@@ -10,21 +10,19 @@ import (
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/port"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/services"
 	"github.com/wo658/redpact/internal/store"
 )
 
 var (
 	startersMu sync.Mutex
-	starters   = map[string]*services.Service{}
+	starters   = map[string]*runner.Services{}
 )
 
 // serviceStarter starts the services tests name with uses. There is one per
 // data folder in this process, so runs share its build locks.
-func serviceStarter(home string) serviceRunner {
+func serviceStarter(home string) *runner.Services {
 	startersMu.Lock()
 	defer startersMu.Unlock()
 	s, ok := starters[home]
@@ -35,7 +33,7 @@ func serviceStarter(home string) serviceRunner {
 		if host == "localhost" {
 			host, publish = "127.0.0.1", "127.0.0.1"
 		}
-		s = &services.Service{
+		s = &runner.Services{
 			Lists:   store.New(home),
 			Git:     git.CLI{},
 			Files:   files{},
@@ -46,7 +44,7 @@ func serviceStarter(home string) serviceRunner {
 				LockBuilder: func(id string) (func(), error) { return (store.FS{}).Lock(sessionLockPath(home, id)) },
 			}},
 			Shell:    shell{},
-			Network:  port.Checker{},
+			Network:  runner.PortChecker{},
 			Locks:    store.FS{},
 			AppsDir:  filepath.Join(home, "state", "apps"),
 			Labels:   map[string]string{docker.LabelHome: evidence.RepoID(home)},
@@ -55,15 +53,7 @@ func serviceStarter(home string) serviceRunner {
 		}
 		starters[home] = s
 	}
-	return serviceRunner{s: s}
-}
-
-// serviceRunner adapts services.Service to runner.Services.
-type serviceRunner struct{ s *services.Service }
-
-func (r serviceRunner) Start(ctx context.Context, req runner.ServiceRequest) (map[string]string, func(), error) {
-	got, stop, err := r.s.Start(ctx, services.Request{Root: req.Root, Uses: req.Uses, Env: req.Env, Locals: req.Locals, Out: req.Out, Network: req.Network, Run: req.Run, Keep: req.Keep})
-	return got.Env, stop, err
+	return s
 }
 
 type files struct{}
@@ -85,7 +75,7 @@ func (files) WriteFile(path string, data []byte) error {
 
 type containers struct{ docker.Docker }
 
-func (c containers) Start(ctx context.Context, s services.ContainerSpec) (services.Container, error) {
+func (c containers) Start(ctx context.Context, s runner.ContainerSpec) (runner.ServiceContainer, error) {
 	mounts := make([]docker.Mount, 0, len(s.Mounts))
 	for _, m := range s.Mounts {
 		mounts = append(mounts, docker.Mount{Source: m.Source, Target: m.Target, ReadOnly: m.ReadOnly})
@@ -96,13 +86,13 @@ func (c containers) Start(ctx context.Context, s services.ContainerSpec) (servic
 	}
 	got, err := c.Docker.Start(ctx, docker.Spec{Snapshot: snapshot, Image: s.Image, Command: s.Command, Env: s.Env, Ports: s.Ports, Mounts: mounts, Labels: s.Labels, Network: s.Network})
 	if err != nil {
-		return services.Container{}, err
+		return runner.ServiceContainer{}, err
 	}
-	return services.Container{ID: got.ID, Name: got.Name, Ports: got.Ports, Reused: got.Reused}, nil
+	return runner.ServiceContainer{ID: got.ID, Name: got.Name, Ports: got.Ports, Reused: got.Reused}, nil
 }
 
 type shell struct{ proc.Shell }
 
-func (s shell) Start(dir, line string, env []string, out io.Writer) (services.Process, error) {
+func (s shell) Start(dir, line string, env []string, out io.Writer) (runner.Process, error) {
 	return s.Shell.Start(dir, line, env, out)
 }

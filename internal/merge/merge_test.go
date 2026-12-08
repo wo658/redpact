@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/agent"
-	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 func TestRequestRefusals(t *testing.T) {
@@ -674,7 +674,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				if run.Dir != mergePath || run.Checkout != id || run.Purpose != evidence.PurposeMerge || len(run.Env) == 0 {
 					t.Fatalf("run request = %+v, want the merge worktree for %s with purpose merge", run, id)
 				}
-				want := baseline.Ref{Repo: repo, Branch: "main", Commit: "m0", Tree: "tree-of-m0"}
+				want := runner.Ref{Repo: repo, Branch: "main", Commit: "m0", Tree: "tree-of-m0"}
 				if got := h.recorder.bases[0]; got != want {
 					t.Fatalf("compared with %+v, want %+v", got, want)
 				}

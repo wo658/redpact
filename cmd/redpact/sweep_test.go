@@ -13,7 +13,7 @@ import (
 
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/sweep"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 func TestSweepLoop(t *testing.T) {
@@ -23,14 +23,14 @@ func TestSweepLoop(t *testing.T) {
 	passes := make(chan struct{}, 10)
 	results := []error{nil, errors.New("docker is not running"), errors.New("docker is not running"), nil}
 	n := 0
-	pass := func(context.Context) (sweep.Swept, error) {
+	pass := func(context.Context) (runner.Swept, error) {
 		defer func() { passes <- struct{}{} }()
 		err := results[n]
 		n++
 		if err != nil {
-			return sweep.Swept{}, err
+			return runner.Swept{}, err
 		}
-		return sweep.Swept{Containers: map[string]int{docker.KindService: 2}, Volumes: map[string]int{}}, nil
+		return runner.Swept{Containers: map[string]int{docker.KindService: 2}, Volumes: map[string]int{}}, nil
 	}
 	var log bytes.Buffer
 	done := make(chan struct{})
@@ -103,7 +103,7 @@ func TestRecordedRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []sweep.Run{{ID: "queued", Checkout: "c1", Worktree: "/wt1"}, {ID: "running", Checkout: "c2", Worktree: "/wt2"}}
+	want := []runner.Run{{ID: "queued", Checkout: "c1", Worktree: "/wt1"}, {ID: "running", Checkout: "c2", Worktree: "/wt2"}}
 	if !slices.Equal(active, want) {
 		t.Errorf("Active = %v, want %v", active, want)
 	}

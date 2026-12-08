@@ -10,11 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
-	"github.com/wo658/redpact/internal/record"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 const (
@@ -500,11 +499,11 @@ type fakeRecorder struct {
 	mu       sync.Mutex
 	results  [][]evidence.Test
 	queueErr error
-	queued   []record.Request
-	bases    []baseline.Ref
+	queued   []runner.RecordRequest
+	bases    []runner.Ref
 }
 
-func (f *fakeRecorder) Queue(_ context.Context, req record.Request) (evidence.Run, error) {
+func (f *fakeRecorder) Queue(_ context.Context, req runner.RecordRequest) (evidence.Run, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.queueErr != nil {
@@ -514,7 +513,7 @@ func (f *fakeRecorder) Queue(_ context.Context, req record.Request) (evidence.Ru
 	return evidence.Run{Info: evidence.Info{ID: fmt.Sprintf("run-%d", len(f.queued)), CheckoutID: req.Checkout, Worktree: req.Dir, Purpose: req.Purpose, Status: evidence.Queued}}, nil
 }
 
-func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []string, base *baseline.Ref) (evidence.Run, error) {
+func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []string, base *runner.Ref) (evidence.Run, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.bases = append(f.bases, *base)
@@ -530,7 +529,7 @@ func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []stri
 	return run, nil
 }
 
-func (f *fakeRecorder) runs() []record.Request {
+func (f *fakeRecorder) runs() []runner.RecordRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.queued

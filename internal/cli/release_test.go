@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/sweep"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 type fakeReleaser struct {
 	got      string
-	released sweep.Released
+	released runner.Released
 	err      error
 }
 
-func (f *fakeReleaser) Release(_ context.Context, dir string) (sweep.Released, error) {
+func (f *fakeReleaser) Release(_ context.Context, dir string) (runner.Released, error) {
 	f.got = dir
 	return f.released, f.err
 }
@@ -32,17 +32,17 @@ func TestRelease(t *testing.T) {
 	}{
 		{
 			name:     "removes the volume",
-			releaser: &fakeReleaser{released: sweep.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"redpact-h-c1-ws"}}},
+			releaser: &fakeReleaser{released: runner.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"redpact-h-c1-ws"}}},
 			wantNext: "fresh copy",
 		},
 		{
 			name:     "nothing to remove",
-			releaser: &fakeReleaser{released: sweep.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{}}},
+			releaser: &fakeReleaser{released: runner.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{}}},
 			wantNext: "nothing to release",
 		},
 		{
 			name:     "a run is using it",
-			releaser: &fakeReleaser{err: &sweep.Error{Code: sweep.Busy, Err: errors.New("in use")}},
+			releaser: &fakeReleaser{err: &runner.ReleaseError{Code: runner.ReleaseBusy, Err: errors.New("in use")}},
 			wantCode: ExitEnv,
 			wantErr:  "busy",
 			wantNext: "Wait for the run",
@@ -50,9 +50,9 @@ func TestRelease(t *testing.T) {
 		{
 			name: "removes some, not all",
 			releaser: &fakeReleaser{
-				released: sweep.Released{Worktree: "/wt", Checkout: "c1", Containers: []string{"b"}, Volumes: []string{},
-					Failed: []sweep.Failure{{Name: "a", Err: errors.New("engine said no")}, {Name: "redpact-h-c1-ws", Err: errors.New("in use")}}},
-				err: &sweep.Error{Code: sweep.Partial, Err: errors.New("could not remove 2")},
+				released: runner.Released{Worktree: "/wt", Checkout: "c1", Containers: []string{"b"}, Volumes: []string{},
+					Failed: []runner.Failure{{Name: "a", Err: errors.New("engine said no")}, {Name: "redpact-h-c1-ws", Err: errors.New("in use")}}},
+				err: &runner.ReleaseError{Code: runner.ReleasePartial, Err: errors.New("could not remove 2")},
 			},
 			wantCode: ExitEnv,
 			wantErr:  "partial",
@@ -60,13 +60,13 @@ func TestRelease(t *testing.T) {
 		},
 		{
 			name:     "outside a worktree",
-			releaser: &fakeReleaser{err: &sweep.Error{Code: sweep.NoWorktree, Err: errors.New("not a git repository")}},
+			releaser: &fakeReleaser{err: &runner.ReleaseError{Code: runner.ReleaseNoWorktree, Err: errors.New("not a git repository")}},
 			wantCode: ExitInput,
 			wantErr:  "no_worktree",
 		},
 		{
 			name:     "docker is not running",
-			releaser: &fakeReleaser{err: &sweep.Error{Code: sweep.EngineFailed, Err: errors.New("cannot connect")}},
+			releaser: &fakeReleaser{err: &runner.ReleaseError{Code: runner.ReleaseEngineFailed, Err: errors.New("cannot connect")}},
 			wantCode: ExitEnv,
 			wantErr:  "docker_unavailable",
 			wantNext: "start Docker",
@@ -128,7 +128,7 @@ func TestRelease(t *testing.T) {
 }
 
 func TestReleaseExitCodes(t *testing.T) {
-	r := &fakeReleaser{err: &sweep.Error{Code: sweep.Busy, Err: errors.New("in use")}}
+	r := &fakeReleaser{err: &runner.ReleaseError{Code: runner.ReleaseBusy, Err: errors.New("in use")}}
 	var stdout, stderr strings.Builder
 	if code := Run(context.Background(), []string{"release"}, Env{Dir: "/wt", Stdout: &stdout, Stderr: &stderr, Releaser: r}); code != ExitEnv {
 		t.Fatalf("busy exits %d", code)
@@ -141,7 +141,7 @@ func TestReleaseExitCodes(t *testing.T) {
 
 func TestReleaseOutputFollowsItsSchema(t *testing.T) {
 	s := schema(t, "release-output.schema.json")
-	ok := outputOf(t, []string{"release"}, Env{Dir: "/wt", Releaser: &fakeReleaser{released: sweep.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"v"}}}})
+	ok := outputOf(t, []string{"release"}, Env{Dir: "/wt", Releaser: &fakeReleaser{released: runner.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"v"}}}})
 	declared(t, "release", s, ok)
 	then, _ := s["then"].(map[string]any)
 	for _, key := range then["required"].([]any) {
@@ -152,8 +152,8 @@ func TestReleaseOutputFollowsItsSchema(t *testing.T) {
 	failed := outputOf(t, []string{"release"}, Env{Dir: "/wt", Releaser: &fakeReleaser{err: errors.New("x")}})
 	declared(t, "release error", s, failed)
 	partial := outputOf(t, []string{"release"}, Env{Dir: "/wt", Releaser: &fakeReleaser{
-		released: sweep.Released{Worktree: "/wt", Checkout: "c1", Containers: []string{}, Volumes: []string{}, Failed: []sweep.Failure{{Name: "v", Err: errors.New("in use")}}},
-		err:      &sweep.Error{Code: sweep.Partial, Err: errors.New("could not remove 1")},
+		released: runner.Released{Worktree: "/wt", Checkout: "c1", Containers: []string{}, Volumes: []string{}, Failed: []runner.Failure{{Name: "v", Err: errors.New("in use")}}},
+		err:      &runner.ReleaseError{Code: runner.ReleasePartial, Err: errors.New("could not remove 1")},
 	}})
 	declared(t, "release partial", s, partial)
 	if _, ok := partial["failed"]; !ok {

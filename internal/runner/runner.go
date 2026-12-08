@@ -1,4 +1,13 @@
 // Package runner runs a worktree's declared tests and decides the verdict.
+//
+// Service runs the tests and reads their per-case results (JUnit XML,
+// `go test -json`, Vitest). Recorder makes a run a record: IDs, times,
+// source state and logs. Baseline runs failed commands again on the base
+// branch so a new failure can be told from an old one, and Scheduler runs
+// requests in the background, one per worktree at a time. Services starts
+// what a test names with uses, Opener and the sync keep a worktree's
+// workspace container and volume, Sweeper removes what runs leave on the
+// engine, and PortChecker checks that a service accepts connections.
 package runner
 
 import (
@@ -52,24 +61,10 @@ type Locals interface {
 	Values(ctx context.Context, root string) (map[string]string, error)
 }
 
-// Services starts the services a test names with uses and returns what they
+// ServiceStarter starts the services a test names with uses and returns what they
 // export, with a function that stops them.
-type Services interface {
-	Start(ctx context.Context, req ServiceRequest) (map[string]string, func(), error)
-}
-
-// ServiceRequest asks for the services of one test.
-type ServiceRequest struct {
-	Root string
-	Uses []string
-	// Env is the caller's environment; Out receives the services' output.
-	Env    []string
-	Locals map[string]string
-	Out    io.Writer
-	// Network is the workspace container's network when the test runs in
-	// one; Run is the run's ID, empty when unknown.
-	Network, Run string
-	Keep         bool
+type ServiceStarter interface {
+	Start(ctx context.Context, req ServiceRequest) (Started, func(), error)
 }
 
 // Containers opens the container a run's tests run in when the worktree's
@@ -125,7 +120,7 @@ type Service struct {
 	// Locals, when set, adds the repository's local values to every test
 	// and hides them in its output.
 	Locals   Locals
-	Services Services
+	Services ServiceStarter
 	Results  Results
 	// Containers, when set, runs the tests of a worktree whose settings
 	// have a workspace in a container; without it they run on the host.
@@ -428,7 +423,7 @@ func (s Service) run(ctx context.Context, root string, def config.Def, env []str
 			return fail("cannot start the services this test uses: %v", err)
 		}
 		defer stop()
-		exports = got
+		exports = got.Env
 	}
 	// A nil env inherits the executor's, so local values only join an
 	// environment the caller passed. The test's own env

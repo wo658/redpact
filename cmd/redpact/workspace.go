@@ -13,13 +13,12 @@ import (
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/internal/workspace"
 )
 
 // workspaceRunner opens the containers that tests of a worktree with a
 // workspace run in.
 func workspaceRunner(home string) containerRunner {
-	return containerRunner{home: home, o: &workspace.Opener{
+	return containerRunner{home: home, o: &runner.Opener{
 		Engine:  workspaceEngine{},
 		Git:     git.CLI{},
 		Scratch: scratch{},
@@ -34,10 +33,10 @@ func workspaceRunner(home string) containerRunner {
 	}}
 }
 
-// containerRunner adapts workspace.Opener to runner.Containers.
+// containerRunner adapts runner.Opener to runner.Containers.
 type containerRunner struct {
 	home string
-	o    *workspace.Opener
+	o    *runner.Opener
 }
 
 func (c containerRunner) Open(ctx context.Context, root string, ws config.Workspace, o runner.OpenOptions, out io.Writer) (runner.Session, error) {
@@ -66,23 +65,23 @@ func (s *lockedSession) Close() {
 	})
 }
 
-// workspaceEngine adapts docker.Engine to workspace.Engine.
+// workspaceEngine adapts docker.Engine to runner.Engine.
 type workspaceEngine struct{ docker.Engine }
 
-func (e workspaceEngine) StartIdle(ctx context.Context, s workspace.Spec) (string, error) {
+func (e workspaceEngine) StartIdle(ctx context.Context, s runner.Spec) (string, error) {
 	return e.Engine.StartIdle(ctx, docker.IdleSpec{Name: s.Name, Image: s.Image, Network: s.Network, Volumes: s.Volumes, Labels: s.Labels, Docker: s.Docker})
 }
 
-func (e workspaceEngine) Find(ctx context.Context, name string, owner map[string]string) (workspace.Found, bool, error) {
+func (e workspaceEngine) Find(ctx context.Context, name string, owner map[string]string) (runner.Found, bool, error) {
 	f, ok, err := e.Engine.Find(ctx, name)
 	if err == nil && ok {
 		for key, value := range owner {
 			if f.Labels[key] != value {
-				return workspace.Found{}, false, fmt.Errorf("workspace container name %s belongs to another owner", name)
+				return runner.Found{}, false, fmt.Errorf("workspace container name %s belongs to another owner", name)
 			}
 		}
 	}
-	return workspace.Found{ID: f.ID, Running: f.Running, Spec: f.Spec}, ok, err
+	return runner.Found{ID: f.ID, Running: f.Running, Spec: f.Spec}, ok, err
 }
 
 func (workspaceEngine) KeptServices(ctx context.Context, owner map[string]string) ([]string, error) {
@@ -97,7 +96,7 @@ func (workspaceEngine) KeptServices(ctx context.Context, owner map[string]string
 	return ids, nil
 }
 
-func (e workspaceEngine) Volume(id string) workspace.Volume {
+func (e workspaceEngine) Volume(id string) runner.WorkspaceVolume {
 	return e.Engine.Volume(id, config.WorkspaceDir)
 }
 
