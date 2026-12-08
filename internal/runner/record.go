@@ -42,26 +42,16 @@ type Store interface {
 	SaveChanged(id string, files []string) (string, error)
 }
 
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
-// Publisher receives run and test events.
-type Publisher interface {
-	Publish(e evidence.Event)
-}
-
 // Recorder records runs. Every field is required.
 type Recorder struct {
 	Runner   Service
 	Worktree RecordWorktree
 	Store    Store
-	Clock    Clock
+	Clock    evidence.Clock
 	// Random supplies the random part of run IDs.
 	Random io.Reader
 	// Events receives progress; nil means nobody is watching.
-	Events Publisher
+	Events evidence.Publisher
 	// Base compares failures with the base branch; nil leaves them
 	// uncompared.
 	Base BaseRunner
@@ -510,8 +500,8 @@ type recorder struct {
 	id         string
 	checkoutID string
 	store      Store
-	clock      Clock
-	events     Publisher
+	clock      evidence.Clock
+	events     evidence.Publisher
 
 	mu        sync.Mutex
 	current   string

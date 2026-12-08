@@ -27,7 +27,7 @@ type mergeParts struct {
 	Checkouts report.MergeCheckouts
 	// Recorder tests merged code when the target moved.
 	Recorder report.Recorder
-	Events   report.MergePublisher
+	Events   evidence.Publisher
 	// Agents starts merge agents; nil means the real CLI, sandboxed.
 	Agents report.MergeAgents
 }
@@ -97,7 +97,7 @@ func follow(ctx context.Context, deliveries *report.Merger) {
 // launcher starts the agent CLIs, sandboxed. The
 // runtime keeps one, so one agent runs per checkout whatever its role, and
 // events hears each agent when it is set.
-func launcher(home string, events agent.Publisher) *agent.Launcher {
+func launcher(home string, events evidence.Publisher) *agent.Launcher {
 	return &agent.Launcher{
 		Exec:   agent.CLI{},
 		Store:  store.New(home),

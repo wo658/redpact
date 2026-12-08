@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,21 +9,6 @@ import (
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
-
-// SignIns keeps how the agents Redpact starts sign in.
-// Nothing it returns holds the token.
-type SignIns interface {
-	State() (agent.State, error)
-	StoreToken(token string) error
-	ClearToken() error
-	// Check also asks the CLI whether it is logged in.
-	Check(ctx context.Context) (agent.Check, error)
-	// The sign-in from the browser through `claude setup-token`.
-	StartLogin() (agent.LoginFlow, error)
-	SubmitCode(code string) (agent.LoginFlow, error)
-	CancelLogin() agent.LoginFlow
-	Login() agent.LoginFlow
-}
 
 // maxTokenBody bounds a token request; a setup token is far shorter.
 const maxTokenBody = 64 << 10

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
 )
@@ -31,16 +30,6 @@ type Store interface {
 	DiagramPage(projectID string) ([]byte, error)
 }
 
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
-// Publisher receives diagram events.
-type Publisher interface {
-	Publish(e evidence.Event)
-}
-
 // Deps are what the service works with. Every field is required but
 // Events.
 type Deps struct {
@@ -49,8 +38,8 @@ type Deps struct {
 	// repository in no list.
 	ProjectOf func(ctx context.Context, repo string) string
 	Store     Store
-	Clock     Clock
-	Events    Publisher
+	Clock     evidence.Clock
+	Events    evidence.Publisher
 }
 
 // Service keeps diagrams.

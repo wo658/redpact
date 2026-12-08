@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
@@ -61,11 +62,6 @@ type Adder interface {
 	Remove(id string) error
 }
 
-// Events streams events.
-type Events interface {
-	Subscribe(after int, replay bool, run string) ([]checkout.Entry, <-chan checkout.Entry, func())
-}
-
 // Config is what the API serves.
 type Config struct {
 	Explorations func(string) ([]evidence.Exploration, error)
@@ -77,7 +73,7 @@ type Config struct {
 	Adder Adder
 	// Home is the user's home folder, for paths that start with ~.
 	Home    string
-	Events  Events
+	Events  *checkout.Bus
 	Repos   Repos
 	Reports Reports
 	// Diagrams keeps projects' architecture diagrams.
@@ -89,7 +85,7 @@ type Config struct {
 	// Skills installs the connector skill from the web UI.
 	Skills Skills
 	// SignIns keeps the agents' Claude setup token.
-	SignIns SignIns
+	SignIns *agent.SignInService
 	// Setup checks and writes a worktree's proposed settings.
 	Setup Setup
 	// Environ is the environment a settings check runs its tests with.

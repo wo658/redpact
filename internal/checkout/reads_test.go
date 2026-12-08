@@ -55,7 +55,7 @@ func (c *movingClock) add(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-func listedRegistry(t *testing.T, fg *tallyGit, clock Clock) *Registry {
+func listedRegistry(t *testing.T, fg *tallyGit, clock evidence.Clock) *Registry {
 	t.Helper()
 	fg.branches = map[string]string{"/wt/a": "feature-a"}
 	fg.source = map[string]evidence.SourceState{"/wt/a": {Commit: "c1"}}

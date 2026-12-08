@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // StackFile is where a repository keeps a saved project list, from its root.
@@ -38,13 +39,6 @@ type Compose interface {
 	Read(ctx context.Context, path, root string) (config.ComposeFile, error)
 }
 
-// ReadWriteFiles reads and writes files.
-type ReadWriteFiles interface {
-	ReadFile(path string) ([]byte, error)
-	// WriteFile creates missing parent folders and replaces the file.
-	WriteFile(path string, data []byte) error
-}
-
 // ListStore keeps project lists and their last checks on this machine.
 type ListStore interface {
 	SaveList(name string, data []byte) error
@@ -56,20 +50,15 @@ type ListStore interface {
 	LoadListCheck(name string) ([]byte, error)
 }
 
-// ProjectClock tells the time.
-type ProjectClock interface {
-	Now() time.Time
-}
-
 // Lists sets projects up: an agent proposes a list, Redpact
 // checks it, and only a list that passed is kept, after the user agreed.
 // Every field is required.
 type Lists struct {
 	Repos   ProjectRepos
-	Files   ReadWriteFiles
+	Files   Files
 	Compose Compose
 	Store   ListStore
-	Clock   ProjectClock
+	Clock   evidence.Clock
 }
 
 // Codes of list requests that could not be done.

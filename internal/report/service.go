@@ -58,16 +58,6 @@ type Store interface {
 	ReportIDs() ([]string, error)
 }
 
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
-// Publisher receives report events.
-type Publisher interface {
-	Publish(e evidence.Event)
-}
-
 // Deps are what the service works with. Every field is required but
 // Events.
 type Deps struct {
@@ -76,9 +66,9 @@ type Deps struct {
 	Runs      Runs
 	Verdicts  Verdicts
 	Store     Store
-	Clock     Clock
+	Clock     evidence.Clock
 	// Events hears of every change; nil means nobody is listening.
-	Events Publisher
+	Events evidence.Publisher
 }
 
 // Service is safe for concurrent use.

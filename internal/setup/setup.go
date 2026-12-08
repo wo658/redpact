@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 )
 
@@ -67,11 +68,6 @@ type Checks interface {
 	LoadCheck(root string) ([]byte, error)
 }
 
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
 // Service sets repositories up. Every field is required.
 type Service struct {
 	Worktree Worktree
@@ -79,7 +75,7 @@ type Service struct {
 	Scanner  Scanner
 	Runner   Runner
 	Checks   Checks
-	Clock    Clock
+	Clock    evidence.Clock
 }
 
 // SettingsFile is where a repository keeps its settings, from its root.

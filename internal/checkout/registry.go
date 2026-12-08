@@ -43,11 +43,6 @@ type Store interface {
 	SaveCheckouts(list []evidence.Checkout) error
 }
 
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
 // Queue tells where checkouts wait in the run queue: the place of each
 // checkout's first waiting run (1 is next), by checkout ID.
 type Queue interface {
@@ -66,7 +61,7 @@ type Reports interface {
 type Registry struct {
 	git   Git
 	store Store
-	clock Clock
+	clock evidence.Clock
 
 	mu   sync.Mutex
 	byID map[string]evidence.Checkout
@@ -101,7 +96,7 @@ func testedBy(run evidence.Run) tested {
 }
 
 // New returns an empty registry.
-func New(git Git, store Store, clock Clock) *Registry {
+func New(git Git, store Store, clock evidence.Clock) *Registry {
 	return &Registry{git: git, store: store, clock: clock, byID: map[string]evidence.Checkout{}, tested: map[string]tested{}, seen: map[string]time.Time{}}
 }
 

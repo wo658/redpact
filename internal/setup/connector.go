@@ -42,22 +42,10 @@ const (
 // file is replaced; anything else belongs to the user.
 const Marker = "<!-- Written by redpact skills install."
 
-// ConnectorWorktree finds the worktree that contains a folder.
-type ConnectorWorktree interface {
-	Root(ctx context.Context, dir string) (string, error)
-}
-
-// ConnectorFiles reads and writes files.
-type ConnectorFiles interface {
-	ReadFile(path string) ([]byte, error)
-	// WriteFile creates missing parent folders and replaces the file.
-	WriteFile(path string, data []byte) error
-}
-
 // ConnectorService installs connector skills. Every field is required.
 type ConnectorService struct {
-	Worktree ConnectorWorktree
-	Files    ConnectorFiles
+	Worktree Worktree
+	Files    Files
 }
 
 // ConnectorRequest asks to install Content for Target in Scope.

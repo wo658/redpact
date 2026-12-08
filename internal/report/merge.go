@@ -172,16 +172,6 @@ type Recorder interface {
 	ExecuteOn(ctx context.Context, run evidence.Run, env []string, base *runner.Ref) (evidence.Run, error)
 }
 
-// MergePublisher receives merge.state events.
-type MergePublisher interface {
-	Publish(e evidence.Event)
-}
-
-// MergeClock tells the time.
-type MergeClock interface {
-	Now() time.Time
-}
-
 // MergeDeps are what the merge manager works with. Every field is required but
 // Events, GitHub and DeliveryHow.
 type MergeDeps struct {
@@ -202,8 +192,8 @@ type MergeDeps struct {
 	Recorder Recorder
 	Env      []string
 	// Events hears of every change of a delivery; nil means nobody listens.
-	Events MergePublisher
-	Clock  MergeClock
+	Events evidence.Publisher
+	Clock  evidence.Clock
 	// Dir holds one merge worktree per repository, named by its repo ID.
 	Dir string
 	// Harness is the CLI a merge agent runs on, and Home the user's home

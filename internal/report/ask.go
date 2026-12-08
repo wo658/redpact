@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
@@ -31,11 +30,6 @@ const (
 type Agents interface {
 	Start(ctx context.Context, req agent.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
 	Stop(id string) bool
-}
-
-// AskCheckouts finds a checkout.
-type AskCheckouts interface {
-	Get(id string) (evidence.Checkout, bool)
 }
 
 // AskGit finds the Git folder a worktree shares with its repository.
@@ -67,21 +61,16 @@ type AskFiles interface {
 	ReadFile(path string) ([]byte, error)
 }
 
-// AskClock tells the time.
-type AskClock interface {
-	Now() time.Time
-}
-
 // AskDeps are what the service works with.
 type AskDeps struct {
 	Agents    Agents
-	Checkouts AskCheckouts
+	Checkouts Checkouts
 	Git       AskGit
 	Runs      AskRuns
 	Reports   Reports
 	Records   Records
 	Files     AskFiles
-	Clock     AskClock
+	Clock     evidence.Clock
 	// Random supplies session IDs.
 	Random io.Reader
 	// Home and DataDir are the folders the agent may not read.

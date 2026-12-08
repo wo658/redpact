@@ -10,11 +10,6 @@ import (
 // ProjectSettingsFile is where a repository keeps its settings, from its root.
 const ProjectSettingsFile = ".redpact/settings.json"
 
-// ProjectWorktree finds the worktree that contains a folder.
-type ProjectWorktree interface {
-	Root(ctx context.Context, dir string) (string, error)
-}
-
 // ProjectFiles reads files.
 type ProjectFiles interface {
 	ReadFile(path string) ([]byte, error)
@@ -27,7 +22,7 @@ type Skill interface {
 
 // ProjectService connects projects. Every field is required.
 type ProjectService struct {
-	Worktree ProjectWorktree
+	Worktree Worktree
 	Files    ProjectFiles
 	Skill    Skill
 }

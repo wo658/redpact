@@ -59,11 +59,6 @@ type Paths interface {
 	Exists(path string) (bool, error)
 }
 
-// SweepWorktree finds the root of the worktree holding a folder.
-type SweepWorktree interface {
-	Root(ctx context.Context, dir string) (string, error)
-}
-
 // Sweeper sweeps one data folder's resources. Sweep needs Engine, Runs,
 // Uses, Paths and Now; Release needs Engine, Runs, Uses and Worktree.
 type Sweeper struct {
@@ -73,7 +68,7 @@ type Sweeper struct {
 	Runs     Runs
 	Uses     Uses
 	Paths    Paths
-	Worktree SweepWorktree
+	Worktree Worktree
 	Now      func() time.Time
 	// Log receives what could not be removed; nil discards it.
 	Log io.Writer

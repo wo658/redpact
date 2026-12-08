@@ -32,16 +32,6 @@ type Store interface {
 	CreateAgentLog(id string) (io.WriteCloser, error)
 }
 
-// Publisher announces runtime events.
-type Publisher interface {
-	Publish(e evidence.Event)
-}
-
-// Clock tells the time.
-type Clock interface {
-	Now() time.Time
-}
-
 // Code names why a start was refused.
 type Code string
 
@@ -69,7 +59,7 @@ func (e *Error) Unwrap() error { return e.Err }
 type Launcher struct {
 	Exec  Executor
 	Store Store
-	Clock Clock
+	Clock evidence.Clock
 	// Random supplies the random part of agent IDs.
 	Random io.Reader
 	// Env is the runtime's environment; Env filters it.
@@ -81,7 +71,7 @@ type Launcher struct {
 	// Timeout bounds each agent; zero means DefaultTimeout.
 	Timeout time.Duration
 	// Events, when set, hears each agent start, speak and end.
-	Events Publisher
+	Events evidence.Publisher
 	// Instructions returns the person's instructions for an agent of spec,
 	// added to the first prompt of a conversation; nil or
 	// "" adds nothing.

@@ -291,7 +291,7 @@ func (f failTester) Test(context.Context, cli.TestRequest) (cli.Tested, error) {
 	return cli.Tested{}, f.err
 }
 
-// publishFunc adapts a progress callback to runner.Publisher.
+// publishFunc adapts a progress callback to evidence.Publisher.
 type publishFunc func(evidence.Event)
 
 func (f publishFunc) Publish(e evidence.Event) { f(e) }
