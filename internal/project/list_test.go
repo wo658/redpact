@@ -326,7 +326,7 @@ func TestSave(t *testing.T) {
 	}
 
 	res, err := l.Save(ctx, "community", "/src/web/app", false)
-	if err != nil || res.Path != "/src/web/.redpact/config.json" || res.Action != Created {
+	if err != nil || res.Path != "/src/web/.redpact/stack.json" || res.Action != Created {
 		t.Fatalf("save = %+v, %v", res, err)
 	}
 	saved, err := config.ParseServiceList(files[res.Path])

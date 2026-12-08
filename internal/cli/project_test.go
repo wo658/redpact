@@ -110,7 +110,7 @@ func TestProjectApplyAndSave(t *testing.T) {
 	if code != ExitPassed || !f.replace || out["project"] != "community" || out["path"] != "/data/stacks/community.json" {
 		t.Fatalf("apply: code %d, replace %v, out %v", code, f.replace, out)
 	}
-	f = &fakeProjects{write: project.WriteResult{Path: "/src/web/.redpact/config.json", Action: project.Created}}
+	f = &fakeProjects{write: project.WriteResult{Path: "/src/web/.redpact/stack.json", Action: project.Created}}
 	code, out, _ = runProject(t, f, "project", "save", "community")
 	if code != ExitPassed || f.called != "save community /repo/sub" || f.replace || !strings.Contains(out["next"].(string), "commit") {
 		t.Fatalf("save: code %d, called %q, out %v", code, f.called, out)

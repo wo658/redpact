@@ -17,10 +17,10 @@ import (
 )
 
 // StackFile is where a repository keeps a saved project list, from its root.
-const StackFile = ".redpact/config.json"
+const StackFile = ".redpact/stack.json"
 
 // StackSchema lets editors find the list's JSON Schema.
-const StackSchema = "https://redpact.dev/schema/config.schema.json"
+const StackSchema = "https://redpact.dev/schema/stack.schema.json"
 
 // composeNames are the Compose file names Scan looks for at a repository's
 // root, in Compose's own order of preference.
