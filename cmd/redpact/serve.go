@@ -259,6 +259,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			Setup:        setupService(home, nil, starter),
 			Environ:      os.Environ(),
 			Updates:      updates,
+			Releaser:     cleanup,
 			Web:          web.FS(),
 			Docker:       findDocker,
 			Reveal:       proc.Reveal,

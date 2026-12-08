@@ -182,6 +182,30 @@ func (c Client) call(ctx context.Context, method, path string, body, out any) er
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
+// answer sends a JSON request whose answer is a command's output. A
+// refusal carries its error in that same object, so the body is decoded
+// into out whatever the status; answered says whether out then holds an
+// answer.
+func (c Client) answer(ctx context.Context, method, path string, body, out any, answered func() bool) error {
+	req, err := c.request(ctx, method, path, body)
+	if err != nil {
+		return err
+	}
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return &Error{Code: "internal", Message: fmt.Sprintf("cannot reach the runtime: %v", err)}
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return &Error{Status: resp.StatusCode, Code: "internal", Message: fmt.Sprintf("cannot read the runtime's answer: %v", err)}
+	}
+	if json.Unmarshal(data, out) == nil && answered() {
+		return nil
+	}
+	return &Error{Status: resp.StatusCode, Code: "internal", Message: "runtime answered " + resp.Status + " without an answer"}
+}
+
 func apiError(resp *http.Response) error {
 	var body struct {
 		Error struct{ Code, Message string }

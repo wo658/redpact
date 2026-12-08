@@ -120,9 +120,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.SessionServices = runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: portHost}.List
 	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
 	env.Vault = locals(home)
-	// Outside the runtime only the records say which runs are under way.
-	records := store.New(home)
-	env.Releaser = sweeper(home, runner.RecordedRuns{Runs: records.ListRuns, Load: records.LoadRun}, stderr)
+	env.Releaser = cli.RuntimeReleaser{Connect: connect}
 	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner("", nil), Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
 		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}

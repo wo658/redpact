@@ -53,6 +53,7 @@ type server struct {
 	// localValues are local values by repository ID.
 	localValues map[string]map[string]string
 	updates     *fakeUpdates
+	releaser    *fakeReleaser
 }
 
 // fakeSettings reads the server's machine settings and local values.
@@ -66,7 +67,7 @@ func (f fakeSettings) LoadEnv(repoID string) (map[string]string, error) {
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
-	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
+	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
 		Version:     "1.2.3",
@@ -98,6 +99,7 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 		},
 		Settings: fakeSettings{s},
 		Updates:  s.updates,
+		Releaser: s.releaser,
 	}
 	s.Server = httptest.NewUnstartedServer(nil)
 	s.Config.Handler = New(cfg, func() int {

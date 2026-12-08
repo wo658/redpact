@@ -112,6 +112,8 @@ type Config struct {
 	Settings Settings
 	// Updates checks for and installs newer published builds.
 	Updates Updates
+	// Releaser removes worktrees' workspace volumes on request.
+	Releaser Releaser
 }
 
 // Settings is the data folder's machine settings and local values;
@@ -218,6 +220,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/environment", h.environment)
 	api.HandleFunc("GET /api/skills", h.listSkills)
 	api.HandleFunc("POST /api/skills/install", h.installSkill)
+	api.HandleFunc("POST /api/releases", h.release)
 	api.HandleFunc("GET /api/events", h.events)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
