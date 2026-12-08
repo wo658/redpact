@@ -11,7 +11,6 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 type fakeResults struct {
@@ -53,8 +52,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		baseNote      string
 		here          []evidence.Case
 		readErr       error
-		wantState     verdict.TestState
-		wantStates    []verdict.TestState
+		wantState     evidence.TestState
+		wantStates    []evidence.TestState
 		wantCompared  bool
 		wantNew       int
 		wantOnBase    int
@@ -65,8 +64,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "cases split into new and failing on the base", tree: "t1",
 			baseStatus: runner.Failed, baseCases: baseCases, baseRead: true,
-			wantState:    verdict.BrokenOnBase,
-			wantStates:   []verdict.TestState{verdict.NewFailure, verdict.BrokenOnBase},
+			wantState:    evidence.BrokenOnBase,
+			wantStates:   []evidence.TestState{evidence.NewFailure, evidence.BrokenOnBase},
 			wantCompared: true, wantNew: 1, wantOnBase: 1,
 			wantCounts:   &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{"unit fails on main too (b1b1b1b), so this worktree did not break it."},
@@ -75,8 +74,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			name: "the base results were not read", tree: "t1",
 			baseStatus: runner.Failed, baseCases: nil, baseRead: false,
 			baseNote:   "cannot read the results: no go test -json events",
-			wantState:  verdict.BrokenOnBase,
-			wantStates: []verdict.TestState{"", ""},
+			wantState:  evidence.BrokenOnBase,
+			wantStates: []evidence.TestState{"", ""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{
 				"unit on main: cannot read the results: no go test -json events; its cases were not compared.",
@@ -86,7 +85,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "counts cover the failed cases a test does not keep", tree: "t1", here: many,
 			baseStatus: runner.Failed, baseCases: manyBase, baseRead: true,
-			wantState:    verdict.BrokenOnBase,
+			wantState:    evidence.BrokenOnBase,
 			wantCompared: true, wantNew: evidence.MaxCases + 1, wantOnBase: 1,
 			wantCounts:    &evidence.CaseCounts{Failed: evidence.MaxCases + 2},
 			wantCaseCount: evidence.MaxCases,
@@ -94,8 +93,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		},
 		{
 			name: "the base ran the base's own code", tree: "base-tree",
-			wantState:    verdict.BrokenOnBase,
-			wantStates:   []verdict.TestState{verdict.BrokenOnBase, verdict.BrokenOnBase},
+			wantState:    evidence.BrokenOnBase,
+			wantStates:   []evidence.TestState{evidence.BrokenOnBase, evidence.BrokenOnBase},
 			wantCompared: true, wantOnBase: 2,
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{
@@ -105,7 +104,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "results that cannot be read leave a note", tree: "t1",
 			baseStatus: runner.Passed, readErr: errors.New("no go test -json events"),
-			wantState: verdict.NewFailure,
+			wantState: evidence.NewFailure,
 			wantWarnings: []string{
 				"unit: cannot read the results: no go test -json events",
 			},
@@ -115,8 +114,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			here:       here[:2],
 			baseStatus: runner.Failed, baseCases: baseCases, baseRead: true,
 			readErr:    errors.New("b.xml: XML syntax error"),
-			wantState:  verdict.BrokenOnBase,
-			wantStates: []verdict.TestState{""},
+			wantState:  evidence.BrokenOnBase,
+			wantStates: []evidence.TestState{""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 1},
 			wantWarnings: []string{
 				"unit: cannot read the results: b.xml: XML syntax error",
@@ -146,7 +145,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			if unit.State != tt.wantState {
 				t.Fatalf("state = %s, want %s: cases refine the command's state, never replace it", unit.State, tt.wantState)
 			}
-			var states []verdict.TestState
+			var states []evidence.TestState
 			for _, c := range unit.Cases {
 				states = append(states, c.State)
 				if c.Status != evidence.CaseFailed {

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Errors that refuse a delivery request.
@@ -162,7 +161,7 @@ func Broken(tests []evidence.Test) (broken, unverified []string) {
 		case t.Result == string(evidence.Passed):
 		case t.Result != string(evidence.Failed):
 			unverified = append(unverified, t.Name)
-		case t.State == verdict.BrokenOnBase || t.State == verdict.FlakyTest:
+		case t.State == evidence.BrokenOnBase || t.State == evidence.FlakyTest:
 		default:
 			broken = append(broken, t.Name)
 		}

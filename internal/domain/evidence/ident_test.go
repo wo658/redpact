@@ -1,4 +1,4 @@
-package ident
+package evidence
 
 import (
 	"testing"
@@ -17,8 +17,8 @@ func TestRun(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Run(tt.at, tt.random); got != tt.want {
-				t.Fatalf("Run = %q, want %q", got, tt.want)
+			if got := RunID(tt.at, tt.random); got != tt.want {
+				t.Fatalf("RunID = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -39,26 +39,26 @@ func TestValidRun(t *testing.T) {
 		{"20261201_153045-a1b2c3", false},
 	}
 	for _, tt := range tests {
-		if got := ValidRun(tt.id); got != tt.want {
-			t.Errorf("ValidRun(%q) = %v, want %v", tt.id, got, tt.want)
+		if got := ValidRunID(tt.id); got != tt.want {
+			t.Errorf("ValidRunID(%q) = %v, want %v", tt.id, got, tt.want)
 		}
 	}
 }
 
 func TestRepo(t *testing.T) {
 	// Repositories use the same rule as checkouts, on the main worktree path.
-	if got, want := Repo("/repo"), "816fc349d3fa"; got != want {
-		t.Fatalf("Repo = %q, want %q", got, want)
+	if got, want := RepoID("/repo"), "816fc349d3fa"; got != want {
+		t.Fatalf("RepoID = %q, want %q", got, want)
 	}
 }
 
 func TestCheckout(t *testing.T) {
 	// The first 12 hex characters of sha256("/repo").
-	if got, want := Checkout("/repo"), "816fc349d3fa"; got != want {
-		t.Fatalf("Checkout = %q, want %q", got, want)
+	if got, want := CheckoutID("/repo"), "816fc349d3fa"; got != want {
+		t.Fatalf("CheckoutID = %q, want %q", got, want)
 	}
-	if Checkout("/repo") == Checkout("/repo2") {
-		t.Fatal("Checkout must differ between paths")
+	if CheckoutID("/repo") == CheckoutID("/repo2") {
+		t.Fatal("CheckoutID must differ between paths")
 	}
 }
 
@@ -73,8 +73,8 @@ func TestValidCheckout(t *testing.T) {
 		{"../816fc349d", false},
 	}
 	for _, tt := range tests {
-		if got := ValidCheckout(tt.id); got != tt.want {
-			t.Errorf("ValidCheckout(%q) = %v, want %v", tt.id, got, tt.want)
+		if got := ValidCheckoutID(tt.id); got != tt.want {
+			t.Errorf("ValidCheckoutID(%q) = %v, want %v", tt.id, got, tt.want)
 		}
 	}
 }

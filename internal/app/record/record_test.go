@@ -15,10 +15,8 @@ import (
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const root = "/repo"
@@ -38,12 +36,12 @@ func TestTestRecordsRun(t *testing.T) {
 	}{
 		{
 			name:        "source unchanged",
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
 		},
 		{
 			name:        "source changed during the run",
 			endChanges:  "edited",
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.NotCompared}},
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.NotCompared}},
 		},
 	}
 	for _, tt := range tests {
@@ -55,7 +53,7 @@ func TestTestRecordsRun(t *testing.T) {
 				t.Fatalf("Test: %v", err)
 			}
 
-			if run.ID != "20261201-153045-0a0b0c" || run.CheckoutID != ident.Checkout(root) {
+			if run.ID != "20261201-153045-0a0b0c" || run.CheckoutID != evidence.CheckoutID(root) {
 				t.Fatalf("ids = %q, %q; want a run id from the clock and random bytes and a checkout id", run.ID, run.CheckoutID)
 			}
 			if run.Worktree != root || run.Status != evidence.Finished || run.Result != evidence.Failed {
@@ -165,7 +163,7 @@ func TestTestRecordsScope(t *testing.T) {
 	if len(run.Tests) != 1 || run.Tests[0].Name != "lint" || run.Tests[0].Command != "lint-cmd" || !run.Tests[0].Narrowed || run.Tests[0].Result != "passed" {
 		t.Fatalf("tests = %+v, want lint narrowed to lint-cmd and passed", run.Tests)
 	}
-	want := evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Partial}}
+	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
 	if run.Result != evidence.Passed || !reflect.DeepEqual(run.Verdict, want) {
 		t.Fatalf("result %q verdict %+v, want passed but %+v", run.Result, run.Verdict, want)
 	}
@@ -188,7 +186,7 @@ func TestExecuteRunsAChangeRunThatSkippedEverything(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if len(run.Tests) != 0 || len(h.executor.envs) != 0 || run.Result != evidence.Passed || run.Verdict.State != verdict.Unverified {
+	if len(run.Tests) != 0 || len(h.executor.envs) != 0 || run.Result != evidence.Passed || run.Verdict.State != evidence.Unverified {
 		t.Fatalf("run = %+v tests %+v, want nothing run, passed and unverified", run.Info, run.Tests)
 	}
 }
@@ -458,7 +456,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 		baseErr     error
 		history     []evidence.Run
 		wantVerdict evidence.Verdict
-		wantState   verdict.TestState
+		wantState   evidence.TestState
 		wantBase    string
 		wantRuns    int
 		wantCalls   int
@@ -466,47 +464,47 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 	}{
 		{
 			name: "passes on the base: a new failure", ref: ref, tree: "t1", base: runner.Passed,
-			wantVerdict: evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}},
-			wantState:   verdict.NewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}},
+			wantState:   evidence.NewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
 		},
 		{
 			name: "fails on the base too", ref: ref, tree: "t1", base: runner.Failed,
-			wantVerdict: evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
-			wantState:   verdict.BrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			wantState:   evidence.BrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
 			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
 		},
 		{
 			name: "the base run did not finish", ref: ref, tree: "t1", base: runner.RunnerFailed,
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
-			wantState:   verdict.Uncompared, wantBase: "runner_failed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantState:   evidence.Uncompared, wantBase: "runner_failed", wantRuns: 1, wantCalls: 1,
 		},
 		{
 			name: "the base worktree cannot be made", ref: ref, tree: "t1", baseErr: errors.New("disk full"),
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
-			wantState:   verdict.Uncompared, wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantState:   evidence.Uncompared, wantRuns: 1, wantCalls: 1,
 			wantWarning: "cannot compare failures with main: disk full",
 		},
 		{
 			name: "the worktree holds the base's own code", ref: ref, tree: "base-tree",
-			wantVerdict: evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
-			wantState:   verdict.BrokenOnBase, wantBase: "failed", wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			wantState:   evidence.BrokenOnBase, wantBase: "failed", wantRuns: 1,
 			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
 		},
 		{
 			name: "no base branch", tree: "t1",
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
-			wantState:   verdict.Uncompared, wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantState:   evidence.Uncompared, wantRuns: 1,
 		},
 		{
 			name: "passed before on the same code", ref: ref, tree: "t1", base: runner.Passed, history: []evidence.Run{passedBefore},
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Flaky}},
-			wantState:   verdict.FlakyTest, wantBase: "passed", wantRuns: 2, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Flaky}},
+			wantState:   evidence.FlakyTest, wantBase: "passed", wantRuns: 2, wantCalls: 1,
 			wantWarning: "unit failed, but passed 1 of 2 times on this same code.",
 		},
 		{
 			name: "the code changed under the run", ref: ref, tree: "t1", endChanges: "edited",
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.NotCompared}},
-			wantState:   verdict.Uncompared, wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.NotCompared}},
+			wantState:   evidence.Uncompared, wantRuns: 1,
 		},
 	}
 	for _, tt := range tests {
@@ -539,7 +537,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 			}
 
 			lint, unit := run.Tests[0], run.Tests[1]
-			if lint.State != verdict.Healthy || lint.Runs != 1 || lint.Base != nil {
+			if lint.State != evidence.Healthy || lint.Runs != 1 || lint.Base != nil {
 				t.Fatalf("lint = %+v, want healthy after one run and no base result", lint)
 			}
 			if unit.State != tt.wantState || unit.Runs != tt.wantRuns {
@@ -608,8 +606,8 @@ func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 	if len(base.calls) != 0 {
 		t.Fatalf("base ran %+v, want nothing", base.calls)
 	}
-	want := evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared, verdict.Partial}}
-	if unit := run.Tests[0]; !unit.Narrowed || unit.State != verdict.Uncompared || !reflect.DeepEqual(run.Verdict, want) {
+	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared, evidence.Partial}}
+	if unit := run.Tests[0]; !unit.Narrowed || unit.State != evidence.Uncompared || !reflect.DeepEqual(run.Verdict, want) {
 		t.Fatalf("unit = %+v verdict %+v, want narrowed, not compared and %+v", unit, run.Verdict, want)
 	}
 }
@@ -628,10 +626,10 @@ func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if run.Verdict.State != verdict.Ready || run.Result != evidence.Passed {
+	if run.Verdict.State != evidence.Ready || run.Result != evidence.Passed {
 		t.Fatalf("run = %+v, want passed and ready", run.Info)
 	}
-	if lint := run.Tests[0]; lint.State != verdict.FlakyTest || lint.Runs != 2 {
+	if lint := run.Tests[0]; lint.State != evidence.FlakyTest || lint.Runs != 2 {
 		t.Fatalf("lint = %+v, want flaky after 2 runs", lint)
 	}
 	if want := []string{"lint passed, but failed 1 of 2 times on this same code."}; !reflect.DeepEqual(run.Warnings, want) {

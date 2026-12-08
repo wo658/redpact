@@ -9,7 +9,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/stack"
 )
 
@@ -160,7 +159,7 @@ func projectsOf(all []evidence.Checkout, lists []listed) []board.Project {
 			if owners[root] != l.list.Name {
 				continue
 			}
-			r := board.ProjectRepo{ID: ident.Repo(root), Name: name, Path: root}
+			r := board.ProjectRepo{ID: evidence.RepoID(root), Name: name, Path: root}
 			if k, ok := known[root]; ok {
 				r.ID, r.Known = k.ID, true
 			}

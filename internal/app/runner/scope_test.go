@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const scopedSettings = `{"tests": {
@@ -127,12 +127,12 @@ func TestTestMarksPartialRuns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	want := verdict.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Partial}}
+	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
 	if !reflect.DeepEqual(got.Verdict, want) {
 		t.Fatalf("verdict = %+v, want %+v", got.Verdict, want)
 	}
 	got, err = s.Test(context.Background(), Request{Dir: root, Scope: scope.Full})
-	if err != nil || got.Verdict.State != verdict.Ready {
+	if err != nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("full verdict = %+v %v, want ready", got.Verdict, err)
 	}
 }

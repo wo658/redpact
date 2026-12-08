@@ -21,7 +21,7 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/environ"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 	"github.com/wo658/redpact/internal/domain/stack"
 )
@@ -405,7 +405,7 @@ func (s *Service) snapshot(ctx context.Context, list stack.List, svc stack.Servi
 	if len(script) == 0 {
 		return nil, errors.New("snapshot prepare script is empty")
 	}
-	ns := ident.Repo(repo)
+	ns := evidence.RepoID(repo)
 	out := &Snapshot{Volume: seed.Volume, Script: script, Ready: ready, Cache: filepath.Join(ns, list.Name, svc.Name), Private: true}
 	baseScript, found, err := s.Git.TrackedFile(ctx, repo, commit, seed.Prepare)
 	if err != nil {
@@ -479,7 +479,7 @@ func (s *Service) startContainer(ctx context.Context, list stack.List, svc stack
 		resource.LabelProject:  list.Name,
 		resource.LabelService:  svc.Name,
 		resource.LabelWorktree: req.Root,
-		resource.LabelCheckout: ident.Checkout(req.Root),
+		resource.LabelCheckout: evidence.CheckoutID(req.Root),
 	}
 	maps.Copy(spec.Labels, s.Labels)
 	spec.Network = req.Network

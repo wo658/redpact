@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
@@ -79,7 +79,7 @@ func (s Store) ReportIDs() ([]string, error) {
 	}
 	var ids []string
 	for _, e := range entries {
-		if !e.IsDir() || !ident.ValidCheckout(e.Name()) {
+		if !e.IsDir() || !evidence.ValidCheckoutID(e.Name()) {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(s.Dir, "reports", e.Name(), "report.json")); err == nil {
@@ -91,7 +91,7 @@ func (s Store) ReportIDs() ([]string, error) {
 
 func (s Store) reportPath(checkoutID string) (string, error) {
 	// The ID comes from requests; its shape keeps the path in the folder.
-	if !ident.ValidCheckout(checkoutID) {
+	if !evidence.ValidCheckoutID(checkoutID) {
 		return "", fmt.Errorf("invalid checkout id %q", checkoutID)
 	}
 	return filepath.Join(s.Dir, "reports", checkoutID, "report.json"), nil

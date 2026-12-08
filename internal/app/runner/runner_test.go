@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const root = "/repo"
@@ -66,19 +66,19 @@ func TestTestRuns(t *testing.T) {
 		name        string
 		exitCode    int
 		wantStatus  Status
-		wantVerdict verdict.Verdict
+		wantVerdict evidence.Verdict
 	}{
 		{
 			name: "exit 0 passes", exitCode: 0,
-			wantStatus: Passed, wantVerdict: verdict.Verdict{State: verdict.Ready},
+			wantStatus: Passed, wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 		},
 		{
 			name: "exit 1 fails", exitCode: 1,
-			wantStatus: Failed, wantVerdict: verdict.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
 		},
 		{
 			name: "any other non-zero exit fails", exitCode: 2,
-			wantStatus: Failed, wantVerdict: verdict.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
 		},
 	}
 	for _, tt := range tests {
@@ -105,7 +105,7 @@ func TestTestRuns(t *testing.T) {
 			if run.Name != "unit" || run.Mode != testdef.InProcess || run.ExitCode != tt.exitCode || run.Status != tt.wantStatus || run.Detail != "" {
 				t.Fatalf("run = %+v, want name unit, exit %d, status %s and no detail", run, tt.exitCode, tt.wantStatus)
 			}
-			if !reflect.DeepEqual(verdict.Decide(got.Facts), tt.wantVerdict) {
+			if !reflect.DeepEqual(evidence.Decide(got.Facts), tt.wantVerdict) {
 				t.Fatalf("facts %+v do not give verdict %+v", got.Facts, tt.wantVerdict)
 			}
 			if !reflect.DeepEqual(got.Verdict, tt.wantVerdict) {

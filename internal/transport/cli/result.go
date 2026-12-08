@@ -12,7 +12,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // ResultRequest asks for the work report of the worktree containing Dir,
@@ -244,7 +243,7 @@ func verdictProblem(v *evidence.Verdict) (problem, fix string) {
 	switch {
 	case v == nil:
 		return "no full run has finished here yet", "Run `redpact test --full`"
-	case v.State == verdict.Ready:
+	case v.State == evidence.Ready:
 		return "", ""
 	}
 	reasons := make([]string, len(v.Reasons))

@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestRunJSON(t *testing.T) {
@@ -19,7 +17,7 @@ func TestRunJSON(t *testing.T) {
 			Worktree:   "/repo",
 			Status:     Finished,
 			Result:     Failed,
-			Verdict:    Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+			Verdict:    Verdict{State: Unverified, Reasons: []Reason{NotCompared}},
 			StartedAt:  time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC),
 			FinishedAt: time.Date(2026, 12, 1, 15, 31, 0, 0, time.UTC),
 			Source:     &Source{Start: &SourceState{Commit: "abc"}, End: &SourceState{Commit: "abc"}},
@@ -82,13 +80,28 @@ func TestTestCaseCountsJSON(t *testing.T) {
 	}
 }
 
+// Clients read a list of reasons, never null, from every verdict the rules
+// give: a decided one, and a stored one read back as current.
 func TestVerdictReasonsAreNeverNull(t *testing.T) {
-	got, err := json.Marshal(VerdictOf(verdict.Verdict{State: verdict.Ready}))
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name string
+		v    Verdict
+		want string
+	}{
+		{"decided ready", Decide(Facts{}), `{"state":"ready","reasons":[]}`},
+		{"decided blocked", Decide(Facts{NewFailures: 1}), `{"state":"blocked","reasons":["new_failures"]}`},
+		{"stored without reasons, nothing moved", Current(Verdict{State: Ready}, Moved{}), `{"state":"ready","reasons":[]}`},
 	}
-	if string(got) != `{"state":"ready","reasons":[]}` {
-		t.Fatalf("verdict = %s", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(tt.v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tt.want {
+				t.Fatalf("verdict = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 

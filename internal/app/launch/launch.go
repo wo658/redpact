@@ -15,7 +15,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 // DefaultTimeout bounds an agent when Service.Timeout is zero.
@@ -160,7 +159,7 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	if err != nil {
 		return agent.Record{}, nil, err
 	}
-	random := make([]byte, ident.RandomBytes)
+	random := make([]byte, evidence.RandomBytes)
 	if _, err := io.ReadFull(s.Random, random); err != nil {
 		return agent.Record{}, nil, err
 	}
@@ -186,7 +185,7 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	}
 	now := s.Clock.Now()
 	rec := agent.Record{
-		ID:        ident.Run(now, random),
+		ID:        evidence.RunID(now, random),
 		Checkout:  req.Checkout,
 		Role:      req.Spec.Role,
 		Harness:   req.Spec.Harness,

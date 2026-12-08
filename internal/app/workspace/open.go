@@ -12,7 +12,7 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 )
 
@@ -111,7 +111,7 @@ type Session struct {
 // sync. fresh starts from a new workspace volume. run labels the
 // container, so a sweep can tell whose it is.
 func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fresh bool, run string, out io.Writer) (*Session, error) {
-	checkout := ident.Checkout(root)
+	checkout := evidence.CheckoutID(root)
 	// Use is recorded before anything is touched, so a sweep that reads
 	// it never takes a volume a run is about to use.
 	if o.OnUse != nil {
@@ -134,7 +134,7 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fre
 		if err != nil {
 			return nil, err
 		}
-		repo := ident.Repo(main)
+		repo := evidence.RepoID(main)
 		for _, p := range ws.Cache {
 			name := resource.CacheVolume(o.Home, repo, p)
 			caches[name] = map[string]string{resource.LabelHome: o.Home, resource.LabelKind: resource.KindCache, resource.LabelRepo: repo}

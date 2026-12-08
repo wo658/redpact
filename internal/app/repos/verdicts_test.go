@@ -7,10 +7,9 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
-func tested(tree string, state verdict.State) evidence.Run {
+func tested(tree string, state evidence.State) evidence.Run {
 	at := &evidence.SourceState{Tree: tree}
 	return evidence.Run{Info: evidence.Info{Status: evidence.Finished, Verdict: evidence.Verdict{State: state}, Source: &evidence.Source{Start: at, End: at}}}
 }
@@ -29,11 +28,11 @@ func TestVerdictsFill(t *testing.T) {
 		runs  fakeRuns
 		want  string
 	}{
-		{name: "a run tested the commit's tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t1", verdict.Blocked)}, want: "blocked"},
-		{name: "the newest run wins", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t1", verdict.Ready), tested("t1", verdict.Blocked)}, want: "ready"},
-		{name: "no run tested the tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t2", verdict.Ready)}},
+		{name: "a run tested the commit's tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t1", evidence.Blocked)}, want: "blocked"},
+		{name: "the newest run wins", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t1", evidence.Ready), tested("t1", evidence.Blocked)}, want: "ready"},
+		{name: "no run tested the tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{tested("t2", evidence.Ready)}},
 		{name: "no runs: the trees are not even read", trees: &fakeTrees{err: errors.New("must not be called")}},
-		{name: "trees that cannot be read leave the commits as they are", trees: &fakeTrees{err: errors.New("broken")}, runs: fakeRuns{tested("t1", verdict.Ready)}},
+		{name: "trees that cannot be read leave the commits as they are", trees: &fakeTrees{err: errors.New("broken")}, runs: fakeRuns{tested("t1", evidence.Ready)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -53,7 +52,7 @@ func TestVerdictsFill(t *testing.T) {
 func TestJudgedGraphs(t *testing.T) {
 	s, _ := newService()
 	trees := &fakeTrees{trees: map[string]string{sha: "t1"}}
-	j := Judged{Service: s, Verdicts: Verdicts{Git: trees, Runs: fakeRuns{tested("t1", verdict.Ready)}}}
+	j := Judged{Service: s, Verdicts: Verdicts{Git: trees, Runs: fakeRuns{tested("t1", evidence.Ready)}}}
 	ctx := context.Background()
 
 	g, err := j.Graph(ctx, "r1")

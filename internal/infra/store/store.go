@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 // Format is the run.json layout this version writes. Readers migrate older
@@ -103,7 +102,7 @@ func (s Store) ListRuns() ([]evidence.Run, error) {
 	}
 	var ids []string
 	for _, e := range entries {
-		if e.IsDir() && ident.ValidRun(e.Name()) {
+		if e.IsDir() && evidence.ValidRunID(e.Name()) {
 			ids = append(ids, e.Name())
 		}
 	}
@@ -153,7 +152,7 @@ func (s Store) SaveCheckouts(list []evidence.Checkout) error {
 }
 
 func (s Store) runDir(id string) (string, error) {
-	if !ident.ValidRun(id) {
+	if !evidence.ValidRunID(id) {
 		return "", fmt.Errorf("invalid run id %q", id)
 	}
 	return filepath.Join(s.Dir, "runs", id), nil

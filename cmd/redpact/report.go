@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
 	"github.com/wo658/redpact/internal/infra/daemon"
 	"github.com/wo658/redpact/internal/infra/git"
@@ -50,7 +50,7 @@ func resultInRuntime(ctx context.Context, client reportClient, root string, req 
 	if req.Submit {
 		view, err = client.SubmitReport(ctx, root, req.Summary, req.Format)
 	} else {
-		view, err = client.Report(ctx, ident.Checkout(root))
+		view, err = client.Report(ctx, evidence.CheckoutID(root))
 	}
 	if err != nil {
 		// A checkout the runtime does not know has no run yet.
@@ -70,7 +70,7 @@ type storedReports struct {
 }
 
 func (s storedReports) Report(ctx context.Context, root string) (*cli.StatusReport, error) {
-	stored, found, err := s.store.LoadReport(ident.Checkout(root))
+	stored, found, err := s.store.LoadReport(evidence.CheckoutID(root))
 	if err != nil || !found {
 		return nil, err
 	}

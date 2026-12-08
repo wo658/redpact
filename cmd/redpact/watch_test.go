@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/infra/watch"
 )
 
@@ -17,8 +16,8 @@ func TestChangeEvent(t *testing.T) {
 		change watch.Change
 		want   evidence.Event
 	}{
-		{"one worktree", watch.Change{Repo: "/r", Worktree: "/r/wt"}, evidence.Event{Type: evidence.CheckoutChanged, At: at, CheckoutID: ident.Checkout("/r/wt")}},
-		{"the main worktree", watch.Change{Repo: "/r", Worktree: "/r"}, evidence.Event{Type: evidence.CheckoutChanged, At: at, CheckoutID: ident.Checkout("/r")}},
+		{"one worktree", watch.Change{Repo: "/r", Worktree: "/r/wt"}, evidence.Event{Type: evidence.CheckoutChanged, At: at, CheckoutID: evidence.CheckoutID("/r/wt")}},
+		{"the main worktree", watch.Change{Repo: "/r", Worktree: "/r"}, evidence.Event{Type: evidence.CheckoutChanged, At: at, CheckoutID: evidence.CheckoutID("/r")}},
 		{"the whole repository", watch.Change{Repo: "/r"}, evidence.Event{Type: evidence.CheckoutChanged, At: at}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

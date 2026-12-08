@@ -10,7 +10,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
 )
@@ -115,7 +114,7 @@ func (s *Service) Conflicts(ctx context.Context, root string, ref Ref) ([]string
 
 // Path is where a repository's base worktree is kept.
 func (s *Service) Path(repo string) string {
-	return filepath.Join(s.dir, ident.Repo(repo))
+	return filepath.Join(s.dir, evidence.RepoID(repo))
 }
 
 // Run runs defs on ref's commit and returns one result per def, in order.

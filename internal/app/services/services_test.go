@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 	"github.com/wo658/redpact/internal/domain/stack"
 )
@@ -457,12 +457,12 @@ func TestStartContainerOnANetwork(t *testing.T) {
 	}{
 		{
 			"on the host", Request{Root: "/wt/ca", Uses: []string{"mysql"}}, "",
-			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: ident.Checkout("/wt/ca")},
+			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: evidence.CheckoutID("/wt/ca")},
 			map[string]string{"MYSQL_HOST": "localhost", "MYSQL_PORT": "50000", "MYSQL_PORT_3306": "50000", "DB_URL": "mysql://localhost:50000/test"},
 		},
 		{
 			"on a run's network", Request{Root: "/wt/ca", Uses: []string{"mysql"}, Network: "redpact-h", Run: "r1"}, "redpact-h",
-			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: ident.Checkout("/wt/ca"), resource.LabelRun: "r1"},
+			map[string]string{resource.LabelWorktree: "/wt/ca", resource.LabelCheckout: evidence.CheckoutID("/wt/ca"), resource.LabelRun: "r1"},
 			map[string]string{"MYSQL_HOST": "redpact-mysql", "MYSQL_PORT": "3306", "MYSQL_PORT_3306": "3306", "DB_URL": "mysql://redpact-mysql:3306/test"},
 		},
 	}

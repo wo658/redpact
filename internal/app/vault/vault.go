@@ -10,7 +10,7 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/domain/environ"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 // Repos finds the repository of a folder: its main worktree's path.
@@ -114,5 +114,5 @@ func (s Service) repo(ctx context.Context, dir string) (string, string, error) {
 	if err != nil {
 		return "", "", &Error{Code: NoWorktree, Err: err}
 	}
-	return repo, ident.Repo(repo), nil
+	return repo, evidence.RepoID(repo), nil
 }

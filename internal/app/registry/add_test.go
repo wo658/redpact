@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 type fakeAdded struct {
@@ -37,7 +36,7 @@ func TestAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != ident.Checkout("/wt/a") || got.Path != "/wt/a" || got.Repo != "/repo" || got.Branch != "main" || got.LastRunID != nil || !got.UpdatedAt.Equal(t0) {
+	if got.ID != evidence.CheckoutID("/wt/a") || got.Path != "/wt/a" || got.Repo != "/repo" || got.Branch != "main" || got.LastRunID != nil || !got.UpdatedAt.Equal(t0) {
 		t.Fatalf("added = %+v, want the worktree root with no run", got)
 	}
 	if _, ok := r.Get(got.ID); !ok {

@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestFailureRequest(t *testing.T) {
-	newCase := evidence.Case{Suite: "p", Name: "TestA", Status: evidence.CaseFailed, Message: "want 2", State: verdict.NewFailure}
-	oldCase := evidence.Case{Name: "TestB", Status: evidence.CaseFailed, Message: "boom", State: verdict.BrokenOnBase}
+	newCase := evidence.Case{Suite: "p", Name: "TestA", Status: evidence.CaseFailed, Message: "want 2", State: evidence.NewFailure}
+	oldCase := evidence.Case{Name: "TestB", Status: evidence.CaseFailed, Message: "boom", State: evidence.BrokenOnBase}
 	plain := evidence.Case{Name: "TestC", Status: evidence.CaseFailed}
 	tests := []struct {
 		name     string

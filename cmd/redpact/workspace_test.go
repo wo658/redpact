@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 // workspaceImage is a small image with sh and tar already on this machine;
@@ -39,7 +39,7 @@ func TestWorkspaceRun(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REDPACT_HOME", home)
 	t.Setenv(noRuntimeEnv, "1")
-	label := "label=redpact.home=" + ident.Repo(home)
+	label := "label=redpact.home=" + evidence.RepoID(home)
 	t.Cleanup(func() {
 		for _, kind := range [][]string{{"ps", "-aq"}, {"volume", "ls", "-q"}, {"network", "ls", "-q"}} {
 			out, _ := exec.Command("docker", append(kind, "--filter", label)...).Output()

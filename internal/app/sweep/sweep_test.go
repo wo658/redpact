@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 )
 
@@ -370,7 +370,7 @@ type root struct {
 func (r root) Root(context.Context, string) (string, error) { return r.dir, r.err }
 
 func TestRelease(t *testing.T) {
-	checkout := ident.Checkout("/repo/wt")
+	checkout := evidence.CheckoutID("/repo/wt")
 	gone := vol(checkout)
 	session := runContainer("kept", "", resource.KindWorkspace, checkout, "running")
 	session.Labels[resource.LabelKeep] = "session"

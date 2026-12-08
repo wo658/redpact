@@ -6,12 +6,11 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func ptr[T any](v T) *T { return &v }
 
-func verdictOf(s verdict.State, reasons ...verdict.Reason) *evidence.Verdict {
+func verdictOf(s evidence.State, reasons ...evidence.Reason) *evidence.Verdict {
 	return &evidence.Verdict{State: s, Reasons: reasons}
 }
 
@@ -25,10 +24,10 @@ func TestClassify(t *testing.T) {
 	failed := &evidence.Run{
 		Info: evidence.Info{Status: evidence.Finished, Conflicts: []string{"build.gradle.kts"}},
 		Tests: []evidence.Test{
-			{Name: "unit", State: verdict.NewFailure},
-			{Name: "api", State: verdict.NewFailure},
-			{Name: "lint", State: verdict.BrokenOnBase},
-			{Name: "e2e", State: verdict.Healthy},
+			{Name: "unit", State: evidence.NewFailure},
+			{Name: "api", State: evidence.NewFailure},
+			{Name: "lint", State: evidence.BrokenOnBase},
+			{Name: "e2e", State: evidence.Healthy},
 		},
 	}
 	running := &evidence.Run{
@@ -45,7 +44,7 @@ func TestClassify(t *testing.T) {
 	}{
 		{
 			name:    "a run under way",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: report("review")},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready), Report: report("review")},
 			last:    running,
 			group:   InProgress,
 			reasons: []Kind{Running},
@@ -70,7 +69,7 @@ func TestClassify(t *testing.T) {
 		},
 		{
 			name:    "pushing for a pull request",
-			item:    board.Item{Delivery: delivery(evidence.DeliveryPushing), Verdict: verdictOf(verdict.Ready), Report: report("pushing")},
+			item:    board.Item{Delivery: delivery(evidence.DeliveryPushing), Verdict: verdictOf(evidence.Ready), Report: report("pushing")},
 			group:   InProgress,
 			reasons: []Kind{Delivering},
 		},
@@ -78,7 +77,7 @@ func TestClassify(t *testing.T) {
 			// An open pull request is as far as Redpact takes the work:
 			// what is left is for people on GitHub.
 			name:    "pull request open",
-			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryPROpen, URL: "https://github.com/acme/shop/pull/1"}, Verdict: verdictOf(verdict.Ready), Report: report("pr_open")},
+			item:    board.Item{Delivery: evidence.Delivery{State: evidence.DeliveryPROpen, URL: "https://github.com/acme/shop/pull/1"}, Verdict: verdictOf(evidence.Ready), Report: report("pr_open")},
 			group:   Done,
 			reasons: []Kind{PROpen},
 		},
@@ -90,55 +89,55 @@ func TestClassify(t *testing.T) {
 		},
 		{
 			name:    "new failures and a conflict",
-			item:    board.Item{Verdict: verdictOf(verdict.Blocked, verdict.NewFailures, verdict.Conflict), Report: report("review")},
+			item:    board.Item{Verdict: verdictOf(evidence.Blocked, evidence.NewFailures, evidence.Conflict), Report: report("review")},
 			full:    failed,
 			group:   Blocked,
 			reasons: []Kind{NewFailures, Conflict, BaseFailures},
 		},
 		{
 			name:    "flaky",
-			item:    board.Item{Verdict: verdictOf(verdict.Unverified, verdict.Flaky)},
+			item:    board.Item{Verdict: verdictOf(evidence.Unverified, evidence.Flaky)},
 			group:   Blocked,
-			reasons: []Kind{Kind(verdict.Flaky)},
+			reasons: []Kind{Kind(evidence.Flaky)},
 		},
 		{
 			name:    "ready for review",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: report("review"), Uncommitted: &board.Uncommitted{Files: 2}},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready), Report: report("review"), Uncommitted: &board.Uncommitted{Files: 2}},
 			group:   NeedsYou,
 			reasons: []Kind{Review, Uncommitted},
 		},
 		{
 			name:    "in review while the base moved",
-			item:    board.Item{Verdict: verdictOf(verdict.Stale, verdict.BaseMoved), Report: report("review"), Behind: ptr(3)},
+			item:    board.Item{Verdict: verdictOf(evidence.Stale, evidence.BaseMoved), Report: report("review"), Behind: ptr(3)},
 			group:   NeedsYou,
 			reasons: []Kind{Review, BaseMoved},
 		},
 		{
 			name:    "a person asked for changes",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: &evidence.ReportRef{ID: "r", State: "draft", OpenRequests: 2}},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready), Report: &evidence.ReportRef{ID: "r", State: "draft", OpenRequests: 2}},
 			group:   InProgress,
 			reasons: []Kind{ChangesRequested},
 		},
 		{
 			name: "new failed cases in a test that also fails on base",
-			item: board.Item{Verdict: verdictOf(verdict.Ready), Report: report("review")},
+			item: board.Item{Verdict: verdictOf(evidence.Ready), Report: report("review")},
 			full: &evidence.Run{Info: evidence.Info{Status: evidence.Finished}, Tests: []evidence.Test{
-				{Name: "unit", State: verdict.BrokenOnBase, NewFailures: 2, BaseFailures: 1},
+				{Name: "unit", State: evidence.BrokenOnBase, NewFailures: 2, BaseFailures: 1},
 			}},
 			group:   NeedsYou,
 			reasons: []Kind{Review, NewFailures, BaseFailures},
 		},
 		{
 			name:    "ready without a report",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready)},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready)},
 			group:   InProgress,
 			reasons: []Kind{NoReport},
 		},
 		{
 			name:    "code changed since the run",
-			item:    board.Item{Verdict: verdictOf(verdict.Stale, verdict.SourceChanged)},
+			item:    board.Item{Verdict: verdictOf(evidence.Stale, evidence.SourceChanged)},
 			group:   InProgress,
-			reasons: []Kind{Kind(verdict.SourceChanged)},
+			reasons: []Kind{Kind(evidence.SourceChanged)},
 		},
 		{
 			name:    "never tested",
@@ -154,13 +153,13 @@ func TestClassify(t *testing.T) {
 		},
 		{
 			name:    "review while an agent works",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: report("review"), AgentState: board.Working, AgentID: "a1"},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready), Report: report("review"), AgentState: board.Working, AgentID: "a1"},
 			group:   NeedsYou,
 			reasons: []Kind{Review, AgentActive},
 		},
 		{
 			name:    "merge failed",
-			item:    board.Item{Verdict: verdictOf(verdict.Ready), Report: report("merge_failed")},
+			item:    board.Item{Verdict: verdictOf(evidence.Ready), Report: report("merge_failed")},
 			group:   Blocked,
 			reasons: []Kind{DeliveryFailed},
 		},
@@ -175,7 +174,7 @@ func TestClassify(t *testing.T) {
 		},
 		{
 			name:    "merged outside Redpact after its report was submitted",
-			item:    board.Item{Ahead: ptr(0), Landed: true, Verdict: verdictOf(verdict.Ready), Report: report("review")},
+			item:    board.Item{Ahead: ptr(0), Landed: true, Verdict: verdictOf(evidence.Ready), Report: report("review")},
 			group:   Done,
 			reasons: []Kind{Merged},
 		},
@@ -205,7 +204,7 @@ func TestClassify(t *testing.T) {
 		},
 		{
 			name:    "tested work with no report stays in progress",
-			item:    board.Item{Ahead: ptr(2), Verdict: verdictOf(verdict.Ready)},
+			item:    board.Item{Ahead: ptr(2), Verdict: verdictOf(evidence.Ready)},
 			group:   InProgress,
 			reasons: []Kind{NoReport},
 		},
@@ -227,9 +226,9 @@ func TestClassify(t *testing.T) {
 func TestClassifyCountsAndDetails(t *testing.T) {
 	full := &evidence.Run{
 		Info:  evidence.Info{Status: evidence.Finished, Conflicts: []string{"build.gradle.kts"}},
-		Tests: []evidence.Test{{Name: "unit", State: verdict.NewFailure}, {Name: "api", State: verdict.NewFailure}, {Name: "lint", State: verdict.BrokenOnBase}},
+		Tests: []evidence.Test{{Name: "unit", State: evidence.NewFailure}, {Name: "api", State: evidence.NewFailure}, {Name: "lint", State: evidence.BrokenOnBase}},
 	}
-	row := Classify(board.Item{Verdict: verdictOf(verdict.Blocked, verdict.NewFailures, verdict.Conflict), Behind: ptr(4)}, nil, full)
+	row := Classify(board.Item{Verdict: verdictOf(evidence.Blocked, evidence.NewFailures, evidence.Conflict), Behind: ptr(4)}, nil, full)
 	want := []Reason{
 		{Kind: NewFailures, Count: 2, Tests: []string{"unit", "api"}},
 		{Kind: Conflict, Count: 1, Paths: []string{"build.gradle.kts"}},
@@ -246,7 +245,7 @@ func TestClassifyCountsAndDetails(t *testing.T) {
 	}
 
 	full.Tests[0].NewFailures, full.Tests[1].NewFailures, full.Tests[2].BaseFailures = 2, 1, 4
-	row = Classify(board.Item{Verdict: verdictOf(verdict.Blocked, verdict.NewFailures)}, nil, full)
+	row = Classify(board.Item{Verdict: verdictOf(evidence.Blocked, evidence.NewFailures)}, nil, full)
 	if row.Reasons[0].Cases != 3 || row.Reasons[1].Kind != BaseFailures || row.Reasons[1].Cases != 4 {
 		t.Fatalf("case counts = %+v", row.Reasons)
 	}
@@ -260,7 +259,7 @@ func TestClassifyCountsAndDetails(t *testing.T) {
 		t.Fatalf("run = %+v", row.Run)
 	}
 
-	row = Classify(board.Item{Verdict: verdictOf(verdict.Stale, verdict.BaseMoved), Report: report("review"), Behind: ptr(3)}, nil, nil)
+	row = Classify(board.Item{Verdict: verdictOf(evidence.Stale, evidence.BaseMoved), Report: report("review"), Behind: ptr(3)}, nil, nil)
 	if row.Reasons[1].Count != 3 {
 		t.Fatalf("base moved count = %+v", row.Reasons)
 	}

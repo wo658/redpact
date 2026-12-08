@@ -10,9 +10,7 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -21,7 +19,7 @@ func run(id, checkout, path string, status evidence.Status, started time.Time) e
 	r := evidence.Run{Info: evidence.Info{ID: id, CheckoutID: checkout, Worktree: path, Status: status, StartedAt: started}}
 	if status == evidence.Finished {
 		r.FinishedAt = started.Add(time.Minute)
-		r.Verdict = evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
+		r.Verdict = evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	}
 	return r
 }
@@ -51,7 +49,7 @@ func TestNote(t *testing.T) {
 
 	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0.Add(time.Hour)))
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if got.Verdict == nil || got.Verdict.State != verdict.Ready || !got.UpdatedAt.Equal(t0.Add(time.Hour+time.Minute)) {
+	if got.Verdict == nil || got.Verdict.State != evidence.Ready || !got.UpdatedAt.Equal(t0.Add(time.Hour+time.Minute)) {
 		t.Fatalf("checkout = %+v, want the finished run's verdict and time", got)
 	}
 	if len(store.saved) != 2 {
@@ -78,7 +76,7 @@ func TestDiscoversWorktrees(t *testing.T) {
 	if got := r.List(); len(got) != 0 {
 		t.Fatalf("list = %+v, want nothing before any repository is known", got)
 	}
-	a := ident.Checkout("/wt/a")
+	a := evidence.CheckoutID("/wt/a")
 	r.Note(ctx, run("r1", a, "/wt/a", evidence.Finished, t0.Add(time.Hour)))
 
 	list := r.List()
@@ -86,7 +84,7 @@ func TestDiscoversWorktrees(t *testing.T) {
 	for _, c := range list {
 		ids = append(ids, c.ID)
 	}
-	fresh, main := ident.Checkout("/wt/new"), ident.Checkout("/repo")
+	fresh, main := evidence.CheckoutID("/wt/new"), evidence.CheckoutID("/repo")
 	// The one with a run is newest; the discovered tie on first-seen time.
 	want := []string{a, fresh, main}
 	if fresh > main {
@@ -306,7 +304,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 		r := run(id, "aaaaaaaaaaaa", "/wt/a", evidence.Finished, at)
 		r.Scope = sc
 		if sc != scope.Full && sc != "" {
-			r.Verdict = evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.Partial}}
+			r.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
 		}
 		return r
 	}
@@ -321,7 +319,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 	r.Note(ctx, scoped("r2", scope.Full, t0.Add(time.Hour)))
 	r.Note(ctx, scoped("r3", scope.Named, t0.Add(2*time.Hour)))
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != verdict.Ready {
+	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("after full then named: %+v, want last run r3 and r2's ready verdict", got)
 	}
 
@@ -330,7 +328,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 	r = New(&fakeGit{branches: map[string]string{}}, &fakeStore{}, fakeClock{})
 	r.Load(ctx, []evidence.Run{scoped("r3", scope.Change, t0.Add(2*time.Hour)), scoped("r2", "", t0.Add(time.Hour)), scoped("r1", scope.Full, t0)})
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != verdict.Ready {
+	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
 		t.Fatalf("after load: %+v, want last run r3 and r2's verdict", got)
 	}
 }
@@ -339,7 +337,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 // still holds the code that run tested and the base branch has not moved.
 func TestVerdictFollowsTheWorktree(t *testing.T) {
 	tested := evidence.SourceState{Commit: "c1", Changes: "h", Tree: "t1"}
-	ready := evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
+	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	tests := []struct {
 		name       string
 		branch     string
@@ -350,9 +348,9 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 	}{
 		{name: "nothing moved", branch: "feature", now: tested, baseCommit: "b1", want: ready},
 		{name: "the tested changes were committed as they were", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t1"}, baseCommit: "b1", want: ready},
-		{name: "the code changed", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b1", want: evidence.Verdict{State: verdict.Stale, Reasons: []verdict.Reason{verdict.SourceChanged}}},
-		{name: "the base branch moved", branch: "feature", now: tested, baseCommit: "b2", want: evidence.Verdict{State: verdict.Stale, Reasons: []verdict.Reason{verdict.BaseMoved}}},
-		{name: "both moved", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b2", want: evidence.Verdict{State: verdict.Stale, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.BaseMoved}}},
+		{name: "the code changed", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b1", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged}}},
+		{name: "the base branch moved", branch: "feature", now: tested, baseCommit: "b2", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.BaseMoved}}},
+		{name: "both moved", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b2", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.BaseMoved}}},
 		{name: "the base branch's own checkout moves with its commits", branch: "main", now: evidence.SourceState{Commit: "b2", Tree: "t1"}, baseCommit: "b2", want: ready},
 		{name: "a worktree that cannot be read keeps its verdict", branch: "feature", sourceErr: errors.New("gone"), baseCommit: "b1", want: ready},
 	}

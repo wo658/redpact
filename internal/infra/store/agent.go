@@ -11,7 +11,7 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/domain/agent"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 type agentRecord struct {
@@ -47,7 +47,7 @@ func (s Store) CreateAgentLog(id string) (io.WriteCloser, error) {
 // agentDir keeps paths built from IDs inside the data folder; an agent ID
 // has the run ID shape.
 func (s Store) agentDir(id string) (string, error) {
-	if !ident.ValidRun(id) {
+	if !evidence.ValidRunID(id) {
 		return "", fmt.Errorf("invalid agent id %q", id)
 	}
 	return filepath.Join(s.Dir, "agents", id), nil
@@ -85,7 +85,7 @@ func (s Store) ListAgents() ([]agent.Record, error) {
 	}
 	var ids []string
 	for _, e := range entries {
-		if e.IsDir() && ident.ValidRun(e.Name()) {
+		if e.IsDir() && evidence.ValidRunID(e.Name()) {
 			ids = append(ids, e.Name())
 		}
 	}

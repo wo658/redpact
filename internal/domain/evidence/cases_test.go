@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestFailures(t *testing.T) {
@@ -72,14 +70,14 @@ func TestMarkCases(t *testing.T) {
 	tests := []struct {
 		name      string
 		base      []Case
-		want      []verdict.TestState
+		want      []TestState
 		wantNew   int
 		wantOnBas int
 	}{
 		{
 			name:    "base has no failures",
 			base:    []Case{{Suite: "s", Name: "a", Status: CasePassed}},
-			want:    []verdict.TestState{verdict.NewFailure, verdict.NewFailure, verdict.NewFailure},
+			want:    []TestState{NewFailure, NewFailure, NewFailure},
 			wantNew: 3,
 		},
 		{
@@ -89,7 +87,7 @@ func TestMarkCases(t *testing.T) {
 				{Suite: "t", Name: "b", Status: CaseFailed},
 				{Suite: "s", Name: "b", Status: CaseSkipped},
 			},
-			want:      []verdict.TestState{verdict.BrokenOnBase, verdict.NewFailure, verdict.NewFailure},
+			want:      []TestState{BrokenOnBase, NewFailure, NewFailure},
 			wantNew:   2,
 			wantOnBas: 1,
 		},
@@ -97,7 +95,7 @@ func TestMarkCases(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, gotNew, gotBase := MarkCases(here, tt.base)
-			var states []verdict.TestState
+			var states []TestState
 			for _, c := range got {
 				states = append(states, c.State)
 			}

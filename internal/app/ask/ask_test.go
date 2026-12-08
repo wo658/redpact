@@ -14,7 +14,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const (
@@ -145,7 +144,7 @@ func newService(agents *fakeAgents, records *fakeRecords) *Service {
 		Agents: agents,
 		Checkouts: fakeCheckouts{
 			checkoutID: {ID: checkoutID, Path: "/work/shop-refund", Branch: "feat/refund", Base: ptr("main"), LastFullRunID: ptr(runID),
-				Verdict: &evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{"new_failure"}}},
+				Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{"new_failure"}}},
 			otherID: {ID: otherID, Path: "/work/shop-other", Branch: "feat/other"},
 			draftID: {ID: draftID, Path: "/work/shop-draft", Branch: "feat/draft"},
 		},

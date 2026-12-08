@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // mergeRun is the merge manager's run for a checkout: it carries the
@@ -14,7 +13,7 @@ import (
 func mergeRun(id, checkout string) evidence.Run {
 	r := run(id, checkout, "/home/state/merge/r1", evidence.Finished, t0.Add(2*time.Hour))
 	r.Purpose = evidence.PurposeMerge
-	r.Verdict = evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}}
+	r.Verdict = evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}
 	return r
 }
 
@@ -29,7 +28,7 @@ func TestMergeRunsAreNotTheCheckoutsRuns(t *testing.T) {
 		if !ok {
 			t.Fatal("checkout unknown")
 		}
-		if got.Path != "/wt/a" || *got.LastRunID != "r1" || got.Verdict == nil || got.Verdict.State != verdict.Ready {
+		if got.Path != "/wt/a" || *got.LastRunID != "r1" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
 			t.Fatalf("checkout = %+v (last run %s), want its own run r1, path and ready verdict", got, *got.LastRunID)
 		}
 		if n := len(r.List()); n != 1 {

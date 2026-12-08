@@ -9,7 +9,6 @@ import (
 	"github.com/wo658/redpact/internal/app/events"
 	"github.com/wo658/redpact/internal/app/registry"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/infra/watch"
 )
 
@@ -52,7 +51,7 @@ func watchGit(ctx context.Context, checkouts *registry.Registry, bus *events.Bus
 func changeEvent(c watch.Change, at time.Time) evidence.Event {
 	e := evidence.Event{Type: evidence.CheckoutChanged, At: at}
 	if c.Worktree != "" {
-		e.CheckoutID = ident.Checkout(c.Worktree)
+		e.CheckoutID = evidence.CheckoutID(c.Worktree)
 	}
 	return e
 }

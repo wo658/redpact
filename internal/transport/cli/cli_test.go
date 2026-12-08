@@ -14,7 +14,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestRunCommands(t *testing.T) {
@@ -140,7 +139,7 @@ func TestRunTestOutput(t *testing.T) {
 			run: evidence.Run{
 				Info: evidence.Info{
 					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict:  evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotCompared}},
+					Verdict:  evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
 					Warnings: []string{"w"},
 				},
 				Tests: []evidence.Test{{
@@ -158,7 +157,7 @@ func TestRunTestOutput(t *testing.T) {
 			run: evidence.Run{
 				Info: evidence.Info{
 					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotRun}},
+					Verdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotRun}},
 				},
 				Tests: []evidence.Test{{
 					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "runner_failed", ExitCode: &one, DurationMs: &dur,
@@ -175,14 +174,14 @@ func TestRunTestOutput(t *testing.T) {
 			run: evidence.Run{
 				Info: evidence.Info{
 					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}},
+					Verdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}},
 					Base:    &evidence.BaseRef{Branch: "main", Commit: "b1"},
 				},
 				Tests: []evidence.Test{
-					{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: verdict.NewFailure, Runs: 1, Base: &evidence.BaseTest{Result: "passed"}},
-					{Name: "lint", Mode: "in-process", Command: "lint", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: verdict.BrokenOnBase, Runs: 1, Base: &evidence.BaseTest{Result: "failed", ExitCode: &one}},
-					{Name: "web", Mode: "in-process", Command: "npm test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: verdict.FlakyTest, Runs: 3},
-					{Name: "vet", Mode: "in-process", Command: "go vet", Status: evidence.Finished, Result: "passed", State: verdict.Healthy, Runs: 1},
+					{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.NewFailure, Runs: 1, Base: &evidence.BaseTest{Result: "passed"}},
+					{Name: "lint", Mode: "in-process", Command: "lint", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.BrokenOnBase, Runs: 1, Base: &evidence.BaseTest{Result: "failed", ExitCode: &one}},
+					{Name: "web", Mode: "in-process", Command: "npm test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.FlakyTest, Runs: 3},
+					{Name: "vet", Mode: "in-process", Command: "go vet", Status: evidence.Finished, Result: "passed", State: evidence.Healthy, Runs: 1},
 				},
 			},
 			wantCode: ExitFailed,
@@ -268,7 +267,7 @@ func passedRun() evidence.Run {
 		Info: evidence.Info{
 			ID: "20261201-153045-a1b2c3", CheckoutID: "816fc349d3fa", Worktree: "/repo",
 			Status: evidence.Finished, Result: evidence.Passed,
-			Verdict:    evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+			Verdict:    evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 			StartedAt:  time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC),
 			FinishedAt: time.Date(2026, 12, 1, 15, 31, 0, 0, time.UTC),
 			Source:     &evidence.Source{Start: &evidence.SourceState{Commit: "abc"}, End: &evidence.SourceState{Commit: "abc"}},

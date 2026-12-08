@@ -10,7 +10,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/diagram"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 type fakeGit struct{}
@@ -84,7 +83,7 @@ func TestSubmit(t *testing.T) {
 		wantErr     error
 	}{
 		{"a worktree of a listed repository", "/src/channel-api/wt", page, "community", nil},
-		{"a repository in no list is its own project", "/src/solo", page, ident.Repo("/src/solo"), nil},
+		{"a repository in no list is its own project", "/src/solo", page, evidence.RepoID("/src/solo"), nil},
 		{"a folder outside git", "/tmp/x", page, "", ErrNoWorktree},
 		{"an empty page", "/src/solo", []byte("  "), "", diagram.ErrEmpty},
 		{"a page over the limit", "/src/solo", bytes.Repeat([]byte("a"), diagram.MaxBytes+1), "", diagram.ErrTooLarge},

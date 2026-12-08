@@ -15,7 +15,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 type fakeReporter struct {
@@ -128,7 +127,7 @@ func TestResultOutput(t *testing.T) {
 		Branch: "feature", Base: "main", Head: "c1", Ahead: 1,
 		Commits: []report.Commit{{SHA: "c1", Message: "first", Author: "sora", At: at}},
 		Files:   history.DiffStat{Changed: 1, Insertions: 2},
-		Verdict: &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}, RunID: &run,
+		Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}, RunID: &run,
 	}
 	reporter := &fakeReporter{view: report.NewView("816fc349d3fa", stored, code, facts), link: "http://127.0.0.1:1/#/reports/816fc349d3fa"}
 	var stdout, stderr bytes.Buffer
@@ -164,9 +163,9 @@ func TestResultNext(t *testing.T) {
 	codeA := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	codeB := evidence.SourceState{Commit: "c2", Tree: "t2"}
 	editedA := evidence.SourceState{Commit: "c1", Changes: "h", Tree: "t3"}
-	ready := &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
-	stale := &evidence.Verdict{State: verdict.Stale, Reasons: []verdict.Reason{verdict.SourceChanged, verdict.BaseMoved}}
-	blocked := &evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}}
+	ready := &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+	stale := &evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.BaseMoved}}
+	blocked := &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}
 	submitted := report.Report{Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: codeA}, SubmittedAt: at, UpdatedAt: at}
 	asked := submitted
 	// A person's request ends a failed merge: they want other work now.
@@ -306,7 +305,7 @@ func TestResultSaysHowToWriteTheReport(t *testing.T) {
 		return config.Report{Language: "ko", Format: config.FormatHTML}
 	}
 
-	reporter := &fakeReporter{view: report.NewView("816fc349d3fa", report.Report{}, evidence.SourceState{}, report.Facts{Verdict: &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}}), link: "LINK"}
+	reporter := &fakeReporter{view: report.NewView("816fc349d3fa", report.Report{}, evidence.SourceState{}, report.Facts{Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}}), link: "LINK"}
 	var stdout, stderr bytes.Buffer
 	Run(context.Background(), []string{"result"}, Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: reporter, ReportStyle: korean})
 	var out struct{ Next string }

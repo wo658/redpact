@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/wo658/redpact/internal/domain/environ"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 // LoadEnv returns the local values of a repository, empty
@@ -74,7 +74,7 @@ func checkEnv(values map[string]string) error {
 // envPath keeps the file inside the data folder by accepting only IDs of
 // the repository ID shape.
 func (s Store) envPath(repoID string) (string, error) {
-	if !ident.ValidCheckout(repoID) {
+	if !evidence.ValidCheckoutID(repoID) {
 		return "", fmt.Errorf("invalid repository ID %q", repoID)
 	}
 	return filepath.Join(s.Dir, "projects", repoID, "env.json"), nil

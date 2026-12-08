@@ -11,7 +11,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/diagram"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 var (
@@ -78,7 +77,7 @@ func (s *Service) Submit(ctx context.Context, dir string, page []byte) (diagram.
 	// own, named by its ID.
 	project := s.deps.ProjectOf(ctx, repo)
 	if project == "" {
-		project = ident.Repo(repo)
+		project = evidence.RepoID(repo)
 	}
 	d, err := diagram.New(project, page, s.deps.Clock.Now())
 	if err != nil {

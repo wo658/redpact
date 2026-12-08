@@ -17,7 +17,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Worktree finds the worktree that contains a folder.
@@ -188,10 +187,10 @@ type TestRun struct {
 type Outcome struct {
 	Root     string
 	Tests    []TestRun
-	Verdict  verdict.Verdict
+	Verdict  evidence.Verdict
 	Warnings []string
 	// Facts led to Verdict; callers that learn more facts decide again.
-	Facts verdict.Facts
+	Facts evidence.Facts
 }
 
 // Code identifies why a request could not run.
@@ -339,13 +338,13 @@ func (s Service) Test(ctx context.Context, req Request) (Outcome, error) {
 	out.Tests = s.Run(ctx, root, defs, req.Env, Vars(plan.Scope, plan.MergeBase, ""), req.Observer)
 	out.Facts = FactsOf(out.Tests)
 	out.Facts.Partial = plan.Scope != scope.Full
-	out.Verdict = verdict.Decide(out.Facts)
+	out.Verdict = evidence.Decide(out.Facts)
 	return out, nil
 }
 
 // FactsOf counts what the test runs established.
-func FactsOf(runs []TestRun) verdict.Facts {
-	var facts verdict.Facts
+func FactsOf(runs []TestRun) evidence.Facts {
+	var facts evidence.Facts
 	for _, run := range runs {
 		switch run.Status {
 		case RunnerFailed:

@@ -14,10 +14,8 @@ import (
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/scope"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Worktree reports the code a worktree holds.
@@ -181,16 +179,16 @@ func (s Service) finish(run evidence.Run) (evidence.Run, error) {
 
 // newRun gives a planned run its IDs and lists its tests as queued.
 func (s Service) newRun(plan runner.Plan) (evidence.Run, error) {
-	random := make([]byte, ident.RandomBytes)
+	random := make([]byte, evidence.RandomBytes)
 	if _, err := io.ReadFull(s.Random, random); err != nil {
 		return evidence.Run{}, fmt.Errorf("cannot create a run id: %w", err)
 	}
 	run := evidence.Run{Info: evidence.Info{
-		ID:         ident.Run(s.Clock.Now(), random),
-		CheckoutID: ident.Checkout(plan.Root),
+		ID:         evidence.RunID(s.Clock.Now(), random),
+		CheckoutID: evidence.CheckoutID(plan.Root),
 		Worktree:   plan.Root,
 		Status:     evidence.Queued,
-		Verdict:    evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotRun}},
+		Verdict:    evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotRun}},
 		Warnings:   plan.Warnings,
 		Scope:      plan.Scope,
 		Escalated:  plan.Escalated,
@@ -273,7 +271,7 @@ func (s Service) execute(ctx context.Context, run evidence.Run, plan runner.Plan
 		c.history = s.Records.Latest("", 0)
 	}
 
-	facts := verdict.Facts{SourceChanged: changed, Partial: sc != scope.Full}
+	facts := evidence.Facts{SourceChanged: changed, Partial: sc != scope.Full}
 	if s.Base != nil && run.Status == evidence.Finished {
 		conflicts, err := s.Base.Conflicts(ctx, plan.Root, ref)
 		if err != nil {
@@ -307,7 +305,7 @@ func (s Service) execute(ctx context.Context, run evidence.Run, plan runner.Plan
 		}
 		run.Tests = append(run.Tests, t)
 	}
-	run.Verdict = evidence.VerdictOf(verdict.Decide(facts))
+	run.Verdict = evidence.Decide(facts)
 	if run.Status == evidence.Canceled {
 		run.Result = ""
 	}
@@ -375,40 +373,40 @@ func (s Service) compare(ctx context.Context, c *comparison, defs []testdef.Def,
 
 // judge gives a test that ran to its end its state, counts it in facts and
 // returns a warning when its state deserves one.
-func (c comparison) judge(t *evidence.Test, tr runner.TestRun, durations map[string]int64, facts *verdict.Facts) string {
-	here := verdict.Passed
+func (c comparison) judge(t *evidence.Test, tr runner.TestRun, durations map[string]int64, facts *evidence.Facts) string {
+	here := evidence.Passed
 	passes, fails := evidence.Tally(c.history, c.tree, tr.Name, tr.Command)
 	if tr.Status == runner.Failed {
-		here = verdict.Failed
+		here = evidence.Failed
 		fails++
 	} else {
 		passes++
 	}
-	base := verdict.Unknown
+	var base evidence.Result // empty: not known on the base branch
 	if b, ok := c.base[tr.Name]; ok {
 		t.Base = baseOf(b, durations)
 		switch b.Status {
 		case runner.Passed:
-			base = verdict.Passed
+			base = evidence.Passed
 		case runner.Failed:
-			base = verdict.Failed
+			base = evidence.Failed
 		}
 	}
-	t.State = verdict.Classify(here, base, passes, fails)
+	t.State = evidence.Classify(here, base, passes, fails)
 	t.Runs = passes + fails
-	if here == verdict.Passed {
-		if t.State == verdict.FlakyTest {
+	if here == evidence.Passed {
+		if t.State == evidence.FlakyTest {
 			return fmt.Sprintf("%s passed, but failed %d of %d times on this same code.", t.Name, fails, t.Runs)
 		}
 		return ""
 	}
 	switch t.State {
-	case verdict.NewFailure:
+	case evidence.NewFailure:
 		facts.NewFailures++
-	case verdict.FlakyTest:
+	case evidence.FlakyTest:
 		facts.FlakyFailures++
 		return fmt.Sprintf("%s failed, but passed %d of %d times on this same code.", t.Name, passes, t.Runs)
-	case verdict.BrokenOnBase:
+	case evidence.BrokenOnBase:
 		return fmt.Sprintf("%s fails on %s too (%s), so this worktree did not break it.", t.Name, c.ref.Branch, short(c.ref.Commit))
 	default:
 		facts.Uncompared++

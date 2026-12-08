@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/verdict"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 // Limits on the run history kept per checkout.
@@ -46,7 +46,7 @@ type Commit struct {
 	Author  string    `json:"author"`
 	At      time.Time `json:"at"`
 	// Verdict stays null until runs are matched to commits.
-	Verdict *verdict.State `json:"verdict"`
+	Verdict *evidence.State `json:"verdict"`
 }
 
 // Branch is a local or remote-tracking branch.

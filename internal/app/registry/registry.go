@@ -11,9 +11,7 @@ import (
 	"github.com/wo658/redpact/internal/app/memo"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Git reads a checkout's repository, branch and where it stands against
@@ -207,7 +205,7 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 	if c.Verdict == nil {
 		return c
 	}
-	var moved verdict.Moved
+	var moved evidence.Moved
 	if on.source != nil {
 		if now := source(); now != nil {
 			moved.Source = !on.source.Same(*now)
@@ -219,7 +217,7 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 			moved.Base = now != on.base.Commit
 		}
 	}
-	v := evidence.VerdictOf(verdict.Current(verdict.Verdict{State: c.Verdict.State, Reasons: c.Verdict.Reasons}, moved))
+	v := evidence.Current(*c.Verdict, moved)
 	c.Verdict = &v
 	return c
 }
@@ -236,7 +234,7 @@ func (r *Registry) describeAt(ctx context.Context, id, path string) evidence.Che
 	repo, branch, err := r.git.Checkout(ctx, path)
 	if err == nil {
 		c.Repo, c.Branch = repo, branch
-		c.RepoID = ident.Repo(repo)
+		c.RepoID = evidence.RepoID(repo)
 		// Until projects arrive, a repository is its own project.
 		c.ProjectID = c.RepoID
 		r.diverge(ctx, r.git, &c)

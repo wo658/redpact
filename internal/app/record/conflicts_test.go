@@ -9,7 +9,6 @@ import (
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // A run previews the merge into the base commit it started with; a conflict
@@ -30,19 +29,19 @@ func TestTestRecordsConflicts(t *testing.T) {
 			states:      same,
 			base:        &fakeBaseline{ref: ref, conflicts: []string{"a.txt", "dir/b.txt"}},
 			want:        []string{"a.txt", "dir/b.txt"},
-			wantVerdict: evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.Conflict}},
+			wantVerdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.Conflict}},
 		},
 		{
 			name:        "a clean merge leaves the run ready",
 			states:      same,
 			base:        &fakeBaseline{ref: ref},
-			wantVerdict: evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 		},
 		{
 			name:         "a merge that cannot be previewed only warns",
 			states:       same,
 			base:         &fakeBaseline{ref: ref, conflictErr: errors.New("git too old")},
-			wantVerdict:  evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+			wantVerdict:  evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 			wantWarnings: []string{"cannot preview the merge into main: git too old"},
 		},
 		{
@@ -50,7 +49,7 @@ func TestTestRecordsConflicts(t *testing.T) {
 			states:      []sourceState{{commit: "c1", tree: "t1"}, {commit: "c2", tree: "t2"}},
 			base:        &fakeBaseline{ref: ref, conflicts: []string{"a.txt"}},
 			want:        []string{"a.txt"},
-			wantVerdict: evidence.Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.SourceChanged}},
+			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged}},
 		},
 	}
 	for _, tt := range tests {

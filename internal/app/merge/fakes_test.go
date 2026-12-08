@@ -15,9 +15,7 @@ import (
 	"github.com/wo658/redpact/internal/app/record"
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const (
@@ -28,10 +26,10 @@ const (
 )
 
 var (
-	id       = ident.Checkout(feature)
-	secondID = ident.Checkout(second)
+	id       = evidence.CheckoutID(feature)
+	secondID = evidence.CheckoutID(second)
 	// mergePath is the repository's merge worktree.
-	mergePath = stateDir + "/" + ident.Repo(repo)
+	mergePath = stateDir + "/" + evidence.RepoID(repo)
 
 	t0 = time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 
@@ -57,7 +55,7 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	base := "main"
-	ready := evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
+	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	h := &harness{
 		git: &fakeGit{
 			source:     map[string]evidence.SourceState{feature: codeA, second: codeB},
@@ -74,8 +72,8 @@ func newHarness(t *testing.T) *harness {
 		recorder: &fakeRecorder{},
 		events:   &fakeEvents{},
 		checkouts: fakeCheckouts{
-			{ID: id, Repo: repo, RepoID: ident.Repo(repo), Path: feature, Branch: "feature", Base: &base, Verdict: &ready},
-			{ID: secondID, Repo: repo, RepoID: ident.Repo(repo), Path: second, Branch: "second", Base: &base, Verdict: &ready},
+			{ID: id, Repo: repo, RepoID: evidence.RepoID(repo), Path: feature, Branch: "feature", Base: &base, Verdict: &ready},
+			{ID: secondID, Repo: repo, RepoID: evidence.RepoID(repo), Path: second, Branch: "second", Base: &base, Verdict: &ready},
 		},
 	}
 	h.reports = &fakeReports{git: h.git, paths: map[string]string{id: feature, secondID: second}, reports: map[string]report.Report{
@@ -523,7 +521,7 @@ func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []stri
 	f.bases = append(f.bases, *base)
 	n := len(f.bases)
 	run.Status = evidence.Finished
-	run.Tests = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "passed", State: verdict.Healthy}}
+	run.Tests = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "passed", State: evidence.Healthy}}
 	if n <= len(f.results) {
 		run.Tests = f.results[n-1]
 	}
@@ -540,7 +538,7 @@ func (f *fakeRecorder) runs() []record.Request {
 }
 
 // broke is a run's tests where the merge broke unit.
-var broke = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "failed", State: verdict.NewFailure, Cases: []evidence.Case{{Name: "TestSubmit", Message: "not enough arguments in call to Submit"}}}}
+var broke = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "failed", State: evidence.NewFailure, Cases: []evidence.Case{{Name: "TestSubmit", Message: "not enough arguments in call to Submit"}}}}
 
 // fakeAgents stands in for the launcher: no agent CLI is ever started. work
 // plays the agent, changing what the fake Git reports of the merge

@@ -13,7 +13,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/report"
 	"github.com/wo658/redpact/internal/domain/testdef"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // `redpact result` and `redpact status` tell the agent the same thing about
@@ -162,7 +161,7 @@ func TestDeliveryNext(t *testing.T) {
 			stored.Delivery = &d
 			stored.ChangeRequests = tt.requests
 
-			view := report.NewView("816fc349d3fa", stored, tt.now, report.Facts{Verdict: &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}})
+			view := report.NewView("816fc349d3fa", stored, tt.now, report.Facts{Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}})
 			var stdout, stderr bytes.Buffer
 			exit := Run(context.Background(), []string{"result"}, Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: &fakeReporter{view: view, link: "LINK"}})
 			var out struct {

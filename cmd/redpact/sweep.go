@@ -12,7 +12,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/sweep"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/disk"
@@ -38,7 +37,7 @@ func sessionLockPath(home, checkout string) string {
 // which runs the runtime is running, and may be nil for a release.
 func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 	return &sweep.Service{
-		Home:     ident.Repo(home),
+		Home:     evidence.RepoID(home),
 		Engine:   engine{container.Docker{}},
 		Runs:     runs,
 		Uses:     workspaceUses(home),
@@ -46,13 +45,13 @@ func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 		Worktree: git.CLI{},
 		Now:      clock.System{}.Now,
 		TryLock: func(checkout string) (func(), bool, error) {
-			if !ident.ValidCheckout(checkout) {
+			if !evidence.ValidCheckoutID(checkout) {
 				return nil, false, errors.New("invalid checkout ID")
 			}
 			return (disk.FS{}).TryLock(sessionLockPath(home, checkout))
 		},
 		Merged: func(ctx context.Context, root string) (bool, error) {
-			r, _, err := store.New(home).LoadReport(ident.Checkout(root))
+			r, _, err := store.New(home).LoadReport(evidence.CheckoutID(root))
 			if err != nil {
 				return false, err
 			}

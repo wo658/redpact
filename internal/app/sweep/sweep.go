@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 )
 
@@ -439,7 +439,7 @@ func (s *Service) Release(ctx context.Context, dir string) (Released, error) {
 	if err != nil {
 		return Released{}, &Error{Code: NoWorktree, Err: err}
 	}
-	out := Released{Worktree: root, Checkout: ident.Checkout(root), Containers: []string{}, Volumes: []string{}}
+	out := Released{Worktree: root, Checkout: evidence.CheckoutID(root), Containers: []string{}, Volumes: []string{}}
 	held, err := s.activeRuns()
 	if err != nil {
 		return out, err

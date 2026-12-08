@@ -12,9 +12,7 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/ident"
 	domain "github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Errors the API and the CLI map to codes.
@@ -130,7 +128,7 @@ func (s *Service) Submit(ctx context.Context, dir, text, format string) (domain.
 	if err != nil {
 		return domain.View{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
 	}
-	c, ok := s.deps.Checkouts.Get(ident.Checkout(root))
+	c, ok := s.deps.Checkouts.Get(evidence.CheckoutID(root))
 	if !ok {
 		return domain.View{}, fmt.Errorf("%w: %s", ErrNotTested, root)
 	}
@@ -273,7 +271,7 @@ func (s *Service) load(id string) (domain.Report, error) {
 	if r, ok := s.known[id]; ok {
 		return r, nil
 	}
-	if !ident.ValidCheckout(id) {
+	if !evidence.ValidCheckoutID(id) {
 		return domain.Report{}, ErrNotFound
 	}
 	r, _, err := s.deps.Store.LoadReport(id)
@@ -311,7 +309,7 @@ func (s *Service) view(ctx context.Context, c evidence.Checkout, r domain.Report
 		facts.RunID = &id
 		facts.Conflicts = run.Conflicts
 		for _, t := range run.Tests {
-			if t.State == verdict.NewFailure {
+			if t.State == evidence.NewFailure {
 				facts.NewFailures = append(facts.NewFailures, t.Name)
 			}
 		}

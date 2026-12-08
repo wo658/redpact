@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestUnfinished(t *testing.T) {
@@ -28,7 +26,7 @@ func TestUnfinished(t *testing.T) {
 func TestAbandon(t *testing.T) {
 	started := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	at := started.Add(time.Hour)
-	notRun := Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotRun}}
+	notRun := Verdict{State: Unverified, Reasons: []Reason{NotRun}}
 	test := func(s Status) Test {
 		return Test{Name: "unit", Status: s}
 	}
@@ -46,7 +44,7 @@ func TestAbandon(t *testing.T) {
 		},
 		{
 			name: "running run keeps its start",
-			run:  Run{Info: Info{ID: "r", Status: Running, StartedAt: started, Verdict: Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}}, Tests: []Test{test(Running)}},
+			run:  Run{Info: Info{ID: "r", Status: Running, StartedAt: started, Verdict: Verdict{State: Ready, Reasons: []Reason{}}}, Tests: []Test{test(Running)}},
 			want: Run{Info: Info{ID: "r", Status: Canceled, StartedAt: started, FinishedAt: at, Verdict: notRun, Warnings: []string{AbandonedWarning}}, Tests: []Test{abandonedTest}},
 		},
 		{

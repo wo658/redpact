@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 func TestInstancesTrackWhatRuns(t *testing.T) {
@@ -24,7 +24,7 @@ func TestInstancesTrackWhatRuns(t *testing.T) {
 	}
 	mysql, api := got[0], got[1]
 	if mysql.Service != "mysql" || mysql.State != "running" || mysql.Host != "localhost" || !maps.Equal(mysql.Ports, map[int]int{3306: 50000}) ||
-		mysql.Worktree != "/wt/web" || mysql.CheckoutID != ident.Checkout("/wt/web") || mysql.StartedAt.IsZero() {
+		mysql.Worktree != "/wt/web" || mysql.CheckoutID != evidence.CheckoutID("/wt/web") || mysql.StartedAt.IsZero() {
 		t.Fatalf("mysql = %+v", mysql)
 	}
 	if api.Service != "api" || api.State != "running" || api.Commit != "abc123" || !maps.Equal(api.Ports, map[int]int{0: 41001}) {

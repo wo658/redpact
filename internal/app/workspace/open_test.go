@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 )
 
@@ -134,7 +134,7 @@ func TestOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	checkout, repo := ident.Checkout(wt), ident.Repo("/repos/app")
+	checkout, repo := evidence.CheckoutID(wt), evidence.RepoID("/repos/app")
 	cache := resource.CacheVolume("h0me", repo, "/root/.gradle")
 	want := []string{
 		"network redpact-h0me network",
@@ -193,7 +193,7 @@ func TestOpenFreshReplacesTheWorkspaceVolume(t *testing.T) {
 	if _, err := o.Open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepRun}, true, "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	vol := resource.WorkspaceVolume("h0me", ident.Checkout(wt))
+	vol := resource.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
 	i, j := slices.Index(e.steps, "rm volume "+vol), slices.Index(e.steps, "volume "+vol+" workspace")
 	if i < 0 || j < i {
 		t.Fatalf("steps %q: want the volume removed, then made again", e.steps)
@@ -240,8 +240,8 @@ func sessionSteps(t *testing.T, found map[string]Found, fresh bool) (*fakeEngine
 }
 
 func TestOpenSession(t *testing.T) {
-	name := resource.WorkspaceContainer("h0me", ident.Checkout(wt))
-	vol := resource.WorkspaceVolume("h0me", ident.Checkout(wt))
+	name := resource.WorkspaceContainer("h0me", evidence.CheckoutID(wt))
+	vol := resource.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
 	e, _ := sessionSteps(t, nil, false)
 	spec := e.spec
 	want := specHash(spec)
@@ -299,7 +299,7 @@ func TestSessionCloseKeepsTheContainer(t *testing.T) {
 		t.Fatalf("Close: steps %q; a session's container stays for the next run", e.steps)
 	}
 	// Idle time counts from the run's end.
-	if c := ident.Checkout(wt); !slices.Equal(*used, []string{c, c}) {
+	if c := evidence.CheckoutID(wt); !slices.Equal(*used, []string{c, c}) {
 		t.Fatalf("OnUse got %v; want the start and the end of the run", *used)
 	}
 }

@@ -11,15 +11,13 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/ident"
 	domain "github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const root = "/wt/feature"
 
 var (
-	id = ident.Checkout(root)
+	id = evidence.CheckoutID(root)
 	t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 	codeA = evidence.SourceState{Commit: "c1", Tree: "ta"}
@@ -39,7 +37,7 @@ type harness struct {
 // main, whose last finished run was ready.
 func newHarness() *harness {
 	base, ahead, behind := "main", 2, 1
-	ready := evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
+	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	h := &harness{
 		git:    &fakeGit{source: codeA},
 		store:  &fakeStore{reports: map[string]domain.Report{}},
@@ -71,7 +69,7 @@ func TestGetWithoutAReportIsADraft(t *testing.T) {
 
 func TestFacts(t *testing.T) {
 	h := newHarness()
-	ready := verdict.Ready
+	ready := evidence.Ready
 	at := t0.Add(-time.Hour)
 	h.git.commits = []history.Commit{
 		{SHA: "k2", Parents: []string{"k1"}, Message: "second", Author: "sora", At: at},
@@ -83,12 +81,12 @@ func TestFacts(t *testing.T) {
 		{
 			Info: evidence.Info{ID: "r2", CheckoutID: id, Status: evidence.Finished, Conflicts: []string{"a.txt"}},
 			Tests: []evidence.Test{
-				{Name: "unit", State: verdict.NewFailure},
-				{Name: "lint", State: verdict.Healthy},
-				{Name: "api", State: verdict.NewFailure},
+				{Name: "unit", State: evidence.NewFailure},
+				{Name: "lint", State: evidence.Healthy},
+				{Name: "api", State: evidence.NewFailure},
 			},
 		},
-		{Info: evidence.Info{ID: "r1", CheckoutID: id, Status: evidence.Finished}, Tests: []evidence.Test{{Name: "old", State: verdict.NewFailure}}},
+		{Info: evidence.Info{ID: "r1", CheckoutID: id, Status: evidence.Finished}, Tests: []evidence.Test{{Name: "old", State: evidence.NewFailure}}},
 	}
 	h.git.source = evidence.SourceState{Commit: "c1", Changes: "h", Tree: "td"}
 	v, err := h.Get(context.Background(), id)
@@ -104,7 +102,7 @@ func TestFacts(t *testing.T) {
 		},
 		Files:       history.DiffStat{Changed: 3, Insertions: 10, Deletions: 2},
 		Uncommitted: true,
-		Verdict:     &evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}},
+		Verdict:     &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
 		RunID:       &run,
 		NewFailures: []string{"unit", "api"},
 		Conflicts:   []string{"a.txt"},
@@ -332,7 +330,7 @@ type fakeVerdicts struct{}
 
 func (fakeVerdicts) Fill(_ context.Context, _ string, commits []history.Commit) {
 	if len(commits) > 0 {
-		ready := verdict.Ready
+		ready := evidence.Ready
 		commits[0].Verdict = &ready
 	}
 }

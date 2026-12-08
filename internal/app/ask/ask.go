@@ -17,7 +17,6 @@ import (
 	"github.com/wo658/redpact/internal/app/launch"
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
@@ -360,7 +359,7 @@ func (s *Service) List(checkoutID string) ([]agent.Record, error) {
 
 // Get returns one agent record.
 func (s *Service) Get(id string) (agent.Record, error) {
-	if !ident.ValidRun(id) {
+	if !evidence.ValidRunID(id) {
 		return agent.Record{}, &Error{Code: NotFound, Err: fmt.Errorf("no agent %q", id)}
 	}
 	r, err := s.deps.Records.LoadAgent(id)

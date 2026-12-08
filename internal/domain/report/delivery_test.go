@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // reviewed is version 1, written on codeA and waiting for review.
@@ -244,7 +243,7 @@ func TestOverreach(t *testing.T) {
 }
 
 func TestBroken(t *testing.T) {
-	test := func(name, result string, state verdict.TestState) evidence.Test {
+	test := func(name, result string, state evidence.TestState) evidence.Test {
 		return evidence.Test{Name: name, Result: result, State: state}
 	}
 	tests := []struct {
@@ -253,12 +252,12 @@ func TestBroken(t *testing.T) {
 		wantBroken     []string
 		wantUnverified []string
 	}{
-		{name: "all passed", tests: []evidence.Test{test("unit", "passed", verdict.Healthy)}},
-		{name: "the merge broke it", tests: []evidence.Test{test("unit", "failed", verdict.NewFailure), test("lint", "passed", verdict.Healthy)}, wantBroken: []string{"unit"}},
-		{name: "the target has no result to compare with", tests: []evidence.Test{test("unit", "failed", verdict.Uncompared)}, wantBroken: []string{"unit"}},
-		{name: "the target fails it too", tests: []evidence.Test{test("unit", "failed", verdict.BrokenOnBase)}},
-		{name: "flaky", tests: []evidence.Test{test("unit", "failed", verdict.FlakyTest)}},
-		{name: "a program is missing in the merge worktree", tests: []evidence.Test{test("web", "runner_failed", ""), test("unit", "passed", verdict.Healthy)}, wantUnverified: []string{"web"}},
+		{name: "all passed", tests: []evidence.Test{test("unit", "passed", evidence.Healthy)}},
+		{name: "the merge broke it", tests: []evidence.Test{test("unit", "failed", evidence.NewFailure), test("lint", "passed", evidence.Healthy)}, wantBroken: []string{"unit"}},
+		{name: "the target has no result to compare with", tests: []evidence.Test{test("unit", "failed", evidence.Uncompared)}, wantBroken: []string{"unit"}},
+		{name: "the target fails it too", tests: []evidence.Test{test("unit", "failed", evidence.BrokenOnBase)}},
+		{name: "flaky", tests: []evidence.Test{test("unit", "failed", evidence.FlakyTest)}},
+		{name: "a program is missing in the merge worktree", tests: []evidence.Test{test("web", "runner_failed", ""), test("unit", "passed", evidence.Healthy)}, wantUnverified: []string{"web"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

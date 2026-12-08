@@ -13,7 +13,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/sweep"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/resource"
 )
 
@@ -64,8 +63,8 @@ func TestSweepLoop(t *testing.T) {
 func TestSweeperIsScopedToTheDataFolder(t *testing.T) {
 	home := t.TempDir()
 	s := sweeper(home, nil, nil)
-	if s.Home != ident.Repo(home) {
-		t.Errorf("Home = %q, want %q", s.Home, ident.Repo(home))
+	if s.Home != evidence.RepoID(home) {
+		t.Errorf("Home = %q, want %q", s.Home, evidence.RepoID(home))
 	}
 	if got := workspaceUses(home).Dir; got != filepath.Join(home, "state", "workspaces") {
 		t.Errorf("uses in %s", got)

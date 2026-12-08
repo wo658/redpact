@@ -1,5 +1,4 @@
-// Package verdict turns test facts into a rule-based merge verdict.
-package verdict
+package evidence
 
 // State is the overall verdict.
 type State string
@@ -34,12 +33,6 @@ const (
 	Partial Reason = "partial"
 )
 
-// Verdict is the state with the reasons that led to it.
-type Verdict struct {
-	State   State
-	Reasons []Reason
-}
-
 // TestState says what one command's result means next to the base branch.
 type TestState string
 
@@ -51,21 +44,12 @@ const (
 	Uncompared   TestState = "not_compared"
 )
 
-// Outcome is how a command ended, or Unknown when it did not run to its end
-// or was not run at all.
-type Outcome int
-
-const (
-	Unknown Outcome = iota
-	Passed
-	Failed
-)
-
 // Classify gives a command that ran to its end here its state. base is its
 // outcome on the base branch. passes and fails count its results on this
 // same code, this run included; both above zero mean it does not always
-// give the same answer.
-func Classify(here, base Outcome, passes, fails int) TestState {
+// give the same answer. An empty Result is a command that did not run to
+// its end or was not run at all.
+func Classify(here, base Result, passes, fails int) TestState {
 	switch {
 	case passes > 0 && fails > 0:
 		return FlakyTest
@@ -144,7 +128,7 @@ func Decide(f Facts) Verdict {
 	if len(unknown) > 0 {
 		return Verdict{State: Unverified, Reasons: unknown}
 	}
-	return Verdict{State: Ready}
+	return Verdict{State: Ready, Reasons: []Reason{}}
 }
 
 // Moved says what changed since the run a verdict comes from.
@@ -166,7 +150,8 @@ func Current(v Verdict, m Moved) Verdict {
 		reasons = append(reasons, BaseMoved)
 	}
 	if len(reasons) == 0 {
-		return v
+		// A stored verdict may have been read back without its reasons.
+		return Verdict{State: v.State, Reasons: append([]Reason{}, v.Reasons...)}
 	}
 	return Verdict{State: Stale, Reasons: reasons}
 }

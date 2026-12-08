@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/board"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/stack"
 )
 
@@ -47,7 +47,7 @@ func (l *instances) add(project, service, worktree string, base bool, at time.Ti
 	}
 	l.next++
 	l.all[l.next] = &instance{project: project, Instance: board.Instance{
-		Service: service, CheckoutID: ident.Checkout(worktree), Worktree: worktree, Base: base, State: StateStarting, StartedAt: at,
+		Service: service, CheckoutID: evidence.CheckoutID(worktree), Worktree: worktree, Base: base, State: StateStarting, StartedAt: at,
 	}}
 	return l.next
 }

@@ -2,8 +2,6 @@ package evidence
 
 import (
 	"unicode/utf8"
-
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // CaseStatus is how one test case ended, as its result file says.
@@ -36,7 +34,7 @@ type Case struct {
 	Log *LineRange `json:"log,omitempty"`
 	// State is new_failure or broken_on_base once the failure was compared
 	// with the base branch; empty when it was not.
-	State verdict.TestState `json:"state,omitempty"`
+	State TestState `json:"state,omitempty"`
 	// Output is what the case printed, written into the log, not stored.
 	Output string `json:"-"`
 }
@@ -98,11 +96,11 @@ func MarkCases(cases, base []Case) (marked []Case, newFailures, baseFailures int
 			continue
 		}
 		if failing[c.key()] {
-			marked[i].State = verdict.BrokenOnBase
+			marked[i].State = BrokenOnBase
 			baseFailures++
 			continue
 		}
-		marked[i].State = verdict.NewFailure
+		marked[i].State = NewFailure
 		newFailures++
 	}
 	return marked, newFailures, baseFailures

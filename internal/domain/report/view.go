@@ -5,7 +5,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/history"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // View is a report as the runtime API and `redpact result` show it: the
@@ -56,11 +55,11 @@ type Facts struct {
 
 // Commit is one commit of the work; Message is its subject line.
 type Commit struct {
-	SHA     string         `json:"sha"`
-	Message string         `json:"message"`
-	Author  string         `json:"author"`
-	At      time.Time      `json:"at"`
-	Verdict *verdict.State `json:"verdict"`
+	SHA     string          `json:"sha"`
+	Message string          `json:"message"`
+	Author  string          `json:"author"`
+	At      time.Time       `json:"at"`
+	Verdict *evidence.State `json:"verdict"`
 }
 
 // NewView joins a stored report with the facts, as of the code the worktree

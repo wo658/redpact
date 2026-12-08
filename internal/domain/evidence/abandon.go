@@ -3,8 +3,6 @@ package evidence
 import (
 	"slices"
 	"time"
-
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // AbandonedWarning is added to a run that a runtime left unfinished.
@@ -27,7 +25,7 @@ func Abandon(run Run, at time.Time) Run {
 	run.Status = Canceled
 	run.Result = ""
 	run.FinishedAt = at
-	run.Verdict = Verdict{State: verdict.Unverified, Reasons: []verdict.Reason{verdict.NotRun}}
+	run.Verdict = Verdict{State: Unverified, Reasons: []Reason{NotRun}}
 	// Copy the slices so the caller's run is left as it was.
 	run.Warnings = append(slices.Clone(run.Warnings), AbandonedWarning)
 	run.Tests = slices.Clone(run.Tests)

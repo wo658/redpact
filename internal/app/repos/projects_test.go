@@ -11,9 +11,7 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/inbox"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 const shopList = `{
@@ -71,7 +69,7 @@ func TestProjectsFromLists(t *testing.T) {
 		t.Fatalf("Projects = %+v, want shop and r2", got)
 	}
 	shop, r2 := got[0], got[1]
-	web := ident.Repo("/src/web")
+	web := evidence.RepoID("/src/web")
 	if shop.ID != "shop" || shop.Name != "shop" || !shop.Listed || shop.StackRepoID != "r1" || !slices.Equal(shop.RepoIDs, []string{"r1", web}) {
 		t.Fatalf("shop = %+v", shop)
 	}
@@ -186,15 +184,15 @@ func TestInboxGathersAProjectsWork(t *testing.T) {
 	git := &fakeGit{bases: map[string]string{"/r1": "main", "/r2": "main"}}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", LastRunID: ptr("run2"), LastFullRunID: ptr("run1"),
-			Verdict: &evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.NewFailures}}},
-		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "ready", Verdict: &evidence.Verdict{State: verdict.Ready}, Report: &evidence.ReportRef{ID: "rep", State: "review"}},
+			Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}},
+		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "ready", Verdict: &evidence.Verdict{State: evidence.Ready}, Report: &evidence.ReportRef{ID: "rep", State: "review"}},
 		{ID: "c3", RepoID: "r2", Repo: "/r2", Path: "/wt/c3", Branch: "other"},
 		{ID: "c4", RepoID: "r1", Repo: "/r1", Path: "/r1", Branch: "main"},
 	}
 	s := New(git, fakeFiles{}, checkouts)
 	s.Lists = fakeLists{"shop": shopList}
 	s.Runs = fakeRunReader{
-		"run1": {Info: evidence.Info{ID: "run1", Status: evidence.Finished}, Tests: []evidence.Test{{Name: "unit", State: verdict.NewFailure}}},
+		"run1": {Info: evidence.Info{ID: "run1", Status: evidence.Finished}, Tests: []evidence.Test{{Name: "unit", State: evidence.NewFailure}}},
 		"run2": {Info: evidence.Info{ID: "run2", Status: evidence.Running}, Tests: []evidence.Test{{Name: "unit", Status: evidence.Running}}},
 	}
 	got, err := s.Inbox(context.Background(), "shop")

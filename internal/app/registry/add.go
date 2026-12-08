@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 // ErrNotRepository means a folder to add is not inside a git worktree.
@@ -38,7 +37,7 @@ func (r *Registry) Add(ctx context.Context, dir string) (evidence.Checkout, erro
 	if err != nil {
 		return evidence.Checkout{}, fmt.Errorf("%w: %v", ErrNotRepository, err)
 	}
-	c := r.describeAt(ctx, ident.Checkout(root), root)
+	c := r.describeAt(ctx, evidence.CheckoutID(root), root)
 	if c.Repo == "" {
 		return evidence.Checkout{}, fmt.Errorf("%w: cannot read %s", ErrNotRepository, root)
 	}
@@ -87,7 +86,7 @@ func (r *Registry) restoreAdded(ctx context.Context, built map[string]evidence.C
 		return
 	}
 	for _, p := range paths {
-		id := ident.Checkout(p)
+		id := evidence.CheckoutID(p)
 		if _, ok := built[id]; ok {
 			continue
 		}

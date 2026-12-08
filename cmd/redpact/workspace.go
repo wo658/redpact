@@ -10,7 +10,7 @@ import (
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/app/workspace"
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/git"
@@ -27,7 +27,7 @@ func workspaceRunner(home string) containerRunner {
 			repo, _, err := git.CLI{}.Checkout(ctx, root)
 			return repo, err
 		},
-		Home: ident.Repo(home),
+		Home: evidence.RepoID(home),
 		// The sweep keeps a volume a run used in the last 7 days.
 		// Best effort: a use not recorded only lets the volume go sooner.
 		OnUse: func(checkout string) { _ = workspaceUses(home).Touch(checkout) },
@@ -41,7 +41,7 @@ type containerRunner struct {
 }
 
 func (c containerRunner) Open(ctx context.Context, root string, ws config.Workspace, o runner.OpenOptions, out io.Writer) (runner.Session, error) {
-	unlock, err := (disk.FS{}).Lock(sessionLockPath(c.home, ident.Checkout(root)))
+	unlock, err := (disk.FS{}).Lock(sessionLockPath(c.home, evidence.CheckoutID(root)))
 	if err != nil {
 		return nil, err
 	}

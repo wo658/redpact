@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/docker"
@@ -19,7 +19,7 @@ func sessionServices(home string) func(context.Context, string) (map[string]map[
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		items, err := (container.Docker{}).Containers(ctx, map[string]string{
-			resource.LabelHome: ident.Repo(home), resource.LabelCheckout: ident.Checkout(root),
+			resource.LabelHome: evidence.RepoID(home), resource.LabelCheckout: evidence.CheckoutID(root),
 			resource.LabelKind: resource.KindService, resource.LabelKeep: string(config.KeepSession),
 		})
 		if err != nil {

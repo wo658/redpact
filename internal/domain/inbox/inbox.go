@@ -7,7 +7,6 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/board"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Group is where a piece of work stands for the person reviewing.
@@ -41,9 +40,9 @@ var rank = map[Group]int{NeedsYou: 0, Blocked: 1, InProgress: 2, Unsubmitted: 3,
 type Kind string
 
 const (
-	NewFailures Kind = Kind(verdict.NewFailures)
-	Conflict    Kind = Kind(verdict.Conflict)
-	BaseMoved   Kind = Kind(verdict.BaseMoved)
+	NewFailures Kind = Kind(evidence.NewFailures)
+	Conflict    Kind = Kind(evidence.Conflict)
+	BaseMoved   Kind = Kind(evidence.BaseMoved)
 	// BaseFailures: tests that fail here also fail on the base branch.
 	BaseFailures Kind = "base_failures"
 	// Uncommitted: the worktree holds changes no commit has.
@@ -145,7 +144,7 @@ func Classify(it board.Item, last, full *evidence.Run) Row {
 		return row
 	}
 	// A test that fails anew can still hold cases that fail on the base too.
-	n := testsIn(full, verdict.BrokenOnBase)
+	n := testsIn(full, evidence.BrokenOnBase)
 	cases := casesIn(full, func(t evidence.Test) int { return t.BaseFailures })
 	if len(n) > 0 || cases > 0 {
 		row.Reasons = append(row.Reasons, Reason{Kind: BaseFailures, Count: len(n), Tests: n, Cases: cases})
@@ -204,7 +203,7 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 	}
 	why := verdictReasons(it, full)
 	switch it.Verdict.State {
-	case verdict.Blocked, verdict.Unverified:
+	case evidence.Blocked, evidence.Unverified:
 		return Blocked, why
 	}
 	if it.Report != nil && it.Report.OpenRequests > 0 {
@@ -214,7 +213,7 @@ func place(it board.Item, last, full *evidence.Run) (Group, []Reason) {
 	case "review":
 		return NeedsYou, append([]Reason{{Kind: Review}}, why...)
 	}
-	if it.Verdict.State == verdict.Ready {
+	if it.Verdict.State == evidence.Ready {
 		return InProgress, []Reason{{Kind: NoReport}}
 	}
 	return InProgress, why
@@ -238,21 +237,21 @@ func verdictReasons(it board.Item, full *evidence.Run) []Reason {
 	for _, r := range it.Verdict.Reasons {
 		reason := Reason{Kind: Kind(r)}
 		switch r {
-		case verdict.NewFailures:
-			reason.Tests = testsIn(full, verdict.NewFailure)
+		case evidence.NewFailures:
+			reason.Tests = testsIn(full, evidence.NewFailure)
 			reason.Count = len(reason.Tests)
 			reason.Cases = casesIn(full, func(t evidence.Test) int { return t.NewFailures })
-		case verdict.Conflict:
+		case evidence.Conflict:
 			if full != nil {
 				reason.Paths = full.Conflicts
 				reason.Count = len(full.Conflicts)
 			}
-		case verdict.BaseMoved:
+		case evidence.BaseMoved:
 			if it.Behind != nil {
 				reason.Count = *it.Behind
 			}
-		case verdict.Flaky:
-			reason.Tests = testsIn(full, verdict.FlakyTest)
+		case evidence.Flaky:
+			reason.Tests = testsIn(full, evidence.FlakyTest)
 			reason.Count = len(reason.Tests)
 		}
 		out = append(out, reason)
@@ -280,7 +279,7 @@ func deliveryDetail(d evidence.Delivery) string {
 	return string(d.Reason)
 }
 
-func testsIn(run *evidence.Run, state verdict.TestState) []string {
+func testsIn(run *evidence.Run, state evidence.TestState) []string {
 	if run == nil {
 		return nil
 	}

@@ -17,7 +17,7 @@ import (
 
 	"github.com/wo658/redpact/internal/app/launch"
 	"github.com/wo658/redpact/internal/domain/agent"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/daemon"
 )
 
@@ -247,7 +247,7 @@ func TestRuntimeDelivery(t *testing.T) {
 		if code := run([]string{"result", "--summary", "<p>what and why</p>"}, &stdout, &stderr); code != 0 {
 			t.Fatalf("result exited %d\n%s\n%s", code, stdout.String(), stderr.String())
 		}
-		id = ident.Checkout(feat)
+		id = evidence.CheckoutID(feat)
 
 		var refused apiError
 		if code := apiCall(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 2, "how": "merge", "into": "main"}`, &refused); code != 409 || refused.Error.Code != "version_mismatch" {
@@ -282,7 +282,7 @@ func TestRuntimeDelivery(t *testing.T) {
 	}
 	mergeWorktree := func(repo string) string {
 		// Outside the data folder, which the merge agent may not read.
-		return filepath.Join(home+"-merge", ident.Repo(repo))
+		return filepath.Join(home+"-merge", evidence.RepoID(repo))
 	}
 
 	t.Run("the agent resolves the conflict", func(t *testing.T) {
@@ -374,7 +374,7 @@ func TestRuntimeDelivery(t *testing.T) {
 		if code := run([]string{"result", "--summary", "<p>add a caller</p>"}, &stdout, &stderr); code != 0 {
 			t.Fatalf("result exited %d\n%s", code, stderr.String())
 		}
-		id := ident.Checkout(feat)
+		id := evidence.CheckoutID(feat)
 		before := gitIn(t, repo, "rev-parse", "main")
 		if code := apiCall(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 1, "how": "merge", "into": "main", "autoResolve": false}`, nil); code != 202 {
 			t.Fatalf("delivery = %d", code)

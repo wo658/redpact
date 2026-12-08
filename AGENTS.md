@@ -43,7 +43,7 @@ schema/               JSON Schema: single source for settings and output
 Rules:
 
 - Layer folders only group packages; do not put `.go` files directly in them.
-- Package names are single nouns so calls read well (`verdict.Decide`).
+- Package names are single nouns so calls read well (`evidence.Decide`).
 - Direction: transport → app → domain. `app` never imports `infra`; it declares
   the interfaces it needs and `cmd/redpact` wires the concrete `infra` types.
 - `infra` never imports `app` or `transport`. `domain` imports no other layer.

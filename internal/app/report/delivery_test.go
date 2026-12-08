@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	domain "github.com/wo658/redpact/internal/domain/report"
 )
 
@@ -56,7 +55,7 @@ func TestChangeStoresADelivery(t *testing.T) {
 	if len(h.store.saved) != saves || len(h.events.list) != 1 {
 		t.Fatalf("a refused change was saved or announced")
 	}
-	if _, err := h.Change(ctx, ident.Checkout("/wt/unknown"), queue); !errors.Is(err, ErrNotFound) {
+	if _, err := h.Change(ctx, evidence.CheckoutID("/wt/unknown"), queue); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown checkout: %v, want ErrNotFound", err)
 	}
 
@@ -116,10 +115,10 @@ func TestFactsLeaveOutMergeRuns(t *testing.T) {
 
 func TestDelivering(t *testing.T) {
 	h := newHarness()
-	other := ident.Checkout("/wt/other")
+	other := evidence.CheckoutID("/wt/other")
 	h.store.reports[id] = domain.Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryResolving}}
 	h.store.reports[other] = domain.Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryMerged}}
-	h.store.reports[ident.Checkout("/wt/plain")] = domain.Report{Version: 1}
+	h.store.reports[evidence.CheckoutID("/wt/plain")] = domain.Report{Version: 1}
 	got, err := h.Delivering()
 	if err != nil || !reflect.DeepEqual(got, []string{id}) {
 		t.Fatalf("Delivering = %v, %v; want %v", got, err, []string{id})

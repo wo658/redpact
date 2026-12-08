@@ -9,7 +9,7 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/app/services"
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
 	"github.com/wo658/redpact/internal/infra/compose"
 	"github.com/wo658/redpact/internal/infra/container"
@@ -53,7 +53,7 @@ func serviceStarter(home string) serviceRunner {
 			Network:  port.Checker{},
 			Locks:    disk.FS{},
 			AppsDir:  filepath.Join(home, "state", "apps"),
-			Labels:   map[string]string{resource.LabelHome: ident.Repo(home)},
+			Labels:   map[string]string{resource.LabelHome: evidence.RepoID(home)},
 			PortHost: host,
 			BaseDir:  filepath.Join(home, "state", "base"),
 		}

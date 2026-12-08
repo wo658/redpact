@@ -8,7 +8,6 @@ import (
 
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/testdef"
 )
 
@@ -41,7 +40,7 @@ func TestRun(t *testing.T) {
 	lint := testdef.Def{Name: "lint", Command: "lint"}
 	web := testdef.Def{Name: "web", Command: "npm test", Dir: "web"}
 	ctx := context.Background()
-	wantPath := "/home/state/base/" + ident.Repo("/repo")
+	wantPath := "/home/state/base/" + evidence.RepoID("/repo")
 
 	got, err := s.Run(ctx, ref, []testdef.Def{unit, web}, []string{"PATH=/bin"}, nil)
 	if err != nil {

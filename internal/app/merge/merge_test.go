@@ -12,9 +12,7 @@ import (
 	"github.com/wo658/redpact/internal/app/launch"
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 func TestRequestRefusals(t *testing.T) {
@@ -27,7 +25,7 @@ func TestRequestRefusals(t *testing.T) {
 	}{
 		{name: "no way of delivering", checkout: id, how: "", into: "main", want: Invalid},
 		{name: "an unknown way", checkout: id, how: "rebase", into: "main", want: Invalid},
-		{name: "an unknown checkout", checkout: ident.Checkout("/wt/none"), how: "merge", into: "main", want: NotFound},
+		{name: "an unknown checkout", checkout: evidence.CheckoutID("/wt/none"), how: "merge", into: "main", want: NotFound},
 		{name: "no target", checkout: id, how: "merge", into: "", want: Invalid},
 		{name: "its own branch", checkout: id, how: "merge", into: "feature", want: Invalid},
 		{name: "not a local branch", checkout: id, how: "merge", into: "origin/main", want: Invalid},
@@ -105,7 +103,7 @@ func TestRequestRefusals(t *testing.T) {
 func TestDeliveryLands(t *testing.T) {
 	h := newHarness(t)
 	base, other := "main", "release"
-	ready := evidence.Verdict{State: verdict.Ready, Reasons: []verdict.Reason{}}
+	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
 	queued := 1
 	h.checkouts = append(h.checkouts,
 		evidence.Checkout{ID: "bbbbbbbbbbbb", Repo: repo, Path: "/wt/untested", Branch: "untested", Base: &base},
@@ -516,7 +514,7 @@ func TestFix(t *testing.T) {
 
 	t.Run("refusals", func(t *testing.T) {
 		h := newHarness(t)
-		if _, err := h.Fix(ctx, ident.Checkout("/wt/none")); code(err) != NotFound {
+		if _, err := h.Fix(ctx, evidence.CheckoutID("/wt/none")); code(err) != NotFound {
 			t.Fatalf("unknown checkout: %v", err)
 		}
 		if _, err := h.Fix(ctx, id); code(err) != NoConflict {
@@ -689,7 +687,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 			name: "a test that cannot start there is noted, not refused",
 			setup: func(h *harness) {
 				moved(h)
-				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "passed", State: verdict.Healthy}, {Name: "web", Result: "runner_failed"}}}
+				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "passed", State: evidence.Healthy}, {Name: "web", Result: "runner_failed"}}}
 			},
 			wantState: evidence.DeliveryMerged, wantRuns: 1,
 			check: func(t *testing.T, _ *harness, d evidence.Delivery) {
@@ -702,7 +700,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 			name: "a failure the target has too does not refuse the merge",
 			setup: func(h *harness) {
 				moved(h)
-				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "failed", State: verdict.BrokenOnBase}}}
+				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "failed", State: evidence.BrokenOnBase}}}
 			},
 			wantState: evidence.DeliveryMerged, wantRuns: 1,
 		},

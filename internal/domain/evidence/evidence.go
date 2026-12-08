@@ -1,6 +1,8 @@
 // Package evidence is the run model as it appears in CLI
 // output, the runtime API, events and stored records
-// (schema/run.schema.json).
+// (schema/run.schema.json), with the rules that judge it: the run and
+// checkout IDs, each test's state next to the base branch and the
+// rule-based merge verdict.
 package evidence
 
 import (
@@ -8,7 +10,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Status is where a run or test is in its life.
@@ -87,7 +88,7 @@ type Test struct {
 	DurationMs *int64 `json:"durationMs,omitempty"`
 	// State says what the result means next to the base branch; empty until
 	// the command ran to its end.
-	State verdict.TestState `json:"state,omitempty"`
+	State TestState `json:"state,omitempty"`
 	// Runs counts this command's finished results on this same code, this
 	// one included: the more, the more the state can be trusted.
 	Runs int `json:"runs,omitempty"`
@@ -173,14 +174,8 @@ func BaseLog(test string) string { return test + "@base" }
 
 // Verdict is the merge verdict with its reasons; Reasons is never null.
 type Verdict struct {
-	State   verdict.State    `json:"state"`
-	Reasons []verdict.Reason `json:"reasons"`
-}
-
-// VerdictOf converts a decided verdict.
-func VerdictOf(v verdict.Verdict) Verdict {
-	reasons := append([]verdict.Reason{}, v.Reasons...)
-	return Verdict{State: v.State, Reasons: reasons}
+	State   State    `json:"state"`
+	Reasons []Reason `json:"reasons"`
 }
 
 // Source is the code a run used at its start and end.

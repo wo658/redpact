@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // MaxFailureRequest bounds the text FailureRequest writes.
@@ -54,9 +53,9 @@ func failureEntry(n int, base string, f Failure) string {
 	}
 	fmt.Fprintf(&b, "%d. %s: %s", n, f.Test, name)
 	switch f.Case.State {
-	case verdict.NewFailure:
+	case evidence.NewFailure:
 		fmt.Fprintf(&b, " (new failure; passes on %s)", base)
-	case verdict.BrokenOnBase:
+	case evidence.BrokenOnBase:
 		fmt.Fprintf(&b, " (fails on %s too)", base)
 	}
 	b.WriteString("\n")

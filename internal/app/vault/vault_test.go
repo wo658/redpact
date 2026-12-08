@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/ident"
+	"github.com/wo658/redpact/internal/domain/evidence"
 )
 
 const repo = "/work/app"
@@ -43,7 +43,7 @@ func TestSetListUnset(t *testing.T) {
 	if _, err := s.Set(ctx, "/work/app-wt", "API_KEY", "k"); err != nil {
 		t.Fatal(err)
 	}
-	if got := store[ident.Repo(repo)]; !reflect.DeepEqual(got, map[string]string{"DATABASE_URL": "postgres://x", "API_KEY": "k"}) {
+	if got := store[evidence.RepoID(repo)]; !reflect.DeepEqual(got, map[string]string{"DATABASE_URL": "postgres://x", "API_KEY": "k"}) {
 		t.Fatalf("stored %v under the repository ID", got)
 	}
 	values, err := s.Values(ctx, "/work/app-wt")

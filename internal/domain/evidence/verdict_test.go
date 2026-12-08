@@ -1,4 +1,4 @@
-package verdict
+package evidence
 
 import (
 	"reflect"
@@ -11,7 +11,7 @@ func TestDecide(t *testing.T) {
 		facts Facts
 		want  Verdict
 	}{
-		{name: "all passed", facts: Facts{}, want: Verdict{State: Ready}},
+		{name: "all passed", facts: Facts{}, want: Verdict{State: Ready, Reasons: []Reason{}}},
 		{name: "failures without base comparison", facts: Facts{Uncompared: 2}, want: Verdict{State: Unverified, Reasons: []Reason{NotCompared}}},
 		{name: "a command did not finish", facts: Facts{NotRun: true}, want: Verdict{State: Unverified, Reasons: []Reason{NotRun}}},
 		{name: "not run and not compared", facts: Facts{NotRun: true, Uncompared: 1}, want: Verdict{State: Unverified, Reasons: []Reason{NotRun, NotCompared}}},
@@ -38,7 +38,7 @@ func TestDecide(t *testing.T) {
 }
 
 func TestCurrent(t *testing.T) {
-	ready := Verdict{State: Ready}
+	ready := Verdict{State: Ready, Reasons: []Reason{}}
 	blocked := Verdict{State: Blocked, Reasons: []Reason{NewFailures}}
 	tests := []struct {
 		name  string
@@ -64,7 +64,7 @@ func TestCurrent(t *testing.T) {
 func TestClassify(t *testing.T) {
 	tests := []struct {
 		name          string
-		here, base    Outcome
+		here, base    Result
 		passes, fails int
 		want          TestState
 	}{

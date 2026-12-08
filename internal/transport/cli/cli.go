@@ -15,7 +15,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/scope"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // Exit codes shared with agents.
@@ -307,11 +306,11 @@ func runOutput(run evidence.Run, style config.Report) output {
 		case t.Result == string(runner.RunnerFailed):
 			runnerFailed = append(runnerFailed, t.Name)
 		case t.Result != string(runner.Failed):
-		case t.State == verdict.NewFailure:
+		case t.State == evidence.NewFailure:
 			fresh = append(fresh, t.Name)
-		case t.State == verdict.FlakyTest:
+		case t.State == evidence.FlakyTest:
 			flaky = append(flaky, t.Name)
-		case t.State == verdict.BrokenOnBase:
+		case t.State == evidence.BrokenOnBase:
 			onBase = append(onBase, t.Name)
 		default:
 			uncompared = append(uncompared, t.Name)

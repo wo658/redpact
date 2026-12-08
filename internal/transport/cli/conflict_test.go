@@ -8,14 +8,13 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/verdict"
 )
 
 // A run whose commands pass can still be blocked by a merge conflict; next
 // says how to clear it and the exit code stays 0, since no test failed.
 func TestRunTestOutputWithConflicts(t *testing.T) {
 	run := passedRun()
-	run.Verdict = evidence.Verdict{State: verdict.Blocked, Reasons: []verdict.Reason{verdict.Conflict}}
+	run.Verdict = evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.Conflict}}
 	run.Base = &evidence.BaseRef{Branch: "main", Commit: "b1"}
 	run.Conflicts = []string{"a.txt", "dir/b.txt"}
 	var stdout, stderr bytes.Buffer

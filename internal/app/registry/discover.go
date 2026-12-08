@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 // discoverTimeout bounds the git calls made to find worktrees.
@@ -36,7 +35,7 @@ func (r *Registry) discover(g Git, known []evidence.Checkout) []evidence.Checkou
 			continue
 		}
 		for _, w := range worktrees {
-			id := ident.Checkout(w.Path)
+			id := evidence.CheckoutID(w.Path)
 			if have[id] {
 				continue
 			}

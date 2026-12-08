@@ -20,7 +20,6 @@ import (
 	"github.com/wo658/redpact/internal/app/record"
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 	"github.com/wo658/redpact/internal/domain/report"
 )
 
@@ -473,7 +472,7 @@ func (s *Service) store(ctx context.Context, checkoutID string, transition func(
 
 // path is where a repository's merge worktree is kept.
 func (s *Service) path(repo string) string {
-	return filepath.Join(s.deps.Dir, ident.Repo(repo))
+	return filepath.Join(s.deps.Dir, evidence.RepoID(repo))
 }
 
 // Recover rebuilds local merge queues before the runtime accepts requests.

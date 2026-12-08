@@ -8,7 +8,6 @@ import (
 	"github.com/wo658/redpact/internal/app/baseline"
 	"github.com/wo658/redpact/internal/app/runner"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/ident"
 )
 
 // The merge manager's run happens in its own worktree but belongs to the
@@ -21,7 +20,7 @@ func TestMergeRunBelongsToTheDeliveringCheckout(t *testing.T) {
 	base := &fakeBaseline{ref: repoBase, status: runner.Passed}
 	h.service.Base = base
 	ctx := context.Background()
-	delivering := ident.Checkout("/wt/feature")
+	delivering := evidence.CheckoutID("/wt/feature")
 
 	queued, err := h.service.Queue(ctx, Request{Dir: root, Checkout: delivering, Purpose: evidence.PurposeMerge})
 	if err != nil {
@@ -53,7 +52,7 @@ func TestMergeRunBelongsToTheDeliveringCheckout(t *testing.T) {
 	// A run of the worktree itself is as before.
 	h2 := newHarness(t)
 	plain, err := h2.service.Queue(ctx, Request{Dir: root})
-	if err != nil || plain.CheckoutID != ident.Checkout(root) || plain.Purpose != "" {
+	if err != nil || plain.CheckoutID != evidence.CheckoutID(root) || plain.Purpose != "" {
 		t.Fatalf("plain run = %+v, %v", plain.Info, err)
 	}
 }
