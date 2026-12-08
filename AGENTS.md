@@ -30,8 +30,9 @@ Rules not to undo (change the line here in the same commit if you must):
 ## Layout
 
 ```text
-cmd/redpact/   single binary: wires the packages into the runtime, CLI and embedded web UI
+cmd/redpact/   single binary: only builds concrete values and passes them on; no logic, no tests
 internal/      one flat folder per package, named for what it is about
+e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 skills/        agent skills, embedded in the binary
 schema/        JSON Schema: single source for settings and output
