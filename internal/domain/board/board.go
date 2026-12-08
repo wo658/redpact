@@ -27,20 +27,12 @@ const ActiveWindow = 2 * time.Minute
 
 // Board is every agent checkout Redpact knows.
 type Board struct {
-	Repo        string       `json:"repo"`
-	Base        string       `json:"base"`
-	BaseCommits []BaseCommit `json:"baseCommits"`
-	Items       []Item       `json:"items"`
+	Repo  string `json:"repo"`
+	Base  string `json:"base"`
+	Items []Item `json:"items"`
 	// Warnings name checkouts left off the board because git could not
 	// read them, such as one whose folder was deleted.
 	Warnings []string `json:"warnings"`
-}
-
-// BaseCommit is one commit of the base branch.
-type BaseCommit struct {
-	SHA     string    `json:"sha"`
-	Message string    `json:"message"`
-	At      time.Time `json:"at"`
 }
 
 // Item is one checkout on the board.
@@ -53,19 +45,15 @@ type Item struct {
 	// Title is the branch name: work is named by its branch. It stays for
 	// clients that still read it.
 	Title      string     `json:"title"`
-	Agent      string     `json:"agent"`
 	AgentState AgentState `json:"agentState"`
 	// AgentID is the agent Redpact started that runs in the checkout.
 	AgentID string `json:"agentId,omitempty"`
-	// Session stays null until agent hooks report one.
-	Session *struct{} `json:"session"`
 	// Delivery is where the merge manager stands with the work; its state
 	// is none when nothing was asked.
 	Delivery evidence.Delivery `json:"delivery"`
 	// ForkedFrom is the base commit the branch left from, when known.
-	ForkedFrom string     `json:"forkedFrom"`
-	ForkedAt   *time.Time `json:"forkedAt"`
-	Ahead      *int       `json:"ahead"`
+	ForkedFrom string `json:"forkedFrom"`
+	Ahead      *int   `json:"ahead"`
 	// Landed: the branch's own commits are on its base (history.Landed),
 	// merged through Redpact or not.
 	Landed        bool                `json:"landed"`
@@ -75,7 +63,6 @@ type Item struct {
 	QueuePosition *int                `json:"queuePosition"`
 	Files         []ChangedFile       `json:"files"`
 	Uncommitted   *Uncommitted        `json:"uncommitted"`
-	Activity      []Event             `json:"activity"`
 	UpdatedAt     time.Time           `json:"updatedAt"`
 }
 
@@ -92,14 +79,6 @@ type Uncommitted struct {
 	Insertions int       `json:"insertions"`
 	Deletions  int       `json:"deletions"`
 	At         time.Time `json:"at"`
-}
-
-// Event is one entry of an item's activity.
-type Event struct {
-	At      time.Time `json:"at"`
-	Kind    string    `json:"kind"`
-	Label   string    `json:"label"`
-	Outcome string    `json:"outcome,omitempty"`
 }
 
 // NewItem builds a checkout's item from its commits since the base, newest
@@ -119,7 +98,6 @@ func NewItem(c evidence.Checkout, base string, commits []history.Commit, working
 		Report:        c.Report,
 		QueuePosition: c.QueuePosition,
 		Files:         []ChangedFile{},
-		Activity:      []Event{},
 		UpdatedAt:     c.UpdatedAt,
 	}
 	if c.Delivery != nil {

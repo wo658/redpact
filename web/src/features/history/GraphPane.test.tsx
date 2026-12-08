@@ -38,14 +38,13 @@ const item = {
   checkoutId: "co-a",
   branch: "feat/a",
   title: "feat/a",
-  agent: "claude",
   verdict: { state: "ready", reasons: [] },
   delivery: { state: "none" },
   report: null,
   uncommitted: null,
 } as unknown as WorkItem;
 
-const board: WorkBoard = { repo: "shop", base: "main", baseCommits: [], items: [item] };
+const board: WorkBoard = { repo: "shop", base: "main", items: [item] };
 
 function mount(selected?: string, onSelect = vi.fn()) {
   const d = buildGraphData(graph, board, true, null);

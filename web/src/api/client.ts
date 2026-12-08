@@ -46,8 +46,7 @@ export interface Client {
   getCheckout(id: string): Promise<Checkout>;
   // A repository's history; `repo` is the repository id.
   getRepoGraph(repo: string): Promise<RepoGraph>;
-  // draft: a repository's agent worktrees as tasks against its base branch;
-  // agent, session and activity stay empty until their milestones.
+  // A repository's agent worktrees as tasks against its base branch.
   getWork(repo: string): Promise<WorkBoard>;
   // Files changed between the merge base and the branch head.
   getChanges(checkoutId: string): Promise<FileChange[]>;
@@ -327,7 +326,6 @@ function wholeInbox(i: Partial<Inbox>): Inbox {
     reasons: r.reasons ?? [],
     run: r.run ?? null,
     files: r.files ?? [],
-    activity: r.activity ?? [],
     delivery: wholeDelivery(r.delivery),
     landed: r.landed ?? false,
   }));

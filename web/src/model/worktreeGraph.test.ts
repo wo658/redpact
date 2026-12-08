@@ -24,11 +24,11 @@ const graph: RepoGraph = {
 describe("withWorkingChanges", () => {
   it("adds a working-changes row on top of each dirty worktree's branch, newest first", () => {
     const got = withWorkingChanges(graph, [
-      { checkoutId: "co-a", agent: "claude", uncommitted: { files: 2, insertions: 5, deletions: 1, at: "2026-12-01T12:00:00Z" } },
-      { checkoutId: "co-b", agent: "codex", uncommitted: null },
+      { checkoutId: "co-a", uncommitted: { files: 2, insertions: 5, deletions: 1, at: "2026-12-01T12:00:00Z" } },
+      { checkoutId: "co-b", uncommitted: null },
     ]);
     expect(got.commits.map((x) => x.sha)).toEqual(["wip:co-a", "b1", "a1", "m2", "m1"]);
-    expect(got.commits[0]).toMatchObject({ parents: ["a1"], message: "Working changes", author: "claude" });
+    expect(got.commits[0]).toMatchObject({ parents: ["a1"], message: "Working changes", author: "" });
     expect(wipOwner("wip:co-a")).toBe("co-a");
     expect(wipOwner("a1")).toBeNull();
   });
@@ -37,7 +37,7 @@ describe("withWorkingChanges", () => {
 describe("withWorkingChanges with old files", () => {
   it("keeps the row above its head when the files changed before the head commit", () => {
     const got = withWorkingChanges(graph, [
-      { checkoutId: "co-a", agent: "", uncommitted: { files: 1, insertions: 1, deletions: 0, at: "2026-12-01T09:00:00Z" } },
+      { checkoutId: "co-a", uncommitted: { files: 1, insertions: 1, deletions: 0, at: "2026-12-01T09:00:00Z" } },
     ]);
     const shas = got.commits.map((x) => x.sha);
     expect(shas.indexOf("wip:co-a")).toBe(shas.indexOf("a1") - 1);
@@ -65,7 +65,7 @@ describe("scopeTo with remotes", () => {
 describe("scopeTo", () => {
   it("keeps the base branch and one worktree's branch, dropping the others", () => {
     const withWip = withWorkingChanges(graph, [
-      { checkoutId: "co-a", agent: "claude", uncommitted: { files: 1, insertions: 1, deletions: 0, at: "2026-12-01T12:00:00Z" } },
+      { checkoutId: "co-a", uncommitted: { files: 1, insertions: 1, deletions: 0, at: "2026-12-01T12:00:00Z" } },
     ]);
     const got = scopeTo(withWip, "co-a");
     expect(got.commits.map((x) => x.sha)).toEqual(["wip:co-a", "a1", "m2", "m1"]);

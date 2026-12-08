@@ -22,15 +22,12 @@ import type {
   Run,
   RuntimeEvent,
   SetupCheck,
-  SessionState,
   TestCase,
   TestRun,
   UpdateView,
   Verdict,
   VerdictState,
   WorkBoard,
-  WorkEvent,
-  WorkEventKind,
   WorkItem,
 } from "../api/types";
 
@@ -169,22 +166,20 @@ const seeds: Seed[] = [
   },
 ];
 
-// Task-level facts for the work views, keyed by branch. Event tuples are
-// [minutes ago, kind, label, outcome].
-type SeedEvent = [number, WorkEventKind, string, ("passed" | "failed")?];
+// Task-level facts for the work views, keyed by branch. updatedAgo is how
+// many minutes ago the last thing after the seed's run happened, such as a
+// report or a change request.
 // wip: [files, insertions, deletions, minutes ago] of uncommitted changes.
 const work: Record<
   string,
   {
-    agent: string;
     working?: boolean;
     wip?: [number, number, number, number];
     files: [string, number, number][];
-    events: SeedEvent[];
+    updatedAgo: number;
   }
 > = {
   "feat/order-refund": {
-    agent: "claude",
     files: [
       ["db/migration/V14__refund.sql", 38, 0],
       ["src/orders/RefundService.kt", 142, 0],
@@ -192,23 +187,18 @@ const work: Record<
       ["src/payments/PaymentClient.kt", 18, 6],
       ["src/test/orders/RefundApiTest.kt", 78, 0],
     ],
-    events: [
-      [60, "test", "api: 1 new failure (refund over capture)", "failed"],
-      [10, "report", "Report submitted for review"],
-    ],
+    updatedAgo: 10,
   },
   "fix/payment-timeout": {
-    agent: "codex",
     wip: [1, 6, 2, 25],
     files: [
       ["src/payments/PaymentClient.kt", 41, 7],
       ["src/payments/RetryPolicy.kt", 23, 0],
       ["config/application.yml", 2, 2],
     ],
-    events: [[28, "report", "Report submitted for review"]],
+    updatedAgo: 28,
   },
   "feat/search-index": {
-    agent: "claude",
     working: true,
     wip: [2, 34, 3, 1],
     files: [
@@ -217,64 +207,43 @@ const work: Record<
       ["src/search/Ranking.kt", 64, 4],
       ["src/catalog/ProductRepository.kt", 26, 0],
     ],
-    events: [
-      [7, "report", "Report submitted for review"],
-      [5, "change_request", "Change requested: prefix search for short queries"],
-    ],
+    updatedAgo: 5,
   },
   "chore/upgrade-spring": {
-    agent: "codex",
     files: [
       ["build.gradle.kts", 12, 10],
       ["src/config/SecurityConfig.kt", 96, 140],
       ["src/test/support/TestSlices.kt", 40, 22],
       ["src/orders/OrderController.kt", 4, 4],
     ],
-    events: [[92, "report", "Report submitted for review"]],
+    updatedAgo: 92,
   },
   "feat/coupon-api": {
-    agent: "claude",
     files: [
       ["db/migration/V13__coupon.sql", 24, 0],
       ["src/coupons/CouponService.kt", 77, 0],
       ["src/coupons/Coupon.kt", 58, 0],
       ["src/orders/CheckoutService.kt", 19, 3],
     ],
-    events: [[48, "report", "Report submitted for review"]],
+    updatedAgo: 48,
   },
   "refactor/user-repository": {
-    agent: "codex",
     files: [
       ["src/users/UserRepository.kt", 12, 96],
       ["src/users/UserReadRepository.kt", 74, 0],
       ["src/users/UserWriteRepository.kt", 41, 0],
       ["src/auth/LoginService.kt", 6, 6],
     ],
-    events: [
-      [98, "report", "Report submitted for review"],
-      [20, "base_moved", "main moved (Bump Kotlin to 2.3)"],
-    ],
+    updatedAgo: 20,
   },
   "feat/stock-alerts": {
-    agent: "claude",
     files: [
       ["db/migration/V16__stock_alert.sql", 14, 0],
       ["src/alerts/StockAlertService.kt", 61, 0],
       ["src/catalog/ProductRepository.kt", 8, 2],
     ],
-    events: [[13, "report", "Report submitted for review"]],
+    updatedAgo: 13,
   },
-};
-
-// The agent session in each worktree: [state, detail, minutes ago].
-const sessions: Record<string, [SessionState, string, number]> = {
-  "feat/order-refund": ["waiting_for_input", "Done. Report submitted for review.", 10],
-  "fix/payment-timeout": ["awaiting_approval", "Run ./gradlew apiTest --tests PaymentClientTest", 3],
-  "feat/search-index": ["using_tool", "Edit src/search/Ranking.kt", 1],
-  "chore/upgrade-spring": ["waiting_for_input", "Done. Report submitted for review.", 85],
-  "feat/coupon-api": ["waiting_for_input", "Done. Report submitted for review.", 44],
-  "refactor/user-repository": ["needs_response", "Keep UserRepository as a facade for old callers?", 18],
-  "feat/stock-alerts": ["waiting_for_input", "The api tests did not run; asked for redpact doctor.", 6],
 };
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
@@ -476,21 +445,8 @@ function seedData() {
     const report = reportRef(id, stored);
 
     const w = work[s.branch];
-    const failed = s.failures.length;
-    const activity: WorkEvent[] = [
-      { at: ago(startedAgo(s)), kind: "started" as const, label: `${w.agent} started in a new worktree` },
-      ...chain.map((c) => ({ at: c.at, kind: "commit" as const, label: c.message })),
-      s.result === "running"
-        ? { at: ago(s.minutesAgo), kind: "test" as const, label: "api tests running" }
-        : {
-            at: ago(s.minutesAgo),
-            kind: "test" as const,
-            label: s.broken ? "api did not finish" : failed ? `api: ${failed} new failures` : "api: all passed",
-            outcome: failed || s.broken ? ("failed" as const) : ("passed" as const),
-          },
-      ...w.events.map(([m, kind, label, outcome]) => ({ at: ago(m), kind, label, ...(outcome ? { outcome } : {}) })),
-    ].toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
-    const updatedAt = activity[activity.length - 1].at;
+    // The newest of the commits, the run and the seed's last event.
+    const updatedAt = [...chain.map((c) => c.at), ago(s.minutesAgo), ago(w.updatedAgo)].toSorted().at(-1)!;
 
     items.push({
       checkoutId: id,
@@ -498,12 +454,9 @@ function seedData() {
       branch: s.branch,
       base: "main",
       title: s.branch,
-      agent: w.agent,
       agentState: w.working ? "working" : "idle",
       forkedFrom: fork,
-      session: { state: sessions[s.branch][0], detail: sessions[s.branch][1], since: ago(sessions[s.branch][2]) },
       delivery: noDelivery(),
-      forkedAt: activity[0].at,
       ahead: s.commits.length,
       behind,
       landed: false,
@@ -512,7 +465,6 @@ function seedData() {
       queuePosition: s.queue,
       files: w.files.map(([path, insertions, deletions]) => ({ path, insertions, deletions })),
       uncommitted: w.wip ? { files: w.wip[0], insertions: w.wip[1], deletions: w.wip[2], at: ago(w.wip[3]) } : null,
-      activity,
       updatedAt,
     });
 
@@ -564,14 +516,9 @@ function seedData() {
   }
   repoCommits.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const repo: RepoGraph = { repo: "shop-api", base: "main", fetchedAt: ago(5), commits: repoCommits, branches: [...branches, ...remotes] };
-  const oldestFork = Math.min(...seeds.map(forkIndex));
   const board: WorkBoard = {
     repo: "shop-api",
     base: "main",
-    baseCommits: mainHistory
-      .map(([message], k) => ({ sha: hash(900 + k), message, at: ago(mainAgo[k]) }))
-      .slice(oldestFork)
-      .toReversed(),
     items,
   };
   // web has no settings yet; its own folder is the worktree it is set up in.
@@ -870,9 +817,6 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     const message = `Merge branch '${w.branch}' into ${target.name}`;
     db.repo.commits.unshift({ sha: commit, parents: [target.sha, w.delivery.head], message, author: "dev", at, verdict: "ready" });
     target.sha = commit;
-    if (target.name === db.board.base) {
-      db.board.baseCommits.unshift({ sha: commit, message, at });
-    }
     // The target moved: every worktree based on it is one commit behind, and
     // the merged one has nothing left ahead.
     for (const other of db.checkouts.filter((o) => o.repoId === mockRepos[0].id && o.base === target.name)) {
