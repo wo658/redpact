@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sync"
 	"syscall"
 
@@ -15,7 +16,7 @@ import (
 // from the browser: without a terminal the CLI shows no
 // sign-in screen.
 type SetupToken struct {
-	// Env is the CLI's whole environment.
+	// Env is the CLI's environment; a terminal type is added to it.
 	Env []string
 }
 
@@ -45,13 +46,18 @@ func (s SetupToken) Start(ctx context.Context) (Session, error) {
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, path, "setup-token")
-	cmd.Env = s.Env
+	cmd.Env = s.env()
 	// pty.Start makes the CLI a session leader, so a stop reaches its children.
 	tty, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 1000, Rows: 50})
 	if err != nil {
 		return nil, err
 	}
 	return &TokenSession{tty: tty, cmd: cmd}, nil
+}
+
+// env is Env and a terminal type, which the CLI's sign-in screen needs.
+func (s SetupToken) env() []string {
+	return append(slices.Clip(s.Env), "TERM=xterm-256color")
 }
 
 func (t *TokenSession) Read(p []byte) (int, error) {

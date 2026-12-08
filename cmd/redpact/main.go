@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
@@ -111,9 +111,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if exeErr == nil {
 		env.Updater = cli.RuntimeUpdater{Updater: updates, Home: home, Spawn: api.Spawner(home), Log: stderr}
 	}
-	env.Explore = explore(home)
+	env.Explore = cli.Explorer{Store: store.New(home), Git: git.CLI{}, Now: time.Now}.Run
 	env.Doctor = checkup(dockerFinder(home))
-	connect := runtimeConnector(home, current).Connect
+	connect := api.Connector{Home: home, Version: current, Spawn: api.Spawner(home)}.Connect
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
 	portHost, _ := dockerEnv().Published()
@@ -134,7 +134,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	p := runtimeConfig{home: home, dataDir: dataDir, userHome: userHome, version: current, updates: updates}
 	env.Serve = func(ctx context.Context) error { return serve(ctx, p, services, stderr) }
-	env.Open = func(ctx context.Context) error { return open(ctx, home, current, stderr) }
+	env.Open = cli.RuntimeOpener{
+		Connect: connect,
+		Browse:  proc.Browser{OS: runtime.GOOS, App: os.Getenv("REDPACT_BROWSER")}.Open,
+		Log:     stderr,
+	}.Open
 	return cli.Run(ctx, args, env)
 }
 
@@ -278,29 +282,4 @@ func recorder(home string, services *runner.Services) runner.Recorder {
 		// Base worktrees are a cache: they can be made again.
 		Base: runner.NewBaseline(git.CLI{}, testRunner(home, services), store.New(home).BaseDir()),
 	}
-}
-
-func runtimeConnector(home, version string) api.Connector {
-	return api.Connector{Home: home, Version: version, Spawn: api.Spawner(home)}
-}
-
-// open signs the browser in to the runtime's web UI.
-func open(ctx context.Context, home, version string, stderr io.Writer) error {
-	client, err := runtimeConnector(home, version).Connect(ctx)
-	if err != nil {
-		return err
-	}
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	link, err := client.OpenURL(ctx)
-	if err != nil {
-		return err
-	}
-	fmt.Fprintf(stderr, "redpact: opening http://%s/\n", client.Addr)
-	if browser := os.Getenv("REDPACT_BROWSER"); runtime.GOOS == "darwin" && browser != "" {
-		return exec.CommandContext(ctx, opener, "-a", browser, link).Run()
-	}
-	return exec.CommandContext(ctx, opener, link).Run()
 }

@@ -18,3 +18,15 @@ type Exchange struct {
 	DurationMS int64  `json:"durationMs"`
 	Error      string `json:"error,omitempty"`
 }
+
+// PreviewLimit is how much of a request or response body an exchange
+// keeps.
+const PreviewLimit = 16 * 1024
+
+// Preview is text cut to PreviewLimit, marked when it was cut.
+func Preview(text string) string {
+	if len(text) > PreviewLimit {
+		return text[:PreviewLimit] + "\n[truncated]"
+	}
+	return text
+}

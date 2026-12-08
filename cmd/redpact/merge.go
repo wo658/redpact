@@ -37,9 +37,8 @@ func launcher(home string, events evidence.Publisher) *agent.Launcher {
 func signIns(home string) *agent.SignInService {
 	return &agent.SignInService{
 		Secrets: store.New(home),
-		// `claude setup-token` gets the environment a test command gets,
-		// plus a terminal type.
-		Terminal: proc.SetupToken{Env: append(evidence.FilterEnv(os.Environ(), nil), "TERM=xterm-256color")},
+		// `claude setup-token` gets the environment a test command gets.
+		Terminal: proc.SetupToken{Env: evidence.FilterEnv(os.Environ(), nil)},
 		// The CLI is asked in the environment agents get, so a token in
 		// the runtime's own environment does not count.
 		Auth: proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)},

@@ -378,3 +378,20 @@ func TestRemote(t *testing.T) {
 		t.Fatalf("Remote = %q, %v", got, err)
 	}
 }
+
+func TestHead(t *testing.T) {
+	repo := t.TempDir()
+	gitRun(t, repo, "init", "-q", "-b", "main")
+	ctx := context.Background()
+	// Before the first commit there is no HEAD to name.
+	if got, err := (CLI{}).Head(ctx, repo); err == nil {
+		t.Fatalf("Head before a commit = %q, want an error", got)
+	}
+	write(t, repo, "a.txt", "one\n")
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "first")
+	want := strings.TrimSpace(gitOut(t, repo, "rev-parse", "HEAD"))
+	if got, err := (CLI{}).Head(ctx, repo); err != nil || got != want {
+		t.Fatalf("Head = %q, %v; want %q", got, err, want)
+	}
+}

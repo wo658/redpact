@@ -17,6 +17,16 @@ func (CLI) Resolve(ctx context.Context, dir, rev string) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
+// Head returns the commit checked out in the worktree that contains dir.
+// Unlike Resolve, it fails before the first commit.
+func (CLI) Head(ctx context.Context, dir string) (string, error) {
+	out, err := output(ctx, dir, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // Detached makes path a worktree of repo with commit checked out and no
 // branch, creating it or moving the one that is there. Changes left in it
 // are discarded; ignored files, such as build caches, stay.
