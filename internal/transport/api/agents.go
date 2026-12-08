@@ -15,7 +15,6 @@ type Questions interface {
 	Ask(ctx context.Context, checkoutID, session, message string) (agent.Record, error)
 	Setup(ctx context.Context, checkoutID, session, message string) (agent.Record, error)
 	List(checkoutID string) ([]agent.Record, error)
-	Get(id string) (agent.Record, error)
 	Output(id string) ([]agent.Item, error)
 	Stop(id string) error
 }
@@ -41,11 +40,6 @@ func (h *handler) listAgents(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.Questions.List(checkout)
 	writeAgent(w, http.StatusOK, list, err)
-}
-
-func (h *handler) getAgent(w http.ResponseWriter, r *http.Request) {
-	rec, err := h.Questions.Get(r.PathValue("id"))
-	writeAgent(w, http.StatusOK, rec, err)
 }
 
 func (h *handler) agentOutput(w http.ResponseWriter, r *http.Request) {

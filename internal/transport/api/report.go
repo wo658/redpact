@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
-	"strconv"
 
 	reporting "github.com/wo658/redpact/internal/app/report"
 	"github.com/wo658/redpact/internal/domain/report"
@@ -17,30 +16,6 @@ type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
 	Submit(ctx context.Context, dir, summary, format string) (report.View, error)
 	RequestChanges(ctx context.Context, id, body string) (report.View, error)
-	// Diff is what changed between version n-1 and version n.
-	Diff(ctx context.Context, id string, n int) (report.VersionDiff, error)
-}
-
-// versionDiff is its own endpoint rather than part of the report: it costs
-// three more Git reads and only a newer version's screen needs it, while the
-// report is read again on every report event.
-func (h *handler) versionDiff(w http.ResponseWriter, r *http.Request) {
-	n, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || n < 1 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "the version must be a positive number")
-		return
-	}
-	d, err := h.Reports.Diff(r.Context(), r.PathValue("id"), n)
-	switch {
-	case err == nil:
-		writeJSON(w, http.StatusOK, d)
-	case errors.Is(err, reporting.ErrUnknownVersion):
-		writeError(w, http.StatusNotFound, "unknown_version", err.Error())
-	case errors.Is(err, reporting.ErrFirstVersion):
-		writeError(w, http.StatusUnprocessableEntity, "first_version", err.Error())
-	default:
-		writeReport(w, report.View{}, err)
-	}
 }
 
 func (h *handler) getReport(w http.ResponseWriter, r *http.Request) {

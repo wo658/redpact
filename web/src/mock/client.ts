@@ -959,7 +959,6 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
   return {
     listCheckouts: async () => clone(db.checkouts),
     getCheckout: async (id) => clone(checkout(id)),
-    getGraph: async (id) => clone(db.graphs.get(checkout(id).id) ?? []),
     // Only shop-api has history; the other repositories are empty.
     getRepoGraph: async (repoId) => {
       const r = repo(repoId);
@@ -1016,7 +1015,6 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       }
       return board;
     },
-    listRuns: async (id) => clone([...db.runs.values()].filter((r) => r.checkoutId === id).toReversed()),
     getRun: async (id) => {
       const r = db.runs.get(id);
       if (!r) {
@@ -1307,40 +1305,6 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       const text = failures ? [body.trim(), failureText(failures)].filter(Boolean).join("\n\n") : body;
       requestChanges(db.reports.get(checkoutId)!, text, new Date().toISOString());
       return reportChanged(checkoutId);
-    },
-    // The mock keeps no heads per version: a version's code is the newest
-    // commit and the files it touched.
-    async getVersionDiff(checkoutId, version) {
-      checkout(checkoutId);
-      const stored = db.reports.get(checkoutId)!;
-      if (version < 1 || version > stored.version) {
-        throw new ApiError("unknown_version", 404);
-      }
-      if (version === 1) {
-        throw new ApiError("first_version", 422);
-      }
-      const commits = (db.graphs.get(checkoutId) ?? []).slice(0, 1);
-      const files = (itemOf(checkoutId)?.files ?? []).slice(0, 1).map((f) => ({ ...f, binary: false }));
-      const at = stored.submittedAt ?? now();
-      const point = (v: number, head: string) => ({ version: v, head, base: db.board.baseCommits[0]?.sha ?? "", submittedAt: at });
-      return clone({
-        reportId: checkoutId,
-        version,
-        from: point(version - 1, commits[0]?.sha ?? ""),
-        to: point(version, commits[0]?.sha ?? ""),
-        rewritten: false,
-        commits,
-        commitsTruncated: false,
-        files: files.map((f) => ({ path: f.path, insertions: f.insertions, deletions: f.deletions, binary: false })),
-        filesTruncated: false,
-        totals: {
-          changed: files.length,
-          insertions: files.reduce((n, f) => n + f.insertions, 0),
-          deletions: files.reduce((n, f) => n + f.deletions, 0),
-        },
-        base: null,
-        changeRequests: stored.changeRequests.filter((c) => !c.open && c.id < version),
-      });
     },
 
     listProjects: async () => clone({ projects: mockProjects, repos: mockRepos }),

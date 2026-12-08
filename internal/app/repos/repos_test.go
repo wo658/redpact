@@ -59,12 +59,6 @@ func TestListAndGet(t *testing.T) {
 	if !slices.Equal(list, want) {
 		t.Fatalf("List = %+v, want %+v", list, want)
 	}
-	if got, err := s.Get(ctx, "r1"); err != nil || got != want[0] {
-		t.Fatalf("Get(r1) = %+v, %v", got, err)
-	}
-	if _, err := s.Get(ctx, "nope"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("Get(nope) error = %v, want ErrNotFound", err)
-	}
 }
 
 func TestGraph(t *testing.T) {
@@ -145,24 +139,6 @@ func TestFile(t *testing.T) {
 		}
 		if err == nil && (f.Path != tt.path || !slices.Equal(f.Lines, []string{"x"})) {
 			t.Errorf("File(%q) = %+v", tt.path, f)
-		}
-	}
-}
-
-func TestCheckoutGraph(t *testing.T) {
-	s, git := newService()
-	ctx := context.Background()
-	commits, err := s.CheckoutGraph(ctx, "c1")
-	if err != nil || len(commits) != 1 || git.logged != "/wt/c1 main" {
-		t.Fatalf("CheckoutGraph = %+v, %v; logged %q", commits, err, git.logged)
-	}
-	// A repository without a base has nothing to compare with.
-	if commits, err := s.CheckoutGraph(ctx, "c2"); err != nil || commits == nil || len(commits) != 0 {
-		t.Fatalf("CheckoutGraph without base = %#v, %v; want empty", commits, err)
-	}
-	for _, id := range []string{"nope", "gone"} {
-		if _, err := s.CheckoutGraph(ctx, id); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("CheckoutGraph(%s) error = %v, want ErrNotFound", id, err)
 		}
 	}
 }

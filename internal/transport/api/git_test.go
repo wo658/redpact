@@ -24,7 +24,6 @@ func TestGitEndpoints(t *testing.T) {
 		body   string
 	}{
 		{"/api/repos", 200, `[{"id":"r1","projectId":"r1","name":"r1","path":"/r1","base":"main"}]`},
-		{"/api/repos/r1", 200, `{"id":"r1","projectId":"r1","name":"r1","path":"/r1","base":"main"}`},
 		{"/api/projects", 200, `[{"id":"r1","name":"r1","listed":false,"stackRepoId":"r1","repoIds":["r1"],"repos":[{"id":"r1","name":"r1","path":"/r1","known":true}]}]`},
 		{"/api/projects/r1/stack", 200, `{"projectId":"r1","services":[]}`},
 		{"/api/projects/nope/stack", 404, `"not_found"`},
@@ -32,7 +31,6 @@ func TestGitEndpoints(t *testing.T) {
 		{"/api/projects/nope/inbox", 404, `"not_found"`},
 		{"/api/repos/r1/work", 200, `{"repo":"r1","base":"main","baseCommits":[],"items":[],"warnings":[]}`},
 		{"/api/repos/nope/work", 404, `"not_found"`},
-		{"/api/repos/nope", 404, `"not_found"`},
 		{"/api/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
 		{"/api/repos/r1/commits/" + sha + "/changes", 200, `{"files":[{"path":"bin","status":"added","old":null,"new":null}],"truncated":false}`},
 		{"/api/repos/r1/commits/abc/changes", 400, `"invalid_request"`},
@@ -40,7 +38,6 @@ func TestGitEndpoints(t *testing.T) {
 		{"/api/repos/r1/commits/" + sha + "/files?path=a.txt", 200, `{"path":"a.txt","lines":["x"]}`},
 		{"/api/repos/r1/commits/" + sha + "/files?path=..%2Fx", 400, `"invalid_request"`},
 		{"/api/repos/r1/commits/" + sha + "/files", 400, `"invalid_request"`},
-		{"/api/checkouts/aaaaaaaaaaaa/graph", 200, `[]`},
 		{"/api/checkouts/aaaaaaaaaaaa/changes", 200, `{"files":[],"truncated":true}`},
 		{"/api/checkouts/bbbbbbbbbbbb/changes", 404, `"not_found"`},
 		{"/api/checkouts/aaaaaaaaaaaa/tree", 200, `{"paths":["w.txt"],"truncated":false}`},
@@ -99,13 +96,6 @@ func (fakeRepos) List(context.Context) ([]history.Repo, error) {
 	return []history.Repo{testRepo}, nil
 }
 
-func (fakeRepos) Get(_ context.Context, id string) (history.Repo, error) {
-	if id != "r1" {
-		return history.Repo{}, repos.ErrNotFound
-	}
-	return testRepo, nil
-}
-
 func (fakeRepos) Graph(_ context.Context, id string) (history.Graph, error) {
 	return history.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []history.Commit{}, Branches: []history.Branch{}}, nil
 }
@@ -158,10 +148,6 @@ func (fakeRepos) File(_ context.Context, id, sha, path string) (history.File, er
 		return history.File{}, repos.ErrInvalid
 	}
 	return history.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
-}
-
-func (fakeRepos) CheckoutGraph(_ context.Context, id string) ([]history.Commit, error) {
-	return []history.Commit{}, nil
 }
 
 func (fakeRepos) CheckoutChanges(_ context.Context, id string) (history.Changes, error) {

@@ -30,11 +30,6 @@ func (f *fakeQuestions) List(checkoutID string) ([]agent.Record, error) {
 	return []agent.Record{{ID: "20261203-090000-000001", Checkout: checkoutID, Role: agent.Ask}}, f.err
 }
 
-func (f *fakeQuestions) Get(id string) (agent.Record, error) {
-	f.calls = append(f.calls, "get "+id)
-	return agent.Record{ID: id, Role: agent.Merge}, f.err
-}
-
 func (f *fakeQuestions) Output(id string) ([]agent.Item, error) {
 	f.calls = append(f.calls, "output "+id)
 	return []agent.Item{{Kind: agent.KindText, Text: "Hi."}}, f.err
@@ -73,8 +68,6 @@ func TestAgentRoutes(t *testing.T) {
 		{name: "list", method: "GET", path: "/api/agents?checkout=" + id, want: 200, wantCall: "list " + id,
 			wantBody: `[{"id":"20261203-090000-000001","checkoutId":"aaaaaaaaaaaa","role":"ask","cli":"","signIn":"","state":"","startedAt":"0001-01-01T00:00:00Z","endedAt":null,"exitCode":null}]`},
 		{name: "list without a checkout", method: "GET", path: "/api/agents", want: 400, wantCode: "invalid_request"},
-		{name: "get", method: "GET", path: "/api/agents/" + agentID, want: 200, wantCall: "get " + agentID},
-		{name: "get an unknown agent", method: "GET", path: "/api/agents/" + agentID, err: refused(ask.NotFound), want: 404, wantCode: "not_found", wantCall: "get " + agentID},
 		{name: "output", method: "GET", path: "/api/agents/" + agentID + "/output", want: 200, wantCall: "output " + agentID, wantBody: `[{"kind":"text","text":"Hi."}]`},
 		{name: "stop", method: "POST", path: "/api/agents/" + agentID + "/stop", want: 202, wantCall: "stop " + agentID},
 		{name: "stop an ended agent", method: "POST", path: "/api/agents/" + agentID + "/stop", err: refused(ask.NotRunning), want: 409, wantCode: "not_running", wantCall: "stop " + agentID},

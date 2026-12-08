@@ -23,7 +23,6 @@ import type {
   SkillsOverview,
   Stack,
   UpdateView,
-  VersionDiff,
   WorkBoard,
 } from "./types";
 
@@ -213,17 +212,6 @@ export function useReport(checkoutId: string): Loaded<Report> & { refresh: () =>
   const client = useClient();
   const r = useSWR(["report", checkoutId], () => client.getReport(checkoutId), { refreshInterval: gitRefresh });
   return { ...loaded(r), refresh: () => void r.mutate() };
-}
-
-// What a version changed from the one before; a version's code is fixed
-// once submitted, so it is asked for once. Version 1 has nothing before it.
-export function useVersionDiff(checkoutId: string, version: number | undefined): Loaded<VersionDiff> {
-  const client = useClient();
-  return loaded(
-    useSWR(version && version > 1 ? ["version-diff", checkoutId, version] : null, () => client.getVersionDiff(checkoutId, version!), {
-      revalidateOnFocus: false,
-    }),
-  );
 }
 
 export function useRun(id: string | null | undefined): Loaded<Run> {

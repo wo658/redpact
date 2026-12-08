@@ -15,12 +15,10 @@ import (
 // Repos reads repositories and checkouts through Git (M4).
 type Repos interface {
 	List(ctx context.Context) ([]history.Repo, error)
-	Get(ctx context.Context, id string) (history.Repo, error)
 	Graph(ctx context.Context, id string) (history.Graph, error)
 	CommitChanges(ctx context.Context, id, sha string) (history.Changes, error)
 	Tree(ctx context.Context, id, sha string) (history.Tree, error)
 	File(ctx context.Context, id, sha, path string) (history.File, error)
-	CheckoutGraph(ctx context.Context, id string) ([]history.Commit, error)
 	CheckoutChanges(ctx context.Context, id string) (history.Changes, error)
 	CheckoutTree(ctx context.Context, id string) (history.Tree, error)
 	CheckoutFile(ctx context.Context, id, path string) (history.File, error)
@@ -56,11 +54,6 @@ func (h *handler) listRepos(w http.ResponseWriter, r *http.Request) {
 	writeGit(w, v, err)
 }
 
-func (h *handler) getRepo(w http.ResponseWriter, r *http.Request) {
-	v, err := h.Repos.Get(r.Context(), r.PathValue("repo"))
-	writeGit(w, v, err)
-}
-
 func (h *handler) repoGraph(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Repos.Graph(r.Context(), r.PathValue("repo"))
 	writeGit(w, v, err)
@@ -78,11 +71,6 @@ func (h *handler) commitTree(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) commitFile(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Repos.File(r.Context(), r.PathValue("repo"), r.PathValue("sha"), r.URL.Query().Get("path"))
-	writeGit(w, v, err)
-}
-
-func (h *handler) checkoutGraph(w http.ResponseWriter, r *http.Request) {
-	v, err := h.Repos.CheckoutGraph(r.Context(), r.PathValue("id"))
 	writeGit(w, v, err)
 }
 

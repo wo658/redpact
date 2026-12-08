@@ -114,29 +114,6 @@ func TestReadRuns(t *testing.T) {
 	}
 	s := New(context.Background(), Deps{Recorder: rec, Records: rec, Checkouts: &fakeCheckouts{}})
 	defer s.Close()
-	tests := []struct {
-		checkout string
-		limit    int
-		want     []string
-	}{
-		{"", 0, []string{"r3", "r2", "r1"}},
-		{"a", 0, []string{"r2", "r1"}},
-		{"a", 1, []string{"r2"}},
-		{"c", 0, []string{}},
-	}
-	for _, tt := range tests {
-		got, err := s.Runs(tt.checkout, tt.limit)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids := []string{}
-		for _, r := range got {
-			ids = append(ids, r.ID)
-		}
-		if !reflect.DeepEqual(ids, tt.want) {
-			t.Errorf("Runs(%q, %d) = %v, want %v", tt.checkout, tt.limit, ids, tt.want)
-		}
-	}
 	// The message reaches API clients, so it names the run, not the
 	// runtime's files.
 	if _, err := s.Run("missing"); !errors.Is(err, ErrNotFound) || err.Error() != "not found: no run missing" {
@@ -346,17 +323,6 @@ func (f *fakeRecorder) release(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	close(f.gates[id])
-}
-
-// Latest lists stored runs in the order given, as the store's index does.
-func (f *fakeRecorder) Latest(checkout string, limit int) []evidence.Run {
-	out := []evidence.Run{}
-	for _, r := range f.stored {
-		if (checkout == "" || r.CheckoutID == checkout) && (limit == 0 || len(out) < limit) {
-			out = append(out, r)
-		}
-	}
-	return out
 }
 
 func (f *fakeRecorder) LoadRun(id string) (evidence.Run, error) {

@@ -86,10 +86,6 @@ func TestProjectsFromLists(t *testing.T) {
 	if r2.ID != "r2" || r2.Listed || !slices.Equal(r2.RepoIDs, []string{"r2"}) || !slices.Equal(r2.Repos, []history.ProjectRepo{{ID: "r2", Name: "r2", Path: "/r2", Known: true}}) {
 		t.Fatalf("r2 = %+v", r2)
 	}
-	repo, err := s.Get(ctx, "r1")
-	if err != nil || repo.ProjectID != "shop" {
-		t.Fatalf("Get(r1) = %+v, %v; want project shop", repo, err)
-	}
 	list, err := s.List(ctx)
 	if err != nil || list[0].ProjectID != "shop" || list[1].ProjectID != "r2" {
 		t.Fatalf("List = %+v, %v", list, err)

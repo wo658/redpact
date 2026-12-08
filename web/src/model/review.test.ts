@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ReportState, TestRun, VerdictState, VersionDiff } from "../api/types";
-import { defaultCases, deliveryTitle, diffLine, fixNote, fixTargets, headerKind, toolFile, type HeaderKind } from "./review";
+import type { ReportState, TestRun, VerdictState } from "../api/types";
+import { defaultCases, deliveryTitle, fixNote, fixTargets, headerKind, toolFile, type HeaderKind } from "./review";
 
 describe("headerKind", () => {
   const cases: { name: string; state: ReportState | null; verdict: VerdictState | null; testing?: boolean; want: HeaderKind }[] = [
@@ -101,33 +101,5 @@ describe("toolFile", () => {
     expect(toolFile({ kind: "tool", tool: "Grep", text: "refund" })).toBeNull();
     expect(toolFile({ kind: "tool", tool: "Read" })).toBeNull();
     expect(toolFile({ kind: "text", text: "src/a.kt" })).toBeNull();
-  });
-});
-
-describe("diffLine", () => {
-  const diff = (over: Partial<VersionDiff>): VersionDiff => ({
-    reportId: "c1",
-    version: 2,
-    from: { version: 1, head: "a", base: "", submittedAt: "" },
-    to: { version: 2, head: "b", base: "", submittedAt: "" },
-    rewritten: false,
-    commits: [],
-    commitsTruncated: false,
-    files: [],
-    filesTruncated: false,
-    totals: { changed: 0, insertions: 0, deletions: 0 },
-    base: null,
-    changeRequests: [],
-    ...over,
-  });
-  const commit = { sha: "s", message: "m", author: "a", at: "", verdict: null };
-  it("counts what changed since the version before", () => {
-    expect(diffLine(diff({ commits: [commit, commit], totals: { changed: 3, insertions: 10, deletions: 2 } }))).toBe(
-      "Since v1: 2 commits, 3 files changed (+10 −2)",
-    );
-    expect(diffLine(diff({ commits: [commit], totals: { changed: 1, insertions: 1, deletions: 0 }, rewritten: true }))).toBe(
-      "Since v1: 1 commit, 1 file changed (+1 −0), history rewritten",
-    );
-    expect(diffLine(diff({}))).toBe("Since v1: no code changes");
   });
 });

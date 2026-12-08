@@ -62,7 +62,7 @@
     },
     "versions": {
       "type": "array",
-      "description": "The versions whose code is on record, oldest first. Reports stored before versions were kept start later than version 1. What changed between two versions is GET /api/reports/{id}/versions/{n}/diff.",
+      "description": "The versions whose code is on record, oldest first. Reports stored before versions were kept start later than version 1.",
       "items": {
         "type": "object",
         "required": ["version", "head", "submittedAt", "summary"],

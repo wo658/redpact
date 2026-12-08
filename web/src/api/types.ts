@@ -97,35 +97,6 @@ export interface ReportVersion {
   summary: string;
 }
 
-// What changed from version n-1 to n of a work report, for a person who reads
-// a newer version (schema/version-diff-output.schema.json).
-export interface VersionPoint {
-  version: number;
-  head: string;
-  // The base branch's commit then; empty when not known.
-  base: string;
-  submittedAt: string;
-}
-
-export interface VersionDiff {
-  reportId: string;
-  version: number;
-  from: VersionPoint;
-  to: VersionPoint;
-  // The earlier head is no ancestor of the later one: a rebase or reset.
-  rewritten: boolean;
-  commits: Commit[];
-  commitsTruncated: boolean;
-  files: { path: string; insertions: number; deletions: number; binary: boolean }[];
-  filesTruncated: boolean;
-  totals: { changed: number; insertions: number; deletions: number };
-  // How far the base branch moved since version n came in; null when not known.
-  base: { name: string; from: string; to: string; commits: number } | null;
-  changeRequests: ChangeRequest[];
-}
-
-export type TestStatus = "healthy" | "new_failure" | "broken_on_base" | "flaky" | "not_compared";
-
 export interface Exploration {
   title: string;
   commit: string;
