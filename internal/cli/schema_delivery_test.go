@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
@@ -44,8 +45,7 @@ func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
 	declared(t, "result change request", request, out["changeRequests"].([]any)[0].(map[string]any))
 
 	status := schema(t, "status-output.schema.json")
-	reader := &fakeReportReader{report: NewStatusReport(stored, code)}
-	statusOut := outputOf(t, []string{"status"}, Env{Settings: &fakeSettings{loaded: runner.Loaded{Root: "/repo"}}, Reports: reader})
+	statusOut := outputOf(t, []string{"status"}, Env{Settings: &fakeSettings{loaded: runner.Loaded{Root: "/repo"}}, Status: &fakeStatus{answer: api.StatusOf(stored, code)}})
 	statusReport := statusOut["report"].(map[string]any)
 	declared(t, "status report", status["properties"].(map[string]any)["report"].(map[string]any), statusReport)
 

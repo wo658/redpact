@@ -120,9 +120,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Explore = cli.Explorer{Records: cli.RuntimeExplorations{Connect: connect}}.Run
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
-	portHost, _ := dockerEnv().Published()
-	env.SessionServices = runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: portHost}.List
-	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
+	// A data folder not made yet holds no report and no session, so status
+	// does not start a runtime to learn that.
+	if _, statErr := os.Stat(home); statErr == nil {
+		env.Status = cli.RuntimeStatus{Connect: connect}
+	}
 	env.Vault = cli.RuntimeVault{Connect: connect}
 	env.Releaser = cli.RuntimeReleaser{Connect: connect}
 	env.Setup = cli.RuntimeSetup{Connect: connect}
@@ -214,6 +216,12 @@ func checkup(finder *docker.Finder) setup.DoctorService {
 // where published ports are reached follows it.
 func dockerEnv() docker.Host {
 	return docker.Host{Addr: os.Getenv("DOCKER_HOST")}
+}
+
+// sessionServices lists the services worktrees' sessions keep running.
+func sessionServices(home string) runner.SessionServices {
+	host, _ := dockerEnv().Published()
+	return runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: host}
 }
 
 // newServices starts the services tests name with uses.

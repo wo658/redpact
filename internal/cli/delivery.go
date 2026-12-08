@@ -5,38 +5,24 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 )
 
-// NewStatusReport is what `redpact status` tells about a stored report, as
-// of the code the worktree holds now.
-func NewStatusReport(stored report.Report, now evidence.SourceState) *StatusReport {
-	out := &StatusReport{State: report.StateOf(stored, now), Version: stored.Version, ChangeRequests: stored.OpenRequests()}
-	if d := report.Standing(stored, now); d.State != evidence.NotDelivered {
-		out.Delivery = &d
-	}
-	for _, c := range stored.ChangeRequests {
-		if c.Open && c.By == report.ByRedpact {
-			out.redpact = append(out.redpact, c.Body)
-		}
-	}
-	return out
-}
-
-// asked splits the open requests into what people asked and what the merge
-// manager did.
-func (s *StatusReport) asked() (people, redpact []string) {
-	left := slices.Clone(s.redpact)
-	for _, body := range s.ChangeRequests {
+// askedBy splits a stored report's open requests into what people asked
+// and what the merge manager did; redpact holds the bodies of the latter.
+func askedBy(r *api.StatusReport, redpact []string) (people, byRedpact []string) {
+	left := slices.Clone(redpact)
+	for _, body := range r.ChangeRequests {
 		if i := slices.Index(left, body); i >= 0 {
 			left = slices.Delete(left, i, i+1)
-			redpact = append(redpact, body)
+			byRedpact = append(byRedpact, body)
 			continue
 		}
 		people = append(people, body)
 	}
-	return people, redpact
+	return people, byRedpact
 }
 
 // openRequests splits a report's open change requests by who asked.

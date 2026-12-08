@@ -117,6 +117,12 @@ func StateOf(r Report, now evidence.SourceState) State {
 	return Review
 }
 
+// IsZero says whether nothing was ever stored for the report: no summary,
+// change request or delivery.
+func (r Report) IsZero() bool {
+	return r.Version == 0 && r.Summary == nil && len(r.ChangeRequests) == 0 && r.Delivery == nil && len(r.Submissions) == 0
+}
+
 // OpenRequests returns the bodies of the open change requests, oldest
 // first; never nil.
 func (r Report) OpenRequests() []string {

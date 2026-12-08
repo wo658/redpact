@@ -130,6 +130,29 @@ func TestOpenRequests(t *testing.T) {
 	}
 }
 
+// A report nobody wrote to is none; anything stored makes it one.
+func TestReportIsZero(t *testing.T) {
+	asked, _ := RequestChanges(Report{}, "rename it", t1)
+	submitted, _ := Submit(Report{}, "s", Markdown, codeA, "", t1)
+	tests := []struct {
+		name string
+		r    Report
+		want bool
+	}{
+		{name: "nothing stored", r: Report{}, want: true},
+		{name: "a change request before any summary", r: asked},
+		{name: "a summary", r: submitted},
+		{name: "a delivery", r: Report{Delivery: &evidence.Delivery{State: evidence.DeliveryQueued}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.r.IsZero(); got != tt.want {
+				t.Fatalf("IsZero = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestView(t *testing.T) {
 	submitted, _ := Submit(Report{}, "s", Markdown, codeA, "", t1)
 

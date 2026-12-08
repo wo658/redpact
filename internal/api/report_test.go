@@ -20,6 +20,16 @@ const reportID = "aaaaaaaaaaaa"
 type fakeReports struct {
 	calls []string
 	err   error
+	// stored are the reports status reads, by checkout ID.
+	stored    map[string]report.Report
+	storedErr error
+}
+
+func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evidence.SourceState, error) {
+	if f.storedErr != nil {
+		return report.Report{}, evidence.SourceState{}, f.storedErr
+	}
+	return f.stored[id], evidence.SourceState{Commit: "c1", Tree: "t1"}, nil
 }
 
 func (f *fakeReports) answer(call string, id string) (report.View, error) {

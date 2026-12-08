@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
@@ -187,7 +188,7 @@ func TestDeliveryNext(t *testing.T) {
 			}
 
 			stdout.Reset()
-			env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Reports: &fakeReportReader{report: NewStatusReport(stored, tt.now)}}
+			env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Status: &fakeStatus{answer: api.StatusOf(stored, tt.now)}}
 			if exit := Run(context.Background(), []string{"status"}, env); exit != ExitPassed {
 				t.Fatalf("status: exit code = %d (stderr %q)", exit, stderr.String())
 			}
@@ -242,7 +243,7 @@ func TestDeliveryNextOnceTheCodeMoved(t *testing.T) {
 
 	stdout.Reset()
 	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
-	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Reports: &fakeReportReader{report: NewStatusReport(stored, moved)}}
+	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Status: &fakeStatus{answer: api.StatusOf(stored, moved)}}
 	Run(context.Background(), []string{"status"}, env)
 	assertJSON(t, stdout.Bytes(), `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
 		"report":{"state":"draft","version":1,"changeRequests":["rename it","`+body+`"]},

@@ -162,19 +162,16 @@ func worktreeRoot(ctx context.Context, dir string) (string, error) {
 	return "", &runner.Error{Code: runner.NoWorktree, Err: err}
 }
 
-// StoredReports reads reports from the data folder for `redpact status`,
-// which never contacts the runtime.
-type StoredReports struct {
-	Files report.Files
+// RuntimeStatus asks the runtime, which keeps the work reports and starts
+// the session services.
+type RuntimeStatus struct {
+	Connect Connect
 }
 
-func (s StoredReports) Report(ctx context.Context, root string) (*StatusReport, error) {
-	stored, found, err := s.Files.LoadReport(evidence.CheckoutID(root))
-	if err != nil || !found {
-		return nil, err
+func (r RuntimeStatus) Status(ctx context.Context, req api.StatusRequest) (api.StatusAnswer, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.StatusAnswer{}, err
 	}
-	// A worktree that cannot be read is a zero state: a failed delivery
-	// then reads as no longer standing, which is the careful answer.
-	now, _ := git.CLI{}.Source(ctx, root)
-	return NewStatusReport(stored, now), nil
+	return client.Status(ctx, req)
 }

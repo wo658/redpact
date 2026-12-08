@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
@@ -102,8 +103,8 @@ func TestResultOutputFollowsItsSchema(t *testing.T) {
 
 func TestStatusOutputFollowsItsSchema(t *testing.T) {
 	s := schema(t, "status-output.schema.json")
-	reader := &fakeReportReader{report: &StatusReport{State: report.Draft, Version: 1, ChangeRequests: []string{"x"}}}
-	out := outputOf(t, []string{"status"}, Env{Settings: &fakeSettings{loaded: runner.Loaded{Root: "/repo"}}, Reports: reader})
+	runtime := &fakeStatus{answer: api.StatusAnswer{OK: true, Report: &api.StatusReport{State: report.Draft, Version: 1, ChangeRequests: []string{"x"}}}}
+	out := outputOf(t, []string{"status"}, Env{Settings: &fakeSettings{loaded: runner.Loaded{Root: "/repo"}}, Status: runtime})
 	declared(t, "status", s, out)
 	stored, _ := out["report"].(map[string]any)
 	if stored == nil {

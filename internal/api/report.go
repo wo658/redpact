@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 )
 
@@ -15,6 +16,9 @@ type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
 	Submit(ctx context.Context, dir, summary, format string) (report.View, error)
 	RequestChanges(ctx context.Context, id, body string) (report.View, error)
+	// Stored returns a checkout's stored report, zero when there is none,
+	// and the code its worktree holds now.
+	Stored(ctx context.Context, id string) (report.Report, evidence.SourceState, error)
 }
 
 func (h *handler) getReport(w http.ResponseWriter, r *http.Request) {

@@ -37,26 +37,6 @@ type Reporter interface {
 	Result(ctx context.Context, req ResultRequest) (Reported, error)
 }
 
-// StatusReport is what `redpact status` tells about a stored report.
-type StatusReport struct {
-	State   report.State `json:"state"`
-	Version int          `json:"version"`
-	// ChangeRequests holds the open requests' bodies; never null.
-	ChangeRequests []string `json:"changeRequests"`
-	// Delivery is the delivery that still stands; nil
-	// when there is none.
-	Delivery *evidence.Delivery `json:"delivery,omitempty"`
-	// redpact holds the bodies of the open requests the merge manager
-	// added, so next does not put them in a person's mouth.
-	redpact []string
-}
-
-// ReportReader reads a worktree's stored report from the data folder,
-// without the runtime; nil when none is stored.
-type ReportReader interface {
-	Report(ctx context.Context, root string) (*StatusReport, error)
-}
-
 // resultOutput follows schema/result-output.schema.json: the report plus
 // ok, next, link or error.
 type resultOutput struct {

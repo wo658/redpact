@@ -59,12 +59,11 @@ type Env struct {
 	Version string
 	Tester  Tester
 	// Home is the user's home folder, where user-scope skills go.
-	Home            string
-	Skills          fs.FS
-	SessionServices func(context.Context, string) (map[string]map[int]string, error)
-	Settings        SettingsReader
-	Installer       Installer
-	Connector       Connector
+	Home      string
+	Skills    fs.FS
+	Settings  SettingsReader
+	Installer Installer
+	Connector Connector
 	// SetupScanner guesses test commands from build files.
 	SetupScanner SetupScanner
 	// Setup checks and writes proposed settings.
@@ -90,8 +89,10 @@ type Env struct {
 	// Reporter reaches work reports through the runtime; nil when this
 	// machine has no data folder.
 	Reporter Reporter
-	// Reports reads stored reports for status; nil shows none.
-	Reports ReportReader
+	// Status asks the runtime for a worktree's work report and session
+	// services; nil when this machine has no data folder, and status then
+	// shows the settings only.
+	Status StatusSource
 	// Releaser removes a worktree's workspace volume; nil
 	// when this machine has no data folder.
 	Releaser Releaser

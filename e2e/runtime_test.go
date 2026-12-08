@@ -210,7 +210,7 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 		t.Fatalf("change request: status %d, %+v", status, got)
 	}
 
-	// The agent finds the request in status, without the runtime.
+	// The agent finds the request in status, which asks the runtime.
 	r := redpact(t, dir, env, "status")
 	if r.code != 0 {
 		t.Fatalf("status: exit code %d\n%s", r.code, r.stdout)
