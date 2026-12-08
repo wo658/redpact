@@ -7,20 +7,17 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/checkout"
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -310,20 +307,7 @@ func runRuntime(ctx context.Context, p runtimeConfig, starter *runner.Services, 
 			Done:         streamsDone,
 			Docker:       findDocker,
 			Reveal:       proc.Reveal,
-			Machine: func() (config.MachineListing, error) {
-				local, err := st.Local()
-				if err != nil {
-					return config.MachineListing{}, err
-				}
-				return config.ListMachine(local), nil
-			},
-			LocalNames: func(repoID string) ([]string, error) {
-				values, err := st.LoadEnv(repoID)
-				if err != nil {
-					return nil, err
-				}
-				return slices.Sorted(maps.Keys(values)), nil
-			},
+			Settings:     st,
 		}, port),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

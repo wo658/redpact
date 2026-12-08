@@ -12,14 +12,14 @@ import (
 func TestMachineSettings(t *testing.T) {
 	tests := []struct {
 		name     string
-		machine  config.MachineListing
+		machine  config.Local
 		err      error
 		want     int
 		wantBody string
 	}{
 		{
 			name:     "listed with secrets named only",
-			machine:  config.MachineListing{Port: 23357, DockerHost: "unix:///d.sock", Secrets: []string{"CLAUDE_CODE_OAUTH_TOKEN"}},
+			machine:  config.Local{DockerHost: "unix:///d.sock", Secrets: map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "t"}},
 			want:     http.StatusOK,
 			wantBody: `{"port":23357,"portFixed":false,"dockerHost":"unix:///d.sock","secrets":["CLAUDE_CODE_OAUTH_TOKEN"]}`,
 		},
@@ -45,7 +45,7 @@ func TestMachineSettings(t *testing.T) {
 
 func TestLocalValueNames(t *testing.T) {
 	s := newServer(t, nil)
-	s.localNames = map[string][]string{"r1": {"DATABASE_URL", "OPENAI_API_KEY"}}
+	s.localValues = map[string]map[string]string{"r1": {"OPENAI_API_KEY": "k", "DATABASE_URL": "u"}}
 	tests := []struct{ repo, want string }{
 		{repo: "r1", want: `{"names":["DATABASE_URL","OPENAI_API_KEY"]}`},
 		{repo: "r2", want: `{"names":[]}`},

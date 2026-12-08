@@ -47,12 +47,21 @@ type server struct {
 	revealed  string
 	revealErr error
 	adder     *fakeAdder
-	// machine is config.json as listed; machineErr makes reading it fail.
-	machine    config.MachineListing
+	// machine is config.json; machineErr makes reading it fail.
+	machine    config.Local
 	machineErr error
-	// localNames are local value names by repository ID.
-	localNames map[string][]string
-	updates    *fakeUpdates
+	// localValues are local values by repository ID.
+	localValues map[string]map[string]string
+	updates     *fakeUpdates
+}
+
+// fakeSettings reads the server's machine settings and local values.
+type fakeSettings struct{ s *server }
+
+func (f fakeSettings) Local() (config.Local, error) { return f.s.machine, f.s.machineErr }
+
+func (f fakeSettings) LoadEnv(repoID string) (map[string]string, error) {
+	return f.s.localValues[repoID], nil
 }
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
@@ -87,11 +96,8 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 			s.revealed = dir
 			return s.revealErr
 		},
-		Machine: func() (config.MachineListing, error) { return s.machine, s.machineErr },
-		Updates: s.updates,
-		LocalNames: func(repoID string) ([]string, error) {
-			return s.localNames[repoID], nil
-		},
+		Settings: fakeSettings{s},
+		Updates:  s.updates,
 	}
 	s.Server = httptest.NewUnstartedServer(nil)
 	s.Config.Handler = New(cfg, func() int {

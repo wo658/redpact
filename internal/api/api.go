@@ -107,13 +107,18 @@ type Config struct {
 	Reveal func(ctx context.Context, dir string) error
 	// Now is the clock for sign-in codes; nil means time.Now.
 	Now func() time.Time
-	// Machine lists the machine's config.json, naming its secrets only.
-	Machine func() (config.MachineListing, error)
-	// LocalNames lists the names of a repository's local values, by
-	// repository ID; never their values.
-	LocalNames func(repoID string) ([]string, error)
+	// Settings reads config.json and the local values, which the API
+	// lists by name only.
+	Settings Settings
 	// Updates checks for and installs newer published builds.
 	Updates Updates
+}
+
+// Settings is the data folder's machine settings and local values;
+// store.Store is one.
+type Settings interface {
+	Local() (config.Local, error)
+	LoadEnv(repoID string) (map[string]string, error)
 }
 
 // DockerFinder finds the Docker engine; *docker.Finder is one.
