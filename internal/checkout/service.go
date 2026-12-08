@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/memo"
 )
 
 // Errors the API maps to not_found and invalid_request.
@@ -21,8 +20,8 @@ var (
 	ErrInvalid  = errors.New("invalid request")
 )
 
-// Git reads repositories and worktrees.
-type Git interface {
+// BoardGit reads repositories and worktrees.
+type BoardGit interface {
 	Base(ctx context.Context, repo string) (string, error)
 	Graph(ctx context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error)
 	HasCommit(ctx context.Context, repo, sha string) (bool, error)
@@ -62,7 +61,7 @@ type Checkouts interface {
 
 // Service is safe for concurrent use once its optional fields are set.
 type Service struct {
-	git       Git
+	git       BoardGit
 	files     Files
 	checkouts Checkouts
 	// Lists are the projects' service lists; nil makes every repository a
@@ -82,7 +81,7 @@ type Service struct {
 
 	// boardReads keeps git's answers about checkouts for boards; nil
 	// keeps none.
-	boardReads *memo.Cache
+	boardReads *Cache
 
 	listsMu    sync.Mutex
 	listsCache []listed
@@ -95,7 +94,7 @@ type Agents interface {
 }
 
 // NewService returns a service.
-func NewService(git Git, files Files, checkouts Checkouts) *Service {
+func NewService(git BoardGit, files Files, checkouts Checkouts) *Service {
 	return &Service{git: git, files: files, checkouts: checkouts}
 }
 

@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"encoding/json"

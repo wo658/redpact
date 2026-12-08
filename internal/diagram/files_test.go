@@ -1,4 +1,4 @@
-package store
+package diagram
 
 import (
 	"errors"
@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/wo658/redpact/internal/diagram"
 )
 
 func TestDiagramRoundTrip(t *testing.T) {
@@ -26,7 +24,7 @@ func TestDiagramRoundTrip(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := New(t.TempDir())
+			s := Files{Dir: t.TempDir()}
 			if _, found, err := s.LoadDiagram(tt.project); found || err != nil {
 				t.Fatalf("LoadDiagram before any save = found %v, %v", found, err)
 			}
@@ -34,7 +32,7 @@ func TestDiagramRoundTrip(t *testing.T) {
 				t.Fatalf("DiagramPage before any save: error = %v, want fs.ErrNotExist", err)
 			}
 			page := []byte("<!doctype html><svg></svg>")
-			d := diagram.Diagram{ProjectID: tt.project, UpdatedAt: at, Bytes: len(page)}
+			d := Diagram{ProjectID: tt.project, UpdatedAt: at, Bytes: len(page)}
 			if err := s.SaveDiagram(d, page); err != nil {
 				t.Fatal(err)
 			}
@@ -54,8 +52,8 @@ func TestDiagramRoundTrip(t *testing.T) {
 }
 
 func TestSaveDiagramRefusesNoProject(t *testing.T) {
-	s := New(t.TempDir())
-	if err := s.SaveDiagram(diagram.Diagram{}, []byte("x")); err == nil {
+	s := Files{Dir: t.TempDir()}
+	if err := s.SaveDiagram(Diagram{}, []byte("x")); err == nil {
 		t.Fatal("SaveDiagram without a project saved it")
 	}
 }

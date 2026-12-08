@@ -1,6 +1,4 @@
-// Package architecture keeps the architecture diagram an agent draws for a
-// project and hands to Redpact.
-package architecture
+package diagram
 
 import (
 	"context"
@@ -9,7 +7,6 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -28,8 +25,8 @@ type Git interface {
 
 // Store keeps each project's page and its record.
 type Store interface {
-	SaveDiagram(d diagram.Diagram, page []byte) error
-	LoadDiagram(projectID string) (d diagram.Diagram, found bool, err error)
+	SaveDiagram(d Diagram, page []byte) error
+	LoadDiagram(projectID string) (d Diagram, found bool, err error)
 	// DiagramPage fails with fs.ErrNotExist when there is no page.
 	DiagramPage(projectID string) ([]byte, error)
 }
@@ -61,17 +58,17 @@ type Service struct {
 	deps Deps
 }
 
-// New returns a service.
-func New(deps Deps) *Service {
+// NewService returns a service.
+func NewService(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
 // Submit keeps page as the diagram of the project of the repository that
 // holds dir, replacing the one before. Only the page's size is checked.
-func (s *Service) Submit(ctx context.Context, dir string, page []byte) (diagram.Diagram, error) {
+func (s *Service) Submit(ctx context.Context, dir string, page []byte) (Diagram, error) {
 	repo, _, err := s.deps.Git.Checkout(ctx, dir)
 	if err != nil {
-		return diagram.Diagram{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
+		return Diagram{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
 	}
 	// As the registry does: a repository in no list is a project of its
 	// own, named by its ID.
@@ -79,12 +76,12 @@ func (s *Service) Submit(ctx context.Context, dir string, page []byte) (diagram.
 	if project == "" {
 		project = evidence.RepoID(repo)
 	}
-	d, err := diagram.New(project, page, s.deps.Clock.Now())
+	d, err := New(project, page, s.deps.Clock.Now())
 	if err != nil {
-		return diagram.Diagram{}, err
+		return Diagram{}, err
 	}
 	if err := s.deps.Store.SaveDiagram(d, page); err != nil {
-		return diagram.Diagram{}, err
+		return Diagram{}, err
 	}
 	if s.deps.Events != nil {
 		s.deps.Events.Publish(evidence.Event{Type: evidence.DiagramUpdated, At: d.UpdatedAt, ProjectID: project})
@@ -93,13 +90,13 @@ func (s *Service) Submit(ctx context.Context, dir string, page []byte) (diagram.
 }
 
 // Get returns a project's diagram record.
-func (s *Service) Get(projectID string) (diagram.Diagram, error) {
+func (s *Service) Get(projectID string) (Diagram, error) {
 	d, found, err := s.deps.Store.LoadDiagram(projectID)
 	if err != nil {
-		return diagram.Diagram{}, err
+		return Diagram{}, err
 	}
 	if !found {
-		return diagram.Diagram{}, ErrNotFound
+		return Diagram{}, ErrNotFound
 	}
 	return d, nil
 }

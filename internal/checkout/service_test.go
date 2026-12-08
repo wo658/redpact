@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"context"
@@ -22,8 +22,8 @@ var (
 
 // Two checkouts of repo r1 (main worktree /r1) and one of r2; listed newest
 // first, as the registry does.
-func newService() (*Service, *fakeGit) {
-	fg := &fakeGit{bases: map[string]string{"/r1": "main", "/r2": ""}}
+func newService() (*Service, *fakeBoardGit) {
+	fg := &fakeBoardGit{bases: map[string]string{"/r1": "main", "/r2": ""}}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", ProjectID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature"},
 		{ID: "c2", RepoID: "r2", ProjectID: "r2", Repo: "/r2", Path: "/r2", Branch: "main"},
@@ -281,7 +281,7 @@ func (f fakeCheckouts) Locate(id string) (evidence.Checkout, bool) {
 	return evidence.Checkout{}, false
 }
 
-type fakeGit struct {
+type fakeBoardGit struct {
 	// failLog, failWorking and failFiles make Log, WorkingChanges and
 	// BranchFiles fail for that worktree.
 	failLog     string
@@ -303,13 +303,13 @@ type fakeGit struct {
 	nlogs int
 }
 
-func (g *fakeGit) logs() int {
+func (g *fakeBoardGit) logs() int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.nlogs
 }
 
-func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]git.FileStat, error) {
+func (g *fakeBoardGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]git.FileStat, error) {
 	g.mu.Lock()
 	g.branched = dir + " " + base
 	g.mu.Unlock()
@@ -319,41 +319,45 @@ func (g *fakeGit) BranchFiles(_ context.Context, dir, base string, _ int) ([]git
 	return []git.FileStat{{Path: "a.go", Insertions: 3, Deletions: 1}}, nil
 }
 
-func (g *fakeGit) Base(_ context.Context, repo string) (string, error) { return g.bases[repo], nil }
+func (g *fakeBoardGit) Base(_ context.Context, repo string) (string, error) {
+	return g.bases[repo], nil
+}
 
-func (g *fakeGit) Start(_ context.Context, dir string) (string, string, error) {
+func (g *fakeBoardGit) Start(_ context.Context, dir string) (string, string, error) {
 	s := g.starts[dir]
 	return s[0], s[1], nil
 }
 
-func (g *fakeGit) Checkout(_ context.Context, dir string) (string, string, error) {
+func (g *fakeBoardGit) Checkout(_ context.Context, dir string) (string, string, error) {
 	g.resolved = append(g.resolved, dir)
 	return filepath.Clean(dir), "", nil
 }
 
-func (g *fakeGit) Graph(_ context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error) {
+func (g *fakeBoardGit) Graph(_ context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error) {
 	g.limit = limit
 	return []git.Commit{{SHA: sha}}, slices.Clone(g.branches), false, nil
 }
 
-func (g *fakeGit) HasCommit(_ context.Context, repo, s string) (bool, error) { return s == sha, nil }
+func (g *fakeBoardGit) HasCommit(_ context.Context, repo, s string) (bool, error) {
+	return s == sha, nil
+}
 
-func (g *fakeGit) CommitChanges(_ context.Context, repo, s string, limit int) (git.Changes, error) {
+func (g *fakeBoardGit) CommitChanges(_ context.Context, repo, s string, limit int) (git.Changes, error) {
 	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) Tree(_ context.Context, repo, s string, limit int) (git.Tree, error) {
+func (g *fakeBoardGit) Tree(_ context.Context, repo, s string, limit int) (git.Tree, error) {
 	return git.Tree{Paths: []string{"a.txt"}}, nil
 }
 
-func (g *fakeGit) File(_ context.Context, repo, s, path string) ([]string, bool, error) {
+func (g *fakeBoardGit) File(_ context.Context, repo, s, path string) ([]string, bool, error) {
 	if path != "a.txt" {
 		return nil, false, nil
 	}
 	return []string{"x"}, true, nil
 }
 
-func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]git.Commit, error) {
+func (g *fakeBoardGit) Log(_ context.Context, dir, base string, limit int) ([]git.Commit, error) {
 	g.mu.Lock()
 	g.logged = dir + " " + base
 	g.nlogs++
@@ -368,12 +372,12 @@ func (g *fakeGit) Log(_ context.Context, dir, base string, limit int) ([]git.Com
 	return []git.Commit{{SHA: sha}}, nil
 }
 
-func (g *fakeGit) BranchChanges(_ context.Context, dir, base string, limit int) (git.Changes, error) {
+func (g *fakeBoardGit) BranchChanges(_ context.Context, dir, base string, limit int) (git.Changes, error) {
 	g.branched, g.limit = dir+" "+base, limit
 	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) WorkingChanges(_ context.Context, dir string, limit int) (git.Changes, error) {
+func (g *fakeBoardGit) WorkingChanges(_ context.Context, dir string, limit int) (git.Changes, error) {
 	g.mu.Lock()
 	g.working, g.limit = dir, limit
 	g.mu.Unlock()
@@ -383,12 +387,12 @@ func (g *fakeGit) WorkingChanges(_ context.Context, dir string, limit int) (git.
 	return git.Changes{Files: []git.FileChange{}}, nil
 }
 
-func (g *fakeGit) WorkingTree(_ context.Context, dir string, limit int) (git.Tree, error) {
+func (g *fakeBoardGit) WorkingTree(_ context.Context, dir string, limit int) (git.Tree, error) {
 	g.working, g.limit = dir, limit
 	return git.Tree{Paths: []string{"w.txt"}}, nil
 }
 
-func (g *fakeGit) WorkingFile(_ context.Context, dir, path string) ([]string, bool, error) {
+func (g *fakeBoardGit) WorkingFile(_ context.Context, dir, path string) ([]string, bool, error) {
 	if path != "w.txt" {
 		return nil, false, nil
 	}

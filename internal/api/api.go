@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/prereq"
 	"github.com/wo658/redpact/internal/runner"
@@ -62,7 +62,7 @@ type Adder interface {
 
 // Events streams events.
 type Events interface {
-	Subscribe(after int, replay bool, run string) ([]events.Entry, <-chan events.Entry, func())
+	Subscribe(after int, replay bool, run string) ([]checkout.Entry, <-chan checkout.Entry, func())
 }
 
 // Config is what the API serves.
@@ -504,7 +504,7 @@ func (h *handler) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func writeEvent(w http.ResponseWriter, e events.Entry) {
+func writeEvent(w http.ResponseWriter, e checkout.Entry) {
 	data, err := json.Marshal(e.Event)
 	if err != nil {
 		return

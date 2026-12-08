@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/board"
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/git"
 )
@@ -88,44 +88,44 @@ func TestGitEndpointsNeedToken(t *testing.T) {
 // validates commit IDs and paths the way the service does.
 type fakeRepos struct{}
 
-var testRepo = board.Repo{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"}
+var testRepo = checkout.Repo{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"}
 
-func (fakeRepos) List(context.Context) ([]board.Repo, error) {
-	return []board.Repo{testRepo}, nil
+func (fakeRepos) List(context.Context) ([]checkout.Repo, error) {
+	return []checkout.Repo{testRepo}, nil
 }
 
 func (fakeRepos) Graph(_ context.Context, id string) (git.Graph, error) {
 	return git.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []git.Commit{}, Branches: []git.Branch{}}, nil
 }
 
-func (fakeRepos) Projects(context.Context) ([]board.Project, error) {
-	return []board.Project{{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}, Repos: []board.ProjectRepo{{ID: "r1", Name: "r1", Path: "/r1", Known: true}}}}, nil
+func (fakeRepos) Projects(context.Context) ([]checkout.Project, error) {
+	return []checkout.Project{{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}, Repos: []checkout.ProjectRepo{{ID: "r1", Name: "r1", Path: "/r1", Known: true}}}}, nil
 }
 
-func (fakeRepos) Stack(_ context.Context, id string) (board.Stack, error) {
+func (fakeRepos) Stack(_ context.Context, id string) (checkout.Stack, error) {
 	if id != "r1" {
-		return board.Stack{}, board.ErrNotFound
+		return checkout.Stack{}, checkout.ErrNotFound
 	}
-	return board.Stack{ProjectID: id, Services: []board.StackService{}}, nil
+	return checkout.Stack{ProjectID: id, Services: []checkout.StackService{}}, nil
 }
 
-func (fakeRepos) Inbox(_ context.Context, id string) (board.Inbox, error) {
+func (fakeRepos) Inbox(_ context.Context, id string) (checkout.Inbox, error) {
 	if id != "r1" {
-		return board.Inbox{}, board.ErrNotFound
+		return checkout.Inbox{}, checkout.ErrNotFound
 	}
-	return board.Inbox{ProjectID: id, Counts: map[board.Group]int{}, Rows: []board.Row{}, Warnings: []string{}}, nil
+	return checkout.Inbox{ProjectID: id, Counts: map[checkout.Group]int{}, Rows: []checkout.Row{}, Warnings: []string{}}, nil
 }
 
-func (fakeRepos) Work(_ context.Context, id string) (board.Board, error) {
+func (fakeRepos) Work(_ context.Context, id string) (checkout.Board, error) {
 	if id != "r1" {
-		return board.Board{}, board.ErrNotFound
+		return checkout.Board{}, checkout.ErrNotFound
 	}
-	return board.Board{Repo: "r1", Base: "main", Items: []board.Item{}, Warnings: []string{}}, nil
+	return checkout.Board{Repo: "r1", Base: "main", Items: []checkout.Item{}, Warnings: []string{}}, nil
 }
 
 func checkSHA(sha string) error {
 	if !git.ValidSHA(sha) {
-		return fmt.Errorf("%w: bad sha", board.ErrInvalid)
+		return fmt.Errorf("%w: bad sha", checkout.ErrInvalid)
 	}
 	return nil
 }
@@ -143,35 +143,35 @@ func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {
 
 func (fakeRepos) File(_ context.Context, id, sha, path string) (git.File, error) {
 	if !git.ValidPath(path) {
-		return git.File{}, board.ErrInvalid
+		return git.File{}, checkout.ErrInvalid
 	}
 	return git.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
 }
 
 func (fakeRepos) CheckoutChanges(_ context.Context, id string) (git.Changes, error) {
 	if id != "aaaaaaaaaaaa" {
-		return git.Changes{}, board.ErrNotFound
+		return git.Changes{}, checkout.ErrNotFound
 	}
 	return git.Changes{Files: []git.FileChange{}, Truncated: true}, nil
 }
 
 func (fakeRepos) CheckoutTree(_ context.Context, id string) (git.Tree, error) {
 	if id != "aaaaaaaaaaaa" {
-		return git.Tree{}, board.ErrNotFound
+		return git.Tree{}, checkout.ErrNotFound
 	}
 	return git.Tree{Paths: []string{"w.txt"}}, nil
 }
 
 func (fakeRepos) CheckoutFile(_ context.Context, id, path string) (git.File, error) {
 	if !git.ValidPath(path) {
-		return git.File{}, board.ErrInvalid
+		return git.File{}, checkout.ErrInvalid
 	}
 	return git.File{Path: path, Lines: []string{"now"}}, nil
 }
 
 func (fakeRepos) Tests(_ context.Context, id string) (config.Listing, error) {
 	if id != "r1" {
-		return config.Listing{}, board.ErrNotFound
+		return config.Listing{}, checkout.ErrNotFound
 	}
 	return config.List([]byte(`{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)), nil
 }

@@ -1,4 +1,4 @@
-package memo
+package checkout
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func (c *clock) add(d time.Duration) {
 
 func newCache() (*Cache, *clock) {
 	c := &clock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-	return New(c.Now, time.Minute), c
+	return NewCache(c.Now, time.Minute), c
 }
 
 // An answer is kept for its time to live and dropped by Forget.

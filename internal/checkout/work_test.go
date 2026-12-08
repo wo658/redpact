@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 )
 
 // boardService has three checkouts off the base branch of one repository.
-func boardService() (*Service, *fakeGit) {
-	git := &fakeGit{bases: map[string]string{"/r1": "main"}}
+func boardService() (*Service, *fakeBoardGit) {
+	git := &fakeBoardGit{bases: map[string]string{"/r1": "main"}}
 	checkouts := fakeCheckouts{
 		{ID: "a", RepoID: "r1", Repo: "/r1", Path: "/wt/a", Branch: "fa"},
 		{ID: "b", RepoID: "r1", Repo: "/r1", Path: "/wt/b", Branch: "fb"},

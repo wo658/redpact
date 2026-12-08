@@ -5,14 +5,14 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/wo658/redpact/internal/board"
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/git"
 )
 
 // Repos reads repositories and checkouts through Git (M4).
 type Repos interface {
-	List(ctx context.Context) ([]board.Repo, error)
+	List(ctx context.Context) ([]checkout.Repo, error)
 	Graph(ctx context.Context, id string) (git.Graph, error)
 	CommitChanges(ctx context.Context, id, sha string) (git.Changes, error)
 	Tree(ctx context.Context, id, sha string) (git.Tree, error)
@@ -21,10 +21,10 @@ type Repos interface {
 	CheckoutTree(ctx context.Context, id string) (git.Tree, error)
 	CheckoutFile(ctx context.Context, id, path string) (git.File, error)
 	Tests(ctx context.Context, repoID string) (config.Listing, error)
-	Projects(ctx context.Context) ([]board.Project, error)
-	Stack(ctx context.Context, projectID string) (board.Stack, error)
-	Inbox(ctx context.Context, projectID string) (board.Inbox, error)
-	Work(ctx context.Context, repoID string) (board.Board, error)
+	Projects(ctx context.Context) ([]checkout.Project, error)
+	Stack(ctx context.Context, projectID string) (checkout.Stack, error)
+	Inbox(ctx context.Context, projectID string) (checkout.Inbox, error)
+	Work(ctx context.Context, repoID string) (checkout.Board, error)
 }
 
 func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
@@ -95,9 +95,9 @@ func (h *handler) repoTests(w http.ResponseWriter, r *http.Request) {
 // writeGit writes a Repos result or maps its error.
 func writeGit(w http.ResponseWriter, v any, err error) {
 	switch {
-	case errors.Is(err, board.ErrNotFound):
+	case errors.Is(err, checkout.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
-	case errors.Is(err, board.ErrInvalid):
+	case errors.Is(err, checkout.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())

@@ -1,7 +1,4 @@
-// Package memo keeps answers for a short time and lets callers asking the
-// same at once share one answer. The web asks for the same lists on every
-// event and from each open tab; without this each of them runs git again.
-package memo
+package checkout
 
 import (
 	"errors"
@@ -31,8 +28,8 @@ type entry struct {
 	err  error
 }
 
-// New returns a cache that keeps answers for ttl, by the time now tells.
-func New(now func() time.Time, ttl time.Duration) *Cache {
+// NewCache returns a cache that keeps answers for ttl, by the time now tells.
+func NewCache(now func() time.Time, ttl time.Duration) *Cache {
 	return &Cache{now: now, ttl: ttl, entries: map[string]*entry{}}
 }
 

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/wo658/redpact/internal/architecture"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/web"
 )
@@ -104,13 +103,13 @@ func writeAgentPage(w http.ResponseWriter, r *http.Request, page []byte) {
 
 func writeDiagramError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, architecture.ErrNotFound):
+	case errors.Is(err, diagram.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, diagram.ErrEmpty):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, diagram.ErrTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, "too_large", err.Error())
-	case errors.Is(err, architecture.ErrNoWorktree):
+	case errors.Is(err, diagram.ErrNoWorktree):
 		writeError(w, http.StatusUnprocessableEntity, "no_worktree", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())

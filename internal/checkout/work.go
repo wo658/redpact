@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/memo"
 )
 
 // boardReaders bounds the checkouts a board reads at once. Each read is a
@@ -21,7 +20,7 @@ const boardReaders = 8
 // same boards at once. Agent states are still worked out afresh. Call it
 // before the service is used.
 func (s *Service) CacheBoard(ttl time.Duration) {
-	s.boardReads = memo.New(s.now, ttl)
+	s.boardReads = NewCache(s.now, ttl)
 }
 
 // Heard drops what boards kept when an event says a checkout changed, so a

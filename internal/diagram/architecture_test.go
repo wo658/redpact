@@ -1,4 +1,4 @@
-package architecture
+package diagram
 
 import (
 	"bytes"
@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -25,16 +24,16 @@ func (fakeGit) Checkout(_ context.Context, dir string) (string, string, error) {
 }
 
 type memStore struct {
-	records map[string]diagram.Diagram
+	records map[string]Diagram
 	pages   map[string][]byte
 }
 
-func (m *memStore) SaveDiagram(d diagram.Diagram, page []byte) error {
+func (m *memStore) SaveDiagram(d Diagram, page []byte) error {
 	m.records[d.ProjectID], m.pages[d.ProjectID] = d, page
 	return nil
 }
 
-func (m *memStore) LoadDiagram(id string) (diagram.Diagram, bool, error) {
+func (m *memStore) LoadDiagram(id string) (Diagram, bool, error) {
 	d, ok := m.records[id]
 	return d, ok, nil
 }
@@ -56,9 +55,9 @@ type events []evidence.Event
 func (e *events) Publish(ev evidence.Event) { *e = append(*e, ev) }
 
 func newService() (*Service, *memStore, *events) {
-	st := &memStore{records: map[string]diagram.Diagram{}, pages: map[string][]byte{}}
+	st := &memStore{records: map[string]Diagram{}, pages: map[string][]byte{}}
 	ev := &events{}
-	s := New(Deps{
+	s := NewService(Deps{
 		Git: fakeGit{},
 		ProjectOf: func(_ context.Context, repo string) string {
 			if repo == "/src/channel-api" {
@@ -85,8 +84,8 @@ func TestSubmit(t *testing.T) {
 		{"a worktree of a listed repository", "/src/channel-api/wt", page, "community", nil},
 		{"a repository in no list is its own project", "/src/solo", page, evidence.RepoID("/src/solo"), nil},
 		{"a folder outside git", "/tmp/x", page, "", ErrNoWorktree},
-		{"an empty page", "/src/solo", []byte("  "), "", diagram.ErrEmpty},
-		{"a page over the limit", "/src/solo", bytes.Repeat([]byte("a"), diagram.MaxBytes+1), "", diagram.ErrTooLarge},
+		{"an empty page", "/src/solo", []byte("  "), "", ErrEmpty},
+		{"a page over the limit", "/src/solo", bytes.Repeat([]byte("a"), MaxBytes+1), "", ErrTooLarge},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

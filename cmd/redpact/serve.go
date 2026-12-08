@@ -19,14 +19,12 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/architecture"
 	"github.com/wo658/redpact/internal/ask"
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/daemon"
-	"github.com/wo658/redpact/internal/events"
+	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/merge"
@@ -91,7 +89,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	if err != nil {
 		return fmt.Errorf("cannot keep the runtime token: %w", err)
 	}
-	bus := events.NewBus(keptEvents)
+	bus := checkout.NewBus(keptEvents)
 	starter := serviceStarter(home)
 	starter.OnChange = func(project string) {
 		bus.Publish(evidence.Event{Type: evidence.StackChanged, At: time.Now().UTC(), ProjectID: project})
@@ -109,7 +107,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Boards read git for every checkout off the base branch; History and
 	// the inbox ask for them together. Heard only touches this cache, so
 	// the rest of the service is filled in below.
-	repoService := board.NewService(tracked, store.FS{}, checkouts)
+	repoService := checkout.NewService(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)
@@ -162,7 +160,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	cleanup := sweeper(home, live, stderr)
 	go sweepLoop(sweepCtx, cleanup.Sweep, sweepTicker.C, stderr)
 	// Commits carry the verdict of the run that tested their tree.
-	verdicts := board.Verdicts{Git: git.CLI{}, Runs: index}
+	verdicts := checkout.Verdicts{Git: git.CLI{}, Runs: index}
 	reports := report.New(report.Deps{
 		Git:       git.CLI{},
 		Checkouts: checkouts,
@@ -211,10 +209,10 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	if err != nil {
 		return err
 	}
-	diagrams := architecture.New(architecture.Deps{
+	diagrams := diagram.NewService(diagram.Deps{
 		Git:       git.CLI{},
 		ProjectOf: repoService.ProjectOf,
-		Store:     st,
+		Store:     diagram.Files{Dir: st.Dir},
 		Clock:     systemClock{},
 		Events:    bus,
 	})
@@ -245,7 +243,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 			Adder:        checkouts,
 			Home:         userHome(),
 			Events:       bus,
-			Repos:        board.Judged{Service: repoService, Verdicts: verdicts},
+			Repos:        checkout.Judged{Service: repoService, Verdicts: verdicts},
 			Reports:      reports,
 			Diagrams:     diagrams,
 			Deliveries:   deliveries,

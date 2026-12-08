@@ -127,7 +127,7 @@ func (s Store) CreateLog(id, test string) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := filepath.Join(dir, "logs", fileName(test)+".log")
+	path := filepath.Join(dir, "logs", PathElement(test)+".log")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (s Store) ReadLog(id, test string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return os.ReadFile(filepath.Join(dir, "logs", fileName(test)+".log"))
+	return os.ReadFile(filepath.Join(dir, "logs", PathElement(test)+".log"))
 }
 
 // SaveCheckouts writes the checkout cache, state/checkouts.json.
@@ -159,10 +159,10 @@ func (s Store) runDir(id string) (string, error) {
 	return filepath.Join(s.Dir, "runs", id), nil
 }
 
-// fileName turns a test name, which settings may spell freely, into one
-// path element.
-func fileName(test string) string {
-	name := url.PathEscape(test)
+// PathElement turns a name that settings or users may spell freely, such as a
+// test or project name, into one path element.
+func PathElement(name string) string {
+	name = url.PathEscape(name)
 	if strings.HasPrefix(name, ".") {
 		name = "%2E" + name[1:]
 	}

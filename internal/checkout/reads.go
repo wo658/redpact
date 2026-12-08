@@ -8,14 +8,13 @@ import (
 
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/memo"
 )
 
 // cachedGit answers the reads List repeats for every checkout through
 // reads; the rest go to git as they are.
 type cachedGit struct {
 	Git
-	reads *memo.Cache
+	reads *Cache
 }
 
 func key(parts ...string) string {
@@ -73,7 +72,7 @@ func (g cachedGit) Worktrees(ctx context.Context, repo string) ([]git.Worktree, 
 func (r *Registry) CacheReads(ttl time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.reads = memo.New(r.clock.Now, ttl)
+	r.reads = NewCache(r.clock.Now, ttl)
 }
 
 // Forget drops what List kept from git, so a change seen elsewhere shows

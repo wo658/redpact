@@ -1,4 +1,4 @@
-package events
+package checkout
 
 import (
 	"testing"

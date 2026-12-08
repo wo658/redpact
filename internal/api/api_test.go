@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -38,7 +38,7 @@ type server struct {
 	// signIns is the sign-in service; a test sets its Terminal.
 	signIns   *agent.SignInService
 	docker    fakeDocker
-	bus       *events.Bus
+	bus       *checkout.Bus
 	shutdowns int
 	done      chan struct{}
 	now       time.Time
@@ -56,7 +56,7 @@ type server struct {
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
-	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, bus: events.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
+	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
 		Version:     "1.2.3",

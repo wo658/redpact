@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"context"
@@ -179,7 +179,7 @@ func (f fakeRunReader) Run(id string) (evidence.Run, error) {
 }
 
 func TestInboxGathersAProjectsWork(t *testing.T) {
-	git := &fakeGit{bases: map[string]string{"/r1": "main", "/r2": "main"}}
+	git := &fakeBoardGit{bases: map[string]string{"/r1": "main", "/r2": "main"}}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", LastRunID: ptr("run2"), LastFullRunID: ptr("run1"),
 			Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}},
@@ -246,7 +246,7 @@ func (c *countingCheckouts) List() []evidence.Checkout {
 }
 
 func TestInboxListsCheckoutsOnce(t *testing.T) {
-	git := &fakeGit{bases: map[string]string{"/r1": "main"}}
+	git := &fakeBoardGit{bases: map[string]string{"/r1": "main"}}
 	checkouts := &countingCheckouts{fakeCheckouts: fakeCheckouts{
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "a"},
 		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "b"},
@@ -262,7 +262,7 @@ func TestInboxListsCheckoutsOnce(t *testing.T) {
 }
 
 func TestInboxSkipsARepositoryItCannotRead(t *testing.T) {
-	git := &fakeGit{bases: map[string]string{"/r1": "main"}, failLog: "/wt/c1"}
+	git := &fakeBoardGit{bases: map[string]string{"/r1": "main"}, failLog: "/wt/c1"}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "a"},
 		{ID: "c3", RepoID: "r3", Repo: "/src/web", Path: "/wt/c3", Branch: "b"},
@@ -320,15 +320,15 @@ func TestProjectOf(t *testing.T) {
 func TestWorkSkipsACheckoutItCannotRead(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		fail func(g *fakeGit, path string)
+		fail func(g *fakeBoardGit, path string)
 		err  string
 	}{
-		{"log", func(g *fakeGit, p string) { g.failLog = p }, "git log failed"},
-		{"working changes", func(g *fakeGit, p string) { g.failWorking = p }, "git status failed"},
-		{"branch files", func(g *fakeGit, p string) { g.failFiles = p }, "git diff failed"},
+		{"log", func(g *fakeBoardGit, p string) { g.failLog = p }, "git log failed"},
+		{"working changes", func(g *fakeBoardGit, p string) { g.failWorking = p }, "git status failed"},
+		{"branch files", func(g *fakeBoardGit, p string) { g.failFiles = p }, "git diff failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			git := &fakeGit{bases: map[string]string{"/r1": "main"}}
+			git := &fakeBoardGit{bases: map[string]string{"/r1": "main"}}
 			tc.fail(git, "/wt/gone")
 			checkouts := fakeCheckouts{
 				{ID: "gone", RepoID: "r1", Repo: "/r1", Path: "/wt/gone", Branch: "deleted"},
@@ -391,7 +391,7 @@ func TestWorkSeesBranchesMergedByGit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			git := &fakeGit{bases: map[string]string{"/r1": "main"}, starts: map[string][2]string{"/wt/c1": {tt.start, tt.tip}}}
+			git := &fakeBoardGit{bases: map[string]string{"/r1": "main"}, starts: map[string][2]string{"/wt/c1": {tt.start, tt.tip}}}
 			checkouts := fakeCheckouts{{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", Ahead: tt.ahead}}
 			b, err := NewService(git, fakeFiles{}, checkouts).Work(context.Background(), "r1")
 			if err != nil || len(b.Items) != 1 {

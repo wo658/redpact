@@ -1,4 +1,4 @@
-package board
+package checkout
 
 import (
 	"slices"
@@ -21,7 +21,7 @@ const (
 	// GroupIdle: nothing tested yet.
 	GroupIdle Group = "idle"
 	// GroupUnsubmitted: a branch with work of its own that Redpact has neither
-	// tested nor received a report on, such as one an agent or a person
+	// boardTested nor received a report on, such as one an agent or a person
 	// made by hand.
 	GroupUnsubmitted Group = "unsubmitted"
 	// GroupDone: merged.
@@ -179,7 +179,7 @@ func place(it Item, last, full *evidence.Run) (Group, []Reason) {
 		state = it.Report.State
 	}
 	switch {
-	// Git says it is merged whoever merged it, so a report or a delivery
+	// BoardGit says it is merged whoever merged it, so a report or a delivery
 	// that has not heard of it yet does not hold it back.
 	case it.Delivery.State == evidence.DeliveryMerged || state == "merged" || it.Landed:
 		return GroupDone, []Reason{{Kind: KindMerged}}

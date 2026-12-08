@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/wo658/redpact/internal/board"
+	"github.com/wo658/redpact/internal/checkout"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 
 // Projects lists the projects whose repositories can hold the skill.
 type Projects interface {
-	Projects(ctx context.Context) ([]board.Project, error)
+	Projects(ctx context.Context) ([]checkout.Project, error)
 }
 
 // Catalog lists and installs the connector skill for every target the
@@ -58,7 +58,7 @@ type InstallRequest struct {
 // List reports each agent in user scope and in every project repository. An empty projectID
 // lists user scope only.
 func (c Catalog) List(ctx context.Context, projectID string) ([]Group, error) {
-	var repos []board.ProjectRepo
+	var repos []checkout.ProjectRepo
 	if projectID != "" {
 		p, err := c.project(ctx, projectID)
 		if err != nil {
@@ -77,7 +77,7 @@ func (c Catalog) List(ctx context.Context, projectID string) ([]Group, error) {
 	return groups, nil
 }
 
-func (c Catalog) places(ctx context.Context, target Target, repos []board.ProjectRepo) ([]Place, error) {
+func (c Catalog) places(ctx context.Context, target Target, repos []checkout.ProjectRepo) ([]Place, error) {
 	user, err := c.Service.Status(ctx, c.request(target, User, ""))
 	if err != nil {
 		return nil, err
@@ -123,17 +123,17 @@ func (c Catalog) request(target Target, scope Scope, dir string) Request {
 	return Request{Target: target, Scope: scope, Dir: dir, Home: c.Home, Content: c.Content}
 }
 
-func (c Catalog) project(ctx context.Context, id string) (board.Project, error) {
+func (c Catalog) project(ctx context.Context, id string) (checkout.Project, error) {
 	all, err := c.Projects.Projects(ctx)
 	if err != nil {
-		return board.Project{}, err
+		return checkout.Project{}, err
 	}
 	for _, p := range all {
 		if p.ID == id {
 			return p, nil
 		}
 	}
-	return board.Project{}, &Error{Code: NotFound, Err: fmt.Errorf("unknown project %q", id)}
+	return checkout.Project{}, &Error{Code: NotFound, Err: fmt.Errorf("unknown project %q", id)}
 }
 
 func (c Catalog) repoPath(ctx context.Context, id string) (string, error) {

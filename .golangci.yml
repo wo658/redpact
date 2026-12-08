@@ -15,11 +15,10 @@ linters:
         vocabulary:
           list-mode: strict
           files:
-            - "**/internal/{config,diagram,evidence,prereq,release,toolchain}/**"
+            - "**/internal/{config,evidence,prereq,release,toolchain}/**"
           allow:
             - $gostd
             - github.com/wo658/redpact/internal/config$
-            - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/evidence$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
@@ -33,7 +32,6 @@ linters:
             - github.com/creack/pty
             - github.com/fsnotify/fsnotify
             - github.com/wo658/redpact/internal/config$
-            - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/evidence$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
@@ -48,7 +46,7 @@ linters:
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,diagram,evidence,prereq,release,toolchain,channel,clock,docker,git,github,proc,store,term,api,cli,daemon}/**"
+            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,github,proc,store,term,api,cli,daemon}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

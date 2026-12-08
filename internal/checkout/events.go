@@ -1,6 +1,4 @@
-// Package events fans runtime events out to subscribers and keeps recent
-// ones so clients can resume with Last-Event-ID.
-package events
+package checkout
 
 import (
 	"sync"

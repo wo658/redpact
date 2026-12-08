@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/architecture"
 	"github.com/wo658/redpact/internal/diagram"
 )
 
@@ -39,7 +38,7 @@ func (f *fakeDiagrams) Get(project string) (diagram.Diagram, error) {
 		return diagram.Diagram{}, f.err
 	}
 	if project != "community" {
-		return diagram.Diagram{}, architecture.ErrNotFound
+		return diagram.Diagram{}, diagram.ErrNotFound
 	}
 	return diagram.Diagram{ProjectID: project, UpdatedAt: diagramAt, Bytes: len(diagramPage)}, nil
 }
@@ -50,7 +49,7 @@ func (f *fakeDiagrams) Page(project string) ([]byte, error) {
 		return nil, f.err
 	}
 	if project != "community" {
-		return nil, architecture.ErrNotFound
+		return nil, diagram.ErrNotFound
 	}
 	return []byte(diagramPage), nil
 }
@@ -78,7 +77,7 @@ func TestDiagramRoutes(t *testing.T) {
 		{name: "submit without JSON", method: "POST", path: "/api/diagrams", body: `nope`, want: 400, wantCode: "invalid_request"},
 		{name: "submit an empty page", method: "POST", path: "/api/diagrams", body: `{"dir": "/wt/a", "html": ""}`, err: diagram.ErrEmpty, want: 400, wantCode: "invalid_request", wantCall: `submit /wt/a ""`},
 		{name: "submit a page over the limit", method: "POST", path: "/api/diagrams", body: `{"dir": "/wt/a", "html": "x"}`, err: diagram.ErrTooLarge, want: 413, wantCode: "too_large", wantCall: `submit /wt/a "x"`},
-		{name: "submit outside a worktree", method: "POST", path: "/api/diagrams", body: `{"dir": "/tmp", "html": "x"}`, err: fmt.Errorf("%w: /tmp", architecture.ErrNoWorktree), want: 422, wantCode: "no_worktree", wantCall: `submit /tmp "x"`},
+		{name: "submit outside a worktree", method: "POST", path: "/api/diagrams", body: `{"dir": "/tmp", "html": "x"}`, err: fmt.Errorf("%w: /tmp", diagram.ErrNoWorktree), want: 422, wantCode: "no_worktree", wantCall: `submit /tmp "x"`},
 		{name: "the page of a project without one", method: "GET", path: "/api/projects/other/diagram/page", want: 404, wantCode: "not_found", wantCall: "page other"},
 	}
 	for _, tt := range tests {

@@ -1,5 +1,11 @@
-// Package checkout keeps the checkouts Redpact knows, learned from their
-// runs without a registration step.
+// Package checkout holds what the runtime knows about checkouts and
+// repositories now. Registry keeps the checkouts, learned from their runs
+// without a registration step. Service reads repositories, checkouts and
+// projects from Git and the data folder and shapes the work board each
+// screen shows; Inbox sorts that work by what it needs from a person. Cache
+// keeps answers for a short time so the lists every event and open tab ask
+// for share one git call, and Bus fans runtime events out to subscribers,
+// keeping recent ones so clients can resume with Last-Event-ID.
 package checkout
 
 import (
@@ -11,7 +17,6 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/memo"
 )
 
 // Git reads a checkout's repository, branch and where it stands against
@@ -77,7 +82,7 @@ type Registry struct {
 	// added keeps the worktrees added by path; nil keeps none.
 	added Added
 	// reads keeps List's git answers for a moment; nil keeps none.
-	reads *memo.Cache
+	reads *Cache
 }
 
 // tested is the code and the base branch commit of a checkout's last
