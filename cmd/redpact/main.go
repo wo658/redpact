@@ -20,7 +20,6 @@ import (
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
-	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
@@ -104,17 +103,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	env.Explore = explore(home)
 	env.Doctor = checkup(home)
-	env.Reporter = remoteReporter{home: home}
-	env.Diagrams = remoteDiagrams{home: home}
+	connect := runtimeConnector(home).Connect
+	env.Reporter = cli.RuntimeReporter{Connect: connect}
+	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
 	env.SessionServices = sessionServices(home)
-	env.Reports = storedReports{files: report.Files{Dir: home}}
+	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
 	env.Vault = locals(home)
 	// Outside the runtime only the records say which runs are under way.
 	records := store.New(home)
 	env.Releaser = sweeper(home, recordedRuns{runs: records.ListRuns, load: records.LoadRun}, stderr)
-	env.Tester = remoteTester{home: home, env: os.Environ()}
+	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner(""), Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
-		env.Tester = localTester{home: home, env: os.Environ()}
+		env.Tester = cli.LocalTester{Recorder: recorder(home), Env: os.Environ()}
 	}
 	env.Serve = func(ctx context.Context) error { return serve(ctx, home, stderr) }
 	env.Open = func(ctx context.Context) error { return open(ctx, home, stderr) }
@@ -289,67 +289,6 @@ type failTester struct{ err error }
 
 func (f failTester) Test(context.Context, cli.TestRequest) (cli.Tested, error) {
 	return cli.Tested{}, f.err
-}
-
-// publishFunc adapts a progress callback to evidence.Publisher.
-type publishFunc func(evidence.Event)
-
-func (f publishFunc) Publish(e evidence.Event) { f(e) }
-
-// localTester runs and records tests in this process.
-type localTester struct {
-	home string
-	env  []string
-}
-
-func (l localTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested, error) {
-	rec := recorder(l.home)
-	if req.Progress != nil {
-		rec.Events = publishFunc(req.Progress)
-	}
-	run, err := rec.Test(ctx, runner.RecordRequest{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: l.env})
-	return cli.Tested{Run: run}, err
-}
-
-// remoteTester hands the run to the runtime, starting it when needed.
-type remoteTester struct {
-	home string
-	env  []string
-}
-
-func (r remoteTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested, error) {
-	// Checking here reports settings problems without a runtime and names
-	// the variables the tests may take from this shell. Without the changes
-	// port it plans every default test, so passthrough covers any selection.
-	plan, err := testRunner("").Check(ctx, runner.Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope})
-	if err != nil {
-		return cli.Tested{}, err
-	}
-	var passthrough []string
-	for _, def := range plan.Tests {
-		passthrough = append(passthrough, def.Env.Passthrough...)
-	}
-	client, err := runtimeConnector(r.home).Connect(ctx)
-	if err != nil {
-		return cli.Tested{}, err
-	}
-	return testInRuntime(ctx, client, req, evidence.FilterEnv(r.env, passthrough))
-}
-
-// runtimeClient is the part of api.Client that runs tests.
-type runtimeClient interface {
-	Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error)
-	Link(id string) string
-}
-
-func testInRuntime(ctx context.Context, client runtimeClient, req cli.TestRequest, env []string) (cli.Tested, error) {
-	run, err := client.Test(ctx, req.Dir, req.Names, req.Scope, env, req.Progress)
-	if run.ID == "" {
-		return cli.Tested{}, err
-	}
-	// Once queued, the run is the runtime's: even when waiting for it fails
-	// or is interrupted, the CLI can still point at it.
-	return cli.Tested{Run: run, Link: client.Link(run.ID)}, err
 }
 
 // open signs the browser in to the runtime's web UI.
