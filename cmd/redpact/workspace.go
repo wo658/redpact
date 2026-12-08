@@ -11,8 +11,8 @@ import (
 	"github.com/wo658/redpact/internal/app/workspace"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/disk"
+	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 )
 
@@ -66,11 +66,11 @@ func (s *lockedSession) Close() {
 	})
 }
 
-// workspaceEngine adapts container.Engine to workspace.Engine.
-type workspaceEngine struct{ container.Engine }
+// workspaceEngine adapts docker.Engine to workspace.Engine.
+type workspaceEngine struct{ docker.Engine }
 
 func (e workspaceEngine) StartIdle(ctx context.Context, s workspace.Spec) (string, error) {
-	return e.Engine.StartIdle(ctx, container.IdleSpec{Name: s.Name, Image: s.Image, Network: s.Network, Volumes: s.Volumes, Labels: s.Labels, Docker: s.Docker})
+	return e.Engine.StartIdle(ctx, docker.IdleSpec{Name: s.Name, Image: s.Image, Network: s.Network, Volumes: s.Volumes, Labels: s.Labels, Docker: s.Docker})
 }
 
 func (e workspaceEngine) Find(ctx context.Context, name string, owner map[string]string) (workspace.Found, bool, error) {
@@ -86,7 +86,7 @@ func (e workspaceEngine) Find(ctx context.Context, name string, owner map[string
 }
 
 func (workspaceEngine) KeptServices(ctx context.Context, owner map[string]string) ([]string, error) {
-	cs, err := (container.Docker{}).Containers(ctx, owner)
+	cs, err := (docker.Docker{}).Containers(ctx, owner)
 	if err != nil {
 		return nil, err
 	}

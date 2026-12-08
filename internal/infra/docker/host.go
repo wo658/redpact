@@ -1,4 +1,8 @@
-// Package docker finds and talks to the Docker engine.
+// Package docker finds and talks to the Docker engine through the docker
+// command: it starts and removes the containers of a test's services and
+// workspaces, and reads services from a Compose file through
+// `docker compose config`, which resolves interpolation, extends and
+// relative paths the way Compose itself does.
 package docker
 
 import (

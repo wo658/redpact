@@ -13,8 +13,8 @@ import (
 	"github.com/wo658/redpact/internal/app/sweep"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/disk"
+	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/store"
 )
@@ -38,7 +38,7 @@ func sessionLockPath(home, checkout string) string {
 func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 	return &sweep.Service{
 		Home:     evidence.RepoID(home),
-		Engine:   engine{container.Docker{}},
+		Engine:   engine{docker.Docker{}},
 		Runs:     runs,
 		Uses:     workspaceUses(home),
 		Paths:    disk.FS{},
@@ -145,8 +145,8 @@ func (r recordedRuns) Active() ([]sweep.Run, error) {
 	return active, nil
 }
 
-// engine adapts container.Docker to sweep.Engine.
-type engine struct{ container.Docker }
+// engine adapts docker.Docker to sweep.Engine.
+type engine struct{ docker.Docker }
 
 func (e engine) Containers(ctx context.Context, labels map[string]string) ([]sweep.Container, error) {
 	found, err := e.Docker.Containers(ctx, labels)

@@ -1,7 +1,4 @@
-// Package compose reads services from a Compose file through
-// `docker compose config`, which resolves interpolation, extends and
-// relative paths the way Compose itself does.
-package compose
+package docker
 
 import (
 	"bytes"
@@ -29,7 +26,7 @@ type Reader struct {
 func (r Reader) Read(ctx context.Context, path, root string) (stack.ComposeFile, error) {
 	run := r.Run
 	if run == nil {
-		run = runDocker
+		run = runDockerIn
 	}
 	stdout, stderr, err := run(ctx, root, "compose", "-f", path, "config", "--format", "json")
 	if err != nil {
@@ -46,7 +43,7 @@ func (r Reader) Read(ctx context.Context, path, root string) (stack.ComposeFile,
 	return stack.ComposeFile{Services: services, Warnings: unsetVariables(stderr)}, nil
 }
 
-func runDocker(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
+func runDockerIn(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer

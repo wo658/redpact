@@ -29,9 +29,9 @@ import (
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/channel"
 	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/compose"
 	"github.com/wo658/redpact/internal/infra/daemon"
 	"github.com/wo658/redpact/internal/infra/disk"
+	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/proc"
 	"github.com/wo658/redpact/internal/infra/result"
@@ -220,7 +220,7 @@ func projectLists(home string, homeErr error) project.Lists {
 	return project.Lists{
 		Repos:   git.CLI{},
 		Files:   disk.FS{},
-		Compose: compose.Reader{},
+		Compose: docker.Reader{},
 		Store:   lists,
 		Clock:   clock.System{},
 	}

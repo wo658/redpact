@@ -11,8 +11,6 @@ import (
 	"github.com/wo658/redpact/internal/app/services"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
-	"github.com/wo658/redpact/internal/infra/compose"
-	"github.com/wo658/redpact/internal/infra/container"
 	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
@@ -43,8 +41,8 @@ func serviceStarter(home string) serviceRunner {
 			Lists:   store.New(home),
 			Git:     git.CLI{},
 			Files:   files{},
-			Compose: compose.Reader{},
-			Containers: containers{container.Docker{
+			Compose: docker.Reader{},
+			Containers: containers{docker.Docker{
 				PublishIP:   publish,
 				SnapshotDir: filepath.Join(home, "state", "snapshots"),
 				LockBuilder: func(id string) (func(), error) { return (disk.FS{}).Lock(sessionLockPath(home, id)) },
@@ -87,18 +85,18 @@ func (files) WriteFile(path string, data []byte) error {
 	return store.WriteFileAtomic(path, data, 0o644)
 }
 
-type containers struct{ container.Docker }
+type containers struct{ docker.Docker }
 
 func (c containers) Start(ctx context.Context, s services.ContainerSpec) (services.Container, error) {
-	mounts := make([]container.Mount, 0, len(s.Mounts))
+	mounts := make([]docker.Mount, 0, len(s.Mounts))
 	for _, m := range s.Mounts {
-		mounts = append(mounts, container.Mount{Source: m.Source, Target: m.Target, ReadOnly: m.ReadOnly})
+		mounts = append(mounts, docker.Mount{Source: m.Source, Target: m.Target, ReadOnly: m.ReadOnly})
 	}
-	var snapshot *container.Snapshot
+	var snapshot *docker.Snapshot
 	if seed := s.Snapshot; seed != nil {
-		snapshot = &container.Snapshot{Run: seed.Run, Volume: seed.Volume, Script: seed.Script, Ready: seed.Ready, Cache: seed.Cache, Private: seed.Private}
+		snapshot = &docker.Snapshot{Run: seed.Run, Volume: seed.Volume, Script: seed.Script, Ready: seed.Ready, Cache: seed.Cache, Private: seed.Private}
 	}
-	got, err := c.Docker.Start(ctx, container.Spec{Snapshot: snapshot, Image: s.Image, Command: s.Command, Env: s.Env, Ports: s.Ports, Mounts: mounts, Labels: s.Labels, Network: s.Network})
+	got, err := c.Docker.Start(ctx, docker.Spec{Snapshot: snapshot, Image: s.Image, Command: s.Command, Env: s.Env, Ports: s.Ports, Mounts: mounts, Labels: s.Labels, Network: s.Network})
 	if err != nil {
 		return services.Container{}, err
 	}

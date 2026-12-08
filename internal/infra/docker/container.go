@@ -1,9 +1,6 @@
-// Package container starts and removes the containers of a test's services
-// through the docker command.
-package container
+package docker
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -81,11 +78,7 @@ func (d Docker) run(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 func runDocker(ctx context.Context, args ...string) ([]byte, []byte, error) {
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
-	return stdout.Bytes(), stderr.Bytes(), err
+	return runDockerIn(ctx, "", args...)
 }
 
 // Start starts a container in the background.
