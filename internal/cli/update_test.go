@@ -7,18 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/update"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 type fakeUpdater struct {
-	status  update.Status
+	status  setup.Status
 	err     error
 	applied bool
 }
 
-func (f *fakeUpdater) Check(context.Context) (update.Status, error) { return f.status, f.err }
+func (f *fakeUpdater) Check(context.Context) (setup.Status, error) { return f.status, f.err }
 
-func (f *fakeUpdater) Apply(context.Context) (update.Status, error) {
+func (f *fakeUpdater) Apply(context.Context) (setup.Status, error) {
 	f.applied = true
 	st := f.status
 	st.Updated = st.Available
@@ -26,8 +26,8 @@ func (f *fakeUpdater) Apply(context.Context) (update.Status, error) {
 }
 
 func TestUpdate(t *testing.T) {
-	newer := update.Status{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true}
-	same := update.Status{Current: "main-aaa1111", Latest: "main-aaa1111"}
+	newer := setup.Status{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true}
+	same := setup.Status{Current: "main-aaa1111", Latest: "main-aaa1111"}
 	tests := []struct {
 		name        string
 		args        []string
@@ -39,7 +39,7 @@ func TestUpdate(t *testing.T) {
 		{name: "installs a newer build", updater: &fakeUpdater{status: newer}, wantOut: "Updated redpact main-aaa1111 → main-bbb2222", wantApplied: true},
 		{name: "already up to date", updater: &fakeUpdater{status: same}, wantOut: "up to date (main-aaa1111)", wantApplied: true},
 		{name: "check only", args: []string{"--check"}, updater: &fakeUpdater{status: newer}, wantOut: "main-bbb2222 is available"},
-		{name: "built from source", updater: &fakeUpdater{err: update.ErrFromSource}, wantCode: ExitEnv, wantOut: "built from source", wantApplied: true},
+		{name: "built from source", updater: &fakeUpdater{err: setup.ErrFromSource}, wantCode: ExitEnv, wantOut: "built from source", wantApplied: true},
 		{name: "network error", updater: &fakeUpdater{err: errors.New("download failed")}, wantCode: ExitEnv, wantOut: "download failed", wantApplied: true},
 		{name: "unknown flag", args: []string{"--force"}, updater: &fakeUpdater{}, wantCode: ExitInput, wantOut: "unexpected argument"},
 	}

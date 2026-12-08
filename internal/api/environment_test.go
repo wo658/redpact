@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/prereq"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // fakeEnvironment answers a fixed state and remembers whether each call
@@ -20,11 +20,11 @@ type fakeEnvironment struct {
 	fresh []bool
 }
 
-func (f *fakeEnvironment) State(_ context.Context, fresh bool) prereq.Environment {
+func (f *fakeEnvironment) State(_ context.Context, fresh bool) setup.Environment {
 	f.fresh = append(f.fresh, fresh)
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	report := prereq.Report{OK: true, Checks: []prereq.Check{{Name: "docker", Kind: prereq.KindDocker, Level: prereq.Warning, Detail: "no Docker host answered", Install: "Start Docker."}}}
-	return prereq.NewEnvironment(report, prereq.Runtime{Version: "1.2.3", OS: "darwin", Arch: "arm64", PID: 7, StartedAt: at}, nil, at)
+	report := setup.Report{OK: true, Checks: []setup.Check{{Name: "docker", Kind: setup.KindDocker, Level: setup.Warning, Detail: "no Docker host answered", Install: "Start Docker."}}}
+	return setup.NewEnvironment(report, setup.Runtime{Version: "1.2.3", OS: "darwin", Arch: "arm64", PID: 7, StartedAt: at}, nil, at)
 }
 
 func TestEnvironmentFollowsItsSchema(t *testing.T) {

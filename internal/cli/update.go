@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/wo658/redpact/internal/update"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // Updater checks for and installs a newer published build.
 type Updater interface {
-	Check(ctx context.Context) (update.Status, error)
-	Apply(ctx context.Context) (update.Status, error)
+	Check(ctx context.Context) (setup.Status, error)
+	Apply(ctx context.Context) (setup.Status, error)
 }
 
 // updateCommand replaces this binary with the newest build of main. It is

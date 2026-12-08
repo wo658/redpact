@@ -15,28 +15,21 @@ linters:
         vocabulary:
           list-mode: strict
           files:
-            - "**/internal/{config,evidence,prereq,release,toolchain}/**"
+            - "**/internal/{config,evidence}/**"
           allow:
             - $gostd
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/evidence$
-            - github.com/wo658/redpact/internal/prereq$
-            - github.com/wo658/redpact/internal/release$
-            - github.com/wo658/redpact/internal/toolchain$
         external:
           list-mode: strict
           files:
-            - "**/internal/{channel,docker,git,proc,store}/**"
+            - "**/internal/{docker,git,proc,store}/**"
           allow:
             - $gostd
             - github.com/creack/pty
             - github.com/fsnotify/fsnotify
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/evidence$
-            - github.com/wo658/redpact/internal/prereq$
-            - github.com/wo658/redpact/internal/release$
-            - github.com/wo658/redpact/internal/toolchain$
-            - github.com/wo658/redpact/internal/channel$
             - github.com/wo658/redpact/internal/docker$
             - github.com/wo658/redpact/internal/git$
             - github.com/wo658/redpact/internal/proc$
@@ -44,7 +37,7 @@ linters:
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,evidence,prereq,release,toolchain,channel,clock,docker,git,proc,store,api,cli}/**"
+            - "!**/internal/{config,evidence,clock,docker,git,proc,store,api,cli}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/vault"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 type fakeVault struct {
@@ -105,8 +105,8 @@ func TestEnvRefuses(t *testing.T) {
 		{"value as an argument", []string{"set", "A", "secret"}, nil, ExitInput, "standard input"},
 		{"no name", []string{"set"}, nil, ExitInput, "usage"},
 		{"unknown subcommand", []string{"get", "A"}, nil, ExitInput, "usage"},
-		{"invalid name", []string{"set", "A"}, &vault.Error{Code: vault.InvalidName, Err: errors.New("bad")}, ExitInput, `"code": "invalid_name"`},
-		{"outside git", []string{"list"}, &vault.Error{Code: vault.NoWorktree, Err: errors.New("no")}, ExitInput, `"code": "no_worktree"`},
+		{"invalid name", []string{"set", "A"}, &setup.VaultError{Code: setup.InvalidName, Err: errors.New("bad")}, ExitInput, `"code": "invalid_name"`},
+		{"outside git", []string{"list"}, &setup.VaultError{Code: setup.VaultNoWorktree, Err: errors.New("no")}, ExitInput, `"code": "no_worktree"`},
 		{"store broken", []string{"list"}, errors.New("disk"), ExitEnv, `"code": "internal"`},
 	}
 	for _, tt := range tests {

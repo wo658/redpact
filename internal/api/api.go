@@ -22,8 +22,8 @@ import (
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/prereq"
 	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // cookieName holds the session token in the browser.
@@ -334,7 +334,7 @@ func (h *handler) docker(w http.ResponseWriter, r *http.Request) {
 // Environment checks the machine the way `redpact doctor` does, at most
 // once in a while unless asked fresh.
 type Environment interface {
-	State(ctx context.Context, fresh bool) prereq.Environment
+	State(ctx context.Context, fresh bool) setup.Environment
 }
 
 func (h *handler) environment(w http.ResponseWriter, r *http.Request) {

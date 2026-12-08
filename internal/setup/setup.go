@@ -2,6 +2,20 @@
 // proposes settings, Redpact runs every proposed test once to check them, and
 // only settings that passed that check are written, after the user agreed in
 // the conversation.
+//
+// It holds everything else that puts Redpact on a machine and a repository
+// and keeps it there. Detect proposes test commands from the build files a
+// project already has. ProjectService connects a repository by installing the
+// connector skill (ConnectorService), which points a coding agent at
+// `redpact guide` so the guide always matches the installed binary.
+// DoctorService checks the machine for what Redpact and the tests need and
+// says how to install what is missing. UpdateService replaces the running
+// binary with the newest release that Channel downloads, ordered by
+// Semantic Versioning (Newer): CI cuts a
+// vMAJOR.MINOR.PATCH release from every push to main that holds a feat, fix
+// or perf commit (scripts/next-version.sh). VaultService keeps a
+// repository's local values, stored on this machine and never in the
+// repository.
 package setup
 
 import (
@@ -19,7 +33,6 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/toolchain"
 )
 
 // Worktree finds the worktree that contains a folder.
@@ -37,7 +50,7 @@ type Files interface {
 // Scanner reads the build files of a project's root and the folders right
 // below it.
 type Scanner interface {
-	Scan(root string) (toolchain.Snapshot, error)
+	Scan(root string) (Snapshot, error)
 }
 
 // Runner runs test definitions in a worktree the way `redpact test` does,
@@ -83,7 +96,7 @@ type ScanResult struct {
 	SettingsFound bool
 	// Candidates are test commands guessed from the build files. The agent
 	// confirms, changes or extends them before proposing.
-	Candidates []toolchain.Test
+	Candidates []Test
 }
 
 // State sums up a check.
@@ -212,7 +225,7 @@ func (s Service) Scan(ctx context.Context, dir string) (ScanResult, error) {
 	if err != nil {
 		return ScanResult{}, err
 	}
-	res.Candidates = toolchain.Detect(snap)
+	res.Candidates = Detect(snap)
 	return res, nil
 }
 
@@ -356,7 +369,7 @@ func (s Service) defaultImage(root string, content []byte, settings config.Setti
 	if err != nil {
 		return "", err
 	}
-	return toolchain.WorkspaceImage(snap), nil
+	return WorkspaceImage(snap), nil
 }
 
 func (s Service) root(ctx context.Context, dir string) (string, error) {

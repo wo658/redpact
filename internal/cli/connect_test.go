@@ -7,8 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/wo658/redpact/internal/connector"
-	"github.com/wo658/redpact/internal/project"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 func TestConnect(t *testing.T) {
@@ -16,11 +15,11 @@ func TestConnect(t *testing.T) {
 		settings = "/repo/.redpact/settings.json"
 		skill    = "/repo/.claude/skills/redpact/SKILL.md"
 	)
-	installed := connector.Result{Path: skill, Action: connector.Created}
+	installed := setup.ConnectorResult{Path: skill, Action: setup.ConnectorCreated}
 	tests := []struct {
 		name     string
 		args     []string
-		result   project.Result
+		result   setup.Result
 		err      error
 		wantCode int
 		want     string
@@ -28,7 +27,7 @@ func TestConnect(t *testing.T) {
 		{
 			name:     "repository without settings",
 			args:     []string{"connect"},
-			result:   project.Result{Root: "/repo", SettingsPath: settings, Skill: installed},
+			result:   setup.Result{Root: "/repo", SettingsPath: settings, Skill: installed},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":false},
@@ -38,7 +37,7 @@ func TestConnect(t *testing.T) {
 		{
 			name:     "repository with settings",
 			args:     []string{"connect"},
-			result:   project.Result{Root: "/repo", SettingsPath: settings, SettingsFound: true, Skill: installed},
+			result:   setup.Result{Root: "/repo", SettingsPath: settings, SettingsFound: true, Skill: installed},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":true},
@@ -48,7 +47,7 @@ func TestConnect(t *testing.T) {
 		{
 			name:     "outside git",
 			args:     []string{"connect"},
-			err:      &project.Error{Code: project.NoWorktree, Err: errors.New("not a git repository")},
+			err:      &setup.ProjectError{Code: setup.ProjectNoWorktree, Err: errors.New("not a git repository")},
 			wantCode: ExitInput,
 			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},
 				"next":"Run ` + "`redpact connect`" + ` inside the git repository you want to connect."}`,
@@ -56,7 +55,7 @@ func TestConnect(t *testing.T) {
 		{
 			name:     "someone else's skill is in the way",
 			args:     []string{"connect"},
-			err:      &connector.Error{Code: connector.Conflict, Err: errors.New("exists")},
+			err:      &setup.ConnectorError{Code: setup.Conflict, Err: errors.New("exists")},
 			wantCode: ExitInput,
 			want: `{"ok":false,"error":{"code":"skill_conflict","message":"exists"},
 				"next":"Move or delete the existing skill file, then run ` + "`redpact connect`" + ` again."}`,
@@ -95,13 +94,13 @@ func TestConnect(t *testing.T) {
 }
 
 type fakeConnector struct {
-	result project.Result
+	result setup.Result
 	err    error
-	req    project.Request
+	req    setup.Request
 	called bool
 }
 
-func (f *fakeConnector) Connect(_ context.Context, req project.Request) (project.Result, error) {
+func (f *fakeConnector) Connect(_ context.Context, req setup.Request) (setup.Result, error) {
 	f.called = true
 	f.req = req
 	return f.result, f.err

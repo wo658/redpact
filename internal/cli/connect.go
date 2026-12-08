@@ -6,14 +6,13 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/wo658/redpact/internal/connector"
-	"github.com/wo658/redpact/internal/project"
+	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/skills"
 )
 
 // Connector connects a repository to Redpact.
 type Connector interface {
-	Connect(ctx context.Context, req project.Request) (project.Result, error)
+	Connect(ctx context.Context, req setup.Request) (setup.Result, error)
 }
 
 // connectOutput follows schema/connect-output.schema.json.
@@ -54,9 +53,9 @@ func connect(ctx context.Context, args []string, env Env) int {
 		return ExitEnv
 	}
 
-	res, err := env.Connector.Connect(ctx, project.Request{Dir: env.Dir, SkillContent: content})
-	var perr *project.Error
-	var cerr *connector.Error
+	res, err := env.Connector.Connect(ctx, setup.Request{Dir: env.Dir, SkillContent: content})
+	var perr *setup.ProjectError
+	var cerr *setup.ConnectorError
 	switch {
 	case errors.As(err, &perr):
 		printJSON(env, connectOutput{

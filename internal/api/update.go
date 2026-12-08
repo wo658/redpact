@@ -5,14 +5,14 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/wo658/redpact/internal/update"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // Updates checks once a day for a newer published build and installs it
 // when the person asks.
 type Updates interface {
-	View() update.View
-	Apply(ctx context.Context) (update.View, error)
+	View() setup.View
+	Apply(ctx context.Context) (setup.View, error)
 }
 
 func (h *handler) updateView(w http.ResponseWriter, r *http.Request) {
@@ -24,9 +24,9 @@ func (h *handler) updateView(w http.ResponseWriter, r *http.Request) {
 func (h *handler) applyUpdate(w http.ResponseWriter, r *http.Request) {
 	view, err := h.Updates.Apply(r.Context())
 	switch {
-	case errors.Is(err, update.ErrFromSource):
+	case errors.Is(err, setup.ErrFromSource):
 		writeError(w, http.StatusConflict, "from_source", err.Error())
-	case errors.Is(err, update.ErrUpdating):
+	case errors.Is(err, setup.ErrUpdating):
 		writeError(w, http.StatusConflict, "updating", err.Error())
 	case err != nil:
 		writeError(w, http.StatusBadGateway, "update_failed", err.Error())

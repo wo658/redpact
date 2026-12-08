@@ -6,12 +6,12 @@ import (
 	"io"
 	"strings"
 
-	"github.com/wo658/redpact/internal/prereq"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // Doctor checks the machine for what Redpact and the worktree's tests need.
 type Doctor interface {
-	Check(ctx context.Context, dir string) prereq.Report
+	Check(ctx context.Context, dir string) setup.Report
 }
 
 // gitMissingNext is the next step wherever git cannot run.
@@ -40,7 +40,7 @@ func doctor(ctx context.Context, args []string, env Env) int {
 	return ExitPassed
 }
 
-func printReport(w io.Writer, r prereq.Report) {
+func printReport(w io.Writer, r setup.Report) {
 	width := 0
 	for _, c := range r.Checks {
 		width = max(width, len(c.Name))
@@ -62,10 +62,10 @@ func printReport(w io.Writer, r prereq.Report) {
 	}
 }
 
-func summary(c prereq.Check) string {
+func summary(c setup.Check) string {
 	var parts []string
 	for _, p := range []string{c.Version, c.Detail, c.Path} {
-		if p != "" && (c.Level == prereq.OK || p != c.Path) {
+		if p != "" && (c.Level == setup.OK || p != c.Path) {
 			parts = append(parts, p)
 		}
 	}

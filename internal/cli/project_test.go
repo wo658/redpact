@@ -10,35 +10,35 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/project"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 type fakeProjects struct {
-	scan    project.ScanResult
-	check   project.CheckResult
-	write   project.WriteResult
+	scan    setup.ProjectScanResult
+	check   setup.ProjectCheckResult
+	write   setup.WriteResult
 	err     error
 	called  string
 	dirs    []string
 	replace bool
 }
 
-func (f *fakeProjects) Scan(_ context.Context, dirs []string) (project.ScanResult, error) {
+func (f *fakeProjects) Scan(_ context.Context, dirs []string) (setup.ProjectScanResult, error) {
 	f.called, f.dirs = "scan", dirs
 	return f.scan, f.err
 }
 
-func (f *fakeProjects) Check(_ context.Context, content []byte) (project.CheckResult, error) {
+func (f *fakeProjects) Check(_ context.Context, content []byte) (setup.ProjectCheckResult, error) {
 	f.called = "check " + string(content)
 	return f.check, f.err
 }
 
-func (f *fakeProjects) Apply(_ context.Context, content []byte, replace bool) (project.WriteResult, error) {
+func (f *fakeProjects) Apply(_ context.Context, content []byte, replace bool) (setup.WriteResult, error) {
 	f.called, f.replace = "apply "+string(content), replace
 	return f.write, f.err
 }
 
-func (f *fakeProjects) Save(_ context.Context, name, dir string, replace bool) (project.WriteResult, error) {
+func (f *fakeProjects) Save(_ context.Context, name, dir string, replace bool) (setup.WriteResult, error) {
 	f.called, f.replace = "save "+name+" "+dir, replace
 	return f.write, f.err
 }
@@ -64,9 +64,9 @@ func runProject(t *testing.T, f *fakeProjects, args ...string) (int, map[string]
 }
 
 func TestProjectScan(t *testing.T) {
-	f := &fakeProjects{scan: project.ScanResult{
-		Repos:      []project.ScannedRepo{{Name: "channel-api", Root: "/src/channel-api", Compose: []string{"docker-compose.yml"}}},
-		Candidates: []project.Candidate{{Name: "mysql", From: "channel-api/docker-compose.yml", Image: "mysql:8.4"}},
+	f := &fakeProjects{scan: setup.ProjectScanResult{
+		Repos:      []setup.ScannedRepo{{Name: "channel-api", Root: "/src/channel-api", Compose: []string{"docker-compose.yml"}}},
+		Candidates: []setup.Candidate{{Name: "mysql", From: "channel-api/docker-compose.yml", Image: "mysql:8.4"}},
 		Draft:      []byte(`{"name": "channel-api"}`),
 	}}
 	code, out, _ := runProject(t, f, "project", "scan", "../../src/channel-api", "/src/web")
@@ -82,10 +82,10 @@ func TestProjectScan(t *testing.T) {
 }
 
 func TestProjectCheck(t *testing.T) {
-	passed := &fakeProjects{check: project.CheckResult{Name: "community", State: project.ListPassed,
-		Repos:    []project.CheckedRepo{{Name: "web", Location: "/src/web"}},
-		Services: []project.CheckedService{{Name: "mysql", Kind: config.KindCompose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
-		Tests:    []project.CheckedTest{{Repo: "web", Test: "e2e", Services: []string{"mysql named"}}},
+	passed := &fakeProjects{check: setup.ProjectCheckResult{Name: "community", State: setup.ListPassed,
+		Repos:    []setup.CheckedRepo{{Name: "web", Location: "/src/web"}},
+		Services: []setup.CheckedService{{Name: "mysql", Kind: config.KindCompose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
+		Tests:    []setup.CheckedTest{{Repo: "web", Test: "e2e", Services: []string{"mysql named"}}},
 	}}
 	code, out, _ := runProject(t, passed, "project", "check", "list.json")
 	if code != ExitPassed || passed.called != `check {"name": "community"}` {
@@ -95,8 +95,8 @@ func TestProjectCheck(t *testing.T) {
 		t.Fatalf("out = %v", out)
 	}
 
-	broken := &fakeProjects{check: project.CheckResult{Name: "community", State: project.ListBroken,
-		Repos: []project.CheckedRepo{{Name: "web", Location: "/x", Problems: []string{"not a git repository"}}},
+	broken := &fakeProjects{check: setup.ProjectCheckResult{Name: "community", State: setup.ListBroken,
+		Repos: []setup.CheckedRepo{{Name: "web", Location: "/x", Problems: []string{"not a git repository"}}},
 	}}
 	code, out, _ = runProject(t, broken, "project", "check", "list.json")
 	if code != ExitFailed || out["state"] != "broken" {
@@ -105,12 +105,12 @@ func TestProjectCheck(t *testing.T) {
 }
 
 func TestProjectApplyAndSave(t *testing.T) {
-	f := &fakeProjects{write: project.WriteResult{Path: "/data/stacks/community.json", Action: project.Created}}
+	f := &fakeProjects{write: setup.WriteResult{Path: "/data/stacks/community.json", Action: setup.ProjectCreated}}
 	code, out, _ := runProject(t, f, "project", "apply", "list.json", "--replace")
 	if code != ExitPassed || !f.replace || out["project"] != "community" || out["path"] != "/data/stacks/community.json" {
 		t.Fatalf("apply: code %d, replace %v, out %v", code, f.replace, out)
 	}
-	f = &fakeProjects{write: project.WriteResult{Path: "/src/web/.redpact/stack.json", Action: project.Created}}
+	f = &fakeProjects{write: setup.WriteResult{Path: "/src/web/.redpact/stack.json", Action: setup.ProjectCreated}}
 	code, out, _ = runProject(t, f, "project", "save", "community")
 	if code != ExitPassed || f.called != "save community /repo/sub" || f.replace || !strings.Contains(out["next"].(string), "commit") {
 		t.Fatalf("save: code %d, called %q, out %v", code, f.called, out)
@@ -129,8 +129,8 @@ func TestProjectErrors(t *testing.T) {
 		{"check without a file", []string{"project", "check"}, nil, ExitInput, ""},
 		{"replace on check", []string{"project", "check", "list.json", "--replace"}, nil, ExitInput, ""},
 		{"unreadable file", []string{"project", "check", "missing.json"}, nil, ExitInput, "proposal_unreadable"},
-		{"not checked", []string{"project", "apply", "list.json"}, &project.Error{Code: project.NotChecked, Err: errors.New("x")}, ExitInput, "not_checked"},
-		{"no remote", []string{"project", "save", "community"}, &project.Error{Code: project.NoRemote, Err: errors.New("x")}, ExitInput, "no_remote"},
+		{"not checked", []string{"project", "apply", "list.json"}, &setup.ProjectError{Code: setup.ProjectNotChecked, Err: errors.New("x")}, ExitInput, "not_checked"},
+		{"no remote", []string{"project", "save", "community"}, &setup.ProjectError{Code: setup.NoRemote, Err: errors.New("x")}, ExitInput, "no_remote"},
 		{"internal", []string{"project", "scan"}, errors.New("disk"), ExitEnv, "internal"},
 	}
 	for _, tt := range tests {
@@ -156,12 +156,12 @@ func TestProjectErrors(t *testing.T) {
 func TestProjectOutputFollowsItsSchema(t *testing.T) {
 	s := schema(t, "project-output.schema.json")
 	f := &fakeProjects{
-		scan: project.ScanResult{Repos: []project.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
-			Candidates: []project.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{}`), Warnings: []string{"w"}},
-		check: project.CheckResult{Name: "p", State: project.ListBroken, Repos: []project.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
-			Services: []project.CheckedService{{Name: "db", Kind: config.KindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
-			Tests:    []project.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}}},
-		write: project.WriteResult{Path: "/p", Action: project.Created},
+		scan: setup.ProjectScanResult{Repos: []setup.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
+			Candidates: []setup.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{}`), Warnings: []string{"w"}},
+		check: setup.ProjectCheckResult{Name: "p", State: setup.ListBroken, Repos: []setup.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
+			Services: []setup.CheckedService{{Name: "db", Kind: config.KindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
+			Tests:    []setup.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}}},
+		write: setup.WriteResult{Path: "/p", Action: setup.ProjectCreated},
 	}
 	for _, args := range [][]string{
 		{"project", "scan"}, {"project", "check", "list.json"}, {"project", "apply", "list.json"}, {"project", "save", "p"},
@@ -169,6 +169,6 @@ func TestProjectOutputFollowsItsSchema(t *testing.T) {
 		_, out, _ := runProject(t, f, args...)
 		declared(t, strings.Join(args, " "), s, out)
 	}
-	_, out, _ := runProject(t, &fakeProjects{err: &project.Error{Code: project.NoList, Err: errors.New("x")}}, "project", "save", "p")
+	_, out, _ := runProject(t, &fakeProjects{err: &setup.ProjectError{Code: setup.NoList, Err: errors.New("x")}}, "project", "save", "p")
 	declared(t, "error", s, out)
 }

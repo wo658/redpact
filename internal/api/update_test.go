@@ -7,18 +7,18 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/wo658/redpact/internal/update"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 type fakeUpdates struct {
-	view    update.View
+	view    setup.View
 	err     error
 	applied int
 }
 
-func (f *fakeUpdates) View() update.View { return f.view }
+func (f *fakeUpdates) View() setup.View { return f.view }
 
-func (f *fakeUpdates) Apply(context.Context) (update.View, error) {
+func (f *fakeUpdates) Apply(context.Context) (setup.View, error) {
 	f.applied++
 	if f.err != nil {
 		return f.view, f.err
@@ -28,21 +28,21 @@ func (f *fakeUpdates) Apply(context.Context) (update.View, error) {
 }
 
 func TestUpdates(t *testing.T) {
-	newer := update.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true}
+	newer := setup.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true}
 	tests := []struct {
 		name       string
 		method     string
-		view       update.View
+		view       setup.View
 		err        error
 		wantStatus int
 		wantCode   string
-		wantView   update.View
+		wantView   setup.View
 		wantApply  int
 	}{
 		{name: "shows the last check", method: "GET", view: newer, wantStatus: http.StatusOK, wantView: newer},
-		{name: "installs the newer build", method: "POST", view: newer, wantStatus: http.StatusAccepted, wantView: update.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true}, wantApply: 1},
-		{name: "a source build is not updated", method: "POST", view: update.View{Current: "dev", FromSource: true}, err: update.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source", wantApply: 1},
-		{name: "an update is already waiting", method: "POST", view: newer, err: update.ErrUpdating, wantStatus: http.StatusConflict, wantCode: "updating", wantApply: 1},
+		{name: "installs the newer build", method: "POST", view: newer, wantStatus: http.StatusAccepted, wantView: setup.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true}, wantApply: 1},
+		{name: "a source build is not updated", method: "POST", view: setup.View{Current: "dev", FromSource: true}, err: setup.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source", wantApply: 1},
+		{name: "an update is already waiting", method: "POST", view: newer, err: setup.ErrUpdating, wantStatus: http.StatusConflict, wantCode: "updating", wantApply: 1},
 		{name: "the download fails", method: "POST", view: newer, err: errors.New("download: 404"), wantStatus: http.StatusBadGateway, wantCode: "update_failed", wantApply: 1},
 	}
 	for _, tt := range tests {
@@ -66,7 +66,7 @@ func TestUpdates(t *testing.T) {
 				}
 				return
 			}
-			var got update.View
+			var got setup.View
 			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil || got != tt.wantView {
 				t.Fatalf("view %+v (%v), want %+v", got, err, tt.wantView)
 			}

@@ -13,9 +13,8 @@ import (
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
-	"github.com/wo658/redpact/internal/doctor"
-	"github.com/wo658/redpact/internal/prereq"
 	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
 )
 
@@ -90,12 +89,12 @@ const environmentTTL = 10 * time.Second
 
 // environmentWatch is what GET /api/environment answers: the doctor's
 // machine-wide checks, the runtime and the repositories not set up.
-func environmentWatch(home string, checkouts doctor.Checkouts, started time.Time) *doctor.Watch {
-	return &doctor.Watch{
+func environmentWatch(home string, checkouts setup.Checkouts, started time.Time) *setup.DoctorWatch {
+	return &setup.DoctorWatch{
 		Machine:   checkup(home),
 		Checkouts: checkouts,
 		Files:     store.FS{},
-		Runtime:   prereq.Runtime{Version: currentVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
+		Runtime:   setup.Runtime{Version: currentVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
 		Now:       func() time.Time { return time.Now().UTC() },
 		TTL:       environmentTTL,
 	}
@@ -103,10 +102,10 @@ func environmentWatch(home string, checkouts doctor.Checkouts, started time.Time
 
 // checkup is what `redpact doctor` runs. Without a data folder there is no
 // config.json, so Docker is looked for the way the Docker CLI does.
-func checkup(home string) doctor.Service {
+func checkup(home string) setup.DoctorService {
 	d := dockerAddr{finder: &docker.Finder{Env: docker.FromOS(), Ping: docker.Ping}}
 	if home != "" {
 		d.finder, d.err = dockerFinder(home)
 	}
-	return doctor.Service{System: proc.System{}, Settings: testRunner(""), Docker: d, OS: runtime.GOOS}
+	return setup.DoctorService{System: proc.System{}, Settings: testRunner(""), Docker: d, OS: runtime.GOOS}
 }

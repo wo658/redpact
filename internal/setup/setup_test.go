@@ -11,7 +11,6 @@ import (
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/toolchain"
 )
 
 type fakeWorktree struct{ root string }
@@ -38,9 +37,9 @@ func (f fakeFiles) WriteFile(path string, data []byte) error {
 	return nil
 }
 
-type fakeScanner struct{ snap toolchain.Snapshot }
+type fakeScanner struct{ snap Snapshot }
 
-func (s fakeScanner) Scan(string) (toolchain.Snapshot, error) { return s.snap, nil }
+func (s fakeScanner) Scan(string) (Snapshot, error) { return s.snap, nil }
 
 // fakeRunner answers each test by name and writes its output to the observer.
 type fakeRunner struct {
@@ -96,7 +95,7 @@ func service(files fakeFiles, r *fakeRunner, checks fakeChecks) Service {
 	return Service{
 		Worktree: fakeWorktree{root: root},
 		Files:    files,
-		Scanner:  fakeScanner{snap: toolchain.Snapshot{Folders: []toolchain.Folder{{Files: []string{"go.mod"}}}}},
+		Scanner:  fakeScanner{snap: Snapshot{Folders: []Folder{{Files: []string{"go.mod"}}}}},
 		Runner:   r,
 		Checks:   checks,
 		Clock:    fixedClock{},
@@ -117,7 +116,7 @@ func TestScan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scan() error = %v", err)
 	}
-	want := ScanResult{Root: root, SettingsPath: settingsPath, Candidates: []toolchain.Test{{Name: "unit", Command: "go test ./..."}}}
+	want := ScanResult{Root: root, SettingsPath: settingsPath, Candidates: []Test{{Name: "unit", Command: "go test ./..."}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Scan() = %+v, want %+v", got, want)
 	}

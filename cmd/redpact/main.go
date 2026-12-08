@@ -17,21 +17,16 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/channel"
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
-	"github.com/wo658/redpact/internal/project"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/internal/update"
-	"github.com/wo658/redpact/internal/vault"
 	"github.com/wo658/redpact/skills"
 )
 
@@ -66,11 +61,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Home:      userHome,
 		Skills:    skills.FS(),
 		Settings:  tests,
-		Installer: connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
-		Connector: project.Service{
+		Installer: setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
+		Connector: setup.ProjectService{
 			Worktree: git.CLI{},
 			Files:    store.FS{},
-			Skill:    connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
+			Skill:    setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		},
 		ReadFile: os.ReadFile,
 		Environ:  os.Environ(),
@@ -105,7 +100,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cli.Run(ctx, args, env)
 	}
 	if svc, ok := updateService(); ok {
-		env.Updater = runtimeUpdater{Service: svc, home: home, log: stderr}
+		env.Updater = runtimeUpdater{UpdateService: svc, home: home, log: stderr}
 	}
 	env.Explore = explore(home)
 	env.Doctor = checkup(home)
@@ -140,13 +135,13 @@ func updater() cli.Updater {
 // `redpact update`, so the dashboard does not keep the old build until a
 // later command reaches the runtime.
 type runtimeUpdater struct {
-	update.Service
+	setup.UpdateService
 	home string
 	log  io.Writer
 }
 
-func (u runtimeUpdater) Apply(ctx context.Context) (update.Status, error) {
-	st, err := u.Service.Apply(ctx)
+func (u runtimeUpdater) Apply(ctx context.Context) (setup.Status, error) {
+	st, err := u.UpdateService.Apply(ctx)
 	if err != nil || !st.Updated {
 		return st, err
 	}
@@ -163,25 +158,25 @@ func (u runtimeUpdater) Apply(ctx context.Context) (update.Status, error) {
 	return st, nil
 }
 
-func updateService() (update.Service, bool) {
+func updateService() (setup.UpdateService, bool) {
 	exe, err := os.Executable()
 	if err != nil {
-		return update.Service{}, false
+		return setup.UpdateService{}, false
 	}
 	base := os.Getenv("REDPACT_DOWNLOAD_URL")
 	if base == "" {
-		base = channel.LatestURL
+		base = setup.LatestURL
 	}
-	return update.Service{
+	return setup.UpdateService{
 		Current:    currentVersion(),
 		FromSource: version == devVersion,
-		Source: channel.Channel{
+		Source: setup.Channel{
 			BaseURL: base,
 			OS:      runtime.GOOS,
 			Arch:    runtime.GOARCH,
 			Client:  &http.Client{Timeout: 5 * time.Minute},
 		},
-		Binary: channel.Executable{Path: exe},
+		Binary: setup.Executable{Path: exe},
 	}, true
 }
 
@@ -197,7 +192,7 @@ func setupService(home string, homeErr error) setup.Service {
 	return setup.Service{
 		Worktree: git.CLI{},
 		Files:    store.FS{},
-		Scanner:  store.FS{},
+		Scanner:  setup.FileScanner{},
 		Runner:   tests,
 		Checks:   checks,
 		Clock:    systemClock{},
@@ -206,12 +201,12 @@ func setupService(home string, homeErr error) setup.Service {
 
 // projectLists sets projects up and keeps their lists in the data folder;
 // without one, scan still works and the rest report why not.
-func projectLists(home string, homeErr error) project.Lists {
-	var lists project.ListStore = failLists{err: homeErr}
+func projectLists(home string, homeErr error) setup.Lists {
+	var lists setup.ListStore = failLists{err: homeErr}
 	if homeErr == nil {
 		lists = store.New(home)
 	}
-	return project.Lists{
+	return setup.Lists{
 		Repos:   git.CLI{},
 		Files:   store.FS{},
 		Compose: docker.Reader{},
@@ -253,8 +248,8 @@ func testRunner(home string) runner.Service {
 	return s
 }
 
-func locals(home string) vault.Service {
-	return vault.Service{Repos: git.CLI{}, Store: store.New(home)}
+func locals(home string) setup.VaultService {
+	return setup.VaultService{Repos: git.CLI{}, Store: store.New(home)}
 }
 
 // failVault reports why local values cannot be kept on this machine.

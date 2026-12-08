@@ -5,25 +5,25 @@ import (
 	"context"
 	"testing"
 
-	"github.com/wo658/redpact/internal/prereq"
+	"github.com/wo658/redpact/internal/setup"
 )
 
-var failedReport = prereq.Report{
-	Checks: []prereq.Check{
-		{Name: "git", Kind: prereq.KindGit, Level: prereq.OK, Version: "2.43.0", Path: "/usr/bin/git"},
-		{Name: "npm", Kind: prereq.KindTool, Level: prereq.Error, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
-		{Name: "docker", Kind: prereq.KindDocker, Level: prereq.Warning, Detail: "no Docker host answered:\n  default (unix:///var/run/docker.sock): refused", Install: "Start a Docker engine."},
-		{Name: "agent", Kind: prereq.KindAgent, Level: prereq.OK, Detail: "claude"},
+var failedReport = setup.Report{
+	Checks: []setup.Check{
+		{Name: "git", Kind: setup.KindGit, Level: setup.OK, Version: "2.43.0", Path: "/usr/bin/git"},
+		{Name: "npm", Kind: setup.KindTool, Level: setup.PrereqError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
+		{Name: "docker", Kind: setup.KindDocker, Level: setup.Warning, Detail: "no Docker host answered:\n  default (unix:///var/run/docker.sock): refused", Install: "Start a Docker engine."},
+		{Name: "agent", Kind: setup.KindAgent, Level: setup.OK, Detail: "claude"},
 	},
 	Next: "Install what is marked error, then run `redpact doctor` again.",
 }
 
 func TestDoctor(t *testing.T) {
-	okReport := prereq.Report{OK: true, Checks: []prereq.Check{{Name: "git", Kind: prereq.KindGit, Level: prereq.OK, Version: "2.43.0", Path: "/usr/bin/git"}}}
+	okReport := setup.Report{OK: true, Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.OK, Version: "2.43.0", Path: "/usr/bin/git"}}}
 	tests := []struct {
 		name     string
 		args     []string
-		report   prereq.Report
+		report   setup.Report
 		wantCode int
 		wantOut  string
 		wantJSON string
@@ -53,7 +53,7 @@ Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 		{
 			name:     "json of a failed report",
 			args:     []string{"--json"},
-			report:   prereq.Report{Checks: []prereq.Check{{Name: "git", Kind: prereq.KindGit, Level: prereq.Error, Detail: "not found on PATH", Install: "brew install git"}}, Next: "n"},
+			report:   setup.Report{Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.PrereqError, Detail: "not found on PATH", Install: "brew install git"}}, Next: "n"},
 			wantCode: ExitEnv,
 			wantJSON: `{"ok":false,"checks":[{"name":"git","kind":"git","level":"error","detail":"not found on PATH","install":"brew install git"}],"next":"n"}`,
 		},
@@ -89,11 +89,11 @@ func TestDoctorRejectsArguments(t *testing.T) {
 }
 
 type fakeDoctor struct {
-	report prereq.Report
+	report setup.Report
 	dir    string
 }
 
-func (f *fakeDoctor) Check(_ context.Context, dir string) prereq.Report {
+func (f *fakeDoctor) Check(_ context.Context, dir string) setup.Report {
 	f.dir = dir
 	return f.report
 }

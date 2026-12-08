@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/wo658/redpact/internal/connector"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 func TestSkillsInstall(t *testing.T) {
@@ -15,17 +15,17 @@ func TestSkillsInstall(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     []string
-		result   connector.Result
+		result   setup.ConnectorResult
 		err      error
-		wantReq  *connector.Request
+		wantReq  *setup.ConnectorRequest
 		wantCode int
 		want     string
 	}{
 		{
 			name:     "defaults to claude for the user",
 			args:     []string{"skills", "install"},
-			result:   connector.Result{Path: path, Action: connector.Created},
-			wantReq:  &connector.Request{Target: connector.Claude, Scope: connector.User},
+			result:   setup.ConnectorResult{Path: path, Action: setup.ConnectorCreated},
+			wantReq:  &setup.ConnectorRequest{Target: setup.Claude, Scope: setup.User},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"target":"claude","scope":"user","path":"` + path + `","action":"created",
 				"next":"Start a new agent session so it loads the skill."}`,
@@ -33,8 +33,8 @@ func TestSkillsInstall(t *testing.T) {
 		{
 			name:     "takes target and scope",
 			args:     []string{"skills", "install", "--target=claude", "--scope", "repo"},
-			result:   connector.Result{Path: "/repo/.claude/skills/redpact/SKILL.md", Action: connector.Unchanged},
-			wantReq:  &connector.Request{Target: connector.Claude, Scope: connector.Repo},
+			result:   setup.ConnectorResult{Path: "/repo/.claude/skills/redpact/SKILL.md", Action: setup.Unchanged},
+			wantReq:  &setup.ConnectorRequest{Target: setup.Claude, Scope: setup.Repo},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"target":"claude","scope":"repo","path":"/repo/.claude/skills/redpact/SKILL.md","action":"unchanged",
 				"next":"Start a new agent session so it loads the skill."}`,
@@ -42,16 +42,16 @@ func TestSkillsInstall(t *testing.T) {
 		{
 			name:     "installs for codex",
 			args:     []string{"skills", "install", "--target", "codex"},
-			result:   connector.Result{Path: "/home/me/.agents/skills/redpact/SKILL.md", Action: connector.Created},
-			wantReq:  &connector.Request{Target: connector.Codex, Scope: connector.User},
+			result:   setup.ConnectorResult{Path: "/home/me/.agents/skills/redpact/SKILL.md", Action: setup.ConnectorCreated},
+			wantReq:  &setup.ConnectorRequest{Target: setup.Codex, Scope: setup.User},
 			wantCode: ExitPassed,
 			want:     `{"ok":true,"target":"codex","scope":"user","path":"/home/me/.agents/skills/redpact/SKILL.md","action":"created","next":"Start a new agent session so it loads the skill."}`,
 		},
 		{
 			name:     "someone else's file is in the way",
 			args:     []string{"skills", "install"},
-			err:      &connector.Error{Code: connector.Conflict, Err: errors.New("exists")},
-			wantReq:  &connector.Request{Target: connector.Claude, Scope: connector.User},
+			err:      &setup.ConnectorError{Code: setup.Conflict, Err: errors.New("exists")},
+			wantReq:  &setup.ConnectorRequest{Target: setup.Claude, Scope: setup.User},
 			wantCode: ExitInput,
 			want: `{"ok":false,"error":{"code":"skill_conflict","message":"exists"},
 				"next":"Move or delete the existing skill file, then run ` + "`redpact skills install`" + ` again."}`,
@@ -60,7 +60,7 @@ func TestSkillsInstall(t *testing.T) {
 			name:     "unexpected error",
 			args:     []string{"skills", "install"},
 			err:      errors.New("disk full"),
-			wantReq:  &connector.Request{Target: connector.Claude, Scope: connector.User},
+			wantReq:  &setup.ConnectorRequest{Target: setup.Claude, Scope: setup.User},
 			wantCode: ExitEnv,
 			want:     `{"ok":false,"error":{"code":"internal","message":"disk full"}}`,
 		},
@@ -97,13 +97,13 @@ func TestSkillsInstall(t *testing.T) {
 }
 
 type fakeInstaller struct {
-	result connector.Result
+	result setup.ConnectorResult
 	err    error
-	req    connector.Request
+	req    setup.ConnectorRequest
 	called bool
 }
 
-func (f *fakeInstaller) Install(_ context.Context, req connector.Request) (connector.Result, error) {
+func (f *fakeInstaller) Install(_ context.Context, req setup.ConnectorRequest) (setup.ConnectorResult, error) {
 	f.called = true
 	f.req = req
 	return f.result, f.err

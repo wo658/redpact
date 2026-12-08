@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/wo658/redpact/internal/vault"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // Vault keeps the local values of the repository that holds a folder.
@@ -94,14 +94,14 @@ func envDone(env Env, repo string, names []string, next string) int {
 	return ExitPassed
 }
 
-var envNext = map[vault.Code]string{
-	vault.NoWorktree:  "Run redpact env inside the repository the values are for.",
-	vault.InvalidName: "Use a name such as DATABASE_URL: letters, digits and _, not starting with a digit.",
-	vault.EmptyValue:  "Pass a non-empty value, or remove the name with `redpact env unset <name>`.",
+var envNext = map[setup.VaultCode]string{
+	setup.VaultNoWorktree: "Run redpact env inside the repository the values are for.",
+	setup.InvalidName:     "Use a name such as DATABASE_URL: letters, digits and _, not starting with a digit.",
+	setup.EmptyValue:      "Pass a non-empty value, or remove the name with `redpact env unset <name>`.",
 }
 
 func envError(env Env, err error) int {
-	var verr *vault.Error
+	var verr *setup.VaultError
 	if errors.As(err, &verr) {
 		writeEnvJSON(env, envOutput{Error: &errorOut{Code: string(verr.Code), Message: verr.Err.Error()}, Next: envNext[verr.Code]})
 		return ExitInput

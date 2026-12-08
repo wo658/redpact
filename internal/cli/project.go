@@ -9,16 +9,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/project"
+	"github.com/wo658/redpact/internal/setup"
 )
 
 // Projects lets an agent propose a project's service list that Redpact
 // checks before keeping it.
 type Projects interface {
-	Scan(ctx context.Context, dirs []string) (project.ScanResult, error)
-	Check(ctx context.Context, content []byte) (project.CheckResult, error)
-	Apply(ctx context.Context, content []byte, replace bool) (project.WriteResult, error)
-	Save(ctx context.Context, name, dir string, replace bool) (project.WriteResult, error)
+	Scan(ctx context.Context, dirs []string) (setup.ProjectScanResult, error)
+	Check(ctx context.Context, content []byte) (setup.ProjectCheckResult, error)
+	Apply(ctx context.Context, content []byte, replace bool) (setup.WriteResult, error)
+	Save(ctx context.Context, name, dir string, replace bool) (setup.WriteResult, error)
 }
 
 type projectRepo struct {
@@ -73,16 +73,16 @@ type projectOutput struct {
 	Next      string     `json:"next,omitempty"`
 }
 
-var projectErrorNext = map[project.Code]string{
-	project.NoWorktree:  "Pass folders inside the git repositories of the project, or run redpact inside one.",
-	project.ListInvalid: "Fix the list as error.message says, then check it again.",
-	project.NotChecked:  "Run `redpact project check` on exactly this file first.",
-	project.CheckFailed: "Read the last `redpact project check` result, fix the list and check it again.",
-	project.ListExists:  "This machine already has a project of that name. Pass --replace only if the user asked to replace it.",
-	project.NoList:      "Set the project up first: `redpact guide setup` says how.",
-	project.NotMember:   "Run redpact inside one of the project's repositories.",
-	project.NoRemote:    "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL.",
-	project.StackExists: "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it.",
+var projectErrorNext = map[setup.ProjectCode]string{
+	setup.ProjectNoWorktree:  "Pass folders inside the git repositories of the project, or run redpact inside one.",
+	setup.ListInvalid:        "Fix the list as error.message says, then check it again.",
+	setup.ProjectNotChecked:  "Run `redpact project check` on exactly this file first.",
+	setup.ProjectCheckFailed: "Read the last `redpact project check` result, fix the list and check it again.",
+	setup.ListExists:         "This machine already has a project of that name. Pass --replace only if the user asked to replace it.",
+	setup.NoList:             "Set the project up first: `redpact guide setup` says how.",
+	setup.NotMember:          "Run redpact inside one of the project's repositories.",
+	setup.NoRemote:           "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL.",
+	setup.StackExists:        "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it.",
 }
 
 func projectCommand(ctx context.Context, args []string, env Env) int {
@@ -185,7 +185,7 @@ func projectCheck(ctx context.Context, env Env, file string, content []byte) int
 	for _, t := range res.Tests {
 		out.Tests = append(out.Tests, projectTest(t))
 	}
-	if res.State == project.ListPassed {
+	if res.State == setup.ListPassed {
 		out.Next = fmt.Sprintf("Show the user the list and this result, and ask whether to keep it. Only after they agree, run `redpact project apply %s`. The check starts nothing; `redpact test` starts the services each test uses.", file)
 		printJSON(env, out)
 		return ExitPassed
@@ -230,7 +230,7 @@ func projectSave(ctx context.Context, env Env, name string, replace bool) int {
 }
 
 func projectError(env Env, err error) int {
-	var perr *project.Error
+	var perr *setup.ProjectError
 	if errors.As(err, &perr) {
 		printJSON(env, projectOutput{
 			Error: &errorOut{Code: string(perr.Code), Message: perr.Err.Error()},

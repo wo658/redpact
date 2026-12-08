@@ -8,13 +8,13 @@ import (
 	"io"
 	"io/fs"
 
-	"github.com/wo658/redpact/internal/connector"
+	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/skills"
 )
 
 // Installer installs the connector skill.
 type Installer interface {
-	Install(ctx context.Context, req connector.Request) (connector.Result, error)
+	Install(ctx context.Context, req setup.ConnectorRequest) (setup.ConnectorResult, error)
 }
 
 type skillsOutput struct {
@@ -27,10 +27,10 @@ type skillsOutput struct {
 	Next   string    `json:"next,omitempty"`
 }
 
-var skillsNext = map[connector.Code]string{
-	connector.NoWorktree:   "Run redpact inside a git worktree, or install with --scope user.",
-	connector.NotSupported: "Choose --target claude or --target codex.",
-	connector.Conflict:     "Move or delete the existing skill file, then run `redpact skills install` again.",
+var skillsNext = map[setup.ConnectorCode]string{
+	setup.ConnectorNoWorktree:   "Run redpact inside a git worktree, or install with --scope user.",
+	setup.ConnectorNotSupported: "Choose --target claude or --target codex.",
+	setup.Conflict:              "Move or delete the existing skill file, then run `redpact skills install` again.",
 }
 
 func skillsCommand(ctx context.Context, args []string, env Env) int {
@@ -40,8 +40,8 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 	}
 	flags := flag.NewFlagSet("redpact skills install", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	target := flags.String("target", string(connector.Claude), "")
-	scope := flags.String("scope", string(connector.User), "")
+	target := flags.String("target", string(setup.Claude), "")
+	scope := flags.String("scope", string(setup.User), "")
 	if err := flags.Parse(args[1:]); err != nil {
 		fmt.Fprintf(env.Stderr, "redpact skills install: %v\n%s\n", err, usage)
 		return ExitInput
@@ -50,11 +50,11 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "redpact skills install: unexpected argument %q\n%s\n", flags.Arg(0), usage)
 		return ExitInput
 	}
-	if *target != string(connector.Claude) && *target != string(connector.Codex) {
+	if *target != string(setup.Claude) && *target != string(setup.Codex) {
 		fmt.Fprintf(env.Stderr, "redpact skills install: --target must be claude or codex, not %q\n", *target)
 		return ExitInput
 	}
-	if *scope != string(connector.User) && *scope != string(connector.Repo) {
+	if *scope != string(setup.User) && *scope != string(setup.Repo) {
 		fmt.Fprintf(env.Stderr, "redpact skills install: --scope must be user or repo, not %q\n", *scope)
 		return ExitInput
 	}
@@ -64,14 +64,14 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 		return ExitEnv
 	}
 
-	res, err := env.Installer.Install(ctx, connector.Request{
-		Target:  connector.Target(*target),
-		Scope:   connector.Scope(*scope),
+	res, err := env.Installer.Install(ctx, setup.ConnectorRequest{
+		Target:  setup.Target(*target),
+		Scope:   setup.Scope(*scope),
 		Dir:     env.Dir,
 		Home:    env.Home,
 		Content: content,
 	})
-	var cerr *connector.Error
+	var cerr *setup.ConnectorError
 	switch {
 	case errors.As(err, &cerr):
 		printJSON(env, skillsOutput{Error: &errorOut{Code: string(cerr.Code), Message: cerr.Err.Error()}, Next: skillsNext[cerr.Code]})

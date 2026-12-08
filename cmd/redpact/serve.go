@@ -21,15 +21,14 @@ import (
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/diagram"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/internal/update"
 	"github.com/wo658/redpact/skills"
 	"github.com/wo658/redpact/web"
 )
@@ -338,15 +337,15 @@ func lock(ctx context.Context, home string) (func(), error) {
 
 // updateWatch checks the published builds once a local day; a build from
 // source never asks.
-func updateWatch(home string, restart func()) *update.Watch {
+func updateWatch(home string, restart func()) *setup.Watch {
 	svc, ok := updateService()
 	if !ok {
-		svc = update.Service{Current: currentVersion(), FromSource: true}
+		svc = setup.UpdateService{Current: currentVersion(), FromSource: true}
 	}
-	return &update.Watch{Service: svc, Memory: store.New(home).UpdateChecks(), Now: time.Now, Restart: restart}
+	return &setup.Watch{Service: svc, Memory: store.New(home).UpdateChecks(), Now: time.Now, Restart: restart}
 }
 
-func watchUpdates(ctx context.Context, w *update.Watch, every <-chan time.Time, log io.Writer) {
+func watchUpdates(ctx context.Context, w *setup.Watch, every <-chan time.Time, log io.Writer) {
 	for {
 		if err := w.Tick(ctx); err != nil && ctx.Err() == nil {
 			fmt.Fprintf(log, "redpact: update check: %v\n", err)
@@ -374,15 +373,15 @@ func listen(port int, fixed bool, warn io.Writer) (net.Listener, error) {
 
 // connectorCatalog lets the web UI install the connector skill the way
 // `redpact skills install` does.
-func connectorCatalog(projects connector.Projects) (connector.Catalog, error) {
+func connectorCatalog(projects setup.Projects) (setup.Catalog, error) {
 	content, err := fs.ReadFile(skills.FS(), skills.ConnectorPath)
 	if err != nil {
-		return connector.Catalog{}, err
+		return setup.Catalog{}, err
 	}
 	// A missing home only matters to user-scope installs, which report it.
 	userHome, _ := os.UserHomeDir()
-	return connector.Catalog{
-		Service:  connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
+	return setup.Catalog{
+		Service:  setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		Projects: projects,
 		Home:     userHome,
 		Content:  content,

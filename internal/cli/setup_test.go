@@ -10,7 +10,6 @@ import (
 
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
-	"github.com/wo658/redpact/internal/toolchain"
 )
 
 type fakeSetup struct {
@@ -63,7 +62,7 @@ func TestSetup(t *testing.T) {
 		{
 			name: "scan",
 			args: []string{"setup", "scan"},
-			fake: fakeSetup{scan: setup.ScanResult{Root: "/repo", SettingsPath: settings, Candidates: []toolchain.Test{
+			fake: fakeSetup{scan: setup.ScanResult{Root: "/repo", SettingsPath: settings, Candidates: []setup.Test{
 				{Name: "go", Command: "go test ./..."}, {Name: "web", Dir: "web", Command: "npm test"},
 			}}},
 			wantCall: "scan /repo/sub",
