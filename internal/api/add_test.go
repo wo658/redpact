@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/registry"
 )
 
 type fakeAdder struct {
@@ -21,14 +21,14 @@ func (f *fakeAdder) Remove(id string) error {
 		f.removed = append(f.removed, id)
 		return nil
 	case "aaaaaaaaaaaa":
-		return registry.ErrHasRuns
+		return checkout.ErrHasRuns
 	}
-	return registry.ErrNotAdded
+	return checkout.ErrNotAdded
 }
 
 func (f *fakeAdder) Add(_ context.Context, dir string) (evidence.Checkout, error) {
 	if dir != "/wt/b" && dir != "/home/me/wt/b" {
-		return evidence.Checkout{}, fmt.Errorf("%w: %s", registry.ErrNotRepository, dir)
+		return evidence.Checkout{}, fmt.Errorf("%w: %s", checkout.ErrNotRepository, dir)
 	}
 	f.dirs = append(f.dirs, dir)
 	return evidence.Checkout{ID: "bbbbbbbbbbbb", Path: dir}, nil

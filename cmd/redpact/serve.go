@@ -22,6 +22,7 @@ import (
 	"github.com/wo658/redpact/internal/architecture"
 	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/board"
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
@@ -31,7 +32,6 @@ import (
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/merge"
 	"github.com/wo658/redpact/internal/proc"
-	"github.com/wo658/redpact/internal/registry"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/scheduler"
 	"github.com/wo658/redpact/internal/store"
@@ -101,7 +101,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// one tracker answers those reads from a snapshot per repository, so
 	// git starts only when something in it moved.
 	tracked := git.NewTracked()
-	checkouts := registry.New(tracked, st, clock.System{})
+	checkouts := checkout.New(tracked, st, clock.System{})
 	checkouts.UseAdded(st)
 	// The web lists checkouts on every event and from every tab; they
 	// share git's answers for a moment, and an event that says a checkout

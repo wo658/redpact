@@ -1,6 +1,6 @@
-// Package registry keeps the checkouts Redpact knows, learned from their
+// Package checkout keeps the checkouts Redpact knows, learned from their
 // runs without a registration step.
-package registry
+package checkout
 
 import (
 	"context"

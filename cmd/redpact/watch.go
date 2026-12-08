@@ -6,10 +6,10 @@ import (
 	"io"
 	"time"
 
+	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/events"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/registry"
 )
 
 // watchSync is how often the watched repositories are matched with the
@@ -20,7 +20,7 @@ const watchSync = 15 * time.Second
 // such as an agent's commit or a new worktree, so it need not keep asking.
 // It runs until ctx ends. Without a watcher the web still asks from time
 // to time, so a failure here only costs freshness.
-func watchGit(ctx context.Context, checkouts *registry.Registry, bus *events.Bus, stderr io.Writer) {
+func watchGit(ctx context.Context, checkouts *checkout.Registry, bus *events.Bus, stderr io.Writer) {
 	w, err := git.NewWatcher(func(c git.StateChange) {
 		bus.Publish(changeEvent(c, time.Now().UTC()))
 	}, git.WatchOptions{})

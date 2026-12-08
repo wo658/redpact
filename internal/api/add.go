@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wo658/redpact/internal/registry"
+	"github.com/wo658/redpact/internal/checkout"
 )
 
 // addCheckout adds the worktree that holds a folder, so a repository shows
@@ -23,7 +23,7 @@ func (h *handler) addCheckout(w http.ResponseWriter, r *http.Request) {
 		dir = filepath.Join(h.Home, rest)
 	}
 	c, err := h.Adder.Add(r.Context(), dir)
-	if errors.Is(err, registry.ErrNotRepository) {
+	if errors.Is(err, checkout.ErrNotRepository) {
 		writeError(w, http.StatusBadRequest, "not_repository", "no git repository at "+dir+"; give the absolute path of a folder in one")
 		return
 	}
@@ -51,9 +51,9 @@ func (h *handler) removeCheckout(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, struct{}{})
-	case errors.Is(err, registry.ErrNotAdded):
+	case errors.Is(err, checkout.ErrNotAdded):
 		writeError(w, http.StatusNotFound, "not_added", "no worktree added by path has this id")
-	case errors.Is(err, registry.ErrHasRuns):
+	case errors.Is(err, checkout.ErrHasRuns):
 		writeError(w, http.StatusConflict, "has_runs", "this worktree has runs, so Redpact keeps it")
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
