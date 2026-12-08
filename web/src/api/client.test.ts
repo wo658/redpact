@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient, type Client } from "./client";
 
 // The HTTP client must call the routes the runtime serves
-// (internal/transport/api on main).
+// (internal/api on main).
 describe("http client", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

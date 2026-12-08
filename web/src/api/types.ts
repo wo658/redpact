@@ -636,7 +636,7 @@ export interface StackInstance {
 }
 
 // One service of a project's list, as GET /api/projects/<project>/stack
-// answers it (internal/domain/history.StackService).
+// answers it (internal/board.StackService).
 export interface StackService {
   name: string;
   kind: ServiceKind;

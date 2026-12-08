@@ -1,0 +1,100 @@
+package diagram
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+
+	"github.com/wo658/redpact/internal/evidence"
+)
+
+var (
+	// ErrNotFound: the project has no diagram.
+	ErrNotFound = errors.New("this project has no diagram")
+	// ErrNoWorktree: the folder is not inside a git worktree.
+	ErrNoWorktree = errors.New("not inside a git worktree")
+)
+
+// Git finds the repository of a folder.
+type Git interface {
+	// Checkout returns the main worktree of the repository holding dir.
+	Checkout(ctx context.Context, dir string) (repo, branch string, err error)
+}
+
+// Store keeps each project's page and its record.
+type Store interface {
+	SaveDiagram(d Diagram, page []byte) error
+	LoadDiagram(projectID string) (d Diagram, found bool, err error)
+	// DiagramPage fails with fs.ErrNotExist when there is no page.
+	DiagramPage(projectID string) ([]byte, error)
+}
+
+// Deps are what the service works with. Every field is required but
+// Events.
+type Deps struct {
+	Git Git
+	// ProjectOf names the project whose list has the repository, "" for a
+	// repository in no list.
+	ProjectOf func(ctx context.Context, repo string) string
+	Store     Store
+	Clock     evidence.Clock
+	Events    evidence.Publisher
+}
+
+// Service keeps diagrams.
+type Service struct {
+	deps Deps
+}
+
+// NewService returns a service.
+func NewService(deps Deps) *Service {
+	return &Service{deps: deps}
+}
+
+// Submit keeps page as the diagram of the project of the repository that
+// holds dir, replacing the one before. Only the page's size is checked.
+func (s *Service) Submit(ctx context.Context, dir string, page []byte) (Diagram, error) {
+	repo, _, err := s.deps.Git.Checkout(ctx, dir)
+	if err != nil {
+		return Diagram{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
+	}
+	// As the registry does: a repository in no list is a project of its
+	// own, named by its ID.
+	project := s.deps.ProjectOf(ctx, repo)
+	if project == "" {
+		project = evidence.RepoID(repo)
+	}
+	d, err := New(project, page, s.deps.Clock.Now())
+	if err != nil {
+		return Diagram{}, err
+	}
+	if err := s.deps.Store.SaveDiagram(d, page); err != nil {
+		return Diagram{}, err
+	}
+	if s.deps.Events != nil {
+		s.deps.Events.Publish(evidence.Event{Type: evidence.DiagramUpdated, At: d.UpdatedAt, ProjectID: project})
+	}
+	return d, nil
+}
+
+// Get returns a project's diagram record.
+func (s *Service) Get(projectID string) (Diagram, error) {
+	d, found, err := s.deps.Store.LoadDiagram(projectID)
+	if err != nil {
+		return Diagram{}, err
+	}
+	if !found {
+		return Diagram{}, ErrNotFound
+	}
+	return d, nil
+}
+
+// Page returns a project's page.
+func (s *Service) Page(projectID string) ([]byte, error) {
+	page, err := s.deps.Store.DiagramPage(projectID)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	return page, err
+}

@@ -1,0 +1,177 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/wo658/redpact/internal/checkout"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/git"
+)
+
+func TestGitEndpoints(t *testing.T) {
+	s := newServer(t, nil)
+	sha := strings.Repeat("a", 40)
+	tests := []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{"/api/repos", 200, `[{"id":"r1","projectId":"r1","name":"r1","path":"/r1","base":"main"}]`},
+		{"/api/projects", 200, `[{"id":"r1","name":"r1","listed":false,"stackRepoId":"r1","repoIds":["r1"],"repos":[{"id":"r1","name":"r1","path":"/r1","known":true}]}]`},
+		{"/api/projects/r1/stack", 200, `{"projectId":"r1","services":[]}`},
+		{"/api/projects/nope/stack", 404, `"not_found"`},
+		{"/api/projects/r1/inbox", 200, `{"projectId":"r1","counts":{},"rows":[],"warnings":[]}`},
+		{"/api/projects/nope/inbox", 404, `"not_found"`},
+		{"/api/repos/r1/work", 200, `{"repo":"r1","base":"main","items":[],"warnings":[]}`},
+		{"/api/repos/nope/work", 404, `"not_found"`},
+		{"/api/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
+		{"/api/repos/r1/commits/" + sha + "/changes", 200, `{"files":[{"path":"bin","status":"added","old":null,"new":null}],"truncated":false}`},
+		{"/api/repos/r1/commits/abc/changes", 400, `"invalid_request"`},
+		{"/api/repos/r1/commits/" + sha + "/tree", 200, `{"paths":["a.txt"],"truncated":false}`},
+		{"/api/repos/r1/commits/" + sha + "/files?path=a.txt", 200, `{"path":"a.txt","lines":["x"]}`},
+		{"/api/repos/r1/commits/" + sha + "/files?path=..%2Fx", 400, `"invalid_request"`},
+		{"/api/repos/r1/commits/" + sha + "/files", 400, `"invalid_request"`},
+		{"/api/checkouts/aaaaaaaaaaaa/changes", 200, `{"files":[],"truncated":true}`},
+		{"/api/checkouts/bbbbbbbbbbbb/changes", 404, `"not_found"`},
+		{"/api/checkouts/aaaaaaaaaaaa/tree", 200, `{"paths":["w.txt"],"truncated":false}`},
+		{"/api/checkouts/bbbbbbbbbbbb/tree", 404, `"not_found"`},
+		{"/api/checkouts/aaaaaaaaaaaa/files?path=w.txt", 200, `{"path":"w.txt","lines":["now"]}`},
+		{"/api/checkouts/aaaaaaaaaaaa/files?path=..%2Fx", 400, `"invalid_request"`},
+		{"/api/checkouts/aaaaaaaaaaaa/files", 400, `"invalid_request"`},
+		{"/api/repos/r1/tests", 200, `{"found":true,"valid":true,"tests":[{"name":"unit","mode":"in-process","command":"go test ./...","timeout":"30m0s","default":true}],"warnings":[]}`},
+		{"/api/repos/nope/tests", 404, `"not_found"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			resp := s.do(t, "GET", tt.path, "", nil)
+			body := strings.TrimSpace(readBody(t, resp))
+			if resp.StatusCode != tt.status || !strings.Contains(body, tt.body) {
+				t.Fatalf("GET %s = %d %s, want %d containing %s", tt.path, resp.StatusCode, body, tt.status, tt.body)
+			}
+		})
+	}
+}
+
+// Revealing opens the known checkout's own folder, never a path a request
+// names.
+func TestReveal(t *testing.T) {
+	s := newServer(t, nil)
+	resp := s.do(t, "POST", "/api/checkouts/aaaaaaaaaaaa/reveal", `{"path":"/etc"}`, nil)
+	if body := readBody(t, resp); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"path":"/wt/a"`) || s.revealed != "/wt/a" {
+		t.Fatalf("reveal = %d %s, revealed %q; want 200 and /wt/a", resp.StatusCode, body, s.revealed)
+	}
+	resp = s.do(t, "POST", "/api/checkouts/bbbbbbbbbbbb/reveal", `{}`, nil)
+	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
+		t.Fatalf("reveal of an unknown checkout = %d %s, want 404", resp.StatusCode, body)
+	}
+	s.revealErr = errors.New("no file manager")
+	resp = s.do(t, "POST", "/api/checkouts/aaaaaaaaaaaa/reveal", `{}`, nil)
+	if body := readBody(t, resp); resp.StatusCode != http.StatusInternalServerError || !strings.Contains(body, "no file manager") {
+		t.Fatalf("failed reveal = %d %s, want 500 with the reason", resp.StatusCode, body)
+	}
+}
+
+func TestGitEndpointsNeedToken(t *testing.T) {
+	s := newServer(t, nil)
+	resp := s.do(t, "GET", "/api/repos", "", map[string]string{"Authorization": ""})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status %d, want 401", resp.StatusCode)
+	}
+}
+
+// fakeRepos answers for repository r1 and checkout aaaaaaaaaaaa, and
+// validates commit IDs and paths the way the service does.
+type fakeRepos struct{}
+
+var testRepo = checkout.Repo{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"}
+
+func (fakeRepos) List(context.Context) ([]checkout.Repo, error) {
+	return []checkout.Repo{testRepo}, nil
+}
+
+func (fakeRepos) Graph(_ context.Context, id string) (git.Graph, error) {
+	return git.Graph{RepoID: id, Repo: "/r1", Base: "main", Commits: []git.Commit{}, Branches: []git.Branch{}}, nil
+}
+
+func (fakeRepos) Projects(context.Context) ([]checkout.Project, error) {
+	return []checkout.Project{{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}, Repos: []checkout.ProjectRepo{{ID: "r1", Name: "r1", Path: "/r1", Known: true}}}}, nil
+}
+
+func (fakeRepos) Stack(_ context.Context, id string) (checkout.Stack, error) {
+	if id != "r1" {
+		return checkout.Stack{}, checkout.ErrNotFound
+	}
+	return checkout.Stack{ProjectID: id, Services: []checkout.StackService{}}, nil
+}
+
+func (fakeRepos) Inbox(_ context.Context, id string) (checkout.Inbox, error) {
+	if id != "r1" {
+		return checkout.Inbox{}, checkout.ErrNotFound
+	}
+	return checkout.Inbox{ProjectID: id, Counts: map[checkout.Group]int{}, Rows: []checkout.Row{}, Warnings: []string{}}, nil
+}
+
+func (fakeRepos) Work(_ context.Context, id string) (checkout.Board, error) {
+	if id != "r1" {
+		return checkout.Board{}, checkout.ErrNotFound
+	}
+	return checkout.Board{Repo: "r1", Base: "main", Items: []checkout.Item{}, Warnings: []string{}}, nil
+}
+
+func checkSHA(sha string) error {
+	if !git.ValidSHA(sha) {
+		return fmt.Errorf("%w: bad sha", checkout.ErrInvalid)
+	}
+	return nil
+}
+
+func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (git.Changes, error) {
+	if err := checkSHA(sha); err != nil {
+		return git.Changes{}, err
+	}
+	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.Added}}}, nil
+}
+
+func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {
+	return git.Tree{Paths: []string{"a.txt"}}, checkSHA(sha)
+}
+
+func (fakeRepos) File(_ context.Context, id, sha, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, checkout.ErrInvalid
+	}
+	return git.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
+}
+
+func (fakeRepos) CheckoutChanges(_ context.Context, id string) (git.Changes, error) {
+	if id != "aaaaaaaaaaaa" {
+		return git.Changes{}, checkout.ErrNotFound
+	}
+	return git.Changes{Files: []git.FileChange{}, Truncated: true}, nil
+}
+
+func (fakeRepos) CheckoutTree(_ context.Context, id string) (git.Tree, error) {
+	if id != "aaaaaaaaaaaa" {
+		return git.Tree{}, checkout.ErrNotFound
+	}
+	return git.Tree{Paths: []string{"w.txt"}}, nil
+}
+
+func (fakeRepos) CheckoutFile(_ context.Context, id, path string) (git.File, error) {
+	if !git.ValidPath(path) {
+		return git.File{}, checkout.ErrInvalid
+	}
+	return git.File{Path: path, Lines: []string{"now"}}, nil
+}
+
+func (fakeRepos) Tests(_ context.Context, id string) (config.Listing, error) {
+	if id != "r1" {
+		return config.Listing{}, checkout.ErrNotFound
+	}
+	return config.List([]byte(`{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)), nil
+}

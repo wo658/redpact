@@ -1,0 +1,50 @@
+package agent
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/wo658/redpact/internal/evidence"
+)
+
+func TestItems(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		want []evidence.AgentItem
+	}{
+		{name: "start-up line", line: `{"type":"system","subtype":"init","session_id":"s","tools":["Read"]}`},
+		{
+			name: "text and tools",
+			line: `{"type":"assistant","message":{"content":[` +
+				`{"type":"text","text":"Reading the test."},` +
+				`{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/src/a_test.go"}},` +
+				`{"type":"tool_use","id":"2","name":"Grep","input":{"pattern":"Refund","path":"src"}},` +
+				`{"type":"tool_use","id":"3","name":"Bash","input":{"command":"git log -3","description":"x"}},` +
+				`{"type":"tool_use","id":"4","name":"TodoWrite","input":{"todos":[]}},` +
+				`{"type":"thinking","thinking":"hmm"}]}}`,
+			want: []evidence.AgentItem{
+				{Kind: evidence.KindText, Text: "Reading the test."},
+				{Kind: evidence.KindTool, Tool: "Read", Text: "/w/src/a_test.go"},
+				{Kind: evidence.KindTool, Tool: "Grep", Text: "Refund"},
+				{Kind: evidence.KindTool, Tool: "Bash", Text: "git log -3"},
+				{Kind: evidence.KindTool, Tool: "TodoWrite"},
+			},
+		},
+		{name: "blank text", line: `{"type":"assistant","message":{"content":[{"type":"text","text":"  \n"}]}}`},
+		{name: "tool results", line: `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"package a","is_error":false}]}}`},
+		{name: "a result repeats the last text", line: `{"type":"result","subtype":"success","is_error":false,"result":"The test expects 10."}`},
+		{name: "out of turns", line: `{"type":"result","subtype":"error_max_turns","is_error":true}`, want: []evidence.AgentItem{{Kind: evidence.KindError, Text: "error_max_turns"}}},
+		{name: "error with text", line: `{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}`, want: []evidence.AgentItem{{Kind: evidence.KindError, Text: "Not logged in · Please run /login"}}},
+		{name: "not json", line: `redpact: exec: "claude": executable file not found in $PATH`, want: []evidence.AgentItem{{Kind: evidence.KindNote, Text: `redpact: exec: "claude": executable file not found in $PATH`}}},
+		{name: "blank line", line: "   "},
+		{name: "json of another shape", line: `{"type":"stream_event","event":{}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Items([]byte(tt.line)); !slices.Equal(got, tt.want) {
+				t.Fatalf("Items =\n%+v\nwant\n%+v", got, tt.want)
+			}
+		})
+	}
+}

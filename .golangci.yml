@@ -7,33 +7,56 @@ linters:
   enable:
     - depguard
   settings:
-    # The layering in AGENTS.md: transport -> app -> domain, with infra wired
-    # in from cmd/redpact. Tests are held to the same rules.
+    # Packages sit flat in internal/ and fall in five tiers, each importing
+    # only its own tier and the tiers below it (AGENTS.md): vocabulary, the
+    # outside world, state, features and entry points. A package in no list
+    # is a feature. Tests are held to the same rules.
     depguard:
       rules:
-        domain:
+        vocabulary:
           list-mode: strict
           files:
-            - "**/internal/domain/**"
+            - "**/internal/{config,evidence}/**"
           allow:
             - $gostd
-            - github.com/wo658/redpact/internal/domain/
-        app:
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+        external:
+          list-mode: strict
           files:
-            - "**/internal/app/**"
-          deny:
-            - pkg: github.com/wo658/redpact/internal/infra
-              desc: app declares the interfaces it needs; cmd/redpact wires infra
-            - pkg: github.com/wo658/redpact/internal/transport
-              desc: transport calls app, never the other way
-        infra:
+            - "**/internal/{docker,git,proc,store}/**"
+          allow:
+            - $gostd
+            - github.com/creack/pty
+            - github.com/fsnotify/fsnotify
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/docker$
+            - github.com/wo658/redpact/internal/git$
+            - github.com/wo658/redpact/internal/proc$
+            - github.com/wo658/redpact/internal/store$
+        state:
+          list-mode: strict
           files:
-            - "**/internal/infra/**"
+            - "**/internal/checkout/**"
+          allow:
+            - $gostd
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/docker$
+            - github.com/wo658/redpact/internal/git$
+            - github.com/wo658/redpact/internal/proc$
+            - github.com/wo658/redpact/internal/store$
+            - github.com/wo658/redpact/internal/checkout$
+        feature:
+          files:
+            - "**/internal/**"
+            - "!**/internal/{config,evidence,docker,git,proc,store,checkout,api,cli}/**"
           deny:
-            - pkg: github.com/wo658/redpact/internal/app
-              desc: infra implements interfaces app declares, without importing app
-            - pkg: github.com/wo658/redpact/internal/transport
-              desc: infra talks to the outside world, not to entry points
+            - pkg: github.com/wo658/redpact/internal/api$
+              desc: entry points call features, never the other way
+            - pkg: github.com/wo658/redpact/internal/cli$
+              desc: entry points call features, never the other way
   exclusions:
     # Unchecked Close, Flush, os.Remove and print calls are best effort.
     presets:

@@ -30,26 +30,48 @@ Rules not to undo (change the line here in the same commit if you must):
 ## Layout
 
 ```text
-cmd/redpact/          single binary: runtime, CLI and embedded web UI
-internal/domain/      pure rules (functional core): no I/O, standard library only
-internal/app/         use-case flows: depend on domain and on small interfaces they declare
-internal/infra/       talks to the outside world: Docker, git, processes, files, result parsers
-internal/transport/   entry points: HTTP API, SSE, CLI
-web/                  React + TypeScript UI, embedded with go:embed
-skills/               agent skills, embedded in the binary
-schema/               JSON Schema: single source for settings and output
+cmd/redpact/   single binary: only builds concrete values and passes them on; no logic, no tests
+internal/      one flat folder per package, named for what it is about
+e2e/           tests that build the binary and drive it as a subprocess
+web/           React + TypeScript UI, embedded with go:embed
+skills/        agent skills, embedded in the binary
+schema/        JSON Schema: single source for settings and output
 ```
+
+Packages in `internal/` fall in five tiers. A package imports only its own
+tier and the tiers below it:
+
+1. Vocabulary: pure types and rules. `evidence` (runs, checkouts, verdicts,
+   agent records, environment and sync rules) and `config` (settings, test
+   definitions, the service list). Standard library only, no I/O.
+2. Outside world: `docker`, `git`, `proc` (shells and programs) and `store`
+   (the data folder).
+3. State: `checkout`, what the runtime knows about checkouts and
+   repositories now: the registry, the work board, the event bus.
+4. Features: what Redpact does. `runner` (running tests, recording runs,
+   the base branch, services, workspaces, cleanup), `report` (the work
+   report, its delivery and the review agent), `agent` (starting and
+   signing in agents), `setup` (connecting a repository, checking the
+   machine, updates, local values) and `diagram`. They use the outside
+   world's own types. An interface is declared only where a test needs a
+   fake, and it names those types, so a `docker`, `git`, `proc` or `store`
+   value satisfies it as it is, with no copied struct and no adapter in
+   `cmd/redpact` that only copies fields. Every feature takes
+   `evidence.Clock` and `evidence.Publisher` rather than declaring its own.
+5. Entry points: `api` (HTTP API, event stream, web UI and the runtime
+   client) and `cli`.
 
 Rules:
 
-- Layer folders only group packages; do not put `.go` files directly in them.
-- Package names are single nouns so calls read well (`verdict.Decide`).
-- Direction: transport → app → domain. `app` never imports `infra`; it declares
-  the interfaces it needs and `cmd/redpact` wires the concrete `infra` types.
-- `infra` never imports `app` or `transport`. `domain` imports no other layer.
-- Time and random IDs are passed in from the shell, never read inside `domain`.
-- depguard in `.golangci.yml` enforces the import rules; `scripts/check.sh`
-  runs it.
+- Start with few, large packages and split one only when a part has
+  readers of its own. A new step of a feature goes into that feature's
+  package; prefix a name that would clash (`MergeDeps`, `AskDeps`).
+- Package names are single nouns so calls read well (`evidence.Decide`).
+- Time and random IDs are passed in from the shell, never read inside a
+  vocabulary package.
+- depguard in `.golangci.yml` lists the tiers below features and enforces
+  the imports; `scripts/check.sh` runs it. A package in no list counts as a
+  feature.
 
 ## Language
 

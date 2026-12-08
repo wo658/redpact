@@ -38,7 +38,7 @@ export interface FailureChoice {
   cases: number[];
 }
 
-// Client is the web's view of the runtime API (internal/transport/api on
+// Client is the web's view of the runtime API (internal/api on
 // main). Calls marked "draft" have a route whose answer is still partial:
 // fields a later milestone fills hold their empty values.
 export interface Client {
