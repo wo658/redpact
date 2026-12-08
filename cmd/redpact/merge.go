@@ -15,7 +15,6 @@ import (
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/environ"
 	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/github"
 	"github.com/wo658/redpact/internal/infra/proc"
@@ -134,7 +133,7 @@ func questions(ctx context.Context, home string, agents *launch.Service, p ask.D
 	p.Git = git.CLI{}
 	p.Runs = st
 	p.Records = st
-	p.Files = disk.FS{}
+	p.Files = store.FS{}
 	p.Clock = clock.System{}
 	p.Random = rand.Reader
 	p.Home = userHome

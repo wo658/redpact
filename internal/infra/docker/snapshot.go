@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/resource"
-	"github.com/wo658/redpact/internal/infra/disk"
+	"github.com/wo658/redpact/internal/infra/store"
 )
 
 // Snapshot seeds one anonymous volume of a newly created service.
@@ -41,7 +41,7 @@ func (d Docker) snapshotImage(ctx context.Context, image string) (string, error)
 func (d Docker) restore(ctx context.Context, target string, s Spec) error {
 	seed := s.Snapshot
 	dir := filepath.Join(d.SnapshotDir, seed.Cache)
-	unlock, err := (disk.FS{}).Lock(dir + ".lock")
+	unlock, err := (store.FS{}).Lock(dir + ".lock")
 	if err != nil {
 		return err
 	}

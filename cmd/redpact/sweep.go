@@ -13,7 +13,6 @@ import (
 	"github.com/wo658/redpact/internal/app/sweep"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/store"
@@ -25,8 +24,8 @@ const sweepEvery = 10 * time.Minute
 // workspaceUses records when each checkout's workspace volume was last
 // used. The runner touches it at the start of a container run and the
 // sweep reads it, so both must use this one.
-func workspaceUses(home string) disk.Uses {
-	return disk.Uses{Dir: filepath.Join(home, "state", "workspaces")}
+func workspaceUses(home string) store.Uses {
+	return store.Uses{Dir: filepath.Join(home, "state", "workspaces")}
 }
 
 func sessionLockPath(home, checkout string) string {
@@ -41,14 +40,14 @@ func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 		Engine:   engine{docker.Docker{}},
 		Runs:     runs,
 		Uses:     workspaceUses(home),
-		Paths:    disk.FS{},
+		Paths:    store.FS{},
 		Worktree: git.CLI{},
 		Now:      clock.System{}.Now,
 		TryLock: func(checkout string) (func(), bool, error) {
 			if !evidence.ValidCheckoutID(checkout) {
 				return nil, false, errors.New("invalid checkout ID")
 			}
-			return (disk.FS{}).TryLock(sessionLockPath(home, checkout))
+			return (store.FS{}).TryLock(sessionLockPath(home, checkout))
 		},
 		Merged: func(ctx context.Context, root string) (bool, error) {
 			r, _, err := store.New(home).LoadReport(evidence.CheckoutID(root))

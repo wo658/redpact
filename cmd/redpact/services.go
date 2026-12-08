@@ -11,7 +11,6 @@ import (
 	"github.com/wo658/redpact/internal/app/services"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/domain/resource"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/port"
@@ -45,11 +44,11 @@ func serviceStarter(home string) serviceRunner {
 			Containers: containers{docker.Docker{
 				PublishIP:   publish,
 				SnapshotDir: filepath.Join(home, "state", "snapshots"),
-				LockBuilder: func(id string) (func(), error) { return (disk.FS{}).Lock(sessionLockPath(home, id)) },
+				LockBuilder: func(id string) (func(), error) { return (store.FS{}).Lock(sessionLockPath(home, id)) },
 			}},
 			Shell:    shell{},
 			Network:  port.Checker{},
-			Locks:    disk.FS{},
+			Locks:    store.FS{},
 			AppsDir:  filepath.Join(home, "state", "apps"),
 			Labels:   map[string]string{resource.LabelHome: evidence.RepoID(home)},
 			PortHost: host,
@@ -70,7 +69,7 @@ func (r serviceRunner) Start(ctx context.Context, req runner.ServiceRequest) (ma
 
 type files struct{}
 
-func (files) ReadFile(path string) ([]byte, error) { return disk.FS{}.ReadFile(path) }
+func (files) ReadFile(path string) ([]byte, error) { return store.FS{}.ReadFile(path) }
 
 func (files) ReadScript(root, path string) ([]byte, error) {
 	dir, err := os.OpenRoot(root)

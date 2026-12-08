@@ -13,9 +13,9 @@ import (
 	"github.com/wo658/redpact/internal/app/doctor"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/prereq"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/proc"
+	"github.com/wo658/redpact/internal/infra/store"
 	"github.com/wo658/redpact/internal/transport/api"
 )
 
@@ -94,7 +94,7 @@ func environmentWatch(home string, checkouts doctor.Checkouts, started time.Time
 	return &doctor.Watch{
 		Machine:   checkup(home),
 		Checkouts: checkouts,
-		Files:     disk.FS{},
+		Files:     store.FS{},
 		Runtime:   prereq.Runtime{Version: currentVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH, PID: os.Getpid(), StartedAt: started},
 		Now:       func() time.Time { return time.Now().UTC() },
 		TTL:       environmentTTL,

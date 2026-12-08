@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/store"
 )
@@ -45,7 +44,7 @@ func explore(home string) func(context.Context, string, []string, io.Writer) err
 		}
 		id := evidence.CheckoutID(root)
 		path := explorationPath(home, id)
-		unlock, err := (disk.FS{}).Lock(path + ".lock")
+		unlock, err := (store.FS{}).Lock(path + ".lock")
 		if err != nil {
 			return err
 		}

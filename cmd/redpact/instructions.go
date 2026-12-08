@@ -6,8 +6,8 @@ import (
 
 	"github.com/wo658/redpact/internal/domain/agent"
 	"github.com/wo658/redpact/internal/domain/instruction"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/git"
+	"github.com/wo658/redpact/internal/infra/store"
 )
 
 // repoInstructions is where a repository keeps its layer, relative to its
@@ -47,12 +47,12 @@ func instructionsFor(home, root string) string {
 	var layers []instruction.Layer
 	if home != "" {
 		dir := filepath.Join(home, "instructions")
-		if files, err := (disk.FS{}).Instructions(dir); err == nil {
+		if files, err := (store.FS{}).Instructions(dir); err == nil {
 			layers = append(layers, instruction.Layer{Kind: instruction.Machine, Dir: dir, Files: files})
 		}
 	}
 	if root != "" {
-		if files, err := (disk.FS{}).Instructions(filepath.Join(root, repoInstructions)); err == nil {
+		if files, err := (store.FS{}).Instructions(filepath.Join(root, repoInstructions)); err == nil {
 			layers = append(layers, instruction.Layer{Kind: instruction.Repository, Dir: repoInstructions, Files: files})
 		}
 	}

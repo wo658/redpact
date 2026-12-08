@@ -1,5 +1,6 @@
-// Package store keeps run records, logs and result copies in the data
-// folder.
+// Package store keeps what Redpact writes on this machine: run records,
+// logs and result copies in the data folder, and the files, locks, scans
+// and use times it reads and writes in worktrees.
 package store
 
 import (
@@ -168,14 +169,21 @@ func fileName(test string) string {
 	return name
 }
 
-// WriteFileAtomic writes data to a temporary file next to path and renames it,
-// so readers never see a half-written file.
+// WriteFileAtomic writes a file of the data folder, which only this user may
+// read: see writeAtomic.
 func WriteFileAtomic(path string, data []byte, perm fs.FileMode) error {
+	return writeAtomic(path, data, 0o700, perm)
+}
+
+// writeAtomic writes data to a hidden temporary file next to path and
+// renames it, so readers never see a half-written file. Missing parent
+// folders are made with dirPerm.
+func writeAtomic(path string, data []byte, dirPerm, perm fs.FileMode) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, dirPerm); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, filepath.Base(path)+".tmp*")
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err
 	}

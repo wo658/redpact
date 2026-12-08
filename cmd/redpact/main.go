@@ -30,7 +30,6 @@ import (
 	"github.com/wo658/redpact/internal/infra/channel"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/proc"
@@ -72,11 +71,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Home:      userHome,
 		Skills:    skills.FS(),
 		Settings:  tests,
-		Installer: connector.Service{Worktree: git.CLI{}, Files: disk.FS{}},
+		Installer: connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
 		Connector: project.Service{
 			Worktree: git.CLI{},
-			Files:    disk.FS{},
-			Skill:    connector.Service{Worktree: git.CLI{}, Files: disk.FS{}},
+			Files:    store.FS{},
+			Skill:    connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
 		},
 		ReadFile: os.ReadFile,
 		Environ:  os.Environ(),
@@ -202,8 +201,8 @@ func setupService(home string, homeErr error) setup.Service {
 	}
 	return setup.Service{
 		Worktree: git.CLI{},
-		Files:    disk.FS{},
-		Scanner:  disk.FS{},
+		Files:    store.FS{},
+		Scanner:  store.FS{},
 		Runner:   tests,
 		Checks:   checks,
 		Clock:    clock.System{},
@@ -219,7 +218,7 @@ func projectLists(home string, homeErr error) project.Lists {
 	}
 	return project.Lists{
 		Repos:   git.CLI{},
-		Files:   disk.FS{},
+		Files:   store.FS{},
 		Compose: docker.Reader{},
 		Store:   lists,
 		Clock:   clock.System{},
@@ -247,7 +246,7 @@ func (f failChecks) LoadCheck(string) ([]byte, error) { return nil, f.err }
 func testRunner(home string) runner.Service {
 	s := runner.Service{
 		Worktree: git.CLI{},
-		Files:    disk.FS{},
+		Files:    store.FS{},
 		Executor: proc.Shell{},
 		Results:  result.Reader{},
 	}

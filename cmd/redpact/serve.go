@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"github.com/wo658/redpact/internal/domain/config"
 	"io"
 	"io/fs"
 	"maps"
@@ -29,10 +28,10 @@ import (
 	"github.com/wo658/redpact/internal/app/repos"
 	"github.com/wo658/redpact/internal/app/scheduler"
 	"github.com/wo658/redpact/internal/app/update"
+	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
 	"github.com/wo658/redpact/internal/infra/clock"
 	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/git"
 	"github.com/wo658/redpact/internal/infra/proc"
 	"github.com/wo658/redpact/internal/infra/store"
@@ -111,7 +110,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Boards read git for every checkout off the base branch; History and
 	// the inbox ask for them together. Heard only touches this cache, so
 	// the rest of the service is filled in below.
-	repoService := repos.New(tracked, disk.FS{}, checkouts)
+	repoService := repos.New(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)
@@ -389,7 +388,7 @@ func connectorCatalog(projects connector.Projects) (connector.Catalog, error) {
 	// A missing home only matters to user-scope installs, which report it.
 	userHome, _ := os.UserHomeDir()
 	return connector.Catalog{
-		Service:  connector.Service{Worktree: git.CLI{}, Files: disk.FS{}},
+		Service:  connector.Service{Worktree: git.CLI{}, Files: store.FS{}},
 		Projects: projects,
 		Home:     userHome,
 		Content:  content,

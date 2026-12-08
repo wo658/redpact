@@ -11,9 +11,9 @@ import (
 	"github.com/wo658/redpact/internal/app/workspace"
 	"github.com/wo658/redpact/internal/domain/config"
 	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/disk"
 	"github.com/wo658/redpact/internal/infra/docker"
 	"github.com/wo658/redpact/internal/infra/git"
+	"github.com/wo658/redpact/internal/infra/store"
 )
 
 // workspaceRunner opens the containers that tests of a worktree with a
@@ -41,7 +41,7 @@ type containerRunner struct {
 }
 
 func (c containerRunner) Open(ctx context.Context, root string, ws config.Workspace, o runner.OpenOptions, out io.Writer) (runner.Session, error) {
-	unlock, err := (disk.FS{}).Lock(sessionLockPath(c.home, evidence.CheckoutID(root)))
+	unlock, err := (store.FS{}).Lock(sessionLockPath(c.home, evidence.CheckoutID(root)))
 	if err != nil {
 		return nil, err
 	}
