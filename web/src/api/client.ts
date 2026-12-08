@@ -131,6 +131,8 @@ export interface Client {
   getMachine(): Promise<MachineSettings>;
   getHealth(): Promise<Health>;
   getUpdate(): Promise<UpdateView>;
+  // Asks for the newest release now instead of waiting for the daily check.
+  checkUpdate(): Promise<UpdateView>;
   // Installs the newest build; the runtime restarts on it after its runs.
   applyUpdate(): Promise<UpdateView>;
   // The machine's tools and Docker engine; fresh skips the cached answer.
@@ -264,6 +266,7 @@ export function createHttpClient(base = ""): Client {
     getMachine: () => call("GET", "/api/machine"),
     getHealth: () => call("GET", "/api/health"),
     getUpdate: () => call("GET", "/api/update"),
+    checkUpdate: () => call("POST", "/api/update/check", {}),
     applyUpdate: () => call("POST", "/api/update", {}),
     getEnvironment: (fresh) => call("GET", fresh ? "/api/environment?fresh=true" : "/api/environment"),
     addCheckout: (dir) => call("POST", "/api/checkouts", { dir }),

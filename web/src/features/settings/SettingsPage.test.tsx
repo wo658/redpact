@@ -122,6 +122,53 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });
   });
 
+  it("checks for a new release on demand, before the next daily check", async () => {
+    const mock = createMockClient();
+    let latest = "v0.1.0";
+    let checks = 0;
+    const view = () => ({
+      current: "v0.1.0",
+      latest,
+      available: latest !== "v0.1.0",
+      checkedAt: "2026-12-09T00:08:00Z",
+      fromSource: false,
+      updating: false,
+    });
+    mount("app", {
+      ...mock,
+      getHealth: async () => ({ version: "v0.1.0" }),
+      getUpdate: async () => view(),
+      checkUpdate: async () => {
+        checks++;
+        // A release went out after this morning's check.
+        latest = "v0.1.1";
+        return view();
+      },
+    });
+    const version = await screen.findByRole("listitem", { name: "Version" });
+    expect(within(version).queryByRole("button", { name: /Update to/ })).toBeNull();
+    await act(async () => {
+      fireEvent.click(await within(version).findByRole("button", { name: "Check now" }));
+    });
+    expect(checks).toBe(1);
+    expect(await within(version).findByRole("button", { name: "Update to v0.1.1" })).toBeTruthy();
+  });
+
+  it("shows why a check on demand failed", async () => {
+    const mock = createMockClient();
+    mount("app", {
+      ...mock,
+      checkUpdate: async () => {
+        throw new Error("download: 503");
+      },
+    });
+    const version = await screen.findByRole("listitem", { name: "Version" });
+    await act(async () => {
+      fireEvent.click(await within(version).findByRole("button", { name: "Check now" }));
+    });
+    expect(await within(version).findByText(/download: 503/)).toBeTruthy();
+  });
+
   it("does not offer updates to a build from source", async () => {
     const mock = createMockClient();
     mount("app", {
