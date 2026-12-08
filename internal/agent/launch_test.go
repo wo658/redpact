@@ -11,6 +11,13 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/store"
+)
+
+// The runtime launches agents through these; a mismatch fails here.
+var (
+	_ Executor = CLI{}
+	_ Store    = store.Store{}
 )
 
 var start = time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)

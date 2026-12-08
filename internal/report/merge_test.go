@@ -10,7 +10,14 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/runner"
+)
+
+// The runtime merges through these; a mismatch fails here.
+var (
+	_ MergeGit    = git.CLI{}
+	_ MergeAgents = (*agent.Launcher)(nil)
 )
 
 func TestRequestRefusals(t *testing.T) {
