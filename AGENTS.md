@@ -51,8 +51,12 @@ tier and the tiers below it:
    the base branch, services, workspaces, cleanup), `report` (the work
    report, its delivery and the review agent), `agent` (starting and
    signing in agents), `setup` (connecting a repository, checking the
-   machine, updates, local values) and `diagram`. They call the outside
-   world directly; an interface is declared only where a test needs a fake.
+   machine, updates, local values) and `diagram`. They use the outside
+   world's own types. An interface is declared only where a test needs a
+   fake, and it names those types, so a `docker`, `git`, `proc` or `store`
+   value satisfies it as it is, with no copied struct and no adapter in
+   `cmd/redpact` that only copies fields. Every feature takes
+   `evidence.Clock` and `evidence.Publisher` rather than declaring its own.
 5. Entry points: `api` (HTTP API, event stream, web UI and the runtime
    client) and `cli`.
 
