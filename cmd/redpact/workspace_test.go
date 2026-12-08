@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/evidence"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // workspaceImage is a small image with sh and tar already on this machine;

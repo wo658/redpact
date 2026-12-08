@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/transport/cli"
+	"github.com/wo658/redpact/internal/cli"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // remoteDiagrams hands architecture diagrams to the runtime, which alone

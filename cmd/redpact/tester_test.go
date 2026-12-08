@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/transport/cli"
+	"github.com/wo658/redpact/internal/cli"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // fakeClient answers like daemon.Client: on Ctrl-C it returns the queued run

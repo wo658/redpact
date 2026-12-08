@@ -16,27 +16,28 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/baseline"
-	"github.com/wo658/redpact/internal/app/connector"
-	"github.com/wo658/redpact/internal/app/project"
-	"github.com/wo658/redpact/internal/app/record"
-	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/app/setup"
-	"github.com/wo658/redpact/internal/app/update"
-	"github.com/wo658/redpact/internal/app/vault"
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/environ"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/channel"
-	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/docker"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/proc"
-	"github.com/wo658/redpact/internal/infra/result"
-	"github.com/wo658/redpact/internal/infra/store"
-	"github.com/wo658/redpact/internal/infra/term"
-	"github.com/wo658/redpact/internal/transport/cli"
+	"github.com/wo658/redpact/internal/baseline"
+	"github.com/wo658/redpact/internal/channel"
+	"github.com/wo658/redpact/internal/cli"
+	"github.com/wo658/redpact/internal/clock"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/connector"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/environ"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/project"
+	"github.com/wo658/redpact/internal/record"
+	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/result"
+	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/setup"
+	"github.com/wo658/redpact/internal/store"
+	"github.com/wo658/redpact/internal/term"
+	"github.com/wo658/redpact/internal/update"
+	"github.com/wo658/redpact/internal/vault"
 	"github.com/wo658/redpact/skills"
 )
 
@@ -117,7 +118,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Reporter = remoteReporter{home: home}
 	env.Diagrams = remoteDiagrams{home: home}
 	env.SessionServices = sessionServices(home)
-	env.Reports = storedReports{store: store.New(home)}
+	env.Reports = storedReports{files: report.Files{Dir: home}}
 	env.Vault = locals(home)
 	// Outside the runtime only the records say which runs are under way.
 	records := store.New(home)

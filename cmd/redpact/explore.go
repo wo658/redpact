@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/store"
 )
 
 func explorationPath(home, id string) string { return filepath.Join(home, "explorations", id+".json") }

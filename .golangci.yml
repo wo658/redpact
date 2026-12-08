@@ -7,33 +7,78 @@ linters:
   enable:
     - depguard
   settings:
-    # The layering in AGENTS.md: transport -> app -> domain, with infra wired
-    # in from cmd/redpact. Tests are held to the same rules.
+    # Packages sit flat in internal/ and fall in tiers, each importing only
+    # the tiers below it (AGENTS.md): vocabulary, the outside world, use cases,
+    # entry points. Tests are held to the same rules.
     depguard:
       rules:
-        domain:
+        vocabulary:
           list-mode: strict
           files:
-            - "**/internal/domain/**"
+            - "**/internal/{agent,board,config,diagram,environ,evidence,history,inbox,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain}/**"
           allow:
             - $gostd
-            - github.com/wo658/redpact/internal/domain/
-        app:
+            - github.com/wo658/redpact/internal/agent$
+            - github.com/wo658/redpact/internal/board$
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/diagram$
+            - github.com/wo658/redpact/internal/environ$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/history$
+            - github.com/wo658/redpact/internal/inbox$
+            - github.com/wo658/redpact/internal/instruction$
+            - github.com/wo658/redpact/internal/mirror$
+            - github.com/wo658/redpact/internal/prereq$
+            - github.com/wo658/redpact/internal/release$
+            - github.com/wo658/redpact/internal/resource$
+            - github.com/wo658/redpact/internal/setuptoken$
+            - github.com/wo658/redpact/internal/stack$
+            - github.com/wo658/redpact/internal/toolchain$
+        external:
+          list-mode: strict
           files:
-            - "**/internal/app/**"
-          deny:
-            - pkg: github.com/wo658/redpact/internal/infra
-              desc: app declares the interfaces it needs; cmd/redpact wires infra
-            - pkg: github.com/wo658/redpact/internal/transport
-              desc: transport calls app, never the other way
-        infra:
+            - "**/internal/{channel,clock,docker,git,github,port,proc,result,store,term}/**"
+          allow:
+            - $gostd
+            - github.com/creack/pty
+            - github.com/fsnotify/fsnotify
+            - github.com/wo658/redpact/internal/agent$
+            - github.com/wo658/redpact/internal/board$
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/diagram$
+            - github.com/wo658/redpact/internal/environ$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/history$
+            - github.com/wo658/redpact/internal/inbox$
+            - github.com/wo658/redpact/internal/instruction$
+            - github.com/wo658/redpact/internal/mirror$
+            - github.com/wo658/redpact/internal/prereq$
+            - github.com/wo658/redpact/internal/release$
+            - github.com/wo658/redpact/internal/resource$
+            - github.com/wo658/redpact/internal/setuptoken$
+            - github.com/wo658/redpact/internal/stack$
+            - github.com/wo658/redpact/internal/toolchain$
+            - github.com/wo658/redpact/internal/channel$
+            - github.com/wo658/redpact/internal/clock$
+            - github.com/wo658/redpact/internal/docker$
+            - github.com/wo658/redpact/internal/git$
+            - github.com/wo658/redpact/internal/github$
+            - github.com/wo658/redpact/internal/port$
+            - github.com/wo658/redpact/internal/proc$
+            - github.com/wo658/redpact/internal/result$
+            - github.com/wo658/redpact/internal/store$
+            - github.com/wo658/redpact/internal/term$
+        usecase:
           files:
-            - "**/internal/infra/**"
+            - "**/internal/**"
+            - "!**/internal/{agent,board,config,diagram,environ,evidence,history,inbox,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
           deny:
-            - pkg: github.com/wo658/redpact/internal/app
-              desc: infra implements interfaces app declares, without importing app
-            - pkg: github.com/wo658/redpact/internal/transport
-              desc: infra talks to the outside world, not to entry points
+            - pkg: github.com/wo658/redpact/internal/api$
+              desc: entry points call use cases, never the other way
+            - pkg: github.com/wo658/redpact/internal/cli$
+              desc: entry points call use cases, never the other way
+            - pkg: github.com/wo658/redpact/internal/daemon$
+              desc: entry points call use cases, never the other way
   exclusions:
     # Unchecked Close, Flush, os.Remove and print calls are best effort.
     presets:

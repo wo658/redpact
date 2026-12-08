@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/config"
+	"github.com/wo658/redpact/internal/config"
 )
 
 func TestReportStyle(t *testing.T) {

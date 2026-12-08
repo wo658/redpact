@@ -10,13 +10,13 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/doctor"
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/prereq"
-	"github.com/wo658/redpact/internal/infra/docker"
-	"github.com/wo658/redpact/internal/infra/proc"
-	"github.com/wo658/redpact/internal/infra/store"
-	"github.com/wo658/redpact/internal/transport/api"
+	"github.com/wo658/redpact/internal/api"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/doctor"
+	"github.com/wo658/redpact/internal/prereq"
+	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/store"
 )
 
 // dockerLookup is what GET /api/docker calls. A config.json that cannot be

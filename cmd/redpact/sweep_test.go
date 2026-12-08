@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/sweep"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/resource"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/resource"
+	"github.com/wo658/redpact/internal/sweep"
 )
 
 func TestSweepLoop(t *testing.T) {

@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/store"
 )
 
 func TestVersion(t *testing.T) {

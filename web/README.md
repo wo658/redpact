@@ -63,7 +63,7 @@ with several related exports use a lowercase name (`deliver.tsx`).
 
 ## The API
 
-`api/client.ts` mirrors the routes in `internal/transport/api`. Calls with no
+`api/client.ts` mirrors the routes in `internal/api`. Calls with no
 route there yet are marked `draft` in the `Client` interface; their paths
 follow the Go side once it decides them. Wire fields the runtime does not send
 yet are marked as drafts in `api/types.ts`.

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/git"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
 )
 
 func TestChangeEvent(t *testing.T) {

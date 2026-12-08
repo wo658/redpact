@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/launch"
-	"github.com/wo658/redpact/internal/domain/agent"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/daemon"
+	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/launch"
 )
 
 // scriptedAgents stands in for the agent CLI, which tests never start: it

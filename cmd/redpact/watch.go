@@ -6,10 +6,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/events"
-	"github.com/wo658/redpact/internal/app/registry"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/git"
+	"github.com/wo658/redpact/internal/events"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/registry"
 )
 
 // watchSync is how often the watched repositories are matched with the

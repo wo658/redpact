@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/store"
-	"github.com/wo658/redpact/internal/transport/cli"
+	"github.com/wo658/redpact/internal/cli"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // remoteReporter reads and submits work reports through the runtime,
@@ -66,11 +65,11 @@ func resultInRuntime(ctx context.Context, client reportClient, root string, req 
 // storedReports reads reports from the data folder for `redpact status`,
 // which never contacts the runtime.
 type storedReports struct {
-	store store.Store
+	files report.Files
 }
 
 func (s storedReports) Report(ctx context.Context, root string) (*cli.StatusReport, error) {
-	stored, found, err := s.store.LoadReport(evidence.CheckoutID(root))
+	stored, found, err := s.files.LoadReport(evidence.CheckoutID(root))
 	if err != nil || !found {
 		return nil, err
 	}

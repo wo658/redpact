@@ -1,0 +1,279 @@
+package workspace
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"maps"
+	"path"
+	"path/filepath"
+	"slices"
+
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/resource"
+)
+
+// Spec is the idle container a run's commands execute in.
+type Spec struct {
+	// Name names the container; empty lets the engine pick one.
+	Name    string
+	Image   string
+	Network string
+	// Volumes maps a volume name to where it is mounted.
+	Volumes map[string]string
+	Labels  map[string]string
+	// Docker mounts the engine's socket.
+	Docker bool
+}
+
+// Engine talks to the container engine.
+type Engine interface {
+	// EnsureNetwork and EnsureVolume create what does not exist yet.
+	EnsureNetwork(ctx context.Context, name string, labels map[string]string) error
+	EnsureVolume(ctx context.Context, name string, labels map[string]string) error
+	// RemoveVolume removes a volume; one that does not exist is no error.
+	RemoveVolume(ctx context.Context, name string) error
+	// StartIdle starts a container that waits for commands. On error the
+	// returned ID, if any, still names a container to remove.
+	StartIdle(ctx context.Context, spec Spec) (string, error)
+	Exec(ctx context.Context, id, dir string, env []string, line string, out io.Writer) (int, error)
+	// CopyOut copies the files under dir that match glob into the host
+	// folder into, keeping their paths relative to dir and their times.
+	CopyOut(ctx context.Context, id, dir, glob, into string) error
+	// Find looks a container up by name.
+	Find(ctx context.Context, name string, owner map[string]string) (Found, bool, error)
+	KeptServices(ctx context.Context, owner map[string]string) ([]string, error)
+	// Start starts a stopped container.
+	Start(ctx context.Context, id string) error
+	Restart(ctx context.Context, id string) error
+	Remove(ctx context.Context, id string) error
+	// Volume is the workspace volume as the container id mounts it.
+	Volume(id string) Volume
+}
+
+// Found is a container the engine has.
+type Found struct {
+	ID      string
+	Running bool
+	// Spec is its resource.LabelSpec.
+	Spec string
+}
+
+// specHash is what a session container is made from, so a change to any
+// of it makes the container anew.
+func specHash(spec Spec) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s\x00%s\x00%t\x00", spec.Image, spec.Network, spec.Docker)
+	fmt.Fprintf(h, "%s\x00", spec.Labels[resource.LabelIdle])
+	for _, k := range slices.Sorted(maps.Keys(spec.Volumes)) {
+		fmt.Fprintf(h, "%s=%s\x00", k, spec.Volumes[k])
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// Scratch makes and removes host folders.
+type Scratch interface {
+	MkdirTemp() (string, error)
+	Mkdir(path string) error
+	RemoveAll(path string) error
+}
+
+// Opener opens workspace containers.
+type Opener struct {
+	Engine  Engine
+	Git     Git
+	Scratch Scratch
+	// Repo returns the main worktree of the repository root belongs to.
+	Repo func(ctx context.Context, root string) (string, error)
+	// Home is the data folder's ID, on every name and label.
+	Home string
+	// OnUse, when set, hears each checkout a run is about to use.
+	OnUse func(checkout string)
+}
+
+// Session is an open workspace container.
+type Session struct {
+	o       *Opener
+	id      string
+	network string
+	scratch string
+	n       int
+	// keep leaves the container for the next run.
+	keep     bool
+	checkout string
+}
+
+// Open prepares the container for one run of the worktree at root: the
+// network, the workspace and cache volumes, an idle container and the
+// sync. fresh starts from a new workspace volume. run labels the
+// container, so a sweep can tell whose it is.
+func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, fresh bool, run string, out io.Writer) (*Session, error) {
+	checkout := evidence.CheckoutID(root)
+	// Use is recorded before anything is touched, so a sweep that reads
+	// it never takes a volume a run is about to use.
+	if o.OnUse != nil {
+		o.OnUse(checkout)
+	}
+	labels := func(kind string) map[string]string {
+		return map[string]string{resource.LabelHome: o.Home, resource.LabelKind: kind,
+			resource.LabelCheckout: checkout, resource.LabelWorktree: root}
+	}
+	network := resource.Network(o.Home)
+	if err := o.Engine.EnsureNetwork(ctx, network, map[string]string{resource.LabelHome: o.Home, resource.LabelKind: resource.KindNetwork}); err != nil {
+		return nil, err
+	}
+	vol := resource.WorkspaceVolume(o.Home, checkout)
+	spec := Spec{Image: ws.Image, Network: network, Docker: ws.Docker,
+		Volumes: map[string]string{vol: config.WorkspaceDir}, Labels: labels(resource.KindWorkspace)}
+	caches := map[string]map[string]string{}
+	if len(ws.Cache) > 0 {
+		main, err := o.Repo(ctx, root)
+		if err != nil {
+			return nil, err
+		}
+		repo := evidence.RepoID(main)
+		for _, p := range ws.Cache {
+			name := resource.CacheVolume(o.Home, repo, p)
+			caches[name] = map[string]string{resource.LabelHome: o.Home, resource.LabelKind: resource.KindCache, resource.LabelRepo: repo}
+			spec.Volumes[name] = p
+		}
+	}
+	keep := ws.Keep != config.KeepRun
+	var found Found
+	have := false
+	owner := labels(resource.KindWorkspace)
+	owner[resource.LabelKeep] = string(config.KeepSession)
+	name := resource.WorkspaceContainer(o.Home, checkout)
+	var err error
+	found, have, err = o.Engine.Find(ctx, name, owner)
+	if err != nil {
+		return nil, err
+	}
+	if keep {
+		spec.Name = name
+		spec.Labels[resource.LabelKeep] = string(config.KeepSession)
+		spec.Labels[resource.LabelIdle] = ws.Idle.String()
+		spec.Labels[resource.LabelSpec] = specHash(spec)
+	} else if run != "" {
+		spec.Labels[resource.LabelRun] = run
+	}
+	if have && (!keep || fresh || found.Spec != spec.Labels[resource.LabelSpec]) {
+		if err := o.Engine.Remove(ctx, found.ID); err != nil {
+			return nil, fmt.Errorf("remove the old workspace container: %w", err)
+		}
+		have = false
+	}
+	if fresh || !keep {
+		owner[resource.LabelKind] = resource.KindService
+		ids, err := o.Engine.KeptServices(ctx, owner)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			if err := o.Engine.Remove(ctx, id); err != nil {
+				return nil, fmt.Errorf("remove the old service container: %w", err)
+			}
+		}
+	}
+	if fresh {
+		if err := o.Engine.RemoveVolume(ctx, vol); err != nil {
+			return nil, fmt.Errorf("start from a new workspace volume: %w", err)
+		}
+	}
+	volumeLabels := labels(resource.KindWorkspace)
+	if keep {
+		volumeLabels[resource.LabelKeep] = string(config.KeepSession)
+	}
+	if err := o.Engine.EnsureVolume(ctx, vol, volumeLabels); err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(caches)) {
+		if err := o.Engine.EnsureVolume(ctx, name, caches[name]); err != nil {
+			return nil, err
+		}
+	}
+	scratch, err := o.Scratch.MkdirTemp()
+	if err != nil {
+		return nil, err
+	}
+	s := &Session{o: o, network: network, scratch: scratch, keep: keep, checkout: checkout}
+	switch {
+	case have && found.Running:
+		s.id = found.ID
+	case have:
+		fmt.Fprintf(out, "redpact: starting the stopped workspace container (%s)\n", ws.Image)
+		if err := o.Engine.Start(ctx, found.ID); err != nil {
+			s.Close()
+			return nil, fmt.Errorf("start the workspace container: %w", err)
+		}
+		s.id = found.ID
+	default:
+		fmt.Fprintf(out, "redpact: starting the workspace container (%s)\n", ws.Image)
+		id, err := o.Engine.StartIdle(ctx, spec)
+		if err != nil {
+			// A container docker made but could not start is no session.
+			if id != "" {
+				_ = o.Engine.Remove(context.WithoutCancel(ctx), id)
+			}
+			s.Close()
+			return nil, err
+		}
+		s.id = id
+	}
+	plan, err := Sync(ctx, o.Git, o.Engine.Volume(s.id), root, checkout, ws.Include)
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	how := "changes"
+	if plan.Full {
+		how = "every file"
+	}
+	fmt.Fprintf(out, "redpact: workspace synced (%s): copied %d file(s), deleted %d\n", how, len(plan.Copy), len(plan.Delete))
+	return s, nil
+}
+
+// Run runs a command line in dir, relative to the worktree root. A
+// command stopped by ctx may still run inside the container, so the
+// container restarts before the next one.
+func (s *Session) Run(ctx context.Context, dir, line string, env []string, out io.Writer) (int, error) {
+	code, err := s.o.Engine.Exec(ctx, s.id, path.Join(config.WorkspaceDir, dir), env, line, out)
+	if ctx.Err() != nil {
+		_ = s.o.Engine.Restart(context.WithoutCancel(ctx), s.id)
+	}
+	return code, err
+}
+
+// Collect copies result files out of the container.
+func (s *Session) Collect(ctx context.Context, dir, glob, into string) error {
+	return s.o.Engine.CopyOut(ctx, s.id, path.Join(config.WorkspaceDir, dir), glob, into)
+}
+
+// Scratch returns a new empty host folder, removed by Close.
+func (s *Session) Scratch(name string) string {
+	s.n++
+	p := filepath.Join(s.scratch, fmt.Sprintf("%d-%s", s.n, filepath.Base(name)))
+	_ = s.o.Scratch.Mkdir(p)
+	return p
+}
+
+// Network is the network the container is on.
+func (s *Session) Network() string { return s.network }
+
+// Close removes the scratch folders, and the container unless the
+// session keeps it. The volumes stay.
+func (s *Session) Close() {
+	if s.id != "" && !s.keep {
+		_ = s.o.Engine.Remove(context.Background(), s.id)
+	}
+	if s.scratch != "" {
+		_ = s.o.Scratch.RemoveAll(s.scratch)
+	}
+	// A kept session's idle time counts from here.
+	if s.keep && s.o.OnUse != nil {
+		s.o.OnUse(s.checkout)
+	}
+}

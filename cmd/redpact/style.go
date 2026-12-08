@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	"github.com/wo658/redpact/internal/domain/config"
+	"github.com/wo658/redpact/internal/config"
 )
 
 // reportStyle returns how work reports are written in dir: the

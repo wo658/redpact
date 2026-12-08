@@ -4,10 +4,10 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/wo658/redpact/internal/domain/agent"
-	"github.com/wo658/redpact/internal/domain/instruction"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/instruction"
+	"github.com/wo658/redpact/internal/store"
 )
 
 // repoInstructions is where a repository keeps its layer, relative to its

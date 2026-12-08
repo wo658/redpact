@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/report"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/transport/cli"
+	"github.com/wo658/redpact/internal/cli"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/report"
 )
 
 type fakeReportClient struct {

@@ -7,15 +7,15 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/app/services"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/resource"
-	"github.com/wo658/redpact/internal/infra/docker"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/port"
-	"github.com/wo658/redpact/internal/infra/proc"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/port"
+	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/resource"
+	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/services"
+	"github.com/wo658/redpact/internal/store"
 )
 
 var (

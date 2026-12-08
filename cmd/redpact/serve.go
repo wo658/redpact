@@ -18,24 +18,24 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/architecture"
-	"github.com/wo658/redpact/internal/app/ask"
-	"github.com/wo658/redpact/internal/app/connector"
-	"github.com/wo658/redpact/internal/app/events"
-	"github.com/wo658/redpact/internal/app/merge"
-	"github.com/wo658/redpact/internal/app/registry"
-	"github.com/wo658/redpact/internal/app/report"
-	"github.com/wo658/redpact/internal/app/repos"
-	"github.com/wo658/redpact/internal/app/scheduler"
-	"github.com/wo658/redpact/internal/app/update"
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/daemon"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/proc"
-	"github.com/wo658/redpact/internal/infra/store"
-	"github.com/wo658/redpact/internal/transport/api"
+	"github.com/wo658/redpact/internal/api"
+	"github.com/wo658/redpact/internal/architecture"
+	"github.com/wo658/redpact/internal/ask"
+	"github.com/wo658/redpact/internal/clock"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/connector"
+	"github.com/wo658/redpact/internal/daemon"
+	"github.com/wo658/redpact/internal/events"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/merge"
+	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/registry"
+	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/repos"
+	"github.com/wo658/redpact/internal/scheduler"
+	"github.com/wo658/redpact/internal/store"
+	"github.com/wo658/redpact/internal/update"
 	"github.com/wo658/redpact/skills"
 	"github.com/wo658/redpact/web"
 )
@@ -169,7 +169,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		Checkouts: checkouts,
 		Runs:      index,
 		Verdicts:  verdicts,
-		Store:     st,
+		Store:     report.Files{Dir: st.Dir},
 		Clock:     clock.System{},
 		Events:    bus,
 	})

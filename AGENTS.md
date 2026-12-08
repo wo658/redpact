@@ -30,26 +30,35 @@ Rules not to undo (change the line here in the same commit if you must):
 ## Layout
 
 ```text
-cmd/redpact/          single binary: runtime, CLI and embedded web UI
-internal/domain/      pure rules (functional core): no I/O, standard library only
-internal/app/         use-case flows: depend on domain and on small interfaces they declare
-internal/infra/       talks to the outside world: Docker, git, processes, files, result parsers
-internal/transport/   entry points: HTTP API, SSE, CLI
-web/                  React + TypeScript UI, embedded with go:embed
-skills/               agent skills, embedded in the binary
-schema/               JSON Schema: single source for settings and output
+cmd/redpact/   single binary: wires the packages into the runtime, CLI and embedded web UI
+internal/      one flat folder per package, named for what it is about
+web/           React + TypeScript UI, embedded with go:embed
+skills/        agent skills, embedded in the binary
+schema/        JSON Schema: single source for settings and output
 ```
+
+Packages in `internal/` fall in four tiers. A package imports only its own
+tier and the tiers below it:
+
+1. Vocabulary: pure types and rules (`evidence`, `config`, `board`, …).
+   Standard library only, no I/O.
+2. Outside world: Docker, git, processes, files, result parsers (`docker`,
+   `git`, `proc`, `store`, …).
+3. Use cases: what Redpact does (`runner`, `report`, `merge`, `launch`, …).
+   They call the outside world directly; an interface is declared only where
+   a test needs a fake.
+4. Entry points: HTTP API, SSE, CLI and the runtime client (`api`, `cli`,
+   `daemon`).
 
 Rules:
 
-- Layer folders only group packages; do not put `.go` files directly in them.
 - Package names are single nouns so calls read well (`evidence.Decide`).
-- Direction: transport → app → domain. `app` never imports `infra`; it declares
-  the interfaces it needs and `cmd/redpact` wires the concrete `infra` types.
-- `infra` never imports `app` or `transport`. `domain` imports no other layer.
-- Time and random IDs are passed in from the shell, never read inside `domain`.
-- depguard in `.golangci.yml` enforces the import rules; `scripts/check.sh`
-  runs it.
+- Keep one package per feature: its types, its use case and its files
+  together, rather than one package per layer.
+- Time and random IDs are passed in from the shell, never read inside a
+  vocabulary package.
+- depguard in `.golangci.yml` lists each tier and enforces the imports;
+  `scripts/check.sh` runs it. A new package joins a tier there.
 
 ## Language
 

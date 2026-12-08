@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/domain/agent"
+	"github.com/wo658/redpact/internal/agent"
 )
 
 func writeInstruction(t *testing.T, dir, name, text string) {

@@ -10,12 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wo658/redpact/internal/app/sweep"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/clock"
-	"github.com/wo658/redpact/internal/infra/docker"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/clock"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/store"
+	"github.com/wo658/redpact/internal/sweep"
 )
 
 // sweepEvery is how often the runtime sweeps.
@@ -50,7 +51,7 @@ func sweeper(home string, runs sweep.Runs, log io.Writer) *sweep.Service {
 			return (store.FS{}).TryLock(sessionLockPath(home, checkout))
 		},
 		Merged: func(ctx context.Context, root string) (bool, error) {
-			r, _, err := store.New(home).LoadReport(evidence.CheckoutID(root))
+			r, _, err := report.Files{Dir: home}.LoadReport(evidence.CheckoutID(root))
 			if err != nil {
 				return false, err
 			}

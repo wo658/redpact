@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/domain/resource"
-	"github.com/wo658/redpact/internal/infra/docker"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/resource"
 )
 
 func sessionServices(home string) func(context.Context, string) (map[string]map[int]string, error) {

@@ -7,13 +7,13 @@ import (
 	"os"
 	"sync"
 
-	"github.com/wo658/redpact/internal/app/runner"
-	"github.com/wo658/redpact/internal/app/workspace"
-	"github.com/wo658/redpact/internal/domain/config"
-	"github.com/wo658/redpact/internal/domain/evidence"
-	"github.com/wo658/redpact/internal/infra/docker"
-	"github.com/wo658/redpact/internal/infra/git"
-	"github.com/wo658/redpact/internal/infra/store"
+	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/runner"
+	"github.com/wo658/redpact/internal/store"
+	"github.com/wo658/redpact/internal/workspace"
 )
 
 // workspaceRunner opens the containers that tests of a worktree with a
