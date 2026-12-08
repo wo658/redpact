@@ -51,16 +51,16 @@ const updateCheckEvery = time.Hour
 // serve runs the runtime until it is asked to stop (finishing its runs) or
 // gets a signal (stopping its runs). After an update from the web UI it
 // starts a runtime on the new binary once it has let go of the data folder.
-func serve(ctx context.Context, home string, stderr io.Writer) error {
+func serve(ctx context.Context, home string, services *runner.Services, stderr io.Writer) error {
 	var restart atomic.Bool
-	if err := runRuntime(ctx, home, stderr, &restart); err != nil || !restart.Load() {
+	if err := runRuntime(ctx, home, services, stderr, &restart); err != nil || !restart.Load() {
 		return err
 	}
 	fmt.Fprintln(stderr, "redpact: restarting on the updated binary")
 	return api.Spawner(home)()
 }
 
-func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *atomic.Bool) error {
+func runRuntime(ctx context.Context, home string, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
 	release, err := lock(ctx, home)
 	if errors.Is(err, api.ErrLocked) {
 		return fmt.Errorf("another runtime is running; see %s", filepath.Join(home, "runtime.json"))
@@ -86,7 +86,6 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 		return fmt.Errorf("cannot keep the runtime token: %w", err)
 	}
 	bus := checkout.NewBus(keptEvents)
-	starter := serviceStarter(home)
 	starter.OnChange = func(project string) {
 		bus.Publish(evidence.Event{Type: evidence.StackChanged, At: time.Now().UTC(), ProjectID: project})
 	}
@@ -112,7 +111,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Every save goes through the index, so it lists runs without reading
 	// them; it is rebuilt from the records here, once.
 	index := store.NewIndex(st)
-	rec := recorder(home)
+	rec := recorder(home, starter)
 	rec.Store = index
 	rec.Records = index
 	if runs, err := index.Load(); err == nil {
@@ -144,17 +143,17 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// removes what a crashed runtime left.
 	sweepCtx, stopSweep := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSweep()
-	sweepTicker := time.NewTicker(sweepEvery)
+	sweepTicker := time.NewTicker(runner.SweepEvery)
 	defer sweepTicker.Stop()
 	// Runs the scheduler did not start, such as a merge's or one outside
 	// the runtime, are known only from their records.
-	live := recordedRuns{
-		scheduler: runs,
-		runs:      func() ([]evidence.Run, error) { return index.Latest("", 0), nil },
-		load:      st.LoadRun,
+	live := runner.RecordedRuns{
+		Scheduler: runs,
+		Runs:      func() ([]evidence.Run, error) { return index.Latest("", 0), nil },
+		Load:      st.LoadRun,
 	}
 	cleanup := sweeper(home, live, stderr)
-	go sweepLoop(sweepCtx, cleanup.Sweep, sweepTicker.C, stderr)
+	go runner.SweepLoop(sweepCtx, cleanup.Sweep, sweepTicker.C, stderr)
 	// Commits carry the verdict of the run that tested their tree.
 	verdicts := checkout.Verdicts{Git: git.CLI{}, Runs: index}
 	reports := report.New(report.Deps{
@@ -253,7 +252,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 			Skills:       skillCatalog,
 			SignIns:      signIns(home),
 			Environment:  environment,
-			Setup:        setupService(home, nil),
+			Setup:        setupService(home, nil, starter),
 			Environ:      os.Environ(),
 			Shutdown:     stop,
 			Updates:      updates,

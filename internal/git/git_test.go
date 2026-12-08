@@ -118,6 +118,12 @@ func TestCheckout(t *testing.T) {
 		if gotRepo != mainPath {
 			t.Fatalf("repo of %s = %q, want %q", dir, gotRepo, mainPath)
 		}
+		if gotRepo, err := (CLI{}).Repo(context.Background(), dir); err != nil || gotRepo != mainPath {
+			t.Fatalf("Repo(%s) = %q, %v; want %q", dir, gotRepo, err, mainPath)
+		}
+	}
+	if _, err := (CLI{}).Repo(context.Background(), t.TempDir()); err == nil {
+		t.Fatal("Repo outside a repository: no error")
 	}
 	if _, branch, _ := (CLI{}).Checkout(context.Background(), wt); branch != "feature" {
 		t.Fatalf("branch = %q, want feature", branch)

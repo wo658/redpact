@@ -102,21 +102,42 @@ func (s *fakeScratch) RemoveAll(path string) error {
 	return nil
 }
 
-func newOpener(e *fakeWorkspaceEngine) (*Opener, *fakeScratch, *[]string) {
+// fixedRepo is the main worktree of every root.
+type fixedRepo string
+
+func (r fixedRepo) Repo(context.Context, string) (string, error) { return string(r), nil }
+
+// touches records each checkout touched, and fails when err is set.
+type touches struct {
+	used []string
+	err  error
+	// before, when set, is called first.
+	before func()
+}
+
+func (u *touches) Touch(checkout string) error {
+	if u.before != nil {
+		u.before()
+	}
+	u.used = append(u.used, checkout)
+	return u.err
+}
+
+func newOpener(e *fakeWorkspaceEngine) (*Opener, *fakeScratch, *touches) {
 	sc := &fakeScratch{}
-	var used []string
+	used := &touches{}
 	return &Opener{
 		Engine:  e,
 		Git:     &fakeWorkspaceGit{tree: "t1", files: []string{"a.kt"}, trees: map[string]bool{}},
-		Repo:    func(context.Context, string) (string, error) { return "/repos/app", nil },
+		Repo:    fixedRepo("/repos/app"),
 		Home:    "h0me",
 		Scratch: sc,
-		OnUse:   func(c string) { used = append(used, c) },
+		Uses:    used,
 		Volume: func(id string) WorkspaceVolume {
 			e.steps = append(e.steps, "sync "+id)
 			return e.syncVol
 		},
-	}, sc, &used
+	}, sc, used
 }
 
 const wt = "/repos/app-wt"
@@ -125,8 +146,7 @@ func TestOpen(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
 	o, sc, used := newOpener(e)
 	usedFirst := false
-	onUse := o.OnUse
-	o.OnUse = func(c string) { usedFirst = len(e.steps) == 0; onUse(c) }
+	used.before = func() { usedFirst = len(e.steps) == 0 }
 	ws := config.Workspace{Image: "eclipse-temurin:21-jdk", Cache: []string{"/root/.gradle"}, Docker: true, Keep: config.KeepRun}
 	var out bytes.Buffer
 	s, err := o.open(context.Background(), wt, ws, false, "run-1", &out)
@@ -154,11 +174,11 @@ func TestOpen(t *testing.T) {
 		e.spec.Labels[docker.LabelCheckout] != checkout || e.spec.Labels[docker.LabelKind] != docker.KindWorkspace {
 		t.Fatalf("labels = %v", e.spec.Labels)
 	}
-	if !slices.Equal(*used, []string{checkout}) {
-		t.Fatalf("OnUse got %v", *used)
+	if !slices.Equal(used.used, []string{checkout}) {
+		t.Fatalf("Touch got %v", used.used)
 	}
 	if !usedFirst {
-		t.Fatal("OnUse came after the volume was touched; a sweep in between could take a volume about to be used")
+		t.Fatal("Touch came after the volume was touched; a sweep in between could take a volume about to be used")
 	}
 	if !strings.Contains(out.String(), "copied 1 file") {
 		t.Fatalf("output = %q", out.String())
@@ -326,6 +346,22 @@ func TestOpenLocksTheCheckoutUntilClose(t *testing.T) {
 	}
 }
 
+// The sweep keeps a volume a run used lately; a use not recorded only lets
+// the volume go sooner, so it does not stop the run.
+func TestOpenRecordsEachUseBestEffort(t *testing.T) {
+	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
+	o, _, used := newOpener(e)
+	used.err = errors.New("disk full")
+	s, err := o.open(context.Background(), wt, config.Workspace{Image: "x", Keep: config.KeepSession}, false, "", io.Discard)
+	if err != nil {
+		t.Fatalf("open with a failed use record: %v", err)
+	}
+	s.Close()
+	if c := evidence.CheckoutID(wt); !slices.Equal(used.used, []string{c, c}) {
+		t.Fatalf("Touch got %v; want the start and the end of the run", used.used)
+	}
+}
+
 func TestSessionCloseKeepsTheContainer(t *testing.T) {
 	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{}}
 	o, _, used := newOpener(e)
@@ -339,8 +375,8 @@ func TestSessionCloseKeepsTheContainer(t *testing.T) {
 		t.Fatalf("Close: steps %q; a session's container stays for the next run", e.steps)
 	}
 	// Idle time counts from the run's end.
-	if c := evidence.CheckoutID(wt); !slices.Equal(*used, []string{c, c}) {
-		t.Fatalf("OnUse got %v; want the start and the end of the run", *used)
+	if c := evidence.CheckoutID(wt); !slices.Equal(used.used, []string{c, c}) {
+		t.Fatalf("Touch got %v; want the start and the end of the run", used.used)
 	}
 }
 

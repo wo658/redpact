@@ -1,14 +1,18 @@
-package main
+package runner
 
 import (
-	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/proc"
+	"github.com/wo658/redpact/internal/store"
 )
 
 // workspaceImage is a small image with sh and tar already on this machine;
@@ -34,12 +38,12 @@ func workspaceImage(t *testing.T) string {
 	return ""
 }
 
+// TestWorkspaceRun runs a test in a real workspace container, wired the
+// way the binary wires it.
 func TestWorkspaceRun(t *testing.T) {
 	img := workspaceImage(t)
 	home := t.TempDir()
-	t.Setenv("REDPACT_HOME", home)
-	t.Setenv(noRuntimeEnv, "1")
-	label := "label=redpact.home=" + evidence.RepoID(home)
+	label := "label=" + docker.LabelHome + "=" + evidence.RepoID(home)
 	t.Cleanup(func() {
 		for _, kind := range [][]string{{"ps", "-aq"}, {"volume", "ls", "-q"}, {"network", "ls", "-q"}} {
 			out, _ := exec.Command("docker", append(kind, "--filter", label)...).Output()
@@ -62,22 +66,46 @@ func TestWorkspaceRun(t *testing.T) {
   "workspace": {"image": "` + img + `"}
 }`
 	writeRepoFile(t, repo, ".redpact/settings.json", settings)
-	t.Chdir(repo)
 
-	runOnce := func() (int, string) {
-		var stdout, stderr bytes.Buffer
-		code := run([]string{"test", "unit"}, &stdout, &stderr)
-		return code, stdout.String() + stderr.String()
+	st := store.New(home)
+	tests := Service{
+		Worktree: git.CLI{},
+		Files:    store.FS{},
+		Executor: proc.Shell{},
+		Results:  Reader{},
+		Containers: &Opener{
+			Engine:  docker.Docker{},
+			Git:     git.CLI{},
+			Scratch: HostScratch{},
+			Repo:    git.CLI{},
+			Home:    evidence.RepoID(home),
+			Uses:    st.Uses(),
+			Lock:    st.LockSession,
+		},
 	}
-	code, out := runOnce()
-	if code != 0 || !strings.Contains(out, "workspace synced (every file)") {
-		t.Fatalf("first run: exit %d\n%s", code, out)
+	var root string
+	runOnce := func() (Status, string) {
+		t.Helper()
+		obs := &logObserver{}
+		out, err := tests.Test(context.Background(), Request{Dir: repo, Names: []string{"unit"}, Env: os.Environ(), Observer: obs})
+		if err != nil {
+			t.Fatalf("Test: %v", err)
+		}
+		root = out.Root
+		if len(out.Tests) != 1 {
+			t.Fatalf("ran %d tests, want 1", len(out.Tests))
+		}
+		return out.Tests[0].Status, out.Tests[0].Detail + obs.log.String()
+	}
+	status, out := runOnce()
+	if status != Passed || !strings.Contains(out, "workspace synced (every file)") {
+		t.Fatalf("first run: %s\n%s", status, out)
 	}
 
 	writeRepoFile(t, repo, "greeting.txt", "bye\n")
-	code, out = runOnce()
-	if code != 1 {
-		t.Fatalf("second run: exit %d, want 1 since greeting.txt changed\n%s", code, out)
+	status, out = runOnce()
+	if status != Failed {
+		t.Fatalf("second run: %s, want failed since greeting.txt changed\n%s", status, out)
 	}
 	if !strings.Contains(out, "workspace synced (changes): copied 1 file(s), deleted 0") {
 		t.Fatalf("second run did not copy only the change:\n%s", out)
@@ -101,11 +129,15 @@ func TestWorkspaceRun(t *testing.T) {
 	if ids := running("label=redpact.keep=session"); len(ids) != 1 {
 		t.Fatalf("running session containers = %q, want one", ids)
 	}
+	// Each run recorded its use, so the sweep keeps the volume.
+	if _, ok, err := st.Uses().LastUsed(evidence.CheckoutID(root)); !ok || err != nil {
+		t.Fatalf("use not recorded: %v, %v", ok, err)
+	}
 
 	// Changing to run scope ends the previous session.
 	writeRepoFile(t, repo, ".redpact/settings.json", strings.Replace(settings, `"image"`, `"keep": "run", "image"`, 1))
-	if code, out = runOnce(); code != 1 {
-		t.Fatalf("run with keep run: exit %d\n%s", code, out)
+	if status, out = runOnce(); status != Failed {
+		t.Fatalf("run with keep run: %s\n%s", status, out)
 	}
 	all, _ := exec.Command("docker", "ps", "-aq", "--filter", label, "--filter", "label=redpact.kind=workspace").Output()
 	if ids := strings.Fields(string(all)); len(ids) != 0 {

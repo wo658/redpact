@@ -72,7 +72,7 @@ func deliveryHow(home string) func(ctx context.Context, dir string) string {
 		if local, err := store.New(home).Local(); err == nil {
 			machine = local.Delivery
 		}
-		loaded, _ := testRunner("").Settings(ctx, dir)
+		loaded, _ := testRunner("", nil).Settings(ctx, dir)
 		return loaded.Settings.Delivery.Over(machine).How
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
@@ -50,7 +51,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	// A missing home only matters to user-scope skill installs, which report it.
 	userHome, _ := os.UserHomeDir()
-	tests := testRunner("")
+	tests := testRunner("", nil)
 	env := cli.Env{
 		Dir:       dir,
 		Stdout:    stdout,
@@ -82,13 +83,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		// instructions apply.
 		machineHome = ""
 	}
+	// One per process, so every run in it shares the build locks.
+	var services *runner.Services
+	if err == nil {
+		services = newServices(home)
+	}
 	env.ReportStyle = reportStyle(machineHome, func(ctx context.Context, dir string) config.Report {
 		// Settings that cannot be read leave the report keys unset.
 		loaded, _ := tests.Settings(ctx, dir)
 		return loaded.Settings.Report
 	})
 	env.Instructions = guideInstructions(machineHome)
-	env.Setup = setupService(home, err)
+	env.Setup = setupService(home, err, services)
 	env.Projects = projectLists(home, err)
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
@@ -104,17 +110,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	connect := runtimeConnector(home).Connect
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
-	env.SessionServices = sessionServices(home)
+	portHost, _ := dockerEnv().Published()
+	env.SessionServices = runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: portHost}.List
 	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
 	env.Vault = locals(home)
 	// Outside the runtime only the records say which runs are under way.
 	records := store.New(home)
-	env.Releaser = sweeper(home, recordedRuns{runs: records.ListRuns, load: records.LoadRun}, stderr)
-	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner(""), Env: os.Environ()}
+	env.Releaser = sweeper(home, runner.RecordedRuns{Runs: records.ListRuns, Load: records.LoadRun}, stderr)
+	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner("", nil), Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
-		env.Tester = cli.LocalTester{Recorder: recorder(home), Env: os.Environ()}
+		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
 	}
-	env.Serve = func(ctx context.Context) error { return serve(ctx, home, stderr) }
+	env.Serve = func(ctx context.Context) error { return serve(ctx, home, services, stderr) }
 	env.Open = func(ctx context.Context) error { return open(ctx, home, stderr) }
 	return cli.Run(ctx, args, env)
 }
@@ -180,12 +187,12 @@ func updateService() (setup.UpdateService, bool) {
 
 // setupService checks proposed settings and keeps the checks in the data
 // folder; without one, scan still works and check and apply report why not.
-func setupService(home string, homeErr error) setup.Service {
+func setupService(home string, homeErr error, services *runner.Services) setup.Service {
 	var checks setup.Checks = store.Unavailable{Err: homeErr}
-	tests := testRunner("")
+	tests := testRunner("", nil)
 	if homeErr == nil {
 		checks = store.New(home)
-		tests = testRunner(home)
+		tests = testRunner(home, services)
 	}
 	return setup.Service{
 		Worktree: git.CLI{},
@@ -214,8 +221,8 @@ func projectLists(home string, homeErr error) setup.Lists {
 }
 
 // testRunner runs tests; with a data folder, they also get the
-// repository's local values.
-func testRunner(home string) runner.Service {
+// repository's local values, services and workspace containers.
+func testRunner(home string, services *runner.Services) runner.Service {
 	s := runner.Service{
 		Worktree: git.CLI{},
 		Files:    store.FS{},
@@ -224,8 +231,16 @@ func testRunner(home string) runner.Service {
 	}
 	if home != "" {
 		s.Locals = locals(home)
-		s.Services = serviceStarter(home)
-		s.Containers = workspaceRunner(home)
+		s.Services = services
+		s.Containers = &runner.Opener{
+			Engine:  docker.Docker{},
+			Git:     git.CLI{},
+			Scratch: runner.HostScratch{},
+			Repo:    git.CLI{},
+			Home:    evidence.RepoID(home),
+			Uses:    store.New(home).Uses(),
+			Lock:    store.New(home).LockSession,
+		}
 	}
 	return s
 }
@@ -242,7 +257,53 @@ func dockerFinder(home string) *docker.Finder {
 
 // checkup is what `redpact doctor` runs.
 func checkup(finder *docker.Finder) setup.DoctorService {
-	return setup.DoctorService{System: proc.System{}, Settings: testRunner(""), Docker: finder, OS: runtime.GOOS}
+	return setup.DoctorService{System: proc.System{}, Settings: testRunner("", nil), Docker: finder, OS: runtime.GOOS}
+}
+
+// dockerEnv is the engine DOCKER_HOST names, empty for a local socket;
+// where published ports are reached follows it.
+func dockerEnv() docker.Host {
+	return docker.Host{Addr: os.Getenv("DOCKER_HOST")}
+}
+
+// newServices starts the services tests name with uses.
+func newServices(home string) *runner.Services {
+	host, publish := dockerEnv().Published()
+	return &runner.Services{
+		Lists:   store.New(home),
+		Git:     git.CLI{},
+		Files:   store.FS{},
+		Compose: docker.Reader{},
+		Containers: docker.Docker{
+			PublishIP:   publish,
+			SnapshotDir: store.New(home).SnapshotDir(),
+			LockBuilder: store.New(home).LockSession,
+		},
+		Shell:    proc.Shell{},
+		Network:  runner.PortChecker{},
+		Locks:    store.FS{},
+		AppsDir:  store.New(home).AppsDir(),
+		Labels:   map[string]string{docker.LabelHome: evidence.RepoID(home)},
+		PortHost: host,
+		BaseDir:  store.New(home).BaseDir(),
+	}
+}
+
+// sweeper cleans up the data folder's resources on the engine; runs says
+// which runs are queued or running.
+func sweeper(home string, runs runner.Runs, log io.Writer) *runner.Sweeper {
+	return &runner.Sweeper{
+		Home:     evidence.RepoID(home),
+		Engine:   docker.Docker{},
+		Runs:     runs,
+		Uses:     store.New(home).Uses(),
+		Paths:    store.FS{},
+		Worktree: git.CLI{},
+		Now:      systemClock{}.Now,
+		TryLock:  store.New(home).TryLockSession,
+		Merged:   report.MergeCheck{Files: report.Files{Dir: home}, Git: git.CLI{}}.Merged,
+		Log:      log,
+	}
 }
 
 func locals(home string) setup.VaultService {
@@ -252,8 +313,8 @@ func locals(home string) setup.VaultService {
 // recorder runs tests in this process and records them in the data folder.
 // Only recorded runs read what changed since the base: checks that merely
 // plan a run need not pay for it.
-func recorder(home string) runner.Recorder {
-	tests := testRunner(home)
+func recorder(home string, services *runner.Services) runner.Recorder {
+	tests := testRunner(home, services)
 	tests.Changes = git.CLI{}
 	return runner.Recorder{
 		Runner:   tests,
@@ -262,7 +323,7 @@ func recorder(home string) runner.Recorder {
 		Clock:    systemClock{},
 		Random:   rand.Reader,
 		// Base worktrees are a cache: they can be made again.
-		Base: runner.NewBaseline(git.CLI{}, testRunner(home), store.New(home).BaseDir()),
+		Base: runner.NewBaseline(git.CLI{}, testRunner(home, services), store.New(home).BaseDir()),
 	}
 }
 

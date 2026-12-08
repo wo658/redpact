@@ -197,6 +197,12 @@ func (CLI) Checkout(ctx context.Context, dir string) (string, string, error) {
 	return repo, strings.TrimSpace(branch), nil
 }
 
+// Repo returns the main worktree's path of the repository dir belongs to.
+func (c CLI) Repo(ctx context.Context, dir string) (string, error) {
+	repo, _, err := c.Checkout(ctx, dir)
+	return repo, err
+}
+
 // output runs git in dir and returns its stdout. Optional locks are off so
 // reading state never competes with a build running in the same worktree.
 func output(ctx context.Context, dir string, args ...string) (string, error) {

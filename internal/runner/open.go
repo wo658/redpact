@@ -68,17 +68,28 @@ func (HostScratch) MkdirTemp() (string, error)  { return os.MkdirTemp("", "redpa
 func (HostScratch) Mkdir(path string) error     { return os.MkdirAll(path, 0o755) }
 func (HostScratch) RemoveAll(path string) error { return os.RemoveAll(path) }
 
+// WorkspaceRepo finds the main worktree of the repository root belongs
+// to; git.CLI is one.
+type WorkspaceRepo interface {
+	Repo(ctx context.Context, root string) (string, error)
+}
+
+// WorkspaceUses records when a checkout's workspace volume was last used;
+// store.Uses is one.
+type WorkspaceUses interface {
+	Touch(checkout string) error
+}
+
 // Opener opens workspace containers.
 type Opener struct {
 	Engine  WorkspaceEngine
 	Git     WorkspaceGit
 	Scratch Scratch
-	// Repo returns the main worktree of the repository root belongs to.
-	Repo func(ctx context.Context, root string) (string, error)
+	Repo    WorkspaceRepo
 	// Home is the data folder's ID, on every name and label.
 	Home string
-	// OnUse, when set, hears each checkout a run is about to use.
-	OnUse func(checkout string)
+	// Uses, when set, records each checkout a run is about to use.
+	Uses WorkspaceUses
 	// Lock, when set, holds a checkout's session for one run at a time,
 	// across processes, and returns its release.
 	Lock func(checkout string) (func(), error)
@@ -128,9 +139,7 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 	checkout := evidence.CheckoutID(root)
 	// Use is recorded before anything is touched, so a sweep that reads
 	// it never takes a volume a run is about to use.
-	if o.OnUse != nil {
-		o.OnUse(checkout)
-	}
+	o.touch(checkout)
 	labels := func(kind string) map[string]string {
 		return map[string]string{docker.LabelHome: o.Home, docker.LabelKind: kind,
 			docker.LabelCheckout: checkout, docker.LabelWorktree: root}
@@ -144,7 +153,7 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 		Volumes: map[string]string{vol: config.WorkspaceDir}, Labels: labels(docker.KindWorkspace)}
 	caches := map[string]map[string]string{}
 	if len(ws.Cache) > 0 {
-		main, err := o.Repo(ctx, root)
+		main, err := o.Repo.Repo(ctx, root)
 		if err != nil {
 			return nil, err
 		}
@@ -296,10 +305,19 @@ func (s *WorkspaceSession) Close() {
 			_ = s.o.Scratch.RemoveAll(s.scratch)
 		}
 		// A kept session's idle time counts from here.
-		if s.keep && s.o.OnUse != nil {
-			s.o.OnUse(s.checkout)
+		if s.keep {
+			s.o.touch(s.checkout)
 		}
 	})
+}
+
+// touch records a use of checkout. The sweep keeps a volume a run used in
+// the last MaxIdle; best effort, since a use not recorded only lets the
+// volume go sooner.
+func (o *Opener) touch(checkout string) {
+	if o.Uses != nil {
+		_ = o.Uses.Touch(checkout)
+	}
 }
 
 func (o *Opener) volume(id string) WorkspaceVolume {

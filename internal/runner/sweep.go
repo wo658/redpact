@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -462,4 +464,87 @@ func (s *Sweeper) Release(ctx context.Context, dir string) (Released, error) {
 		return out, err
 	}
 	return out, nil
+}
+
+// SweepEvery is how often the runtime sweeps.
+const SweepEvery = 10 * time.Minute
+
+// SweepLoop sweeps once now and then on every tick until ctx ends. A
+// failure that repeats, such as Docker not running, is logged once.
+func SweepLoop(ctx context.Context, pass func(context.Context) (Swept, error), every <-chan time.Time, log io.Writer) {
+	last := ""
+	for {
+		swept, err := pass(ctx)
+		switch {
+		case err != nil && err.Error() != last:
+			last = err.Error()
+			fmt.Fprintf(log, "redpact: sweep: %v\n", err)
+		case err == nil:
+			last = ""
+			if s := swept.String(); s != "" {
+				fmt.Fprintf(log, "redpact: sweep: removed %s\n", s)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-every:
+		}
+	}
+}
+
+// String lists what was removed, such as "2 service containers", or is
+// empty when nothing was.
+func (s Swept) String() string {
+	var parts []string
+	for _, group := range []struct {
+		what   string
+		counts map[string]int
+	}{{"containers", s.Containers}, {"volumes", s.Volumes}} {
+		kinds := make([]string, 0, len(group.counts))
+		for k := range group.counts {
+			kinds = append(kinds, k)
+		}
+		slices.Sort(kinds)
+		for _, k := range kinds {
+			if group.counts[k] > 0 {
+				parts = append(parts, fmt.Sprintf("%d %s %s", group.counts[k], k, group.what))
+			}
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// RecordedRuns says which runs are queued or running: the scheduler's, and
+// any run whose record says so, such as a merge's or one run outside the
+// runtime.
+type RecordedRuns struct {
+	// Scheduler is nil outside the runtime.
+	Scheduler interface{ Live(id string) bool }
+	// Runs lists the runs to look through for unfinished ones.
+	Runs func() ([]evidence.Run, error)
+	// Load reads one run's record from the data folder.
+	Load func(id string) (evidence.Run, error)
+}
+
+func (r RecordedRuns) Live(id string) bool {
+	if r.Scheduler != nil && r.Scheduler.Live(id) {
+		return true
+	}
+	run, err := r.Load(id)
+	return err == nil && run.Unfinished()
+}
+
+func (r RecordedRuns) Active() ([]Run, error) {
+	runs, err := r.Runs()
+	if err != nil {
+		return nil, err
+	}
+	var active []Run
+	for _, run := range runs {
+		if run.Unfinished() {
+			active = append(active, Run{ID: run.ID, Checkout: run.CheckoutID, Worktree: run.Worktree})
+		}
+	}
+	return active, nil
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"maps"
 	"slices"
 	"strings"
@@ -549,5 +550,118 @@ func TestSweepSnapshotBuilder(t *testing.T) {
 		if len(e.removed) == 0 && !locked || len(e.removed) != 0 && locked {
 			t.Fatalf("locked=%t; removed %v", locked, e.removed)
 		}
+	}
+}
+
+func TestSweepLoop(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ticks := make(chan time.Time)
+	passes := make(chan struct{}, 10)
+	results := []error{nil, errors.New("docker is not running"), errors.New("docker is not running"), nil}
+	n := 0
+	pass := func(context.Context) (Swept, error) {
+		defer func() { passes <- struct{}{} }()
+		err := results[n]
+		n++
+		if err != nil {
+			return Swept{}, err
+		}
+		return Swept{Containers: map[string]int{docker.KindService: 2}, Volumes: map[string]int{}}, nil
+	}
+	var log bytes.Buffer
+	done := make(chan struct{})
+	go func() { SweepLoop(ctx, pass, ticks, &log); close(done) }()
+
+	wait := func() {
+		t.Helper()
+		select {
+		case <-passes:
+		case <-time.After(2 * time.Second):
+			t.Fatal("no sweep")
+		}
+	}
+	wait() // at start, without a tick
+	for range 3 {
+		ticks <- time.Now()
+		wait()
+	}
+	cancel()
+	<-done
+	got := log.String()
+	if strings.Count(got, "docker is not running") != 1 {
+		t.Errorf("the same failure is logged more than once:\n%s", got)
+	}
+	if strings.Count(got, "removed 2 service containers") != 2 {
+		t.Errorf("log:\n%s", got)
+	}
+}
+
+func TestSweptString(t *testing.T) {
+	tests := []struct {
+		name  string
+		swept Swept
+		want  string
+	}{
+		{name: "nothing", swept: Swept{}, want: ""},
+		{name: "zero counts", swept: Swept{Containers: map[string]int{docker.KindService: 0}}, want: ""},
+		{
+			name: "containers before volumes, kinds sorted",
+			swept: Swept{
+				Containers: map[string]int{docker.KindWorkspace: 1, docker.KindService: 2},
+				Volumes:    map[string]int{docker.KindWorkspace: 3},
+			},
+			want: "2 service containers, 1 workspace containers, 3 workspace volumes",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.swept.String(); got != tt.want {
+				t.Errorf("String = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+type schedulerRuns map[string]bool
+
+func (s schedulerRuns) Live(id string) bool { return s[id] }
+
+func TestRecordedRuns(t *testing.T) {
+	stored := map[string]evidence.Run{
+		"queued":   {Info: evidence.Info{ID: "queued", CheckoutID: "c1", Worktree: "/wt1", Status: evidence.Queued}},
+		"running":  {Info: evidence.Info{ID: "running", CheckoutID: "c2", Worktree: "/wt2", Status: evidence.Running}},
+		"finished": {Info: evidence.Info{ID: "finished", CheckoutID: "c3", Worktree: "/wt3", Status: evidence.Finished}},
+	}
+	r := RecordedRuns{
+		Scheduler: schedulerRuns{"in-scheduler": true},
+		Runs: func() ([]evidence.Run, error) {
+			return []evidence.Run{stored["queued"], stored["running"], stored["finished"]}, nil
+		},
+		Load: func(id string) (evidence.Run, error) {
+			run, ok := stored[id]
+			if !ok {
+				return evidence.Run{}, fs.ErrNotExist
+			}
+			return run, nil
+		},
+	}
+	for id, want := range map[string]bool{"in-scheduler": true, "queued": true, "running": true, "finished": false, "unknown": false} {
+		if got := r.Live(id); got != want {
+			t.Errorf("Live(%s) = %v, want %v", id, got, want)
+		}
+	}
+	active, err := r.Active()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Run{{ID: "queued", Checkout: "c1", Worktree: "/wt1"}, {ID: "running", Checkout: "c2", Worktree: "/wt2"}}
+	if !slices.Equal(active, want) {
+		t.Errorf("Active = %v, want %v", active, want)
+	}
+	// Outside the runtime there is no scheduler; the records still say.
+	r.Scheduler = nil
+	if !r.Live("running") || r.Live("in-scheduler") {
+		t.Error("without a scheduler, Live does not follow the records")
 	}
 }
