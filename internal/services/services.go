@@ -23,7 +23,6 @@ import (
 	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/resource"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 // Lists reads the project lists kept on this machine.
@@ -51,7 +50,7 @@ type Files interface {
 
 // Compose reads the services a Compose file defines.
 type Compose interface {
-	Read(ctx context.Context, path, root string) (stack.ComposeFile, error)
+	Read(ctx context.Context, path, root string) (config.ComposeFile, error)
 }
 
 // ContainerSpec is a container to start.
@@ -61,7 +60,7 @@ type ContainerSpec struct {
 	Command  []string
 	Env      map[string]string
 	Ports    []int
-	Mounts   []stack.Mount
+	Mounts   []config.Mount
 	Labels   map[string]string
 	// Network, when set, is the network the container joins.
 	Network string
@@ -202,7 +201,7 @@ type running struct {
 	stop    func()
 	// ep is where it listens, and commit the code an app of another
 	// repository runs; both feed the instance record.
-	ep     stack.Endpoint
+	ep     config.Endpoint
 	commit string
 }
 
@@ -210,9 +209,9 @@ type running struct {
 // order, and returns a stop function that stops them in reverse. On error
 // whatever started is already stopped.
 func (s *Service) Start(ctx context.Context, req Request) (Started, func(), error) {
-	uses := make([]stack.Use, 0, len(req.Uses))
+	uses := make([]config.Use, 0, len(req.Uses))
 	for _, u := range req.Uses {
-		parsed, err := stack.ParseUse(u)
+		parsed, err := config.ParseUse(u)
 		if err != nil {
 			return Started{}, nil, err
 		}
@@ -222,7 +221,7 @@ func (s *Service) Start(ctx context.Context, req Request) (Started, func(), erro
 	if err != nil {
 		return Started{}, nil, err
 	}
-	resolved, err := stack.Resolve(list, uses, self)
+	resolved, err := config.Resolve(list, uses, self)
 	if err != nil {
 		return Started{}, nil, fmt.Errorf("project %q: %w", list.Name, err)
 	}
@@ -250,10 +249,10 @@ func (s *Service) Start(ctx context.Context, req Request) (Started, func(), erro
 	}
 	s.live.forget(list.Name, req.Root)
 	byName := map[string]map[string]string{}
-	for _, r := range stack.Order(resolved) {
+	for _, r := range config.Order(resolved) {
 		// An external service starts nothing, so it has no instance.
 		id := -1
-		if r.Service.Kind != stack.External {
+		if r.Service.Kind != config.KindExternal {
 			id = s.live.add(list.Name, r.Service.Name, req.Root, s.inBase(req.Root), s.now())
 			s.changed(list.Name)
 		}
@@ -285,14 +284,14 @@ func (s *Service) Start(ctx context.Context, req Request) (Started, func(), erro
 
 // project finds the list the worktree's repository belongs to, and that
 // repository's name in it.
-func (s *Service) project(ctx context.Context, root string) (stack.List, string, error) {
+func (s *Service) project(ctx context.Context, root string) (config.ServiceList, string, error) {
 	repo, _, err := s.Git.Checkout(ctx, root)
 	if err != nil {
-		return stack.List{}, "", err
+		return config.ServiceList{}, "", err
 	}
 	names, err := s.Lists.ListNames()
 	if err != nil {
-		return stack.List{}, "", err
+		return config.ServiceList{}, "", err
 	}
 	// A list that no longer parses may well be another project's; it
 	// only matters when no list has this repository.
@@ -300,8 +299,8 @@ func (s *Service) project(ctx context.Context, root string) (stack.List, string,
 	for _, name := range names {
 		data, err := s.Lists.LoadList(name)
 		if err == nil {
-			var list stack.List
-			list, err = stack.Parse(data)
+			var list config.ServiceList
+			list, err = config.ParseServiceList(data)
 			if err == nil {
 				if self, ok := s.member(ctx, list, repo); ok {
 					return list, self, nil
@@ -312,12 +311,12 @@ func (s *Service) project(ctx context.Context, root string) (stack.List, string,
 		unreadable = append(unreadable, fmt.Errorf("project %q could not be read: %w; check it again with `redpact project check`", name, err))
 	}
 	msg := fmt.Errorf("%s belongs to no project on this machine; set one up as `redpact guide setup` describes", repo)
-	return stack.List{}, "", errors.Join(append([]error{msg}, unreadable...)...)
+	return config.ServiceList{}, "", errors.Join(append([]error{msg}, unreadable...)...)
 }
 
 // member returns the name repo has in list, if it is one of its
 // repositories.
-func (s *Service) member(ctx context.Context, list stack.List, repo string) (string, bool) {
+func (s *Service) member(ctx context.Context, list config.ServiceList, repo string) (string, bool) {
 	for _, repoName := range slices.Sorted(maps.Keys(list.Repos)) {
 		location := list.Repos[repoName]
 		if !filepath.IsAbs(location) {
@@ -331,12 +330,12 @@ func (s *Service) member(ctx context.Context, list stack.List, repo string) (str
 	return "", false
 }
 
-func (s *Service) start(ctx context.Context, list stack.List, self string, r stack.Resolved, req Request, byName map[string]map[string]string, out io.Writer) (running, error) {
+func (s *Service) start(ctx context.Context, list config.ServiceList, self string, r config.Resolved, req Request, byName map[string]map[string]string, out io.Writer) (running, error) {
 	svc := r.Service
 	switch {
-	case svc.Kind == stack.External:
-		exports, _ := stack.Exports(svc, r.Variant, stack.Endpoint{})
-		variant := stack.PickVariant(svc, r.Variant)
+	case svc.Kind == config.KindExternal:
+		exports, _ := config.Exports(svc, r.Variant, config.Endpoint{})
+		variant := config.PickVariant(svc, r.Variant)
 		for _, name := range svc.Variants[variant].Secrets {
 			v, ok := req.Locals[name]
 			if !ok {
@@ -345,9 +344,9 @@ func (s *Service) start(ctx context.Context, list stack.List, self string, r sta
 			exports[name] = v
 		}
 		return running{name: svc.Name, exports: exports, stop: func() {}}, nil
-	case svc.Kind == stack.App:
+	case svc.Kind == config.KindApp:
 		return s.startApp(ctx, list, r, req, byName, out)
-	case svc.Kind == stack.Inline && svc.Provider == "process":
+	case svc.Kind == config.KindInline && svc.Provider == "process":
 		return s.startProcess(ctx, svc, req, out)
 	}
 	// A test of the Compose file's own repository uses its worktree's
@@ -375,7 +374,7 @@ func (s *Service) start(ctx context.Context, list stack.List, self string, r sta
 }
 
 // snapshot admits only inputs that match the committed base to the shared cache.
-func (s *Service) snapshot(ctx context.Context, list stack.List, svc stack.Service, root string, spec ContainerSpec, ready []string) (*Snapshot, error) {
+func (s *Service) snapshot(ctx context.Context, list config.ServiceList, svc config.Service, root string, spec ContainerSpec, ready []string) (*Snapshot, error) {
 	if len(spec.Mounts) != 0 {
 		return nil, errors.New("snapshot services cannot include host bind mounts; put seed data in the prepare script")
 	}
@@ -414,7 +413,7 @@ func (s *Service) snapshot(ctx context.Context, list stack.List, svc stack.Servi
 	if !found || !bytes.Equal(baseScript, script) {
 		return out, nil
 	}
-	if svc.Kind == stack.Compose {
+	if svc.Kind == config.KindCompose {
 		dir := filepath.Join(filepath.Dir(s.AppsDir), "snapshot-sources", ns)
 		unlock, err := s.Locks.Lock(dir + ".lock")
 		if err != nil {
@@ -436,15 +435,15 @@ func (s *Service) snapshot(ctx context.Context, list stack.List, svc stack.Servi
 // onHost reports whether a service runs as a process on this machine
 // rather than in a container: a process service or an app, the test's own
 // included.
-func onHost(r stack.Resolved) bool {
+func onHost(r config.Resolved) bool {
 	svc := r.Service
-	return (svc.Kind == stack.Inline && svc.Provider == "process") || svc.Kind == stack.App
+	return (svc.Kind == config.KindInline && svc.Provider == "process") || svc.Kind == config.KindApp
 }
 
-func (s *Service) containerSpec(ctx context.Context, root string, svc stack.Service) (ContainerSpec, []string, error) {
+func (s *Service) containerSpec(ctx context.Context, root string, svc config.Service) (ContainerSpec, []string, error) {
 	spec := ContainerSpec{Env: map[string]string{}}
 	var ready []string
-	if svc.Kind == stack.Compose {
+	if svc.Kind == config.KindCompose {
 		file, err := s.Compose.Read(ctx, filepath.Join(root, svc.Path), root)
 		if err != nil {
 			return spec, nil, err
@@ -453,7 +452,7 @@ func (s *Service) containerSpec(ctx context.Context, root string, svc stack.Serv
 		if !ok {
 			return spec, nil, fmt.Errorf("%s/%s has no service %q", svc.Repo, svc.Path, svc.ComposeService)
 		}
-		if err := stack.CheckCompose(c); err != nil {
+		if err := config.CheckCompose(c); err != nil {
 			return spec, nil, err
 		}
 		spec.Image, spec.Command, spec.Ports, spec.Mounts, ready = c.Image, c.Command, c.Ports, c.Mounts, c.Ready
@@ -473,7 +472,7 @@ func (s *Service) containerSpec(ctx context.Context, root string, svc stack.Serv
 	return spec, ready, nil
 }
 
-func (s *Service) startContainer(ctx context.Context, list stack.List, svc stack.Service, spec ContainerSpec, ready []string, req Request, out io.Writer) (running, error) {
+func (s *Service) startContainer(ctx context.Context, list config.ServiceList, svc config.Service, spec ContainerSpec, ready []string, req Request, out io.Writer) (running, error) {
 	spec.Labels = map[string]string{
 		resource.LabelKind:     resource.KindService,
 		resource.LabelProject:  list.Name,
@@ -512,18 +511,18 @@ func (s *Service) startContainer(ctx context.Context, list stack.List, svc stack
 	}
 	// Readiness is checked from this machine, on the published ports; a
 	// test on the network reaches the container by name on its own ports.
-	ep := stack.Endpoint{Host: s.PortHost, Ports: c.Ports}
+	ep := config.Endpoint{Host: s.PortHost, Ports: c.Ports}
 	if err := s.waitContainer(ctx, id, ready, ep); err != nil {
 		return fail(err)
 	}
 	reach := ep
 	if req.Network != "" {
-		reach = stack.Endpoint{Host: c.Name, Ports: map[int]int{}}
+		reach = config.Endpoint{Host: c.Name, Ports: map[int]int{}}
 		for _, p := range spec.Ports {
 			reach.Ports[p] = p
 		}
 	}
-	exports, err := stack.Exports(svc, "", reach)
+	exports, err := config.Exports(svc, "", reach)
 	if err != nil {
 		return fail(err)
 	}
@@ -534,7 +533,7 @@ func (s *Service) startContainer(ctx context.Context, list stack.List, svc stack
 	return running{name: svc.Name, exports: exports, stop: stop, ep: ep}, nil
 }
 
-func (s *Service) waitContainer(ctx context.Context, id string, ready []string, ep stack.Endpoint) error {
+func (s *Service) waitContainer(ctx context.Context, id string, ready []string, ep config.Endpoint) error {
 	return s.until(ctx, s.readyTimeout(), func(ctx context.Context) (bool, error) {
 		up, err := s.Containers.Running(ctx, id)
 		if err != nil {
@@ -603,12 +602,12 @@ func (s *Service) until(parent context.Context, timeout time.Duration, check fun
 	}
 }
 
-func (s *Service) startProcess(ctx context.Context, svc stack.Service, req Request, out io.Writer) (running, error) {
+func (s *Service) startProcess(ctx context.Context, svc config.Service, req Request, out io.Writer) (running, error) {
 	port, err := s.Network.FreePort()
 	if err != nil {
 		return running{}, err
 	}
-	ep := stack.Endpoint{Host: "127.0.0.1", Port: port}
+	ep := config.Endpoint{Host: "127.0.0.1", Port: port}
 	env := environ.Apply(environ.Filter(req.Env, nil), svc.Env)
 	env = environ.Apply(env, map[string]string{"PORT": strconv.Itoa(port)})
 	fmt.Fprintf(out, "redpact: starting %s on port %d\n", svc.Name, port)
@@ -620,7 +619,7 @@ func (s *Service) startProcess(ctx context.Context, svc stack.Service, req Reque
 		p.Stop()
 		return running{}, err
 	}
-	exports, err := stack.Exports(svc, "", ep)
+	exports, err := config.Exports(svc, "", ep)
 	if err != nil {
 		p.Stop()
 		return running{}, err
@@ -628,7 +627,7 @@ func (s *Service) startProcess(ctx context.Context, svc stack.Service, req Reque
 	return running{name: svc.Name, exports: exports, stop: p.Stop, ep: ep}, nil
 }
 
-func (s *Service) waitProcess(ctx context.Context, p Process, ep stack.Endpoint, path string, timeout time.Duration) error {
+func (s *Service) waitProcess(ctx context.Context, p Process, ep config.Endpoint, path string, timeout time.Duration) error {
 	return s.until(ctx, timeout, func(ctx context.Context) (bool, error) {
 		select {
 		case <-p.Exited():
@@ -655,7 +654,7 @@ func (s *Service) waitProcess(ctx context.Context, p Process, ep stack.Endpoint,
 	})
 }
 
-func (s *Service) startApp(ctx context.Context, list stack.List, r stack.Resolved, req Request, byName map[string]map[string]string, out io.Writer) (running, error) {
+func (s *Service) startApp(ctx context.Context, list config.ServiceList, r config.Resolved, req Request, byName map[string]map[string]string, out io.Writer) (running, error) {
 	svc := r.Service
 	dir, err := s.appDir(ctx, list, r, req.Root)
 	if err != nil {
@@ -700,7 +699,7 @@ func (s *Service) startApp(ctx context.Context, list stack.List, r stack.Resolve
 		if app.Build != "" {
 			// The build gets no port: one taken now could be gone by the
 			// time a long build ends.
-			env, err := appEnv(req.Env, deps, app.Env, svc.Env, stack.Endpoint{Host: "127.0.0.1"})
+			env, err := appEnv(req.Env, deps, app.Env, svc.Env, config.Endpoint{Host: "127.0.0.1"})
 			if err != nil {
 				return running{}, err
 			}
@@ -718,7 +717,7 @@ func (s *Service) startApp(ctx context.Context, list stack.List, r stack.Resolve
 	if err != nil {
 		return running{}, err
 	}
-	ep := stack.Endpoint{Host: "127.0.0.1", Port: port}
+	ep := config.Endpoint{Host: "127.0.0.1", Port: port}
 	env, err := appEnv(req.Env, deps, app.Env, svc.Env, ep)
 	if err != nil {
 		return running{}, err
@@ -732,7 +731,7 @@ func (s *Service) startApp(ctx context.Context, list stack.List, r stack.Resolve
 		p.Stop()
 		return running{}, err
 	}
-	exports, err := stack.Exports(svc, "", ep)
+	exports, err := config.Exports(svc, "", ep)
 	if err != nil {
 		p.Stop()
 		return running{}, err
@@ -760,14 +759,14 @@ func (s *Service) ready(dir string) bool {
 // services export, its own env with the endpoint filled in, and the list
 // entry's env. Without a port, as for a build, PORT and the env values that
 // need it are left out.
-func appEnv(base []string, deps, appSet, entry map[string]string, ep stack.Endpoint) ([]string, error) {
+func appEnv(base []string, deps, appSet, entry map[string]string, ep config.Endpoint) ([]string, error) {
 	add := map[string]string{}
 	maps.Copy(add, deps)
 	if ep.Port != 0 {
 		add["PORT"] = strconv.Itoa(ep.Port)
 	}
 	for k, v := range appSet {
-		expanded, err := stack.Expand(v, ep)
+		expanded, err := config.Expand(v, ep)
 		if err != nil {
 			if ep.Port == 0 {
 				continue
@@ -780,11 +779,11 @@ func appEnv(base []string, deps, appSet, entry map[string]string, ep stack.Endpo
 	return environ.Apply(environ.Filter(base, nil), add), nil
 }
 
-func appSource(r stack.Resolved) string {
+func appSource(r config.Resolved) string {
 	switch {
 	case r.Self:
 		return "this worktree"
-	case r.Service.Source.Kind == stack.Pin:
+	case r.Service.Source.Kind == config.SourcePin:
 		return r.Service.Repo + " at " + r.Service.Source.Rev
 	default:
 		return r.Service.Repo + "'s base branch"
@@ -793,13 +792,13 @@ func appSource(r stack.Resolved) string {
 
 // appDir returns the folder an app runs from: the test's own worktree for
 // its own app, otherwise a worktree Redpact keeps per commit, named by it.
-func (s *Service) appDir(ctx context.Context, list stack.List, r stack.Resolved, root string) (string, error) {
+func (s *Service) appDir(ctx context.Context, list config.ServiceList, r config.Resolved, root string) (string, error) {
 	if r.Self {
 		return root, nil
 	}
 	repo := list.Repos[r.Service.Repo]
 	rev := r.Service.Source.Rev
-	if r.Service.Source.Kind != stack.Pin {
+	if r.Service.Source.Kind != config.SourcePin {
 		var err error
 		rev, err = s.Git.Base(ctx, repo)
 		if err != nil {
@@ -820,7 +819,7 @@ func (s *Service) appDir(ctx context.Context, list stack.List, r stack.Resolved,
 }
 
 // build runs an app's build.
-func (s *Service) build(ctx context.Context, r stack.Resolved, workdir, line string, env []string, out io.Writer) error {
+func (s *Service) build(ctx context.Context, r config.Resolved, workdir, line string, env []string, out io.Writer) error {
 	fmt.Fprintf(out, "redpact: building %s (%s)\n", r.Service.Name, appSource(r))
 	bctx, cancel := context.WithTimeout(ctx, BuildTimeout)
 	defer cancel()
@@ -835,7 +834,7 @@ func (s *Service) build(ctx context.Context, r stack.Resolved, workdir, line str
 }
 
 // closure lists every service an app uses, directly or through other apps.
-func closure(list stack.List, name string) []string {
+func closure(list config.ServiceList, name string) []string {
 	var out []string
 	seen := map[string]bool{}
 	var visit func(string)

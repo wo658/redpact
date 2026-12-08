@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/stack"
+	"github.com/wo658/redpact/internal/config"
 )
 
 type fakeRepos struct {
@@ -30,12 +30,12 @@ func (r fakeRepos) Remote(_ context.Context, root string) (string, error) {
 	return r.remotes[root], nil
 }
 
-type fakeCompose map[string]stack.ComposeFile
+type fakeCompose map[string]config.ComposeFile
 
-func (c fakeCompose) Read(_ context.Context, path, _ string) (stack.ComposeFile, error) {
+func (c fakeCompose) Read(_ context.Context, path, _ string) (config.ComposeFile, error) {
 	f, ok := c[path]
 	if !ok {
-		return stack.ComposeFile{}, errors.New("no such file")
+		return config.ComposeFile{}, errors.New("no such file")
 	}
 	return f, nil
 }
@@ -117,7 +117,7 @@ func newLists() (Lists, rwFiles, fakeLists) {
 			remotes: map[string]string{"/src/channel-api": "https://example.com/team/channel-api.git", "/src/web": "https://example.com/team/web.git"},
 		},
 		Files: files,
-		Compose: fakeCompose{"/src/channel-api/docker-compose.yml": {Services: map[string]stack.ComposeService{
+		Compose: fakeCompose{"/src/channel-api/docker-compose.yml": {Services: map[string]config.ComposeService{
 			"mysql": {Image: "mysql:8.4", Ports: []int{3306}},
 			"kafka": {Image: "apache/kafka:4.1", Ports: []int{9092}},
 		}}},
@@ -142,11 +142,11 @@ func TestScan(t *testing.T) {
 	if len(res.Repos) != 2 || res.Repos[1].Name != "web" || res.Repos[1].Root != "/src/web" {
 		t.Fatalf("repos = %+v", res.Repos)
 	}
-	draft, err := stack.Parse(res.Draft)
+	draft, err := config.ParseServiceList(res.Draft)
 	if err != nil {
 		t.Fatalf("the draft does not parse: %v\n%s", err, res.Draft)
 	}
-	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != stack.Compose {
+	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != config.KindCompose {
 		t.Fatalf("draft = %+v", draft)
 	}
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], `"api"`) {
@@ -157,12 +157,12 @@ func TestScan(t *testing.T) {
 func TestScanLeavesUnusableServicesOutOfTheDraft(t *testing.T) {
 	l, _, _ := newLists()
 	c := l.Compose.(fakeCompose)
-	c["/src/channel-api/docker-compose.yml"].Services["api"] = stack.ComposeService{Build: true}
+	c["/src/channel-api/docker-compose.yml"].Services["api"] = config.ComposeService{Build: true}
 	res, err := l.Scan(context.Background(), []string{"/src/channel-api", "/src/web"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft, err := stack.Parse(res.Draft)
+	draft, err := config.ParseServiceList(res.Draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestCheckFindsProblems(t *testing.T) {
 			list: goodList,
 			change: func(l *Lists, _ fakeLists) {
 				c := l.Compose.(fakeCompose)
-				c["/src/channel-api/docker-compose.yml"].Services["mysql"] = stack.ComposeService{Build: true}
+				c["/src/channel-api/docker-compose.yml"].Services["mysql"] = config.ComposeService{Build: true}
 			},
 			want: "build",
 		},
@@ -326,14 +326,14 @@ func TestSave(t *testing.T) {
 	}
 
 	res, err := l.Save(ctx, "community", "/src/web/app", false)
-	if err != nil || res.Path != "/src/web/.redpact/stack.json" || res.Action != Created {
+	if err != nil || res.Path != "/src/web/.redpact/config.json" || res.Action != Created {
 		t.Fatalf("save = %+v, %v", res, err)
 	}
-	saved, err := stack.Parse(files[res.Path])
+	saved, err := config.ParseServiceList(files[res.Path])
 	if err != nil {
 		t.Fatalf("saved list does not parse: %v\n%s", err, files[res.Path])
 	}
-	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != stack.App {
+	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != config.KindApp {
 		t.Fatalf("saved = %+v", saved)
 	}
 	var raw map[string]any

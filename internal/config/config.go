@@ -1,6 +1,8 @@
 // Package config parses and validates a repository's .redpact/settings.json
 // and the machine's config.json in the data folder, describes the test
 // commands the settings declare, and decides which of them a run covers.
+// It also parses a project's service list (ServiceList) and resolves the
+// services a test names.
 package config
 
 import (
@@ -13,8 +15,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/wo658/redpact/internal/stack"
 )
 
 // Settings is the validated content of .redpact/settings.json.
@@ -240,7 +240,7 @@ func parseTest(name string, t fileTest) (Def, string, error) {
 		}
 	}
 	for _, u := range t.Uses {
-		if _, err := stack.ParseUse(u); err != nil {
+		if _, err := ParseUse(u); err != nil {
 			add("uses: %v", err)
 		}
 	}
@@ -327,7 +327,7 @@ func parseApp(f fileApp) (*App, error) {
 			continue
 		}
 		// An app has one port, so {port:N} can never be filled in.
-		if _, err := stack.Expand(f.Env[k], stack.Endpoint{Host: "h", Port: 1}); err != nil {
+		if _, err := Expand(f.Env[k], Endpoint{Host: "h", Port: 1}); err != nil {
 			add("env.%s: %v; an app has {host} and {port}", k, err)
 		}
 	}

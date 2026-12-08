@@ -1,4 +1,4 @@
-package stack
+package config
 
 import "fmt"
 
@@ -37,5 +37,5 @@ func HealthOf(svc Service, engineUp bool, starting int) Health {
 // container or a Compose service. Processes, apps and external services do
 // not.
 func NeedsEngine(svc Service) bool {
-	return svc.Kind == Compose || (svc.Kind == Inline && svc.Provider == "container")
+	return svc.Kind == KindCompose || (svc.Kind == KindInline && svc.Provider == "container")
 }

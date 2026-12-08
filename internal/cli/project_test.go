@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/project"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 type fakeProjects struct {
@@ -84,7 +84,7 @@ func TestProjectScan(t *testing.T) {
 func TestProjectCheck(t *testing.T) {
 	passed := &fakeProjects{check: project.CheckResult{Name: "community", State: project.ListPassed,
 		Repos:    []project.CheckedRepo{{Name: "web", Location: "/src/web"}},
-		Services: []project.CheckedService{{Name: "mysql", Kind: stack.Compose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
+		Services: []project.CheckedService{{Name: "mysql", Kind: config.KindCompose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
 		Tests:    []project.CheckedTest{{Repo: "web", Test: "e2e", Services: []string{"mysql named"}}},
 	}}
 	code, out, _ := runProject(t, passed, "project", "check", "list.json")
@@ -110,7 +110,7 @@ func TestProjectApplyAndSave(t *testing.T) {
 	if code != ExitPassed || !f.replace || out["project"] != "community" || out["path"] != "/data/stacks/community.json" {
 		t.Fatalf("apply: code %d, replace %v, out %v", code, f.replace, out)
 	}
-	f = &fakeProjects{write: project.WriteResult{Path: "/src/web/.redpact/stack.json", Action: project.Created}}
+	f = &fakeProjects{write: project.WriteResult{Path: "/src/web/.redpact/config.json", Action: project.Created}}
 	code, out, _ = runProject(t, f, "project", "save", "community")
 	if code != ExitPassed || f.called != "save community /repo/sub" || f.replace || !strings.Contains(out["next"].(string), "commit") {
 		t.Fatalf("save: code %d, called %q, out %v", code, f.called, out)
@@ -159,7 +159,7 @@ func TestProjectOutputFollowsItsSchema(t *testing.T) {
 		scan: project.ScanResult{Repos: []project.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
 			Candidates: []project.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{}`), Warnings: []string{"w"}},
 		check: project.CheckResult{Name: "p", State: project.ListBroken, Repos: []project.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
-			Services: []project.CheckedService{{Name: "db", Kind: stack.Compose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
+			Services: []project.CheckedService{{Name: "db", Kind: config.KindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
 			Tests:    []project.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}}},
 		write: project.WriteResult{Path: "/p", Action: project.Created},
 	}

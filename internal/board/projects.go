@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 // Lists reads the projects' service lists kept on this machine.
@@ -32,7 +32,7 @@ type Instances interface {
 
 // listed is a list that parsed, with each repository's main worktree.
 type listed struct {
-	list stack.List
+	list config.ServiceList
 	// roots maps a repository's name in the list to its main worktree.
 	roots map[string]string
 }
@@ -72,7 +72,7 @@ func (s *Service) readLists(ctx context.Context) []listed {
 		if err != nil {
 			continue
 		}
-		list, err := stack.Parse(data)
+		list, err := config.ParseServiceList(data)
 		if err != nil || seen[list.Name] {
 			continue
 		}
@@ -205,7 +205,7 @@ func (s *Service) Stack(ctx context.Context, projectID string) (Stack, error) {
 	if !projects[i].Listed {
 		return out, nil
 	}
-	var list stack.List
+	var list config.ServiceList
 	for _, l := range lists {
 		if l.list.Name == projectID {
 			list = l.list
@@ -227,15 +227,15 @@ func (s *Service) Stack(ctx context.Context, projectID string) (Stack, error) {
 	return out, nil
 }
 
-func describeService(svc stack.Service, running []Instance, engineUp bool) StackService {
+func describeService(svc config.Service, running []Instance, engineUp bool) StackService {
 	out := StackService{
 		Name: svc.Name, Kind: string(svc.Kind), Provider: svc.Provider, Repo: svc.Repo, Image: svc.Image,
 		Path: svc.Path, ComposeService: svc.ComposeService,
 		Variants: []string{}, Uses: []string{}, Instances: []Instance{},
 	}
-	if svc.Kind == stack.App {
+	if svc.Kind == config.KindApp {
 		out.Source = string(svc.Source.Kind)
-		if svc.Source.Kind == stack.Pin {
+		if svc.Source.Kind == config.SourcePin {
 			out.Source += ":" + svc.Source.Rev
 		}
 	}
@@ -253,7 +253,7 @@ func describeService(svc stack.Service, running []Instance, engineUp bool) Stack
 			starting++
 		}
 	}
-	h := stack.HealthOf(svc, engineUp, starting)
+	h := config.HealthOf(svc, engineUp, starting)
 	out.State, out.Detail = string(h.State), h.Detail
 	return out
 }

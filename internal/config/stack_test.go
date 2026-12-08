@@ -1,4 +1,4 @@
-package stack
+package config
 
 import (
 	"slices"
@@ -24,7 +24,7 @@ const sample = `{
 }`
 
 func TestParseReadsEverySource(t *testing.T) {
-	list, err := Parse([]byte(sample))
+	list, err := ParseServiceList([]byte(sample))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,10 +35,10 @@ func TestParseReadsEverySource(t *testing.T) {
 		name string
 		want Service
 	}{
-		{"mysql", Service{Name: "mysql", Kind: Compose, Repo: "channel-api", Path: "docker-compose.yml", ComposeService: "mysql"}},
-		{"postgres", Service{Name: "postgres", Kind: Inline, Provider: "container", Image: "postgres:17"}},
-		{"api", Service{Name: "api", Kind: App, Repo: "channel-api", Source: Source{Kind: Base}, Uses: []Use{{Name: "mysql"}, {Name: "kafka"}}}},
-		{"auth", Service{Name: "auth", Kind: App, Repo: "auth-service", Source: Source{Kind: Pin, Rev: "v1.4"}, Uses: []Use{{Name: "postgres"}, {Name: "kafka"}, {Name: "llm", Variant: "mock"}}}},
+		{"mysql", Service{Name: "mysql", Kind: KindCompose, Repo: "channel-api", Path: "docker-compose.yml", ComposeService: "mysql"}},
+		{"postgres", Service{Name: "postgres", Kind: KindInline, Provider: "container", Image: "postgres:17"}},
+		{"api", Service{Name: "api", Kind: KindApp, Repo: "channel-api", Source: Source{Kind: SourceBase}, Uses: []Use{{Name: "mysql"}, {Name: "kafka"}}}},
+		{"auth", Service{Name: "auth", Kind: KindApp, Repo: "auth-service", Source: Source{Kind: SourcePin, Rev: "v1.4"}, Uses: []Use{{Name: "postgres"}, {Name: "kafka"}, {Name: "llm", Variant: "mock"}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestParseReadsEverySource(t *testing.T) {
 	}
 }
 
-func TestParseRejects(t *testing.T) {
+func TestParseServiceListRejects(t *testing.T) {
 	tests := []struct {
 		name, services, want string
 	}{
@@ -84,7 +84,7 @@ func TestParseRejects(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			data := `{"name": "p", "repos": {"web": "/src/web"}, "services": {` + tt.services + `}}`
-			_, err := Parse([]byte(data))
+			_, err := ParseServiceList([]byte(data))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want it to mention %q", err, tt.want)
 			}
@@ -101,7 +101,7 @@ func TestParseRejectsTheListShape(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := Parse([]byte(tt.data)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := ParseServiceList([]byte(tt.data)); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want it to mention %q", err, tt.want)
 			}
 		})
@@ -129,7 +129,7 @@ func TestParseUse(t *testing.T) {
 }
 
 func TestResolveFollowsApps(t *testing.T) {
-	list, err := Parse([]byte(sample))
+	list, err := ParseServiceList([]byte(sample))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestResolveFollowsApps(t *testing.T) {
 }
 
 func TestResolveRejects(t *testing.T) {
-	list, err := Parse([]byte(sample))
+	list, err := ParseServiceList([]byte(sample))
 	if err != nil {
 		t.Fatal(err)
 	}

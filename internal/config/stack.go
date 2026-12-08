@@ -1,6 +1,4 @@
-// Package stack parses a project's service list and resolves the services a
-// test names.
-package stack
+package config
 
 import (
 	"bytes"
@@ -13,26 +11,26 @@ import (
 	"strings"
 )
 
-// Kind is where a service's definition comes from.
-type Kind string
+// ServiceKind is where a service's definition comes from.
+type ServiceKind string
 
 const (
-	// Inline services are defined in the list itself.
-	Inline Kind = "inline"
-	// Compose services are read from a Compose file in a repository.
-	Compose Kind = "compose"
-	// External services are addresses Redpact does not start.
-	External Kind = "external"
-	// App services are a repository's app.
-	App Kind = "app"
+	// KindInline services are defined in the list itself.
+	KindInline ServiceKind = "inline"
+	// KindCompose services are read from a Compose file in a repository.
+	KindCompose ServiceKind = "compose"
+	// KindExternal services are addresses Redpact does not start.
+	KindExternal ServiceKind = "external"
+	// KindApp services are a repository's app.
+	KindApp ServiceKind = "app"
 )
 
 // SourceKind says which code of another repository an app runs.
 type SourceKind string
 
 const (
-	Base SourceKind = "base"
-	Pin  SourceKind = "pin"
+	SourceBase SourceKind = "base"
+	SourcePin  SourceKind = "pin"
 )
 
 // Source is the code an app runs when a test of another repository names
@@ -72,7 +70,7 @@ type Snapshot struct {
 type Service struct {
 	Snapshot *Snapshot
 	Name     string
-	Kind     Kind
+	Kind     ServiceKind
 	// Repo is the repository a Compose file or an app belongs to.
 	Repo string
 	// Path is the Compose file, relative to the repository root.
@@ -104,8 +102,8 @@ type Service struct {
 	Uses []Use
 }
 
-// List is a project: its repositories and one list of services.
-type List struct {
+// ServiceList is a project: its repositories and one list of services.
+type ServiceList struct {
 	Name string
 	// Repos maps a repository's name to where it is: a path on this machine
 	// in a local list, a Git remote URL in a committed one.
@@ -142,14 +140,14 @@ type fileVariant struct {
 	Secrets []string          `json:"secrets"`
 }
 
-// Parse decodes and validates a list. Unknown keys are rejected, so a key
+// ParseServiceList decodes and validates a list. Unknown keys are rejected, so a key
 // Redpact does not support yet is never silently ignored.
-func Parse(data []byte) (List, error) {
+func ParseServiceList(data []byte) (ServiceList, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var raw fileList
 	if err := dec.Decode(&raw); err != nil {
-		return List{}, err
+		return ServiceList{}, err
 	}
 	var problems []error
 	if !validName(raw.Name) {
@@ -167,7 +165,7 @@ func Parse(data []byte) (List, error) {
 		}
 	}
 
-	list := List{Name: raw.Name, Repos: raw.Repos, Services: map[string]Service{}}
+	list := ServiceList{Name: raw.Name, Repos: raw.Repos, Services: map[string]Service{}}
 	for _, name := range sortedKeys(raw.Services) {
 		svc, err := parseService(name, raw.Services[name], raw.Repos)
 		if err != nil {
@@ -177,7 +175,7 @@ func Parse(data []byte) (List, error) {
 		list.Services[name] = svc
 	}
 	if len(problems) > 0 {
-		return List{}, errors.Join(problems...)
+		return ServiceList{}, errors.Join(problems...)
 	}
 	for _, name := range sortedKeys(list.Services) {
 		for _, u := range list.Services[name].Uses {
@@ -187,10 +185,10 @@ func Parse(data []byte) (List, error) {
 		}
 	}
 	if len(problems) > 0 {
-		return List{}, errors.Join(problems...)
+		return ServiceList{}, errors.Join(problems...)
 	}
 	if cycle := findCycle(list); cycle != nil {
-		return List{}, fmt.Errorf("services: uses form a cycle: %s", strings.Join(cycle, " → "))
+		return ServiceList{}, fmt.Errorf("services: uses form a cycle: %s", strings.Join(cycle, " → "))
 	}
 	return list, nil
 }
@@ -214,7 +212,7 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 	case sources != 1:
 		add("set exactly one of provider, from or app")
 	case f.From != "":
-		svc.Kind = Compose
+		svc.Kind = KindCompose
 		repo, path, _ := strings.Cut(f.From, "/")
 		if _, ok := repos[repo]; !ok {
 			add("from: unknown repository %q", repo)
@@ -227,7 +225,7 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 			svc.ComposeService = f.Service
 		}
 	case f.App != "":
-		svc.Kind, svc.Repo = App, f.App
+		svc.Kind, svc.Repo = KindApp, f.App
 		if _, ok := repos[f.App]; !ok {
 			add("app: unknown repository %q", f.App)
 		}
@@ -240,17 +238,17 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 		svc.Provider, svc.Image, svc.Command = f.Provider, f.Image, f.Command
 		switch f.Provider {
 		case "container":
-			svc.Kind = Inline
+			svc.Kind = KindInline
 			if f.Image == "" {
 				add("image is required for a container")
 			}
 		case "process":
-			svc.Kind = Inline
+			svc.Kind = KindInline
 			if f.Command == "" {
 				add("command is required for a process")
 			}
 		case "external":
-			svc.Kind = External
+			svc.Kind = KindExternal
 		default:
 			add("unknown provider %q; use container, process or external", f.Provider)
 		}
@@ -310,9 +308,9 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 func parseSource(s string) (Source, error) {
 	switch {
 	case s == "" || s == "base":
-		return Source{Kind: Base}, nil
+		return Source{Kind: SourceBase}, nil
 	case strings.HasPrefix(s, "pin:") && len(s) > len("pin:"):
-		return Source{Kind: Pin, Rev: strings.TrimPrefix(s, "pin:")}, nil
+		return Source{Kind: SourcePin, Rev: strings.TrimPrefix(s, "pin:")}, nil
 	default:
 		return Source{}, fmt.Errorf("source %q: use base or pin:<revision>", s)
 	}
@@ -327,7 +325,7 @@ func ParseUse(s string) (Use, error) {
 	return Use{Name: name, Variant: variant}, nil
 }
 
-func checkUse(list List, u Use) error {
+func checkUse(list ServiceList, u Use) error {
 	svc, ok := list.Services[u.Name]
 	if !ok {
 		return fmt.Errorf("unknown service %q", u.Name)
@@ -342,7 +340,7 @@ func checkUse(list List, u Use) error {
 }
 
 // findCycle returns the names along a cycle of uses, or nil.
-func findCycle(list List) []string {
+func findCycle(list ServiceList) []string {
 	const (
 		unseen = iota
 		open
@@ -407,7 +405,7 @@ func (r Resolved) String() string {
 
 // Resolve returns every service a test of repository self gets when it names
 // uses: the named ones first, then what the named apps use, each once.
-func Resolve(list List, uses []Use, self string) ([]Resolved, error) {
+func Resolve(list ServiceList, uses []Use, self string) ([]Resolved, error) {
 	var out []Resolved
 	at := map[string]int{}
 	queue := []string{}
@@ -431,7 +429,7 @@ func Resolve(list List, uses []Use, self string) ([]Resolved, error) {
 			return nil
 		}
 		svc := list.Services[u.Name]
-		r := Resolved{Service: svc, Variant: u.Variant, Named: by == "", Self: svc.Kind == App && svc.Repo == self}
+		r := Resolved{Service: svc, Variant: u.Variant, Named: by == "", Self: svc.Kind == KindApp && svc.Repo == self}
 		if by != "" {
 			r.UsedBy = []string{by}
 		}
@@ -486,7 +484,7 @@ type Mount struct {
 type ComposeFile struct {
 	Services map[string]ComposeService
 	// Warnings are variables the file interpolates that have no value.
-	// Compose replaces them with an empty string, which hides a missing
+	// KindCompose replaces them with an empty string, which hides a missing
 	// password or URL, so they count as problems.
 	Warnings []string
 }
@@ -525,26 +523,4 @@ func checkEnvNames(env map[string]string, bad func(string)) {
 			bad(n)
 		}
 	}
-}
-
-func validEnvName(name string) bool {
-	if name == "" {
-		return false
-	}
-	for i, c := range name {
-		letter := c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
-		if !letter && (i == 0 || c < '0' || c > '9') {
-			return false
-		}
-	}
-	return true
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }

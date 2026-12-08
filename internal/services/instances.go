@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/board"
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 // Instance states.
@@ -52,7 +52,7 @@ func (l *instances) add(project, service, worktree string, base bool, at time.Ti
 	return l.next
 }
 
-func (l *instances) run(id int, ep stack.Endpoint, commit string) {
+func (l *instances) run(id int, ep config.Endpoint, commit string) {
 	l.update(id, func(in *instance) {
 		in.State, in.Host, in.Commit = StateRunning, ep.Host, commit
 		in.Ports = map[int]int{}

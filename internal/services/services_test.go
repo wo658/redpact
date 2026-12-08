@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/resource"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 const list = `{
@@ -112,16 +112,16 @@ func (f *fakeFiles) WriteFile(p string, data []byte) error {
 
 type fakeCompose struct{ read *[]string }
 
-func (c fakeCompose) Read(_ context.Context, path, root string) (stack.ComposeFile, error) {
+func (c fakeCompose) Read(_ context.Context, path, root string) (config.ComposeFile, error) {
 	if c.read != nil {
 		*c.read = append(*c.read, path+" in "+root)
 	}
 	if path != root+"/compose.yml" {
-		return stack.ComposeFile{}, fmt.Errorf("unexpected %s in %s", path, root)
+		return config.ComposeFile{}, fmt.Errorf("unexpected %s in %s", path, root)
 	}
-	return stack.ComposeFile{Services: map[string]stack.ComposeService{
+	return config.ComposeFile{Services: map[string]config.ComposeService{
 		"mysql": {Image: "mysql:8.4", Env: map[string]string{"MYSQL_ROOT_PASSWORD": "pw"}, Ports: []int{3306}, Ready: []string{"mysqladmin", "ping"},
-			Mounts: []stack.Mount{{Source: root + "/db", Target: "/init", ReadOnly: true}}},
+			Mounts: []config.Mount{{Source: root + "/db", Target: "/init", ReadOnly: true}}},
 	}}, nil
 }
 
@@ -594,16 +594,16 @@ func TestSessionContainerOutlivesTest(t *testing.T) {
 func TestBranchSeedIsPrivate(t *testing.T) {
 	const script = "redis-cli set counter 40"
 	root := "/wt/ca"
-	svc := stack.Service{Name: "redis", Kind: stack.Inline, Snapshot: &stack.Snapshot{Prepare: "seed.sh", Volume: "/data"}}
+	svc := config.Service{Name: "redis", Kind: config.KindInline, Snapshot: &config.Snapshot{Prepare: "seed.sh", Volume: "/data"}}
 	for _, tt := range []struct {
 		name, tracked, working string
-		kind                   stack.Kind
+		kind                   config.ServiceKind
 		wantPrivate            bool
 	}{
-		{"matching base", script, script, stack.Inline, false},
-		{"edited script", script, "redis-cli set counter 90", stack.Inline, true},
-		{"new script", "", script, stack.Inline, true},
-		{"changed compose definition", script, script, stack.Compose, true},
+		{"matching base", script, script, config.KindInline, false},
+		{"edited script", script, "redis-cli set counter 90", config.KindInline, true},
+		{"new script", "", script, config.KindInline, true},
+		{"changed compose definition", script, script, config.KindCompose, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := Service{Git: fakeGit{base: "commit", seed: tt.tracked}, Files: &fakeFiles{m: map[string]string{root + "/seed.sh": tt.working}}, Compose: fakeCompose{}, Locks: &fakeLocks{held: map[string]bool{}}, AppsDir: "/home/apps"}
@@ -611,7 +611,7 @@ func TestBranchSeedIsPrivate(t *testing.T) {
 			service.Kind = tt.kind
 			service.Path = "compose.yml"
 			service.ComposeService = "mysql"
-			got, err := s.snapshot(t.Context(), stack.List{Name: "demo"}, service, root, ContainerSpec{Image: "redis"}, nil)
+			got, err := s.snapshot(t.Context(), config.ServiceList{Name: "demo"}, service, root, ContainerSpec{Image: "redis"}, nil)
 			if err != nil || got.Private != tt.wantPrivate || string(got.Script) != tt.working {
 				t.Fatalf("snapshot = %+v, %v; want private %t", got, err, tt.wantPrivate)
 			}

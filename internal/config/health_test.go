@@ -1,13 +1,13 @@
-package stack
+package config
 
 import "testing"
 
 func TestHealthOf(t *testing.T) {
-	postgres := Service{Name: "postgres", Kind: Inline, Provider: "container", Image: "postgres:17"}
-	mysql := Service{Name: "mysql", Kind: Compose, Repo: "api", Path: "docker-compose.yml"}
-	worker := Service{Name: "worker", Kind: Inline, Provider: "process", Command: "./worker"}
-	llm := Service{Name: "llm", Kind: External, Provider: "external"}
-	app := Service{Name: "app", Kind: App, Repo: "api"}
+	postgres := Service{Name: "postgres", Kind: KindInline, Provider: "container", Image: "postgres:17"}
+	mysql := Service{Name: "mysql", Kind: KindCompose, Repo: "api", Path: "docker-compose.yml"}
+	worker := Service{Name: "worker", Kind: KindInline, Provider: "process", Command: "./worker"}
+	llm := Service{Name: "llm", Kind: KindExternal, Provider: "external"}
+	app := Service{Name: "app", Kind: KindApp, Repo: "api"}
 
 	tests := []struct {
 		name     string

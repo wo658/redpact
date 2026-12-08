@@ -1,4 +1,4 @@
-package stack
+package config
 
 import (
 	"strings"
@@ -19,7 +19,7 @@ func TestSnapshotSetting(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			data := `{"name":"demo","repos":{"app":"/app"},"services":{"db":{` + tt.source + `,"snapshot":{"volume":"` + tt.volume + `","prepare":"` + tt.prepare + `"}}}}`
-			_, err := Parse([]byte(data))
+			_, err := ParseServiceList([]byte(data))
 			if (err == nil) != tt.valid || (!tt.valid && !strings.Contains(err.Error(), "snapshot")) {
 				t.Fatalf("Parse = %v, want valid %v", err, tt.valid)
 			}

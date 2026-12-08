@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wo658/redpact/internal/stack"
+	"github.com/wo658/redpact/internal/config"
 )
 
 // Reader runs `docker compose config`.
@@ -23,7 +23,7 @@ type Reader struct {
 
 // Read returns the services of the Compose file at path. root is the
 // repository the file belongs to; bind mounts outside it are unsupported.
-func (r Reader) Read(ctx context.Context, path, root string) (stack.ComposeFile, error) {
+func (r Reader) Read(ctx context.Context, path, root string) (config.ComposeFile, error) {
 	run := r.Run
 	if run == nil {
 		run = runDockerIn
@@ -34,13 +34,13 @@ func (r Reader) Read(ctx context.Context, path, root string) (stack.ComposeFile,
 		if msg == "" {
 			msg = err.Error()
 		}
-		return stack.ComposeFile{}, fmt.Errorf("docker compose config %s: %s", path, msg)
+		return config.ComposeFile{}, fmt.Errorf("docker compose config %s: %s", path, msg)
 	}
 	services, err := decode(stdout, root)
 	if err != nil {
-		return stack.ComposeFile{}, fmt.Errorf("docker compose config %s: %w", path, err)
+		return config.ComposeFile{}, fmt.Errorf("docker compose config %s: %w", path, err)
 	}
-	return stack.ComposeFile{Services: services, Warnings: unsetVariables(stderr)}, nil
+	return config.ComposeFile{Services: services, Warnings: unsetVariables(stderr)}, nil
 }
 
 func runDockerIn(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
@@ -82,14 +82,14 @@ type service struct {
 	Networks map[string]json.RawMessage `json:"networks"`
 }
 
-func decode(data []byte, root string) (map[string]stack.ComposeService, error) {
+func decode(data []byte, root string) (map[string]config.ComposeService, error) {
 	var raw struct {
 		Services map[string]json.RawMessage `json:"services"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	out := map[string]stack.ComposeService{}
+	out := map[string]config.ComposeService{}
 	for name, msg := range raw.Services {
 		var keys map[string]json.RawMessage
 		if err := json.Unmarshal(msg, &keys); err != nil {
@@ -104,8 +104,8 @@ func decode(data []byte, root string) (map[string]stack.ComposeService, error) {
 	return out, nil
 }
 
-func convert(s service, keys map[string]json.RawMessage, root string) stack.ComposeService {
-	c := stack.ComposeService{Image: s.Image, Command: s.Command, Build: len(s.Build) > 0 && string(s.Build) != "null"}
+func convert(s service, keys map[string]json.RawMessage, root string) config.ComposeService {
+	c := config.ComposeService{Image: s.Image, Command: s.Command, Build: len(s.Build) > 0 && string(s.Build) != "null"}
 	if len(s.Environment) > 0 {
 		c.Env = map[string]string{}
 		for k, v := range s.Environment {
@@ -151,7 +151,7 @@ func convert(s service, keys map[string]json.RawMessage, root string) stack.Comp
 				case v.Type == "bind" && !inside(root, v.Source):
 					c.Unsupported = append(c.Unsupported, "volumes["+strconv.Itoa(i)+"]: bind mount "+v.Source+" is outside the repository")
 				case v.Type == "bind":
-					c.Mounts = append(c.Mounts, stack.Mount{Source: v.Source, Target: v.Target, ReadOnly: v.ReadOnly})
+					c.Mounts = append(c.Mounts, config.Mount{Source: v.Source, Target: v.Target, ReadOnly: v.ReadOnly})
 				}
 			}
 		default:

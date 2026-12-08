@@ -14,14 +14,13 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/stack"
 )
 
 // StackFile is where a repository keeps a saved project list, from its root.
-const StackFile = ".redpact/stack.json"
+const StackFile = ".redpact/config.json"
 
 // StackSchema lets editors find the list's JSON Schema.
-const StackSchema = "https://redpact.dev/schema/stack.schema.json"
+const StackSchema = "https://redpact.dev/schema/config.schema.json"
 
 // composeNames are the Compose file names Scan looks for at a repository's
 // root, in Compose's own order of preference.
@@ -36,7 +35,7 @@ type Repos interface {
 
 // Compose reads the services of a Compose file.
 type Compose interface {
-	Read(ctx context.Context, path, root string) (stack.ComposeFile, error)
+	Read(ctx context.Context, path, root string) (config.ComposeFile, error)
 }
 
 // ReadWriteFiles reads and writes files.
@@ -143,7 +142,7 @@ type CheckedRepo struct {
 // CheckedService is one service of a checked list.
 type CheckedService struct {
 	Name     string
-	Kind     stack.Kind
+	Kind     config.ServiceKind
 	Repo     string
 	Detail   string
 	Problems []string
@@ -231,7 +230,7 @@ func (l Lists) Scan(ctx context.Context, dirs []string) (ScanResult, error) {
 			for _, svc := range sortedKeys(cf.Services) {
 				c := Candidate{Name: svc, From: name + "/" + file, Image: cf.Services[svc].Image}
 				problems := cf.Warnings
-				if err := stack.CheckCompose(cf.Services[svc]); err != nil {
+				if err := config.CheckCompose(cf.Services[svc]); err != nil {
 					problems = append(slices.Clone(problems), strings.Split(err.Error(), "\n")...)
 				}
 				c.Problem = strings.Join(problems, "; ")
@@ -255,7 +254,7 @@ func (l Lists) Scan(ctx context.Context, dirs []string) (ScanResult, error) {
 		if found {
 			for _, test := range sortedKeys(settings.Tests) {
 				for _, u := range settings.Tests[test].Uses {
-					use, _ := stack.ParseUse(u)
+					use, _ := config.ParseUse(u)
 					uses = append(uses, usage{repo: name, test: test, name: use.Name})
 				}
 			}
@@ -286,7 +285,7 @@ func (l Lists) Scan(ctx context.Context, dirs []string) (ScanResult, error) {
 // the Compose services it reads and the services each member's tests name.
 // It records the outcome for Apply and starts nothing.
 func (l Lists) Check(ctx context.Context, content []byte) (CheckResult, error) {
-	list, err := stack.Parse(content)
+	list, err := config.ParseServiceList(content)
 	if err != nil {
 		return CheckResult{}, &Error{Code: ListInvalid, Err: err}
 	}
@@ -306,13 +305,13 @@ func (l Lists) Check(ctx context.Context, content []byte) (CheckResult, error) {
 		res.Repos = append(res.Repos, repo)
 	}
 
-	files := map[string]stack.ComposeFile{}
+	files := map[string]config.ComposeFile{}
 	fileErr := map[string]error{}
 	for _, name := range sortedKeys(list.Services) {
 		svc := list.Services[name]
 		c := CheckedService{Name: name, Kind: svc.Kind, Repo: svc.Repo}
 		switch svc.Kind {
-		case stack.Compose:
+		case config.KindCompose:
 			c.Detail = svc.Repo + "/" + svc.Path
 			if !usable[svc.Repo] {
 				c.Problems = append(c.Problems, fmt.Sprintf("cannot read %s: repository %q has problems", svc.Path, svc.Repo))
@@ -333,15 +332,15 @@ func (l Lists) Check(ctx context.Context, content []byte) (CheckResult, error) {
 				break
 			}
 			c.Problems = append(c.Problems, files[key].Warnings...)
-			if err := stack.CheckCompose(cs); err != nil {
+			if err := config.CheckCompose(cs); err != nil {
 				c.Problems = append(c.Problems, strings.Split(err.Error(), "\n")...)
 			}
-		case stack.App:
+		case config.KindApp:
 			c.Detail = svc.Repo + " app, " + string(svc.Source.Kind)
-			if svc.Source.Kind == stack.Pin {
+			if svc.Source.Kind == config.SourcePin {
 				c.Detail += " " + svc.Source.Rev
 			}
-		case stack.External:
+		case config.KindExternal:
 			c.Detail = "external"
 		default:
 			c.Detail = svc.Provider + " " + svc.Image + svc.Command
@@ -368,12 +367,12 @@ func (l Lists) Check(ctx context.Context, content []byte) (CheckResult, error) {
 				continue
 			}
 			t := CheckedTest{Repo: name, Test: test, Services: []string{}}
-			var uses []stack.Use
+			var uses []config.Use
 			for _, u := range def.Uses {
-				use, _ := stack.ParseUse(u)
+				use, _ := config.ParseUse(u)
 				uses = append(uses, use)
 			}
-			resolved, err := stack.Resolve(list, uses, name)
+			resolved, err := config.Resolve(list, uses, name)
 			if err != nil {
 				t.Problem = err.Error()
 			}
@@ -399,7 +398,7 @@ func (l Lists) Check(ctx context.Context, content []byte) (CheckResult, error) {
 // Apply keeps a list on this machine when it is exactly what the last
 // check passed.
 func (l Lists) Apply(_ context.Context, content []byte, replace bool) (WriteResult, error) {
-	list, err := stack.Parse(content)
+	list, err := config.ParseServiceList(content)
 	if err != nil {
 		return WriteResult{}, &Error{Code: ListInvalid, Err: err}
 	}
@@ -444,7 +443,7 @@ func (l Lists) Save(ctx context.Context, name, dir string, replace bool) (WriteR
 	if err != nil {
 		return WriteResult{}, err
 	}
-	list, err := stack.Parse(content)
+	list, err := config.ParseServiceList(content)
 	if err != nil {
 		return WriteResult{}, &Error{Code: ListInvalid, Err: err}
 	}
@@ -529,7 +528,7 @@ func (l Lists) otherProjects(self string) (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		other, err := stack.Parse(data)
+		other, err := config.ParseServiceList(data)
 		if err != nil {
 			continue
 		}

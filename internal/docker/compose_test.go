@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/stack"
+	"github.com/wo658/redpact/internal/config"
 )
 
-const config = `{
+const composeConfig = `{
   "services": {
     "api": {
       "build": {"context": "/repo", "dockerfile": "Dockerfile"},
@@ -44,11 +44,11 @@ const config = `{
 }`
 
 func TestDecode(t *testing.T) {
-	got, err := decode([]byte(config), "/repo")
+	got, err := decode([]byte(composeConfig), "/repo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]stack.ComposeService{
+	want := map[string]config.ComposeService{
 		"api": {
 			Env:         map[string]string{"SECRET": ""},
 			Command:     []string{"java", "-jar", "app.jar"},
@@ -60,7 +60,7 @@ func TestDecode(t *testing.T) {
 			Env:   map[string]string{"MYSQL_DATABASE": "channel", "MYSQL_ROOT_PASSWORD": "root"},
 			Ports: []int{3306},
 			Ready: []string{"mysqladmin", "ping"},
-			Mounts: []stack.Mount{
+			Mounts: []config.Mount{
 				{Source: "/repo/db/init", Target: "/docker-entrypoint-initdb.d", ReadOnly: true},
 				{Source: "/repo/db/conf", Target: "/etc/mysql/conf.d"},
 			},
@@ -85,7 +85,7 @@ func TestReadReportsUnsetVariables(t *testing.T) {
 			t.Fatalf("ran %v in %s", args, dir)
 		}
 		stderr := `time="x" level=warning msg="The \"MISSING_SECRET\" variable is not set. Defaulting to a blank string."` + "\n"
-		return []byte(config), []byte(stderr), nil
+		return []byte(composeConfig), []byte(stderr), nil
 	}}
 	file, err := r.Read(context.Background(), "/repo/docker-compose.yml", "/repo")
 	if err != nil {
