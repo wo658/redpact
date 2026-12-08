@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -67,7 +68,53 @@ func binary(t *testing.T) string {
 	if bin == "" {
 		t.Skip("runs the built binary")
 	}
+	inputs.Do(func() { inputsErr = readInputs() })
+	if inputsErr != nil {
+		t.Fatal(inputsErr)
+	}
 	return bin
+}
+
+var (
+	inputs    sync.Once
+	inputsErr error
+)
+
+// readInputs opens every file the binary is built from. go test caches a
+// result by the files a test opens, and this package imports little of
+// what it runs, so without this a changed source could replay an old pass.
+// It runs inside a test because TestMain's reads are not logged.
+func readInputs() error {
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if err := touch(filepath.Join("..", name)); err != nil {
+			return err
+		}
+	}
+	for _, root := range []string{"cmd", "internal", "skills", "web"} {
+		err := filepath.WalkDir(filepath.Join("..", root), func(path string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return err
+			case d.IsDir() && (d.Name() == "node_modules" || d.Name() == "dist"):
+				return filepath.SkipDir
+			case d.IsDir() || strings.HasSuffix(path, "_test.go"):
+				return nil
+			}
+			return touch(path)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func touch(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // environ is this process's environment with each "NAME=value" in set
