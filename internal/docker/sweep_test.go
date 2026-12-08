@@ -96,7 +96,7 @@ func TestRemoveVolume(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error")
 	}
-	if !slices.Equal(f.calls[0], []string{"volume", "rm", "redpact-h-c1-ws"}) {
+	if !slices.Equal(f.calls[0], []string{"volume", "rm", "-f", "redpact-h-c1-ws"}) {
 		t.Fatalf("calls = %v", f.calls)
 	}
 }

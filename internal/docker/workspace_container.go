@@ -28,20 +28,17 @@ type IdleSpec struct {
 	Docker bool
 }
 
-// Engine runs a run's workspace container through the docker command.
-type Engine struct{}
-
 // idle keeps the container up until it is told to stop, and stops at once
 // when it is.
 const idle = `trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done`
 
 // EnsureNetwork creates the network unless it exists.
-func (Engine) EnsureNetwork(ctx context.Context, name string, labels map[string]string) error {
-	if _, err := docker(ctx, nil, nil, "network", "inspect", "--format", "{{.Name}}", name); err == nil {
+func (d Docker) EnsureNetwork(ctx context.Context, name string, labels map[string]string) error {
+	if _, err := d.run(ctx, "network", "inspect", "--format", "{{.Name}}", name); err == nil {
 		return nil
 	}
 	args := append([]string{"network", "create"}, labelArgs(labels)...)
-	_, err := docker(ctx, nil, nil, append(args, name)...)
+	_, err := d.run(ctx, append(args, name)...)
 	// Another run may have created it meanwhile.
 	if err != nil && strings.Contains(err.Error(), "already exists") {
 		return nil
@@ -51,21 +48,15 @@ func (Engine) EnsureNetwork(ctx context.Context, name string, labels map[string]
 
 // EnsureVolume creates the volume unless it exists; creating an existing
 // volume is no error to docker.
-func (Engine) EnsureVolume(ctx context.Context, name string, labels map[string]string) error {
+func (d Docker) EnsureVolume(ctx context.Context, name string, labels map[string]string) error {
 	args := append([]string{"volume", "create"}, labelArgs(labels)...)
-	_, err := docker(ctx, nil, nil, append(args, name)...)
-	return err
-}
-
-// RemoveVolume removes a volume; one that does not exist is no error.
-func (Engine) RemoveVolume(ctx context.Context, name string) error {
-	_, err := docker(ctx, nil, nil, "volume", "rm", "-f", name)
+	_, err := d.run(ctx, append(args, name)...)
 	return err
 }
 
 // StartIdle starts the container. When docker created it but could not
 // start it, the returned ID still names it for removal.
-func (Engine) StartIdle(ctx context.Context, spec IdleSpec) (string, error) {
+func (d Docker) StartIdle(ctx context.Context, spec IdleSpec) (string, error) {
 	name := spec.Name
 	if name == "" {
 		name = randomName()
@@ -82,26 +73,26 @@ func (Engine) StartIdle(ctx context.Context, spec IdleSpec) (string, error) {
 		args = append(args, "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock")
 	}
 	args = append(args, "--", spec.Image, "-c", idle)
-	out, err := docker(ctx, nil, nil, args...)
+	out, err := d.run(ctx, args...)
 	if err != nil {
 		return "", err
 	}
 	id := strings.TrimSpace(string(out))
-	if _, err := docker(ctx, nil, nil, "start", id); err != nil {
+	if _, err := d.run(ctx, "start", id); err != nil {
 		return id, err
 	}
 	return id, nil
 }
 
-// Exec runs line with sh in dir and returns its exit code. env reaches
+// ExecShell runs line with sh in dir and returns its exit code. env reaches
 // the command as export lines on stdin, so it shows neither in the host's
 // process list nor in the docker client's own environment, where a test's
 // DOCKER_HOST or HOME would redirect the client. A missing dir, or a
 // container that is no longer running, is an error rather than an exit
 // code the test would be blamed for.
-func (Engine) Exec(ctx context.Context, id, dir string, env []string, line string, out io.Writer) (int, error) {
-	if _, err := docker(ctx, nil, nil, "exec", id, "sh", "-c", `test -d "$1"`, "sh", dir); err != nil {
-		if running(ctx, id) {
+func (d Docker) ExecShell(ctx context.Context, id, dir string, env []string, line string, out io.Writer) (int, error) {
+	if _, err := d.run(ctx, "exec", id, "sh", "-c", `test -d "$1"`, "sh", dir); err != nil {
+		if up, _ := d.Running(ctx, id); up {
 			return -1, fmt.Errorf("folder %s is not in the workspace; a folder holding only ignored files is not copied", dir)
 		}
 		return -1, fmt.Errorf("the workspace container is not running: %w", err)
@@ -113,7 +104,7 @@ func (Engine) Exec(ctx context.Context, id, dir string, env []string, line strin
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && ctx.Err() == nil {
 		// docker exits non-zero itself when the container went away.
-		if !running(context.WithoutCancel(ctx), id) {
+		if up, _ := d.Running(context.WithoutCancel(ctx), id); !up {
 			return -1, fmt.Errorf("the workspace container stopped while the command ran (exit %d)", exit.ExitCode())
 		}
 		return exit.ExitCode(), nil
@@ -140,16 +131,11 @@ func launch(env []string) string {
 	return b.String()
 }
 
-func running(ctx context.Context, id string) bool {
-	out, err := docker(ctx, nil, nil, "inspect", "-f", "{{.State.Running}}", id)
-	return err == nil && strings.TrimSpace(string(out)) == "true"
-}
-
 // CopyOut copies the files under dir that match glob into into. It copies
 // the folder named by the glob's leading part without wildcards, so a
 // result folder comes out whole and the reader picks the files; a glob
 // with a wildcard in its first part is expanded by sh, one level deep.
-func (Engine) CopyOut(ctx context.Context, id, dir, glob, into string) error {
+func (d Docker) CopyOut(ctx context.Context, id, dir, glob, into string) error {
 	prefix := staticPrefix(glob)
 	script := `cd "$1" 2>/dev/null || exit 0; [ -e "$2" ] || exit 0; exec tar -c -f - -- "$2"`
 	target := prefix
@@ -167,7 +153,7 @@ func (Engine) CopyOut(ctx context.Context, id, dir, glob, into string) error {
 		target = glob
 	}
 	var stdout bytes.Buffer
-	if _, err := docker(ctx, nil, &stdout, "exec", id, "sh", "-c", script, "sh", dir, target); err != nil {
+	if _, err := stream(ctx, nil, &stdout, "exec", id, "sh", "-c", script, "sh", dir, target); err != nil {
 		return err
 	}
 	if stdout.Len() == 0 {
@@ -177,8 +163,8 @@ func (Engine) CopyOut(ctx context.Context, id, dir, glob, into string) error {
 }
 
 // Restart stops whatever still runs in the container.
-func (Engine) Restart(ctx context.Context, id string) error {
-	_, err := docker(ctx, nil, nil, "restart", "-t", "1", id)
+func (d Docker) Restart(ctx context.Context, id string) error {
+	_, err := d.run(ctx, "restart", "-t", "1", id)
 	return err
 }
 
@@ -192,8 +178,8 @@ type Found struct {
 }
 
 // Find looks a container up by its exact name.
-func (Engine) Find(ctx context.Context, name string) (Found, bool, error) {
-	out, err := docker(ctx, nil, nil, "container", "inspect", "-f",
+func (d Docker) Find(ctx context.Context, name string) (Found, bool, error) {
+	out, err := d.run(ctx, "container", "inspect", "-f",
 		`{{.Id}} {{.State.Running}} {{json .Config.Labels}}`, name)
 	if err != nil {
 		if strings.Contains(err.Error(), "No such container") || strings.Contains(err.Error(), "No such object") {
@@ -213,23 +199,15 @@ func (Engine) Find(ctx context.Context, name string) (Found, bool, error) {
 	return found, true, nil
 }
 
-// Start starts a stopped container.
-func (Engine) Start(ctx context.Context, id string) error {
-	_, err := docker(ctx, nil, nil, "start", id)
+// StartContainer starts a stopped container.
+func (d Docker) StartContainer(ctx context.Context, id string) error {
+	_, err := d.run(ctx, "start", id)
 	return err
 }
 
-// Remove removes the container and its anonymous volumes; named volumes
-// stay.
-func (Engine) Remove(ctx context.Context, id string) error {
-	_, err := docker(ctx, nil, nil, "rm", "-f", "-v", id)
-	return err
-}
-
-// Volume is the workspace volume as the container id mounts it.
 // ContainerIDs lists the containers carrying every given label.
-func (Engine) ContainerIDs(ctx context.Context, labels map[string]string) ([]string, error) {
-	cs, err := (Docker{}).Containers(ctx, labels)
+func (d Docker) ContainerIDs(ctx context.Context, labels map[string]string) ([]string, error) {
+	cs, err := d.Containers(ctx, labels)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +218,8 @@ func (Engine) ContainerIDs(ctx context.Context, labels map[string]string) ([]str
 	return ids, nil
 }
 
-func (Engine) Volume(id, dir string) Workspace { return Workspace{ID: id, Dir: dir} }
+// Volume is the workspace volume as the container id mounts it.
+func (Docker) Volume(id, dir string) Workspace { return Workspace{ID: id, Dir: dir} }
 
 // staticPrefix is the leading part of a glob without wildcards.
 func staticPrefix(glob string) string {
@@ -262,7 +241,9 @@ func labelArgs(labels map[string]string) []string {
 	return args
 }
 
-func docker(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) ([]byte, error) {
+// stream runs docker with stdin and stdout of the caller's; Docker.run is
+// for the calls a test may replace.
+func stream(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Stdin = stdin
 	var buf, stderr bytes.Buffer
@@ -271,11 +252,7 @@ func docker(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...stri
 		cmd.Stdout = stdout
 	}
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return nil, fmt.Errorf("docker %s: %s: %w", args[0], msg, err)
+		return nil, commandError(args, stderr.Bytes(), err)
 	}
 	return buf.Bytes(), nil
 }

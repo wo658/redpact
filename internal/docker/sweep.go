@@ -111,9 +111,10 @@ func (d Docker) Volumes(ctx context.Context, labels map[string]string) ([]Volume
 	return found, nil
 }
 
-// RemoveVolume removes a volume. The engine refuses one a container uses.
+// RemoveVolume removes a volume; one that does not exist is no error. The
+// engine refuses one a container uses.
 func (d Docker) RemoveVolume(ctx context.Context, name string) error {
-	_, err := d.run(ctx, "volume", "rm", name)
+	_, err := d.run(ctx, "volume", "rm", "-f", name)
 	return err
 }
 

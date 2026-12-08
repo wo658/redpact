@@ -158,7 +158,7 @@ func (d Docker) prepareArchive(ctx context.Context, s Spec, dir string) (*os.Fil
 	}
 	prepareCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	if _, err := docker(prepareCtx, bytes.NewReader(seed.Script), io.Discard, "exec", "-i", id, "sh", "-eu"); err != nil {
+	if _, err := stream(prepareCtx, bytes.NewReader(seed.Script), io.Discard, "exec", "-i", id, "sh", "-eu"); err != nil {
 		return nil, fmt.Errorf("prepare service data: %w", err)
 	}
 	if err := d.StopContainer(ctx, id); err != nil {
@@ -175,7 +175,7 @@ func (d Docker) prepareArchive(ctx context.Context, s Spec, dir string) (*os.Fil
 	if err != nil {
 		return nil, err
 	}
-	_, err = docker(ctx, nil, f, "run", "--rm", "--network", "none", "--user", "0", "--volumes-from", id+":ro", "--entrypoint", "tar", s.Image, "-cpf", "-", "-C", seed.Volume, ".")
+	_, err = stream(ctx, nil, f, "run", "--rm", "--network", "none", "--user", "0", "--volumes-from", id+":ro", "--entrypoint", "tar", s.Image, "-cpf", "-", "-C", seed.Volume, ".")
 	if err == nil {
 		_, err = f.Seek(0, io.SeekStart)
 	}
@@ -209,6 +209,6 @@ func (d Docker) seedReady(ctx context.Context, id string, ready []string) error 
 }
 
 func (d Docker) unpack(ctx context.Context, id string, s Spec, archive io.Reader) error {
-	_, err := docker(ctx, archive, io.Discard, "run", "--rm", "-i", "--network", "none", "--user", "0", "--volumes-from", id, "--entrypoint", "tar", s.Image, "-xpf", "-", "-C", s.Snapshot.Volume)
+	_, err := stream(ctx, archive, io.Discard, "run", "--rm", "-i", "--network", "none", "--user", "0", "--volumes-from", id, "--entrypoint", "tar", s.Image, "-xpf", "-", "-C", s.Snapshot.Volume)
 	return err
 }

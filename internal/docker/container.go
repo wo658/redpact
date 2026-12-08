@@ -62,13 +62,19 @@ func (d Docker) run(ctx context.Context, args ...string) ([]byte, error) {
 	}
 	stdout, stderr, err := run(ctx, args...)
 	if err != nil {
-		msg := strings.TrimSpace(string(stderr))
-		if msg == "" {
-			msg = err.Error()
-		}
-		return nil, fmt.Errorf("docker %s: %s: %w", args[0], msg, err)
+		return nil, commandError(args, stderr, err)
 	}
 	return stdout, nil
+}
+
+// commandError says which docker command failed and why, in docker's own
+// words when it gave any.
+func commandError(args []string, stderr []byte, err error) error {
+	msg := strings.TrimSpace(string(stderr))
+	if msg == "" {
+		msg = err.Error()
+	}
+	return fmt.Errorf("docker %s: %s: %w", args[0], msg, err)
 }
 
 func runDocker(ctx context.Context, args ...string) ([]byte, []byte, error) {

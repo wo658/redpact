@@ -14,7 +14,7 @@ import (
 // workspace run in, one run per checkout at a time.
 func workspaceRunner(home string) *runner.Opener {
 	return &runner.Opener{
-		Engine:  docker.Engine{},
+		Engine:  docker.Docker{},
 		Git:     git.CLI{},
 		Scratch: runner.HostScratch{},
 		Repo: func(ctx context.Context, root string) (string, error) {

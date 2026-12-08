@@ -28,7 +28,7 @@ type WorkspaceEngine interface {
 	// StartIdle starts a container that waits for commands. On error the
 	// returned ID, if any, still names a container to remove.
 	StartIdle(ctx context.Context, spec docker.IdleSpec) (string, error)
-	Exec(ctx context.Context, id, dir string, env []string, line string, out io.Writer) (int, error)
+	ExecShell(ctx context.Context, id, dir string, env []string, line string, out io.Writer) (int, error)
 	// CopyOut copies the files under dir that match glob into the host
 	// folder into, keeping their paths relative to dir and their times.
 	CopyOut(ctx context.Context, id, dir, glob, into string) error
@@ -36,8 +36,8 @@ type WorkspaceEngine interface {
 	Find(ctx context.Context, name string) (docker.Found, bool, error)
 	// ContainerIDs lists the containers carrying every given label.
 	ContainerIDs(ctx context.Context, labels map[string]string) ([]string, error)
-	// Start starts a stopped container.
-	Start(ctx context.Context, id string) error
+	// StartContainer starts a stopped container.
+	StartContainer(ctx context.Context, id string) error
 	Restart(ctx context.Context, id string) error
 	Remove(ctx context.Context, id string) error
 }
@@ -224,7 +224,7 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 		s.id = found.ID
 	case have:
 		fmt.Fprintf(out, "redpact: starting the stopped workspace container (%s)\n", ws.Image)
-		if err := o.Engine.Start(ctx, found.ID); err != nil {
+		if err := o.Engine.StartContainer(ctx, found.ID); err != nil {
 			s.Close()
 			return nil, fmt.Errorf("start the workspace container: %w", err)
 		}
@@ -259,7 +259,7 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 // command stopped by ctx may still run inside the container, so the
 // container restarts before the next one.
 func (s *WorkspaceSession) Run(ctx context.Context, dir, line string, env []string, out io.Writer) (int, error) {
-	code, err := s.o.Engine.Exec(ctx, s.id, path.Join(config.WorkspaceDir, dir), env, line, out)
+	code, err := s.o.Engine.ExecShell(ctx, s.id, path.Join(config.WorkspaceDir, dir), env, line, out)
 	if ctx.Err() != nil {
 		_ = s.o.Engine.Restart(context.WithoutCancel(ctx), s.id)
 	}
@@ -306,5 +306,5 @@ func (o *Opener) volume(id string) WorkspaceVolume {
 	if o.Volume != nil {
 		return o.Volume(id)
 	}
-	return docker.Engine{}.Volume(id, config.WorkspaceDir)
+	return docker.Docker{}.Volume(id, config.WorkspaceDir)
 }

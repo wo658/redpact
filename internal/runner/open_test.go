@@ -52,7 +52,7 @@ func (e *fakeWorkspaceEngine) StartIdle(_ context.Context, spec docker.IdleSpec)
 	return "c1", e.startErr
 }
 
-func (e *fakeWorkspaceEngine) Exec(_ context.Context, id, dir string, env []string, line string, out io.Writer) (int, error) {
+func (e *fakeWorkspaceEngine) ExecShell(_ context.Context, id, dir string, env []string, line string, out io.Writer) (int, error) {
 	e.execEnv, e.execDir = env, dir
 	e.steps = append(e.steps, "exec "+id+" "+line)
 	return e.exit, nil
@@ -73,7 +73,7 @@ func (e *fakeWorkspaceEngine) ContainerIDs(_ context.Context, _ map[string]strin
 	return e.services, nil
 }
 
-func (e *fakeWorkspaceEngine) Start(_ context.Context, id string) error {
+func (e *fakeWorkspaceEngine) StartContainer(_ context.Context, id string) error {
 	e.steps = append(e.steps, "start existing "+id)
 	return nil
 }

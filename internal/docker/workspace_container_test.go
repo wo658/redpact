@@ -27,7 +27,7 @@ func TestStaticPrefix(t *testing.T) {
 	}
 }
 
-func TestEngine(t *testing.T) {
+func TestWorkspaceContainer(t *testing.T) {
 	img := testImage(t)
 	ctx := context.Background()
 	b := make([]byte, 4)
@@ -38,7 +38,7 @@ func TestEngine(t *testing.T) {
 		_ = exec.Command("docker", "network", "rm", net).Run()
 		_ = exec.Command("docker", "volume", "rm", "-f", vol).Run()
 	})
-	e := Engine{}
+	e := Docker{}
 	labels := map[string]string{"redpact.home": "test-" + tag}
 	for range 2 {
 		if err := e.EnsureNetwork(ctx, net, labels); err != nil {
@@ -60,7 +60,7 @@ func TestEngine(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	code, err := e.Exec(ctx, id, "/workspace", []string{"GREETING=hello world", "MULTI=a\nb"},
+	code, err := e.ExecShell(ctx, id, "/workspace", []string{"GREETING=hello world", "MULTI=a\nb"},
 		`mkdir -p sub/build/results/x && echo "$GREETING" > sub/build/results/x/r.xml && printf %s "$MULTI" | wc -l && echo out && echo err >&2 && exit 3`, &out)
 	if err != nil || code != 3 {
 		t.Fatalf("Exec = %d, %v; output %q", code, err, out.String())
@@ -68,7 +68,7 @@ func TestEngine(t *testing.T) {
 	if s := out.String(); !strings.Contains(s, "out") || !strings.Contains(s, "err") || !strings.Contains(s, "1") {
 		t.Fatalf("output = %q", s)
 	}
-	if code, err := e.Exec(ctx, id, "/workspace/sub", nil, `test "$(pwd)" = /workspace/sub`, &out); err != nil || code != 0 {
+	if code, err := e.ExecShell(ctx, id, "/workspace/sub", nil, `test "$(pwd)" = /workspace/sub`, &out); err != nil || code != 0 {
 		t.Fatalf("Exec in a folder = %d, %v", code, err)
 	}
 
@@ -102,7 +102,7 @@ func TestEngine(t *testing.T) {
 	if err := e.Restart(ctx, id); err != nil {
 		t.Fatalf("Restart: %v", err)
 	}
-	if code, err := e.Exec(ctx, id, "/workspace", nil, "true", &out); err != nil || code != 0 {
+	if code, err := e.ExecShell(ctx, id, "/workspace", nil, "true", &out); err != nil || code != 0 {
 		t.Fatalf("Exec after restart = %d, %v", code, err)
 	}
 	if err := e.Remove(ctx, id); err != nil {
@@ -116,10 +116,10 @@ func TestEngine(t *testing.T) {
 	}
 }
 
-func TestEngineExecFailures(t *testing.T) {
+func TestExecShellFailures(t *testing.T) {
 	img := testImage(t)
 	ctx := context.Background()
-	e := Engine{}
+	e := Docker{}
 	id, err := e.StartIdle(ctx, IdleSpec{Image: img})
 	if id != "" {
 		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
@@ -129,14 +129,14 @@ func TestEngineExecFailures(t *testing.T) {
 	}
 	var out bytes.Buffer
 	// Values meant for the test never reach the docker client itself.
-	code, err := e.Exec(ctx, id, "/", []string{"DOCKER_HOST=tcp://127.0.0.1:1", "HOME=/nowhere", "Q=it's \"quoted\" $HOME"}, `test "$Q" = "it's \"quoted\" \$HOME" && test "$HOME" = /nowhere`, &out)
+	code, err := e.ExecShell(ctx, id, "/", []string{"DOCKER_HOST=tcp://127.0.0.1:1", "HOME=/nowhere", "Q=it's \"quoted\" $HOME"}, `test "$Q" = "it's \"quoted\" \$HOME" && test "$HOME" = /nowhere`, &out)
 	if err != nil || code != 0 {
 		t.Fatalf("Exec with DOCKER_HOST and quotes = %d, %v\n%s", code, err, out.String())
 	}
 	// Names sh cannot set still reach the command's shell, as docker exec -e
 	// passed them; whether that shell hands them on is its own (dash drops
 	// them, ash and bash keep them).
-	code, err = e.Exec(ctx, id, "/", []string{"spring.profiles.active=it", "my-var=x y"}, `tr '\000' '\n' < /proc/$$/environ | grep -qx 'spring.profiles.active=it' && tr '\000' '\n' < /proc/$$/environ | grep -qx 'my-var=x y'`, &out)
+	code, err = e.ExecShell(ctx, id, "/", []string{"spring.profiles.active=it", "my-var=x y"}, `tr '\000' '\n' < /proc/$$/environ | grep -qx 'spring.profiles.active=it' && tr '\000' '\n' < /proc/$$/environ | grep -qx 'my-var=x y'`, &out)
 	if err != nil || code != 0 {
 		t.Fatalf("Exec with dotted names = %d, %v\n%s", code, err, out.String())
 	}
@@ -149,19 +149,19 @@ func TestEngineExecFailures(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(into, "a", `b\tc.xml`)); err != nil {
 		t.Fatalf("copied file: %v", err)
 	}
-	if _, err := e.Exec(ctx, id, "/no/such/folder", nil, "true", &out); err == nil || !strings.Contains(err.Error(), "/no/such/folder") {
+	if _, err := e.ExecShell(ctx, id, "/no/such/folder", nil, "true", &out); err == nil || !strings.Contains(err.Error(), "/no/such/folder") {
 		t.Fatalf("Exec in a missing folder: err = %v; want an error naming it, not a test exit code", err)
 	}
 	dockerOut(t, "kill", id)
-	if code, err := e.Exec(ctx, id, "/", nil, "true", &out); err == nil {
+	if code, err := e.ExecShell(ctx, id, "/", nil, "true", &out); err == nil {
 		t.Fatalf("Exec in a stopped container = %d, nil; want an error, not a test failure", code)
 	}
 }
 
-func TestEngineNamedContainer(t *testing.T) {
+func TestNamedWorkspaceContainer(t *testing.T) {
 	img := testImage(t)
 	ctx := context.Background()
-	e := Engine{}
+	e := Docker{}
 	name := "redpact-test-" + randomName()[len("redpact-"):]
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() })
 	if _, found, err := e.Find(ctx, name); err != nil || found {
@@ -179,7 +179,7 @@ func TestEngineNamedContainer(t *testing.T) {
 	if f, _, _ := e.Find(ctx, name); f.Running {
 		t.Fatal("Find after stop: Running = true")
 	}
-	if err := e.Start(ctx, f.ID); err != nil {
+	if err := e.StartContainer(ctx, f.ID); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if f, _, _ := e.Find(ctx, name); !f.Running {
