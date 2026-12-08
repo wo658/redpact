@@ -153,10 +153,6 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	// One launcher for every agent the runtime starts, so one runs per
 	// checkout whatever its role.
 	agents := launcher(home, bus)
-	var merging report.MergeAgents = agents
-	if mergeAgents != nil {
-		merging = mergeAgents
-	}
 	// Deliveries end with a signal like runs do, and a shutdown request
 	// waits for them. Their merge worktrees are a cache beside the data
 	// folder: they can be made again.
@@ -170,7 +166,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 		}.DeliveryHow,
 		Reports:   reports,
 		Checkouts: checkouts,
-		Agents:    merging,
+		Agents:    agents,
 		// Tests merged code when the target moved.
 		Recorder: rec,
 		Env:      os.Environ(),

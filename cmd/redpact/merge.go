@@ -8,13 +8,8 @@ import (
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/store"
 )
-
-// mergeAgents replaces the agent CLI in tests, which never start one; nil
-// means the real CLI.
-var mergeAgents report.MergeAgents
 
 // launcher starts the agent CLIs, sandboxed. The
 // runtime keeps one, so one agent runs per checkout whatever its role, and
