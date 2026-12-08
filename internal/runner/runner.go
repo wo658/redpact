@@ -13,7 +13,6 @@ import (
 	"sync"
 
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -438,15 +437,15 @@ func (s Service) run(ctx context.Context, root string, def config.Def, env []str
 	switch {
 	case session != nil:
 		// The host's PATH and tool folders mean nothing in the container.
-		env = environ.Pick(env, def.Env.Passthrough)
+		env = evidence.PickEnv(env, def.Env.Passthrough)
 	case env != nil:
-		env = environ.Filter(env, def.Env.Passthrough)
+		env = evidence.FilterEnv(env, def.Env.Passthrough)
 	}
 	if env != nil {
-		env = environ.Apply(env, locals)
-		env = environ.Apply(env, exports)
-		env = environ.Apply(env, def.Env.Set)
-		env = environ.Apply(env, vars)
+		env = evidence.ApplyEnv(env, locals)
+		env = evidence.ApplyEnv(env, exports)
+		env = evidence.ApplyEnv(env, def.Env.Set)
+		env = evidence.ApplyEnv(env, vars)
 	}
 	timeout := def.Timeout
 	if timeout <= 0 {
@@ -624,7 +623,7 @@ type outputWriter struct {
 	obs    Observer
 	name   string
 	values []string
-	mask   *environ.Masker
+	mask   *evidence.Masker
 	// lines counts the line ends passed on; midLine is true when the last
 	// line has not ended yet.
 	lines   int
@@ -636,7 +635,7 @@ func newOutputWriter(obs Observer, name string, locals map[string]string) *outpu
 	for _, v := range locals {
 		values = append(values, v)
 	}
-	return &outputWriter{obs: obs, name: name, values: values, mask: environ.NewMasker(values)}
+	return &outputWriter{obs: obs, name: name, values: values, mask: evidence.NewMasker(values)}
 }
 
 func (w *outputWriter) Write(p []byte) (int, error) {
@@ -710,7 +709,7 @@ func (w *outputWriter) section(cases []evidence.Case) []evidence.Case {
 
 // hide masks local values in a text kept in the run record.
 func (w *outputWriter) hide(s string) string {
-	m := environ.NewMasker(w.values)
+	m := evidence.NewMasker(w.values)
 	return string(append(m.Write([]byte(s)), m.Flush()...))
 }
 

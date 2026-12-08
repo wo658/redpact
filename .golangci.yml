@@ -15,16 +15,14 @@ linters:
         vocabulary:
           list-mode: strict
           files:
-            - "**/internal/{config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,toolchain}/**"
+            - "**/internal/{config,diagram,evidence,history,instruction,prereq,release,resource,setuptoken,toolchain}/**"
           allow:
             - $gostd
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
-            - github.com/wo658/redpact/internal/environ$
             - github.com/wo658/redpact/internal/evidence$
             - github.com/wo658/redpact/internal/history$
             - github.com/wo658/redpact/internal/instruction$
-            - github.com/wo658/redpact/internal/mirror$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
             - github.com/wo658/redpact/internal/resource$
@@ -40,11 +38,9 @@ linters:
             - github.com/fsnotify/fsnotify
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
-            - github.com/wo658/redpact/internal/environ$
             - github.com/wo658/redpact/internal/evidence$
             - github.com/wo658/redpact/internal/history$
             - github.com/wo658/redpact/internal/instruction$
-            - github.com/wo658/redpact/internal/mirror$
             - github.com/wo658/redpact/internal/prereq$
             - github.com/wo658/redpact/internal/release$
             - github.com/wo658/redpact/internal/resource$
@@ -63,7 +59,7 @@ linters:
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
+            - "!**/internal/{config,diagram,evidence,history,instruction,prereq,release,resource,setuptoken,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

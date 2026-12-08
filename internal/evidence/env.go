@@ -1,5 +1,4 @@
-// Package environ decides which environment variables reach test commands.
-package environ
+package evidence
 
 import (
 	"slices"
@@ -25,18 +24,18 @@ var secretWords = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL"
 // secretParts mark a name as a secret when they are a whole _-separated part.
 var secretParts = []string{"KEY", "KEYS", "APIKEY", "AUTHKEY"}
 
-// Filter keeps the allowed variables of env plus the passthrough names, in
+// FilterEnv keeps the allowed variables of env plus the passthrough names, in
 // env's order. Allowed names that look like secrets are dropped; a
 // passthrough name is kept even then because the repository asked for it.
 // The result is never nil, so a command never inherits the full environment.
-func Filter(env, passthrough []string) []string {
+func FilterEnv(env, passthrough []string) []string {
 	out := []string{}
 	for _, kv := range env {
 		name, _, ok := strings.Cut(kv, "=")
 		if !ok || name == "" {
 			continue
 		}
-		if slices.Contains(passthrough, name) || (allow(name) && !Secret(name)) {
+		if slices.Contains(passthrough, name) || (allow(name) && !SecretEnv(name)) {
 			out = append(out, kv)
 		}
 	}
@@ -55,8 +54,8 @@ func allow(name string) bool {
 	return false
 }
 
-// Secret reports whether a variable name looks like it holds a secret.
-func Secret(name string) bool {
+// SecretEnv reports whether a variable name looks like it holds a secret.
+func SecretEnv(name string) bool {
 	upper := strings.ToUpper(name)
 	for _, w := range secretWords {
 		if strings.Contains(upper, w) {
@@ -71,9 +70,9 @@ func Secret(name string) bool {
 	return false
 }
 
-// Apply sets fixed values over env: existing names are replaced in place and
+// ApplyEnv sets fixed values over env: existing names are replaced in place and
 // new ones are added in name order.
-func Apply(env []string, set map[string]string) []string {
+func ApplyEnv(env []string, set map[string]string) []string {
 	out := slices.Clone(env)
 	done := map[string]bool{}
 	for i, kv := range out {
@@ -96,11 +95,11 @@ func Apply(env []string, set map[string]string) []string {
 	return out
 }
 
-// Pick keeps only the named variables of env, in env's order. A test that
+// PickEnv keeps only the named variables of env, in env's order. A test that
 // runs in a container gets this instead of Filter: the host's PATH, HOME
 // and tool folders mean nothing there. The result is never
 // nil.
-func Pick(env, names []string) []string {
+func PickEnv(env, names []string) []string {
 	out := []string{}
 	for _, kv := range env {
 		name, _, ok := strings.Cut(kv, "=")

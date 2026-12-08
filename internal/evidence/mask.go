@@ -1,4 +1,4 @@
-package environ
+package evidence
 
 import (
 	"bytes"
@@ -91,9 +91,9 @@ func (m *Masker) match(rest []byte) int {
 	return 0
 }
 
-// ValidName reports whether name can be an environment variable:
+// ValidEnvName reports whether name can be an environment variable:
 // [A-Za-z_][A-Za-z0-9_]*.
-func ValidName(name string) bool {
+func ValidEnvName(name string) bool {
 	if name == "" {
 		return false
 	}

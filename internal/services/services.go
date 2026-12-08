@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/resource"
 )
@@ -608,8 +607,8 @@ func (s *Service) startProcess(ctx context.Context, svc config.Service, req Requ
 		return running{}, err
 	}
 	ep := config.Endpoint{Host: "127.0.0.1", Port: port}
-	env := environ.Apply(environ.Filter(req.Env, nil), svc.Env)
-	env = environ.Apply(env, map[string]string{"PORT": strconv.Itoa(port)})
+	env := evidence.ApplyEnv(evidence.FilterEnv(req.Env, nil), svc.Env)
+	env = evidence.ApplyEnv(env, map[string]string{"PORT": strconv.Itoa(port)})
 	fmt.Fprintf(out, "redpact: starting %s on port %d\n", svc.Name, port)
 	p, err := s.Shell.Start(req.Root, svc.Command, env, prefixed(out, svc.Name))
 	if err != nil {
@@ -776,7 +775,7 @@ func appEnv(base []string, deps, appSet, entry map[string]string, ep config.Endp
 		add[k] = expanded
 	}
 	maps.Copy(add, entry)
-	return environ.Apply(environ.Filter(base, nil), add), nil
+	return evidence.ApplyEnv(evidence.FilterEnv(base, nil), add), nil
 }
 
 func appSource(r config.Resolved) string {

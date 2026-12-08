@@ -1,4 +1,4 @@
-package environ
+package evidence
 
 import (
 	"strings"
@@ -60,7 +60,7 @@ func TestValidName(t *testing.T) {
 		{"A B", false},
 	}
 	for _, tt := range tests {
-		if got := ValidName(tt.name); got != tt.want {
+		if got := ValidEnvName(tt.name); got != tt.want {
 			t.Errorf("ValidName(%q) = %v, want %v", tt.name, got, tt.want)
 		}
 	}

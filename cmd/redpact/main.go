@@ -24,7 +24,6 @@ import (
 	"github.com/wo658/redpact/internal/connector"
 	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/docker"
-	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
@@ -344,7 +343,7 @@ func (r remoteTester) Test(ctx context.Context, req cli.TestRequest) (cli.Tested
 	if err != nil {
 		return cli.Tested{}, err
 	}
-	return testInRuntime(ctx, client, req, environ.Filter(r.env, passthrough))
+	return testInRuntime(ctx, client, req, evidence.FilterEnv(r.env, passthrough))
 }
 
 // runtimeClient is the part of daemon.Client that runs tests.

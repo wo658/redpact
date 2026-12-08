@@ -11,7 +11,6 @@ import (
 	"github.com/wo658/redpact/internal/ask"
 	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/github"
@@ -152,7 +151,7 @@ func signIns(home string) *signin.Service {
 type claudeAuth struct{}
 
 func (claudeAuth) CLILogin(ctx context.Context) (signin.CLILogin, error) {
-	login, err := proc.AuthStatus{Env: environ.Filter(os.Environ(), nil)}.Login(ctx)
+	login, err := proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)}.Login(ctx)
 	if err != nil {
 		return signin.CLILogin{}, err
 	}
@@ -173,7 +172,7 @@ func userHome() string {
 type setupTokenTerminal struct{}
 
 func (setupTokenTerminal) Start(ctx context.Context) (signin.Session, error) {
-	env := append(environ.Filter(os.Environ(), nil), "TERM=xterm-256color")
+	env := append(evidence.FilterEnv(os.Environ(), nil), "TERM=xterm-256color")
 	sess, err := proc.SetupToken{Env: env}.Start(ctx)
 	if err != nil {
 		return nil, err

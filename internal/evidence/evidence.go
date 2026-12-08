@@ -3,7 +3,10 @@
 // (schema/run.schema.json), with the rules that judge it: the run and
 // checkout IDs, each test's state next to the base branch and the
 // rule-based merge verdict. It also holds what Redpact records about the
-// agents it starts (AgentRecord, AgentItem), which events carry.
+// agents it starts (AgentRecord, AgentItem), which events carry; which
+// environment variables reach test commands and which values are masked
+// (FilterEnv, Masker); and how a workspace volume catches up with a
+// worktree (SyncDiff, SyncAll).
 package evidence
 
 import (

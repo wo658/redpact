@@ -1,4 +1,4 @@
-package environ
+package evidence
 
 import (
 	"reflect"
@@ -43,7 +43,7 @@ func TestFilter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Filter(env, tt.passthrough); !reflect.DeepEqual(got, tt.want) {
+			if got := FilterEnv(env, tt.passthrough); !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("Filter = %v, want %v", got, tt.want)
 			}
 		})
@@ -51,7 +51,7 @@ func TestFilter(t *testing.T) {
 }
 
 func TestFilterNeverReturnsNil(t *testing.T) {
-	if got := Filter(nil, nil); got == nil {
+	if got := FilterEnv(nil, nil); got == nil {
 		t.Fatal("Filter(nil) = nil, want an empty list so commands do not inherit the caller's environment")
 	}
 }
@@ -75,14 +75,14 @@ func TestSecret(t *testing.T) {
 		{"HOME", false},
 	}
 	for _, tt := range tests {
-		if got := Secret(tt.name); got != tt.want {
+		if got := SecretEnv(tt.name); got != tt.want {
 			t.Errorf("Secret(%q) = %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }
 
 func TestApply(t *testing.T) {
-	got := Apply([]string{"PATH=/bin", "MODE=old"}, map[string]string{"MODE": "test", "B": "2", "A": "1"})
+	got := ApplyEnv([]string{"PATH=/bin", "MODE=old"}, map[string]string{"MODE": "test", "B": "2", "A": "1"})
 	want := []string{"PATH=/bin", "MODE=test", "A=1", "B=2"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Apply = %v, want %v", got, want)
@@ -91,11 +91,11 @@ func TestApply(t *testing.T) {
 
 func TestPick(t *testing.T) {
 	env := []string{"PATH=/usr/bin", "HOME=/Users/me", "CI=true", "broken", "API_TOKEN=t"}
-	got := Pick(env, []string{"CI", "API_TOKEN"})
+	got := PickEnv(env, []string{"CI", "API_TOKEN"})
 	if want := []string{"CI=true", "API_TOKEN=t"}; !slices.Equal(got, want) {
 		t.Fatalf("Pick = %q, want %q: a container gets only what the test names", got, want)
 	}
-	if got := Pick(nil, nil); got == nil {
+	if got := PickEnv(nil, nil); got == nil {
 		t.Fatal("Pick(nil) = nil, want empty: nil would inherit the whole environment")
 	}
 }

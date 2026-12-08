@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wo658/redpact/internal/mirror"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // WorktreeTree writes the tree of everything in the worktree, tracked or
@@ -125,7 +125,7 @@ func (CLI) TreeFiles(ctx context.Context, root, tree string) ([]string, error) {
 
 // DiffTrees lists the paths that differ between two trees. Renames are a
 // delete and an add.
-func (CLI) DiffTrees(ctx context.Context, root, from, to string) ([]mirror.Change, error) {
+func (CLI) DiffTrees(ctx context.Context, root, from, to string) ([]evidence.TreeChange, error) {
 	out, err := output(ctx, root, "diff-tree", "-r", "-z", "--no-renames", "--name-status", from, to)
 	if err != nil {
 		return nil, err
@@ -134,9 +134,9 @@ func (CLI) DiffTrees(ctx context.Context, root, from, to string) ([]mirror.Chang
 	if len(parts)%2 != 0 {
 		return nil, fmt.Errorf("git diff-tree in %s: unexpected output %q", root, out)
 	}
-	changes := make([]mirror.Change, 0, len(parts)/2)
+	changes := make([]evidence.TreeChange, 0, len(parts)/2)
 	for i := 0; i < len(parts); i += 2 {
-		changes = append(changes, mirror.Change{Status: mirror.Status(parts[i][0]), Path: parts[i+1]})
+		changes = append(changes, evidence.TreeChange{Status: evidence.ChangeStatus(parts[i][0]), Path: parts[i+1]})
 	}
 	return changes, nil
 }

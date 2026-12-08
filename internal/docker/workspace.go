@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wo658/redpact/internal/mirror"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // Workspace is a workspace volume, reached through a running container
@@ -25,7 +25,7 @@ type Workspace struct {
 	Dir string
 }
 
-func (w Workspace) marker() string { return path.Join(w.Dir, mirror.Marker) }
+func (w Workspace) marker() string { return path.Join(w.Dir, evidence.SyncMarker) }
 
 // Marker returns the tree the volume was last synced to, "" when none.
 func (w Workspace) Marker(ctx context.Context) (string, error) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/mirror"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 func TestWorktreeTree(t *testing.T) {
@@ -55,7 +55,7 @@ func TestWorktreeTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DiffTrees: %v", err)
 	}
-	want := []mirror.Change{{Status: mirror.Modified, Path: "a.kt"}, {Status: mirror.Added, Path: "new.kt"}, {Status: mirror.Deleted, Path: "old.kt"}}
+	want := []evidence.TreeChange{{Status: evidence.ChangeModified, Path: "a.kt"}, {Status: evidence.ChangeAdded, Path: "new.kt"}, {Status: evidence.ChangeDeleted, Path: "old.kt"}}
 	if !slices.Equal(changes, want) {
 		t.Fatalf("DiffTrees = %v, want %v", changes, want)
 	}

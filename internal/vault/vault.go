@@ -9,7 +9,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/wo658/redpact/internal/environ"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -74,7 +73,7 @@ func (s Service) Names(ctx context.Context, dir string) (string, []string, error
 
 // Set stores one value and returns the repository's path.
 func (s Service) Set(ctx context.Context, dir, name, value string) (string, error) {
-	if !environ.ValidName(name) {
+	if !evidence.ValidEnvName(name) {
 		return "", &Error{Code: InvalidName, Err: errors.New("a name must match [A-Za-z_][A-Za-z0-9_]*")}
 	}
 	if value == "" {

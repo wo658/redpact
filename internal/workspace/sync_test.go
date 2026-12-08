@@ -6,14 +6,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/wo658/redpact/internal/mirror"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 type fakeGit struct {
 	tree    string
 	trees   map[string]bool
 	files   []string
-	changes []mirror.Change
+	changes []evidence.TreeChange
 	ref     string
 }
 
@@ -24,7 +24,7 @@ func (g *fakeGit) WorktreeTree(_ context.Context, _, ref string) (string, error)
 
 func (g *fakeGit) TreeFiles(context.Context, string, string) ([]string, error) { return g.files, nil }
 
-func (g *fakeGit) DiffTrees(context.Context, string, string, string) ([]mirror.Change, error) {
+func (g *fakeGit) DiffTrees(context.Context, string, string, string) ([]evidence.TreeChange, error) {
 	return g.changes, nil
 }
 
@@ -96,7 +96,7 @@ func TestSync(t *testing.T) {
 				g.trees[tt.marker] = true
 			}
 			if tt.marker == "t1" {
-				g.changes = []mirror.Change{{Status: mirror.Modified, Path: "a.kt"}, {Status: mirror.Deleted, Path: "gone.kt"}}
+				g.changes = []evidence.TreeChange{{Status: evidence.ChangeModified, Path: "a.kt"}, {Status: evidence.ChangeDeleted, Path: "gone.kt"}}
 			}
 			v := &fakeVolume{marker: tt.marker}
 			got, err := Sync(context.Background(), g, v, "/wt", "abc", []string{"local.properties"})
@@ -126,7 +126,7 @@ func TestSync(t *testing.T) {
 }
 
 func TestSyncKeepsMarkerWhenCopyFails(t *testing.T) {
-	g := &fakeGit{tree: "t2", trees: map[string]bool{"t1": true}, changes: []mirror.Change{{Status: mirror.Modified, Path: "a.kt"}}}
+	g := &fakeGit{tree: "t2", trees: map[string]bool{"t1": true}, changes: []evidence.TreeChange{{Status: evidence.ChangeModified, Path: "a.kt"}}}
 	v := &fakeVolume{marker: "t1", copyErr: errors.New("tar failed")}
 	if _, err := Sync(context.Background(), g, v, "/wt", "abc", nil); err == nil {
 		t.Fatal("Sync: want an error")
