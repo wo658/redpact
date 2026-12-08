@@ -1,4 +1,4 @@
-package repos
+package board
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/history"
 )
@@ -32,7 +31,7 @@ func newService() (*Service, *fakeGit) {
 		{ID: "gone", Path: "/wt/gone"},
 	}
 	files := fakeFiles{"/r1/.redpact/settings.json": `{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`}
-	return New(git, files, checkouts), git
+	return NewService(git, files, checkouts), git
 }
 
 type fakeFiles map[string]string
@@ -52,7 +51,7 @@ func TestListAndGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []board.Repo{
+	want := []Repo{
 		{ID: "r1", ProjectID: "r1", Name: "r1", Path: "/r1", Base: "main"},
 		{ID: "r2", ProjectID: "r2", Name: "r2", Path: "/r2", Base: ""},
 	}
@@ -169,7 +168,7 @@ func TestProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []board.Project{
+	want := []Project{
 		{ID: "r1", Name: "r1", StackRepoID: "r1", RepoIDs: []string{"r1"}},
 		{ID: "r2", Name: "r2", StackRepoID: "r2", RepoIDs: []string{"r2"}},
 	}

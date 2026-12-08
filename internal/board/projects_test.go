@@ -1,4 +1,4 @@
-package repos
+package board
 
 import (
 	"context"
@@ -9,9 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/inbox"
 )
 
 const shopList = `{
@@ -43,9 +41,9 @@ func (l fakeLists) LoadList(name string) ([]byte, error) {
 	return []byte(data), nil
 }
 
-type fakeInstances []board.Instance
+type fakeInstances []Instance
 
-func (f fakeInstances) Instances(project string) []board.Instance {
+func (f fakeInstances) Instances(project string) []Instance {
 	if project != "shop" {
 		return nil
 	}
@@ -73,14 +71,14 @@ func TestProjectsFromLists(t *testing.T) {
 	if shop.ID != "shop" || shop.Name != "shop" || !shop.Listed || shop.StackRepoID != "r1" || !slices.Equal(shop.RepoIDs, []string{"r1", web}) {
 		t.Fatalf("shop = %+v", shop)
 	}
-	wantRepos := []board.ProjectRepo{
+	wantRepos := []ProjectRepo{
 		{ID: "r1", Name: "api", Path: "/r1", Known: true},
 		{ID: web, Name: "web", Path: "/src/web"},
 	}
 	if !slices.Equal(shop.Repos, wantRepos) {
 		t.Fatalf("shop repos = %+v, want %+v", shop.Repos, wantRepos)
 	}
-	if r2.ID != "r2" || r2.Listed || !slices.Equal(r2.RepoIDs, []string{"r2"}) || !slices.Equal(r2.Repos, []board.ProjectRepo{{ID: "r2", Name: "r2", Path: "/r2", Known: true}}) {
+	if r2.ID != "r2" || r2.Listed || !slices.Equal(r2.RepoIDs, []string{"r2"}) || !slices.Equal(r2.Repos, []ProjectRepo{{ID: "r2", Name: "r2", Path: "/r2", Known: true}}) {
 		t.Fatalf("r2 = %+v", r2)
 	}
 	list, err := s.List(ctx)
@@ -91,7 +89,7 @@ func TestProjectsFromLists(t *testing.T) {
 
 func TestStackListsServicesAndInstances(t *testing.T) {
 	s := listedService()
-	pg := board.Instance{Service: "pg", CheckoutID: "c1", State: "running", Host: "127.0.0.1", Ports: map[int]int{5432: 55001}}
+	pg := Instance{Service: "pg", CheckoutID: "c1", State: "running", Host: "127.0.0.1", Ports: map[int]int{5432: 55001}}
 	s.Instances = fakeInstances{pg}
 	got, err := s.Stack(context.Background(), "shop")
 	if err != nil {
@@ -124,7 +122,7 @@ type fakeEngine bool
 func (e fakeEngine) Reachable(context.Context) bool { return bool(e) }
 
 func TestStackTellsEachServiceHealth(t *testing.T) {
-	starting := board.Instance{Service: "pg", CheckoutID: "c1", State: "starting"}
+	starting := Instance{Service: "pg", CheckoutID: "c1", State: "starting"}
 	tests := []struct {
 		name      string
 		engine    Engine
@@ -189,7 +187,7 @@ func TestInboxGathersAProjectsWork(t *testing.T) {
 		{ID: "c3", RepoID: "r2", Repo: "/r2", Path: "/wt/c3", Branch: "other"},
 		{ID: "c4", RepoID: "r1", Repo: "/r1", Path: "/r1", Branch: "main"},
 	}
-	s := New(git, fakeFiles{}, checkouts)
+	s := NewService(git, fakeFiles{}, checkouts)
 	s.Lists = fakeLists{"shop": shopList}
 	s.Runs = fakeRunReader{
 		"run1": {Info: evidence.Info{ID: "run1", Status: evidence.Finished}, Tests: []evidence.Test{{Name: "unit", State: evidence.NewFailure}}},
@@ -203,13 +201,13 @@ func TestInboxGathersAProjectsWork(t *testing.T) {
 		t.Fatalf("inbox = %+v", got)
 	}
 	first, second := got.Rows[0], got.Rows[1]
-	if first.CheckoutID != "c2" || first.Group != inbox.NeedsYou || first.RepoID != "r1" || first.Repo != "api" {
+	if first.CheckoutID != "c2" || first.Group != GroupNeedsYou || first.RepoID != "r1" || first.Repo != "api" {
 		t.Fatalf("first = %+v", first)
 	}
-	if second.CheckoutID != "c1" || second.Group != inbox.InProgress || second.Run == nil || second.Run.ID != "run2" {
+	if second.CheckoutID != "c1" || second.Group != GroupInProgress || second.Run == nil || second.Run.ID != "run2" {
 		t.Fatalf("second = %+v", second)
 	}
-	if got.Counts[inbox.NeedsYou] != 1 || got.Counts[inbox.InProgress] != 1 {
+	if got.Counts[GroupNeedsYou] != 1 || got.Counts[GroupInProgress] != 1 {
 		t.Fatalf("counts = %v", got.Counts)
 	}
 	if _, err := s.Inbox(context.Background(), "nope"); !errors.Is(err, ErrNotFound) {
@@ -230,7 +228,7 @@ func TestWorkFillsAgentState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Items) != 1 || b.Items[0].AgentState != board.Working || b.Items[0].AgentID != "a1" {
+	if len(b.Items) != 1 || b.Items[0].AgentState != Working || b.Items[0].AgentID != "a1" {
 		t.Fatalf("items = %+v", b.Items)
 	}
 }
@@ -253,7 +251,7 @@ func TestInboxListsCheckoutsOnce(t *testing.T) {
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "a"},
 		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "b"},
 	}}
-	s := New(git, fakeFiles{}, checkouts)
+	s := NewService(git, fakeFiles{}, checkouts)
 	s.Lists = fakeLists{"shop": shopList}
 	if _, err := s.Inbox(context.Background(), "shop"); err != nil {
 		t.Fatal(err)
@@ -270,7 +268,7 @@ func TestInboxSkipsARepositoryItCannotRead(t *testing.T) {
 		{ID: "c3", RepoID: "r3", Repo: "/src/web", Path: "/wt/c3", Branch: "b"},
 	}
 	git.bases["/src/web"] = "main"
-	s := New(git, fakeFiles{}, checkouts)
+	s := NewService(git, fakeFiles{}, checkouts)
 	s.Lists = fakeLists{"shop": shopList}
 	got, err := s.Inbox(context.Background(), "shop")
 	if err != nil {
@@ -336,7 +334,7 @@ func TestWorkSkipsACheckoutItCannotRead(t *testing.T) {
 				{ID: "gone", RepoID: "r1", Repo: "/r1", Path: "/wt/gone", Branch: "deleted"},
 				{ID: "ok", RepoID: "r1", Repo: "/r1", Path: "/wt/ok", Branch: "feature"},
 			}
-			s := New(git, fakeFiles{}, checkouts)
+			s := NewService(git, fakeFiles{}, checkouts)
 			s.Lists = fakeLists{"shop": shopList}
 
 			b, err := s.Work(context.Background(), "r1")
@@ -395,7 +393,7 @@ func TestWorkSeesBranchesMergedByGit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			git := &fakeGit{bases: map[string]string{"/r1": "main"}, starts: map[string][2]string{"/wt/c1": {tt.start, tt.tip}}}
 			checkouts := fakeCheckouts{{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", Ahead: tt.ahead}}
-			b, err := New(git, fakeFiles{}, checkouts).Work(context.Background(), "r1")
+			b, err := NewService(git, fakeFiles{}, checkouts).Work(context.Background(), "r1")
 			if err != nil || len(b.Items) != 1 {
 				t.Fatalf("Work = %+v, %v", b, err)
 			}

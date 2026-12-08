@@ -1,4 +1,4 @@
-package repos
+package board
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/stack"
 )
@@ -28,7 +27,7 @@ type Engine interface {
 
 // Instances reports the services running now for a project.
 type Instances interface {
-	Instances(project string) []board.Instance
+	Instances(project string) []Instance
 }
 
 // listed is a list that parsed, with each repository's main worktree.
@@ -128,12 +127,12 @@ func ownersOf(lists []listed) map[string]string {
 
 // Projects returns the projects kept in lists, by name, then each known
 // repository in no list as a project of its own.
-func (s *Service) Projects(ctx context.Context) ([]board.Project, error) {
+func (s *Service) Projects(ctx context.Context) ([]Project, error) {
 	return projectsOf(s.checkouts.List(), s.lists(ctx)), nil
 }
 
-func projectsOf(all []evidence.Checkout, lists []listed) []board.Project {
-	known := map[string]board.ProjectRepo{}
+func projectsOf(all []evidence.Checkout, lists []listed) []Project {
+	known := map[string]ProjectRepo{}
 	var order []string
 	for _, c := range all {
 		if c.Repo == "" {
@@ -142,13 +141,13 @@ func projectsOf(all []evidence.Checkout, lists []listed) []board.Project {
 		if _, ok := known[c.Repo]; ok {
 			continue
 		}
-		known[c.Repo] = board.ProjectRepo{ID: c.RepoID, Name: filepath.Base(c.Repo), Path: c.Repo, Known: true}
+		known[c.Repo] = ProjectRepo{ID: c.RepoID, Name: filepath.Base(c.Repo), Path: c.Repo, Known: true}
 		order = append(order, c.Repo)
 	}
 	owners := ownersOf(lists)
-	projects := []board.Project{}
+	projects := []Project{}
 	for _, l := range lists {
-		p := board.Project{ID: l.list.Name, Name: l.list.Name, Listed: true, RepoIDs: []string{}, Repos: []board.ProjectRepo{}}
+		p := Project{ID: l.list.Name, Name: l.list.Name, Listed: true, RepoIDs: []string{}, Repos: []ProjectRepo{}}
 		names := make([]string, 0, len(l.roots))
 		for name := range l.roots {
 			names = append(names, name)
@@ -159,7 +158,7 @@ func projectsOf(all []evidence.Checkout, lists []listed) []board.Project {
 			if owners[root] != l.list.Name {
 				continue
 			}
-			r := board.ProjectRepo{ID: evidence.RepoID(root), Name: name, Path: root}
+			r := ProjectRepo{ID: evidence.RepoID(root), Name: name, Path: root}
 			if k, ok := known[root]; ok {
 				r.ID, r.Known = k.ID, true
 			}
@@ -174,14 +173,14 @@ func projectsOf(all []evidence.Checkout, lists []listed) []board.Project {
 			continue
 		}
 		r := known[path]
-		projects = append(projects, board.Project{ID: r.ID, Name: r.Name, StackRepoID: r.ID, RepoIDs: []string{r.ID}, Repos: []board.ProjectRepo{r}})
+		projects = append(projects, Project{ID: r.ID, Name: r.Name, StackRepoID: r.ID, RepoIDs: []string{r.ID}, Repos: []ProjectRepo{r}})
 	}
 	return projects
 }
 
 // stackRepo picks the repository the web opens for a project: the first
 // known one, since only known repositories can be read.
-func stackRepo(repos []board.ProjectRepo) string {
+func stackRepo(repos []ProjectRepo) string {
 	for _, r := range repos {
 		if r.Known {
 			return r.ID
@@ -195,14 +194,14 @@ func stackRepo(repos []board.ProjectRepo) string {
 
 // Stack returns a project's services and the instances of them running
 // now. A repository in no list has no services.
-func (s *Service) Stack(ctx context.Context, projectID string) (board.Stack, error) {
+func (s *Service) Stack(ctx context.Context, projectID string) (Stack, error) {
 	lists := s.lists(ctx)
 	projects := projectsOf(s.checkouts.List(), lists)
-	i := slices.IndexFunc(projects, func(p board.Project) bool { return p.ID == projectID })
+	i := slices.IndexFunc(projects, func(p Project) bool { return p.ID == projectID })
 	if i < 0 {
-		return board.Stack{}, fmt.Errorf("%w: unknown project", ErrNotFound)
+		return Stack{}, fmt.Errorf("%w: unknown project", ErrNotFound)
 	}
-	out := board.Stack{ProjectID: projectID, Services: []board.StackService{}}
+	out := Stack{ProjectID: projectID, Services: []StackService{}}
 	if !projects[i].Listed {
 		return out, nil
 	}
@@ -212,7 +211,7 @@ func (s *Service) Stack(ctx context.Context, projectID string) (board.Stack, err
 			list = l.list
 		}
 	}
-	var running []board.Instance
+	var running []Instance
 	if s.Instances != nil {
 		running = s.Instances.Instances(projectID)
 	}
@@ -228,11 +227,11 @@ func (s *Service) Stack(ctx context.Context, projectID string) (board.Stack, err
 	return out, nil
 }
 
-func describeService(svc stack.Service, running []board.Instance, engineUp bool) board.StackService {
-	out := board.StackService{
+func describeService(svc stack.Service, running []Instance, engineUp bool) StackService {
+	out := StackService{
 		Name: svc.Name, Kind: string(svc.Kind), Provider: svc.Provider, Repo: svc.Repo, Image: svc.Image,
 		Path: svc.Path, ComposeService: svc.ComposeService,
-		Variants: []string{}, Uses: []string{}, Instances: []board.Instance{},
+		Variants: []string{}, Uses: []string{}, Instances: []Instance{},
 	}
 	if svc.Kind == stack.App {
 		out.Source = string(svc.Source.Kind)

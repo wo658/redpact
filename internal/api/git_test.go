@@ -11,8 +11,6 @@ import (
 	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/history"
-	"github.com/wo658/redpact/internal/inbox"
-	"github.com/wo658/redpact/internal/repos"
 )
 
 func TestGitEndpoints(t *testing.T) {
@@ -106,28 +104,28 @@ func (fakeRepos) Projects(context.Context) ([]board.Project, error) {
 
 func (fakeRepos) Stack(_ context.Context, id string) (board.Stack, error) {
 	if id != "r1" {
-		return board.Stack{}, repos.ErrNotFound
+		return board.Stack{}, board.ErrNotFound
 	}
 	return board.Stack{ProjectID: id, Services: []board.StackService{}}, nil
 }
 
-func (fakeRepos) Inbox(_ context.Context, id string) (inbox.Inbox, error) {
+func (fakeRepos) Inbox(_ context.Context, id string) (board.Inbox, error) {
 	if id != "r1" {
-		return inbox.Inbox{}, repos.ErrNotFound
+		return board.Inbox{}, board.ErrNotFound
 	}
-	return inbox.Inbox{ProjectID: id, Counts: map[inbox.Group]int{}, Rows: []inbox.Row{}, Warnings: []string{}}, nil
+	return board.Inbox{ProjectID: id, Counts: map[board.Group]int{}, Rows: []board.Row{}, Warnings: []string{}}, nil
 }
 
 func (fakeRepos) Work(_ context.Context, id string) (board.Board, error) {
 	if id != "r1" {
-		return board.Board{}, repos.ErrNotFound
+		return board.Board{}, board.ErrNotFound
 	}
 	return board.Board{Repo: "r1", Base: "main", Items: []board.Item{}, Warnings: []string{}}, nil
 }
 
 func checkSHA(sha string) error {
 	if !history.ValidSHA(sha) {
-		return fmt.Errorf("%w: bad sha", repos.ErrInvalid)
+		return fmt.Errorf("%w: bad sha", board.ErrInvalid)
 	}
 	return nil
 }
@@ -145,35 +143,35 @@ func (fakeRepos) Tree(_ context.Context, id, sha string) (history.Tree, error) {
 
 func (fakeRepos) File(_ context.Context, id, sha, path string) (history.File, error) {
 	if !history.ValidPath(path) {
-		return history.File{}, repos.ErrInvalid
+		return history.File{}, board.ErrInvalid
 	}
 	return history.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
 }
 
 func (fakeRepos) CheckoutChanges(_ context.Context, id string) (history.Changes, error) {
 	if id != "aaaaaaaaaaaa" {
-		return history.Changes{}, repos.ErrNotFound
+		return history.Changes{}, board.ErrNotFound
 	}
 	return history.Changes{Files: []history.FileChange{}, Truncated: true}, nil
 }
 
 func (fakeRepos) CheckoutTree(_ context.Context, id string) (history.Tree, error) {
 	if id != "aaaaaaaaaaaa" {
-		return history.Tree{}, repos.ErrNotFound
+		return history.Tree{}, board.ErrNotFound
 	}
 	return history.Tree{Paths: []string{"w.txt"}}, nil
 }
 
 func (fakeRepos) CheckoutFile(_ context.Context, id, path string) (history.File, error) {
 	if !history.ValidPath(path) {
-		return history.File{}, repos.ErrInvalid
+		return history.File{}, board.ErrInvalid
 	}
 	return history.File{Path: path, Lines: []string{"now"}}, nil
 }
 
 func (fakeRepos) Tests(_ context.Context, id string) (config.Listing, error) {
 	if id != "r1" {
-		return config.Listing{}, repos.ErrNotFound
+		return config.Listing{}, board.ErrNotFound
 	}
 	return config.List([]byte(`{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)), nil
 }

@@ -1,6 +1,4 @@
-// Package repos reads the Git history of repositories and checkouts Redpact
-// knows.
-package repos
+package board
 
 import (
 	"context"
@@ -11,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/history"
@@ -97,14 +94,14 @@ type Agents interface {
 	Running(checkout string) string
 }
 
-// New returns a service.
-func New(git Git, files Files, checkouts Checkouts) *Service {
+// NewService returns a service.
+func NewService(git Git, files Files, checkouts Checkouts) *Service {
 	return &Service{git: git, files: files, checkouts: checkouts}
 }
 
 // List returns the known repositories, the most recently used first.
-func (s *Service) List(ctx context.Context) ([]board.Repo, error) {
-	list := []board.Repo{}
+func (s *Service) List(ctx context.Context) ([]Repo, error) {
+	list := []Repo{}
 	seen := map[string]bool{}
 	owners := s.owners(ctx)
 	for _, c := range s.checkouts.List() {
@@ -121,24 +118,24 @@ func (s *Service) List(ctx context.Context) ([]board.Repo, error) {
 	return list, nil
 }
 
-func (s *Service) repoFrom(ctx context.Context, id string, all []evidence.Checkout) (board.Repo, error) {
+func (s *Service) repoFrom(ctx context.Context, id string, all []evidence.Checkout) (Repo, error) {
 	c, err := findCheckout(id, all)
 	if err != nil {
-		return board.Repo{}, err
+		return Repo{}, err
 	}
 	return s.describe(ctx, c, s.owners(ctx))
 }
 
-func (s *Service) describe(ctx context.Context, c evidence.Checkout, owners map[string]string) (board.Repo, error) {
+func (s *Service) describe(ctx context.Context, c evidence.Checkout, owners map[string]string) (Repo, error) {
 	base, err := s.git.Base(ctx, c.Repo)
 	if err != nil {
-		return board.Repo{}, err
+		return Repo{}, err
 	}
 	project := c.ProjectID
 	if name, ok := owners[c.Repo]; ok {
 		project = name
 	}
-	return board.Repo{ID: c.RepoID, ProjectID: project, Name: filepath.Base(c.Repo), Path: c.Repo, Base: base}, nil
+	return Repo{ID: c.RepoID, ProjectID: project, Name: filepath.Base(c.Repo), Path: c.Repo, Base: base}, nil
 }
 
 // anyCheckout finds a checkout of repository id; only a repository with a
@@ -323,11 +320,11 @@ func (s *Service) Tests(_ context.Context, id string) (config.Listing, error) {
 
 // Work returns a repository's work board: its checkouts that are off the
 // base branch, the most recently updated first.
-func (s *Service) Work(ctx context.Context, id string) (board.Board, error) {
+func (s *Service) Work(ctx context.Context, id string) (Board, error) {
 	all := s.checkouts.List()
 	repo, err := s.repoFrom(ctx, id, all)
 	if err != nil {
-		return board.Board{}, err
+		return Board{}, err
 	}
 	return s.work(ctx, repo, all)
 }
@@ -335,8 +332,8 @@ func (s *Service) Work(ctx context.Context, id string) (board.Board, error) {
 // work builds a repository's board from a list of checkouts already read.
 // A checkout git cannot read, such as one whose folder was deleted, is
 // left off with a warning, so one bad checkout does not empty the board.
-func (s *Service) work(ctx context.Context, repo board.Repo, all []evidence.Checkout) (board.Board, error) {
-	b := board.Board{Repo: repo.Name, Base: repo.Base, Items: []board.Item{}, Warnings: []string{}}
+func (s *Service) work(ctx context.Context, repo Repo, all []evidence.Checkout) (Board, error) {
+	b := Board{Repo: repo.Name, Base: repo.Base, Items: []Item{}, Warnings: []string{}}
 	if repo.Base == "" {
 		return b, nil
 	}

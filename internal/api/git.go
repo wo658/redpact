@@ -8,8 +8,6 @@ import (
 	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/history"
-	"github.com/wo658/redpact/internal/inbox"
-	"github.com/wo658/redpact/internal/repos"
 )
 
 // Repos reads repositories and checkouts through Git (M4).
@@ -25,7 +23,7 @@ type Repos interface {
 	Tests(ctx context.Context, repoID string) (config.Listing, error)
 	Projects(ctx context.Context) ([]board.Project, error)
 	Stack(ctx context.Context, projectID string) (board.Stack, error)
-	Inbox(ctx context.Context, projectID string) (inbox.Inbox, error)
+	Inbox(ctx context.Context, projectID string) (board.Inbox, error)
 	Work(ctx context.Context, repoID string) (board.Board, error)
 }
 
@@ -97,9 +95,9 @@ func (h *handler) repoTests(w http.ResponseWriter, r *http.Request) {
 // writeGit writes a Repos result or maps its error.
 func writeGit(w http.ResponseWriter, v any, err error) {
 	switch {
-	case errors.Is(err, repos.ErrNotFound):
+	case errors.Is(err, board.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
-	case errors.Is(err, repos.ErrInvalid):
+	case errors.Is(err, board.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())

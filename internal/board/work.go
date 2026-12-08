@@ -1,4 +1,4 @@
-package repos
+package board
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/history"
 	"github.com/wo658/redpact/internal/memo"
@@ -41,7 +40,7 @@ func (s *Service) Heard(e evidence.Event) {
 
 // read is one board entry's answer: an item or why it could not be read.
 type read struct {
-	item board.Item
+	item Item
 	err  error
 }
 
@@ -66,23 +65,23 @@ func (s *Service) items(ctx context.Context, cs []evidence.Checkout, base string
 }
 
 // item reads one checkout's place on its repository's board.
-func (s *Service) item(ctx context.Context, c evidence.Checkout, base string) (board.Item, error) {
+func (s *Service) item(ctx context.Context, c evidence.Checkout, base string) (Item, error) {
 	g, err := s.gitOf(ctx, c.Path, base)
 	if err != nil {
-		return board.Item{}, err
+		return Item{}, err
 	}
 	agentID := ""
 	if s.Agents != nil {
 		agentID = s.Agents.Running(c.ID)
 	}
-	it := board.NewItem(c, base, g.commits, g.working)
+	it := NewItem(c, base, g.commits, g.working)
 	it.Files = slices.Clone(g.files)
 	// Merged by git, whoever merged it. A branch whose start cannot be read
 	// is not claimed merged; its delivery or report may still say so.
 	if start, tip, err := s.git.Start(ctx, c.Path); err == nil {
 		it.Landed = history.Landed(start, tip, it.Ahead)
 	}
-	return board.WithAgent(it, s.now(), agentID), nil
+	return WithAgent(it, s.now(), agentID), nil
 }
 
 // checkoutGit is what git says about a checkout against its base branch.

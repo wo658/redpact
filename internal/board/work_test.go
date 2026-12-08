@@ -1,4 +1,4 @@
-package repos
+package board
 
 import (
 	"context"
@@ -17,7 +17,7 @@ func boardService() (*Service, *fakeGit) {
 		{ID: "b", RepoID: "r1", Repo: "/r1", Path: "/wt/b", Branch: "fb"},
 		{ID: "c", RepoID: "r1", Repo: "/r1", Path: "/wt/c", Branch: "fc"},
 	}
-	return New(git, fakeFiles{}, checkouts), git
+	return NewService(git, fakeFiles{}, checkouts), git
 }
 
 // The board reads its checkouts at once rather than one after another,

@@ -21,6 +21,7 @@ import (
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/architecture"
 	"github.com/wo658/redpact/internal/ask"
+	"github.com/wo658/redpact/internal/board"
 	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/connector"
@@ -32,7 +33,6 @@ import (
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/registry"
 	"github.com/wo658/redpact/internal/report"
-	"github.com/wo658/redpact/internal/repos"
 	"github.com/wo658/redpact/internal/scheduler"
 	"github.com/wo658/redpact/internal/store"
 	"github.com/wo658/redpact/internal/update"
@@ -110,7 +110,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	// Boards read git for every checkout off the base branch; History and
 	// the inbox ask for them together. Heard only touches this cache, so
 	// the rest of the service is filled in below.
-	repoService := repos.New(tracked, store.FS{}, checkouts)
+	repoService := board.NewService(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)
@@ -163,7 +163,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 	cleanup := sweeper(home, live, stderr)
 	go sweepLoop(sweepCtx, cleanup.Sweep, sweepTicker.C, stderr)
 	// Commits carry the verdict of the run that tested their tree.
-	verdicts := repos.Verdicts{Git: git.CLI{}, Runs: index}
+	verdicts := board.Verdicts{Git: git.CLI{}, Runs: index}
 	reports := report.New(report.Deps{
 		Git:       git.CLI{},
 		Checkouts: checkouts,
@@ -246,7 +246,7 @@ func runRuntime(ctx context.Context, home string, stderr io.Writer, restart *ato
 			Adder:        checkouts,
 			Home:         userHome(),
 			Events:       bus,
-			Repos:        repos.Judged{Service: repoService, Verdicts: verdicts},
+			Repos:        board.Judged{Service: repoService, Verdicts: verdicts},
 			Reports:      reports,
 			Diagrams:     diagrams,
 			Deliveries:   deliveries,

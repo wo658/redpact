@@ -1,6 +1,6 @@
 import type { Inbox, InboxGroup, InboxReason, InboxRow, InboxRun, Repo, Run, WorkItem } from "../api/types";
 
-// A short stand-in for the runtime's inbox rules (internal/inbox):
+// A short stand-in for the runtime's inbox rules (internal/board):
 // enough to place the mock's work in the groups the screens show, with the
 // reasons in the runtime's order.
 

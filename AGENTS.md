@@ -40,7 +40,7 @@ schema/        JSON Schema: single source for settings and output
 Packages in `internal/` fall in four tiers. A package imports only its own
 tier and the tiers below it:
 
-1. Vocabulary: pure types and rules (`evidence`, `config`, `board`, …).
+1. Vocabulary: pure types and rules (`evidence`, `config`, `history`, …).
    Standard library only, no I/O.
 2. Outside world: Docker, git, processes, files, result parsers (`docker`,
    `git`, `proc`, `store`, …).

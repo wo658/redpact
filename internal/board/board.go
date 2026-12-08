@@ -1,5 +1,7 @@
 // Package board shapes the work board: each agent checkout seen against its
-// base branch, for the web's home and graph screens.
+// base branch, for the web's home and graph screens. Service reads the
+// repositories, checkouts and projects Redpact knows from Git and the data
+// folder, and Inbox sorts the work by what it needs from a person.
 package board
 
 import (
