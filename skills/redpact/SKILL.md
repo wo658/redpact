@@ -44,6 +44,10 @@ body (`-d`, `--data-raw`, `--json`) and response headers (`-i`).
 Read the response before choosing the next request. End with
 `redpact explore finish --result pass --note "<what you observed>"`.
 Use `fail` for a failed expectation or omit the result for an observation.
+`explore curl` writes the response body to stdout, so explore prints no
+JSON: its errors are plain text on stderr, and it exits 2 when the command
+was called wrongly (for example `curl` before `start`, or a URL that is not
+HTTP) and 1 when a recorded request failed.
 The Tests tab shows the session after refresh. Headers and query strings
 stay out of the record. Body previews can contain sensitive data.
 Continue to run the project's automated checks for the work report.
@@ -306,9 +310,9 @@ changed. Leave a session in place after submitting the report so the
 reviewer can use its services. Redpact cleans it up after merge. To end
 a session early, run `redpact release` in its worktree. With `keep: "run"`, release the volume when the task and report are done.
 
-It prints `ok`, `worktree`, `checkoutId` and `volumes`, the volumes it
-removed; `volumes` is empty when there was nothing to release, as in a
-repository that runs its tests on the host. It refuses with `busy` while a
+It prints `ok`, `worktree`, `checkoutId`, `containers` and `volumes`, the
+containers and volumes it removed; both are empty when there was nothing to
+release, as in a repository that runs its tests on the host. It refuses with `busy` while a
 test run of the worktree is queued or running: wait for the run, then
 release. When only some removals worked, `error.code` is `partial` and
 `failed` lists what is left; run it again.

@@ -332,7 +332,7 @@ func (l Lists) Check(ctx context.Context, content []byte) (ProjectCheckResult, e
 		case config.KindExternal:
 			c.Detail = "external"
 		default:
-			c.Detail = svc.Provider + " " + svc.Image + svc.Command
+			c.Detail = strings.Join(slices.DeleteFunc([]string{svc.Provider, svc.Image, svc.Command}, func(s string) bool { return s == "" }), " ")
 		}
 		res.Services = append(res.Services, c)
 	}

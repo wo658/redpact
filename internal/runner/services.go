@@ -446,11 +446,17 @@ func (s *Services) startContainer(ctx context.Context, list config.ServiceList, 
 	} else if req.Run != "" {
 		spec.Labels[docker.LabelRun] = req.Run
 	}
-	fmt.Fprintf(out, "redpact: starting %s (%s)\n", svc.Name, spec.Image)
 	c, err := s.Containers.Start(ctx, spec)
 	if err != nil {
 		return running{}, err
 	}
+	// Said after Start, which alone knows whether a session's container was
+	// already running.
+	verb := "starting"
+	if c.Reused {
+		verb = "reusing"
+	}
+	fmt.Fprintf(out, "redpact: %s %s (%s)\n", verb, svc.Name, spec.Image)
 	id := c.ID
 	stop := func() { _ = s.Containers.Remove(context.WithoutCancel(ctx), id) }
 	fail := func(err error) (running, error) {

@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -133,6 +134,7 @@ type fakeServiceContainers struct {
 	readyIn int // Exec fails this many times first
 	exits   bool
 	hangs   bool // Exec blocks until it is canceled
+	reuse   bool // Start finds the container already running
 }
 
 func (c *fakeServiceContainers) Start(_ context.Context, spec docker.Spec) (docker.Started, error) {
@@ -144,7 +146,7 @@ func (c *fakeServiceContainers) Start(_ context.Context, spec docker.Spec) (dock
 		ports[p] = 50000 + i
 	}
 	svc := spec.Labels[docker.LabelService]
-	return docker.Started{ID: "c-" + svc, Name: "redpact-" + svc, Ports: ports}, nil
+	return docker.Started{ID: "c-" + svc, Name: "redpact-" + svc, Ports: ports, Reused: c.reuse}, nil
 }
 
 func (c *fakeServiceContainers) Exec(ctx context.Context, _ string, _ []string) (int, error) {
@@ -617,6 +619,34 @@ func TestBranchSeedIsPrivate(t *testing.T) {
 			got, err := s.snapshot(t.Context(), config.ServiceList{Name: "demo"}, service, root, docker.Spec{Image: "redis"}, nil)
 			if err != nil || got.Private != tt.wantPrivate || string(got.Script) != tt.working {
 				t.Fatalf("snapshot = %+v, %v; want private %t", got, err, tt.wantPrivate)
+			}
+		})
+	}
+}
+
+// Progress says whether a container was started or a running one is used
+// again, so a person can tell a fresh service from a reused one.
+func TestStartSaysWhetherAContainerIsReused(t *testing.T) {
+	tests := []struct {
+		name  string
+		reuse bool
+		want  string
+	}{
+		{name: "started", want: "redpact: starting mysql (mysql:8.4)\n"},
+		{name: "reused", reuse: true, want: "redpact: reusing mysql (mysql:8.4)\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture()
+			f.containers.reuse = tt.reuse
+			var out bytes.Buffer
+			_, stop, err := f.svc.Start(context.Background(), ServiceRequest{Root: "/wt/ca", Uses: []string{"mysql"}, Keep: true, Out: &out})
+			if err != nil {
+				t.Fatal(err)
+			}
+			stop()
+			if !strings.HasPrefix(out.String(), tt.want) {
+				t.Fatalf("progress = %q, want it to begin with %q", out.String(), tt.want)
 			}
 		})
 	}
