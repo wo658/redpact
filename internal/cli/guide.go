@@ -22,8 +22,7 @@ func guide(ctx context.Context, args []string, env Env) int {
 	case len(args) == 1 && args[0] == "report":
 		path = skills.ReportPath
 	case len(args) > 0:
-		fmt.Fprintf(env.Stderr, "redpact guide: unexpected argument %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact guide", "unexpected argument", args[0], "setup", "report")
 	}
 	data, err := fs.ReadFile(env.Skills, path)
 	if err != nil {

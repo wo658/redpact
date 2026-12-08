@@ -52,8 +52,7 @@ func updateCommand(ctx context.Context, args []string, env Env) int {
 	checkOnly := false
 	for _, arg := range args {
 		if arg != "--check" {
-			fmt.Fprintf(env.Stderr, "redpact update: unexpected argument %q\n%s\n", arg, usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact update", "unexpected argument", arg, "--check")
 		}
 		checkOnly = true
 	}

@@ -42,6 +42,45 @@ func TestRunCommands(t *testing.T) {
 	}
 }
 
+func TestRunSuggestsCorrectionsForTypos(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "transposed command letters", args: []string{"stauts"}, want: "status"},
+		{name: "short command", args: []string{"tset"}, want: "test"},
+		{name: "test flag", args: []string{"test", "--ful"}, want: "--full"},
+		{name: "doctor flag", args: []string{"doctor", "--jsno"}, want: "--json"},
+		{name: "result flag with a value", args: []string{"result", "--sumary=example"}, want: "--summary"},
+		{name: "skills flag", args: []string{"skills", "install", "--scoep", "repo"}, want: "--scope"},
+		{name: "setup flag", args: []string{"setup", "apply", "--relpace", "settings.json"}, want: "--replace"},
+		{name: "project flag", args: []string{"project", "save", "--relpace", "website"}, want: "--replace"},
+		{name: "project check has no replace option", args: []string{"project", "check", "--relpace"}},
+		{name: "unrelated command", args: []string{"totally-unrelated"}},
+		{name: "unrelated flag", args: []string{"test", "--totally-unrelated"}},
+		{name: "unexpected argument", args: []string{"open", "extra"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Run(context.Background(), tt.args, Env{Stdout: &stdout, Stderr: &stderr})
+			if code != ExitInput || stdout.Len() != 0 {
+				t.Fatalf("exit code = %d, stdout = %q, want exit %d and empty stdout", code, &stdout, ExitInput)
+			}
+			lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+			if len(lines) < 2 || len(lines) > 3 || !strings.Contains(lines[len(lines)-1], "redpact help") {
+				t.Fatalf("want short error and help pointer, got %q", &stderr)
+			}
+			suggestion := strings.Contains(stderr.String(), "did you mean")
+			if tt.want == "" && suggestion ||
+				tt.want != "" && !strings.Contains(stderr.String(), "did you mean \""+tt.want+"\"?") {
+				t.Fatalf("want suggestion %q, got %q", tt.want, &stderr)
+			}
+		})
+	}
+}
+
 func TestRunTestPassesRequest(t *testing.T) {
 	tests := []struct {
 		args      []string
