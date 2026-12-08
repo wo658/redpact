@@ -4,19 +4,21 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 func TestLimitsOf(t *testing.T) {
 	gitTools := []string{"Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)"}
 	fileTools := append([]string{"Read", "Grep", "Glob", "Edit", "Write"}, gitTools...)
 	tests := []struct {
-		role Role
+		role evidence.AgentRole
 		want Limits
 	}{
-		{Merge, Limits{Role: Merge, Writes: WritesWorktree, Tools: fileTools, Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
-		{Infra, Limits{Role: Infra, Writes: WritesWorktree, Tools: append(slices.Clone(fileTools), "Bash(redpact stack check:*)"), Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkSocket}},
-		{Ask, Limits{Role: Ask, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, gitTools...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
-		{Setup, Limits{Role: Setup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Bash(redpact guide:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
+		{evidence.RoleMerge, Limits{Role: evidence.RoleMerge, Writes: WritesWorktree, Tools: fileTools, Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
+		{evidence.RoleInfra, Limits{Role: evidence.RoleInfra, Writes: WritesWorktree, Tools: append(slices.Clone(fileTools), "Bash(redpact stack check:*)"), Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkSocket}},
+		{evidence.RoleAsk, Limits{Role: evidence.RoleAsk, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, gitTools...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
+		{evidence.RoleSetup, Limits{Role: evidence.RoleSetup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Bash(redpact guide:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.role), func(t *testing.T) {
@@ -31,8 +33,8 @@ func TestLimitsOf(t *testing.T) {
 func TestBuildFollowsLimits(t *testing.T) {
 	for _, role := range Roles {
 		t.Run(string(role), func(t *testing.T) {
-			s := Spec{Role: role, Harness: Claude, Worktree: worktree, GitDir: gitDir, Home: home}
-			if role == Infra {
+			s := Spec{Role: role, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home}
+			if role == evidence.RoleInfra {
 				s.Socket = socket
 			}
 			cmd, err := Build(s)

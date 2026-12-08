@@ -1,5 +1,7 @@
 package agent
 
+import "github.com/wo658/redpact/internal/evidence"
+
 // Writes is what an agent may change.
 type Writes string
 
@@ -21,13 +23,13 @@ const (
 )
 
 // Roles are the roles Redpact starts agents for.
-var Roles = []Role{Merge, Infra, Ask, Setup}
+var Roles = []evidence.AgentRole{evidence.RoleMerge, evidence.RoleInfra, evidence.RoleAsk, evidence.RoleSetup}
 
 // Limits are what an agent of one role may do on Claude Code. Build passes
 // exactly these to the CLI; no setting widens them.
 type Limits struct {
-	Role   Role   `json:"role"`
-	Writes Writes `json:"writes"`
+	Role   evidence.AgentRole `json:"role"`
+	Writes Writes             `json:"writes"`
 	// Tools are the tools allowed without asking; every other tool is
 	// refused.
 	Tools []string `json:"tools"`
@@ -37,7 +39,7 @@ type Limits struct {
 }
 
 // LimitsOf returns the limits of an agent of role.
-func LimitsOf(role Role) Limits {
+func LimitsOf(role evidence.AgentRole) Limits {
 	l := Limits{
 		Role:    role,
 		Writes:  WritesWorktree,
@@ -46,16 +48,16 @@ func LimitsOf(role Role) Limits {
 		Network: NetworkNone,
 	}
 	switch role {
-	case Ask, Setup:
+	case evidence.RoleAsk, evidence.RoleSetup:
 		l.Writes = WritesNothing
 		l.Tools = append([]string{"Read", "Grep", "Glob"}, gitReads...)
 		// Denied as well as left out, in case a later CLI allows file
 		// tools by default.
 		l.Denied = append(l.Denied, "Edit", "Write", "NotebookEdit")
-		if role == Setup {
+		if role == evidence.RoleSetup {
 			l.Tools = append(l.Tools, setupReads...)
 		}
-	case Infra:
+	case evidence.RoleInfra:
 		l.Tools = append(l.Tools, "Bash(redpact stack check:*)")
 		l.Network = NetworkSocket
 	}

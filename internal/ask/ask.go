@@ -34,7 +34,7 @@ const (
 
 // Agents starts and stops agents; internal/launch satisfies it.
 type Agents interface {
-	Start(ctx context.Context, req launch.Request) (agent.Record, <-chan agent.Record, error)
+	Start(ctx context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
 	Stop(id string) bool
 }
 
@@ -61,10 +61,10 @@ type Reports interface {
 
 // Records reads and saves agent records and logs.
 type Records interface {
-	ListAgents() ([]agent.Record, error)
-	LoadAgent(id string) (agent.Record, error)
+	ListAgents() ([]evidence.AgentRecord, error)
+	LoadAgent(id string) (evidence.AgentRecord, error)
 	ReadAgentLog(id string) ([]byte, error)
-	SaveAgent(r agent.Record) error
+	SaveAgent(r evidence.AgentRecord) error
 }
 
 // Files reads a worktree's files.
@@ -137,31 +137,31 @@ func New(ctx context.Context, deps Deps) *Service {
 // Ask starts an ask agent on a question about a checkout. An empty session
 // starts a conversation; otherwise the question follows that conversation,
 // which must be one of the checkout's.
-func (s *Service) Ask(ctx context.Context, checkoutID, session, message string) (agent.Record, error) {
-	message, c, spec, err := s.prepare(ctx, agent.Ask, checkoutID, message)
+func (s *Service) Ask(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
+	message, c, spec, err := s.prepare(ctx, evidence.RoleAsk, checkoutID, message)
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	prompt := message
 	var version int
 	if session == "" {
 		r, _, err := s.deps.Reports.Stored(ctx, checkoutID)
 		if err != nil {
-			return agent.Record{}, err
+			return evidence.AgentRecord{}, err
 		}
 		if r.Summary == nil {
-			return agent.Record{}, &Error{Code: NoReport, Err: fmt.Errorf("checkout %s has no summary to review", checkoutID)}
+			return evidence.AgentRecord{}, &Error{Code: NoReport, Err: fmt.Errorf("checkout %s has no summary to review", checkoutID)}
 		}
 		if spec.Session, err = s.newSession(); err != nil {
-			return agent.Record{}, err
+			return evidence.AgentRecord{}, err
 		}
 		version = r.Version
 		prompt = s.firstPrompt(c, r, message)
 	} else {
 		// A follow-up stays on the version its conversation reviews.
-		first, err := s.ownSession(agent.Ask, checkoutID, session)
+		first, err := s.ownSession(evidence.RoleAsk, checkoutID, session)
 		if err != nil {
-			return agent.Record{}, err
+			return evidence.AgentRecord{}, err
 		}
 		spec.Session, spec.Resume = session, true
 		version = first.ReportVersion
@@ -171,7 +171,7 @@ func (s *Service) Ask(ctx context.Context, checkoutID, session, message string) 
 
 // prepare checks a question and finds the checkout it is about, and returns
 // the trimmed question and the spec of a read-only agent of role there.
-func (s *Service) prepare(ctx context.Context, role agent.Role, checkoutID, message string) (string, evidence.Checkout, agent.Spec, error) {
+func (s *Service) prepare(ctx context.Context, role evidence.AgentRole, checkoutID, message string) (string, evidence.Checkout, agent.Spec, error) {
 	message = strings.TrimSpace(message)
 	if message == "" || len(message) > maxMessage {
 		return "", evidence.Checkout{}, agent.Spec{}, &Error{Code: Invalid, Err: fmt.Errorf("a question is 1 to %d bytes", maxMessage)}
@@ -184,7 +184,7 @@ func (s *Service) prepare(ctx context.Context, role agent.Role, checkoutID, mess
 	if err != nil {
 		return "", evidence.Checkout{}, agent.Spec{}, err
 	}
-	spec := agent.Spec{Role: role, Harness: agent.Claude, Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
+	spec := agent.Spec{Role: role, Harness: evidence.Claude, Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
 	return message, c, spec, nil
 }
 
@@ -198,19 +198,19 @@ func (s *Service) newSession() (string, error) {
 }
 
 // start starts the agent req describes and keeps track of it until it ends.
-func (s *Service) start(req launch.Request) (agent.Record, error) {
+func (s *Service) start(req launch.Request) (evidence.AgentRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return agent.Record{}, &Error{Code: Closed, Err: errors.New("the runtime is stopping")}
+		return evidence.AgentRecord{}, &Error{Code: Closed, Err: errors.New("the runtime is stopping")}
 	}
 	rec, done, err := s.deps.Agents.Start(s.ctx, req)
 	var refused *launch.Error
 	if errors.As(err, &refused) {
-		return agent.Record{}, &Error{Code: Code(refused.Code), Err: refused.Err}
+		return evidence.AgentRecord{}, &Error{Code: Code(refused.Code), Err: refused.Err}
 	}
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	s.started[rec.ID] = true
 	s.wg.Add(1)
@@ -226,17 +226,17 @@ func (s *Service) start(req launch.Request) (agent.Record, error) {
 
 // ownSession returns a record of the conversation session, and refuses a
 // session that is not one of the checkout's conversations with role.
-func (s *Service) ownSession(role agent.Role, checkoutID, session string) (agent.Record, error) {
+func (s *Service) ownSession(role evidence.AgentRole, checkoutID, session string) (evidence.AgentRecord, error) {
 	list, err := s.deps.Records.ListAgents()
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	for _, r := range list {
 		if r.Role == role && r.Checkout == checkoutID && r.Session == session {
 			return r, nil
 		}
 	}
-	return agent.Record{}, &Error{Code: Invalid, Err: fmt.Errorf("session %q is not a %s conversation of checkout %s", session, role, checkoutID)}
+	return evidence.AgentRecord{}, &Error{Code: Invalid, Err: fmt.Errorf("session %q is not a %s conversation of checkout %s", session, role, checkoutID)}
 }
 
 // firstPrompt opens a review of report r with what Redpact knows about the
@@ -343,12 +343,12 @@ func clip(text string, n int) string {
 }
 
 // List returns the agents Redpact started for a checkout, newest first.
-func (s *Service) List(checkoutID string) ([]agent.Record, error) {
+func (s *Service) List(checkoutID string) ([]evidence.AgentRecord, error) {
 	all, err := s.deps.Records.ListAgents()
 	if err != nil {
 		return nil, err
 	}
-	list := []agent.Record{}
+	list := []evidence.AgentRecord{}
 	for _, r := range all {
 		if r.Checkout == checkoutID {
 			list = append(list, r)
@@ -358,30 +358,30 @@ func (s *Service) List(checkoutID string) ([]agent.Record, error) {
 }
 
 // Get returns one agent record.
-func (s *Service) Get(id string) (agent.Record, error) {
+func (s *Service) Get(id string) (evidence.AgentRecord, error) {
 	if !evidence.ValidRunID(id) {
-		return agent.Record{}, &Error{Code: NotFound, Err: fmt.Errorf("no agent %q", id)}
+		return evidence.AgentRecord{}, &Error{Code: NotFound, Err: fmt.Errorf("no agent %q", id)}
 	}
 	r, err := s.deps.Records.LoadAgent(id)
 	if errors.Is(err, fs.ErrNotExist) {
-		return agent.Record{}, &Error{Code: NotFound, Err: fmt.Errorf("no agent %q", id)}
+		return evidence.AgentRecord{}, &Error{Code: NotFound, Err: fmt.Errorf("no agent %q", id)}
 	}
 	return r, err
 }
 
 // Output reads what an agent said and did from its log.
-func (s *Service) Output(id string) ([]agent.Item, error) {
+func (s *Service) Output(id string) ([]evidence.AgentItem, error) {
 	if _, err := s.Get(id); err != nil {
 		return nil, err
 	}
 	data, err := s.deps.Records.ReadAgentLog(id)
 	if errors.Is(err, fs.ErrNotExist) {
-		return []agent.Item{}, nil
+		return []evidence.AgentItem{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	items := []agent.Item{}
+	items := []evidence.AgentItem{}
 	for line := range bytes.SplitSeq(data, []byte("\n")) {
 		items = append(items, agent.Items(line)...)
 	}
@@ -408,10 +408,10 @@ func (s *Service) Recover() {
 	}
 	now := s.deps.Clock.Now()
 	for _, r := range list {
-		if r.State != agent.Running {
+		if r.State != evidence.AgentRunning {
 			continue
 		}
-		r.State = agent.Failed
+		r.State = evidence.AgentFailed
 		r.EndedAt = &now
 		_ = s.deps.Records.SaveAgent(r)
 	}

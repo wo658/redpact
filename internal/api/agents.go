@@ -5,17 +5,17 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/ask"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // Questions answers questions about a checkout through an ask or setup
 // agent and reads back the agents Redpact started.
 type Questions interface {
-	Ask(ctx context.Context, checkoutID, session, message string) (agent.Record, error)
-	Setup(ctx context.Context, checkoutID, session, message string) (agent.Record, error)
-	List(checkoutID string) ([]agent.Record, error)
-	Output(id string) ([]agent.Item, error)
+	Ask(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error)
+	Setup(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error)
+	List(checkoutID string) ([]evidence.AgentRecord, error)
+	Output(id string) ([]evidence.AgentItem, error)
 	Stop(id string) error
 }
 

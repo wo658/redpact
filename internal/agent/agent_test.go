@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 const (
@@ -27,7 +29,7 @@ func TestBuildClaude(t *testing.T) {
 	}{
 		{
 			name:      "merge agent gets git reads and no socket",
-			spec:      Spec{Role: Merge, Harness: Claude, Worktree: worktree, GitDir: gitDir, Home: home},
+			spec:      Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home},
 			wantTools: readOnlyTools,
 			wantSettings: `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,` +
 				`"network":{"allowedDomains":[]},` +
@@ -37,7 +39,7 @@ func TestBuildClaude(t *testing.T) {
 		},
 		{
 			name:      "infra agent may reach the daemon socket and run stack check",
-			spec:      Spec{Role: Infra, Harness: Claude, Worktree: worktree, GitDir: gitDir, Home: home, DataDir: "/Users/me/.redpact", Socket: socket, Model: "sonnet"},
+			spec:      Spec{Role: evidence.RoleInfra, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home, DataDir: "/Users/me/.redpact", Socket: socket, Model: "sonnet"},
 			wantTools: append(slices.Clone(readOnlyTools), "Bash(redpact stack check:*)"),
 			wantSettings: `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,` +
 				`"network":{"allowedDomains":[],"allowUnixSockets":["/Users/me/.redpact/redpact.sock"]},` +
@@ -75,7 +77,7 @@ func TestBuildClaude(t *testing.T) {
 }
 
 func TestBuildCodex(t *testing.T) {
-	cmd, err := Build(Spec{Role: Merge, Harness: Codex, Worktree: worktree, GitDir: gitDir, Home: home, Model: "gpt-5.6-sol"})
+	cmd, err := Build(Spec{Role: evidence.RoleMerge, Harness: evidence.Codex, Worktree: worktree, GitDir: gitDir, Home: home, Model: "gpt-5.6-sol"})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -94,7 +96,7 @@ func TestBuildCodex(t *testing.T) {
 }
 
 func TestBuildRefuses(t *testing.T) {
-	base := Spec{Role: Merge, Harness: Claude, Worktree: worktree, GitDir: gitDir, Home: home}
+	base := Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home}
 	tests := []struct {
 		name   string
 		change func(*Spec)
@@ -108,8 +110,8 @@ func TestBuildRefuses(t *testing.T) {
 		{name: "claude without home", change: func(s *Spec) { s.Home = "" }, want: ErrInvalid},
 		{name: "relative data folder", change: func(s *Spec) { s.DataDir = ".redpact" }, want: ErrInvalid},
 		{name: "merge agent with a socket", change: func(s *Spec) { s.Socket = socket }, want: ErrInvalid},
-		{name: "infra agent without a socket", change: func(s *Spec) { s.Role = Infra }, want: ErrInvalid},
-		{name: "infra agent on codex", change: func(s *Spec) { s.Role, s.Harness, s.Socket = Infra, Codex, socket }, want: ErrUnsupported},
+		{name: "infra agent without a socket", change: func(s *Spec) { s.Role = evidence.RoleInfra }, want: ErrInvalid},
+		{name: "infra agent on codex", change: func(s *Spec) { s.Role, s.Harness, s.Socket = evidence.RoleInfra, evidence.Codex, socket }, want: ErrUnsupported},
 		{name: "model that looks like a flag", change: func(s *Spec) { s.Model = "--dangerously-skip-permissions" }, want: ErrInvalid},
 	}
 	for _, tt := range tests {
@@ -138,17 +140,17 @@ func TestEnv(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		harness Harness
+		harness evidence.Harness
 		token   string
 		want    []string
 	}{
-		{name: "claude with its login", harness: Claude, want: base},
-		{name: "claude with a stored token", harness: Claude, token: "sk-ant-oat01-t", want: []string{
+		{name: "claude with its login", harness: evidence.Claude, want: base},
+		{name: "claude with a stored token", harness: evidence.Claude, token: "sk-ant-oat01-t", want: []string{
 			"PATH=/usr/bin", "HOME=/Users/me", "LANG=en_US.UTF-8",
 			"CODEX_HOME=/Users/me/.codex", "CLAUDE_CONFIG_DIR=/Users/me/.claude",
 			"CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-t", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0",
 		}},
-		{name: "codex never gets the claude token", harness: Codex, token: "sk-ant-oat01-t", want: base},
+		{name: "codex never gets the claude token", harness: evidence.Codex, token: "sk-ant-oat01-t", want: base},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,13 +163,13 @@ func TestEnv(t *testing.T) {
 
 func TestSignInOf(t *testing.T) {
 	tests := []struct {
-		harness Harness
+		harness evidence.Harness
 		token   string
-		want    SignIn
+		want    evidence.SignIn
 	}{
-		{Claude, "", Login},
-		{Claude, "t", Token},
-		{Codex, "t", Login},
+		{evidence.Claude, "", evidence.SignInLogin},
+		{evidence.Claude, "t", evidence.SignInToken},
+		{evidence.Codex, "t", evidence.SignInLogin},
 	}
 	for _, tt := range tests {
 		if got := SignInOf(tt.harness, tt.token); got != tt.want {
@@ -180,16 +182,16 @@ func TestJudge(t *testing.T) {
 	tests := []struct {
 		name string
 		exit Exit
-		want State
+		want evidence.AgentState
 	}{
-		{name: "exit 0", exit: Exit{Started: true}, want: Exited},
-		{name: "not started", exit: Exit{}, want: CLIMissing},
-		{name: "non-zero exit", exit: Exit{Started: true, Code: 1, Tail: []byte("conflict left in a.go")}, want: Failed},
-		{name: "timed out", exit: Exit{Started: true, Code: -1, Stopped: true, Tail: []byte("Please run /login")}, want: Failed},
-		{name: "claude asks to log in", exit: Exit{Started: true, Code: 1, Tail: []byte(`{"type":"result","is_error":true,"result":"Invalid API key · Please run /login"}`)}, want: NotSignedIn},
-		{name: "claude token expired", exit: Exit{Started: true, Code: 1, Tail: []byte("OAuth token has expired. Please obtain a new token")}, want: NotSignedIn},
-		{name: "not logged in", exit: Exit{Started: true, Code: 1, Tail: []byte("Not logged in")}, want: NotSignedIn},
-		{name: "login text but exit 0", exit: Exit{Started: true, Tail: []byte("Please run /login")}, want: Exited},
+		{name: "exit 0", exit: Exit{Started: true}, want: evidence.AgentExited},
+		{name: "not started", exit: Exit{}, want: evidence.AgentCLIMissing},
+		{name: "non-zero exit", exit: Exit{Started: true, Code: 1, Tail: []byte("conflict left in a.go")}, want: evidence.AgentFailed},
+		{name: "timed out", exit: Exit{Started: true, Code: -1, Stopped: true, Tail: []byte("Please run /login")}, want: evidence.AgentFailed},
+		{name: "claude asks to log in", exit: Exit{Started: true, Code: 1, Tail: []byte(`{"type":"result","is_error":true,"result":"Invalid API key · Please run /login"}`)}, want: evidence.AgentNotSignedIn},
+		{name: "claude token expired", exit: Exit{Started: true, Code: 1, Tail: []byte("OAuth token has expired. Please obtain a new token")}, want: evidence.AgentNotSignedIn},
+		{name: "not logged in", exit: Exit{Started: true, Code: 1, Tail: []byte("Not logged in")}, want: evidence.AgentNotSignedIn},
+		{name: "login text but exit 0", exit: Exit{Started: true, Tail: []byte("Please run /login")}, want: evidence.AgentExited},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

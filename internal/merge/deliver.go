@@ -464,7 +464,7 @@ func (r *delivery) runAgent(ctx context.Context, req launch.Request) *evidence.D
 	r.d.AgentID = first.ID
 	r.progress()
 	last := <-done
-	if last.State != agent.Exited {
+	if last.State != evidence.AgentExited {
 		return fail("the merge agent ended as %s; its log is agents/%s/agent.log in the data folder", last.State, first.ID)
 	}
 	return nil
@@ -479,7 +479,7 @@ func (s *Service) agentRequest(ctx context.Context, j job, conflicts []string) (
 	}
 	return launch.Request{
 		Checkout: j.checkout.ID,
-		Spec:     agent.Spec{Role: agent.Merge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir},
+		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir},
 		Prompt:   agentPrompt(j.checkout.Branch, j.into, conflicts),
 	}, nil
 }

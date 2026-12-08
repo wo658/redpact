@@ -32,7 +32,7 @@ type Executor interface {
 
 // Store keeps agent records and logs.
 type Store interface {
-	SaveAgent(r agent.Record) error
+	SaveAgent(r evidence.AgentRecord) error
 	CreateAgentLog(id string) (io.WriteCloser, error)
 }
 
@@ -154,14 +154,14 @@ func (s *Service) busy(checkout string) error {
 // Start records and starts an agent and returns its first record at once.
 // The final record arrives on the channel when the agent ends; ctx bounds
 // the agent's whole life, so pass the runtime's, not a request's.
-func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan agent.Record, error) {
+func (s *Service) Start(ctx context.Context, req Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	cmd, err := build(req)
 	if err != nil {
-		return agent.Record{}, nil, err
+		return evidence.AgentRecord{}, nil, err
 	}
 	random := make([]byte, evidence.RandomBytes)
 	if _, err := io.ReadFull(s.Random, random); err != nil {
-		return agent.Record{}, nil, err
+		return evidence.AgentRecord{}, nil, err
 	}
 	timeout := s.Timeout
 	if timeout == 0 {
@@ -176,7 +176,7 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.busy(req.Checkout); err != nil {
-		return agent.Record{}, nil, err
+		return evidence.AgentRecord{}, nil, err
 	}
 	// One read, so the record and the environment agree.
 	token := ""
@@ -184,13 +184,13 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 		token = s.Token()
 	}
 	now := s.Clock.Now()
-	rec := agent.Record{
+	rec := evidence.AgentRecord{
 		ID:        evidence.RunID(now, random),
 		Checkout:  req.Checkout,
 		Role:      req.Spec.Role,
 		Harness:   req.Spec.Harness,
 		SignIn:    agent.SignInOf(req.Spec.Harness, token),
-		State:     agent.Running,
+		State:     evidence.AgentRunning,
 		StartedAt: now,
 		Session:   req.Spec.Session,
 		Message:   req.Message,
@@ -199,11 +199,11 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	}
 	log, err := s.Store.CreateAgentLog(rec.ID)
 	if err != nil {
-		return agent.Record{}, nil, err
+		return evidence.AgentRecord{}, nil, err
 	}
 	if err := s.Store.SaveAgent(rec); err != nil {
 		log.Close()
-		return agent.Record{}, nil, err
+		return evidence.AgentRecord{}, nil, err
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	if s.running == nil {
@@ -212,7 +212,7 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	s.running[req.Checkout] = runningAgent{id: rec.ID, cancel: cancel}
 	s.publish(evidence.AgentStarted, rec, nil)
 	env := agent.Env(s.Env, req.Spec.Harness, token)
-	done := make(chan agent.Record, 1)
+	done := make(chan evidence.AgentRecord, 1)
 	go func() {
 		defer close(done)
 		done <- s.run(runCtx, rec, cmd, env, prompt, log)
@@ -220,7 +220,7 @@ func (s *Service) Start(ctx context.Context, req Request) (agent.Record, <-chan 
 	return rec, done, nil
 }
 
-func (s *Service) run(ctx context.Context, rec agent.Record, cmd agent.Command, env []string, prompt string, log io.WriteCloser) agent.Record {
+func (s *Service) run(ctx context.Context, rec evidence.AgentRecord, cmd agent.Command, env []string, prompt string, log io.WriteCloser) evidence.AgentRecord {
 	tail := &tailWriter{max: tailBytes}
 	lines := &lineWriter{each: func(line []byte) {
 		if items := agent.Items(line); len(items) > 0 {
@@ -253,7 +253,7 @@ func (s *Service) run(ctx context.Context, rec agent.Record, cmd agent.Command, 
 
 // publish announces an agent event; the record goes with a start or an
 // end, the items with output.
-func (s *Service) publish(t evidence.EventType, rec agent.Record, items []agent.Item) {
+func (s *Service) publish(t evidence.EventType, rec evidence.AgentRecord, items []evidence.AgentItem) {
 	if s.Events == nil {
 		return
 	}

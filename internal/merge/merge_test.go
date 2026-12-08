@@ -302,7 +302,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 					t.Fatalf("delivery = %+v, want the resolved paths and the agent", d)
 				}
 				starts := h.agents.starts()
-				wantSpec := agent.Spec{Role: agent.Merge, Harness: agent.Claude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact"}
+				wantSpec := agent.Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact"}
 				if len(starts) != 1 || starts[0].Checkout != id || starts[0].Spec != wantSpec {
 					t.Fatalf("agent starts = %+v, want one merge agent in the merge worktree", starts)
 				}
@@ -329,7 +329,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 			name: "the merge agent does not finish", autoResolve: true,
 			setup: func(h *harness) {
 				h.git.conflicts = []string{"a.txt"}
-				h.agents.state = agent.Failed
+				h.agents.state = evidence.AgentFailed
 			},
 			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "failed",
 			wantReport: report.StateMergeFailed, wantMain: "m0",
@@ -338,7 +338,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 			name: "the agent CLI is not signed in", autoResolve: true,
 			setup: func(h *harness) {
 				h.git.conflicts = []string{"a.txt"}
-				h.agents.state = agent.NotSignedIn
+				h.agents.state = evidence.AgentNotSignedIn
 			},
 			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "not_signed_in",
 			wantReport: report.StateMergeFailed, wantMain: "m0",

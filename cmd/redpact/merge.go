@@ -12,6 +12,7 @@ import (
 	"github.com/wo658/redpact/internal/clock"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/environ"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/github"
 	"github.com/wo658/redpact/internal/launch"
@@ -62,7 +63,7 @@ func mergeManager(ctx context.Context, home string, p mergeParts) *merge.Service
 		Dir:         mergeDir(home),
 		// The one CLI Redpact can sandbox today; a setting comes with a
 		// second one.
-		Harness: agent.Claude,
+		Harness: evidence.Claude,
 		Home:    userHome,
 		DataDir: absDir(home),
 	})
@@ -112,7 +113,7 @@ func follow(ctx context.Context, deliveries *merge.Service) {
 // events hears each agent when it is set.
 func launcher(home string, events launch.Publisher) *launch.Service {
 	return &launch.Service{
-		Exec:   proc.Agents{},
+		Exec:   agent.CLI{},
 		Store:  store.New(home),
 		Clock:  clock.System{},
 		Random: rand.Reader,

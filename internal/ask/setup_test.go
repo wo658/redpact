@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 type fakeFiles map[string]string
@@ -28,11 +29,11 @@ func TestSetupStartsAConversation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	if rec.Role != agent.Setup || rec.Message != "Add a lint test" || !agent.ValidSession(rec.Session) {
+	if rec.Role != evidence.RoleSetup || rec.Message != "Add a lint test" || !agent.ValidSession(rec.Session) {
 		t.Fatalf("record = %+v", rec)
 	}
 	req := agents.reqs[0]
-	want := agent.Spec{Role: agent.Setup, Harness: agent.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
+	want := agent.Spec{Role: evidence.RoleSetup, Harness: evidence.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
 	if req.Spec != want || req.Checkout != checkoutID || req.ReportVersion != 0 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}
@@ -70,21 +71,21 @@ func TestSetupWithoutSettings(t *testing.T) {
 
 func TestSetupFollowsUp(t *testing.T) {
 	agents := &fakeAgents{}
-	records := &fakeRecords{list: []agent.Record{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: agent.Setup, Session: session}}}
+	records := &fakeRecords{list: []evidence.AgentRecord{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: evidence.RoleSetup, Session: session}}}
 	s := newService(agents, records)
 	s.deps.Files = fakeFiles{}
 	if _, err := s.Setup(context.Background(), checkoutID, session, "The check failed"); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	req := agents.reqs[0]
-	if req.Spec.Role != agent.Setup || req.Spec.Session != session || !req.Spec.Resume || req.Prompt != "The check failed" {
+	if req.Spec.Role != evidence.RoleSetup || req.Spec.Session != session || !req.Spec.Resume || req.Prompt != "The check failed" {
 		t.Fatalf("request = %+v", req)
 	}
 }
 
 func TestSetupRefusesAReviewSession(t *testing.T) {
 	// A review conversation is not continued as a setup one, nor the other way.
-	records := &fakeRecords{list: []agent.Record{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: agent.Ask, Session: session, ReportVersion: 2}}}
+	records := &fakeRecords{list: []evidence.AgentRecord{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: evidence.RoleAsk, Session: session, ReportVersion: 2}}}
 	s := newService(&fakeAgents{}, records)
 	s.deps.Files = fakeFiles{}
 	_, err := s.Setup(context.Background(), checkoutID, session, "q")
@@ -92,7 +93,7 @@ func TestSetupRefusesAReviewSession(t *testing.T) {
 	if !errors.As(err, &refused) || refused.Code != Invalid {
 		t.Fatalf("Setup error = %v, want %s", err, Invalid)
 	}
-	records.list[0].Role = agent.Setup
+	records.list[0].Role = evidence.RoleSetup
 	_, err = s.Ask(context.Background(), checkoutID, session, "q")
 	if !errors.As(err, &refused) || refused.Code != Invalid {
 		t.Fatalf("Ask error = %v, want %s", err, Invalid)

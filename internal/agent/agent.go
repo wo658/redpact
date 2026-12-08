@@ -15,32 +15,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/wo658/redpact/internal/environ"
-)
-
-// Role is the job Redpact starts an agent for.
-type Role string
-
-const (
-	// Merge fixes a merge worktree until the merged result passes.
-	Merge Role = "merge"
-	// Infra fixes the shared dependency stack definition.
-	Infra Role = "infra"
-	// Ask answers a person's question about a checkout and changes nothing.
-	Ask Role = "ask"
-	// Setup helps a person set a worktree up: it reads and proposes settings
-	// and changes nothing.
-	Setup Role = "setup"
-)
-
-// Harness is the coding agent CLI.
-type Harness string
-
-const (
-	Claude Harness = "claude"
-	Codex  Harness = "codex"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 var (
@@ -52,8 +29,8 @@ var (
 
 // Spec describes one agent start. Paths are absolute.
 type Spec struct {
-	Role    Role
-	Harness Harness
+	Role    evidence.AgentRole
+	Harness evidence.Harness
 	// Worktree is the agent's own linked worktree; it is the only place the
 	// agent may write.
 	Worktree string
@@ -103,19 +80,19 @@ func Build(s Spec) (Command, error) {
 		return Command{}, err
 	}
 	switch s.Harness {
-	case Claude:
+	case evidence.Claude:
 		return claude(s)
-	case Codex:
+	case evidence.Codex:
 		return codex(s), nil
 	}
 	return Command{}, fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 }
 
 func check(s Spec) error {
-	if s.Role != Merge && s.Role != Infra && s.Role != Ask && s.Role != Setup {
+	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleInfra && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
 		return fmt.Errorf("%w: role %q", ErrUnsupported, s.Role)
 	}
-	if s.Harness != Claude && s.Harness != Codex {
+	if s.Harness != evidence.Claude && s.Harness != evidence.Codex {
 		return fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 	}
 	if !filepath.IsAbs(s.Worktree) || !filepath.IsAbs(s.GitDir) {
@@ -126,25 +103,25 @@ func check(s Spec) error {
 	if within(s.Worktree, s.GitDir) && LimitsOf(s.Role).Writes != WritesNothing {
 		return fmt.Errorf("%w: git dir %q is inside worktree %q; use a linked worktree", ErrInvalid, s.GitDir, s.Worktree)
 	}
-	if s.Harness == Claude && !filepath.IsAbs(s.Home) {
+	if s.Harness == evidence.Claude && !filepath.IsAbs(s.Home) {
 		return fmt.Errorf("%w: home %q must be absolute", ErrInvalid, s.Home)
 	}
 	if s.DataDir != "" && !filepath.IsAbs(s.DataDir) {
 		return fmt.Errorf("%w: data folder %q must be absolute", ErrInvalid, s.DataDir)
 	}
 	switch {
-	case s.Role != Infra && s.Socket != "":
+	case s.Role != evidence.RoleInfra && s.Socket != "":
 		return fmt.Errorf("%w: a %s agent reaches no socket", ErrInvalid, s.Role)
-	case s.Role == Infra && !filepath.IsAbs(s.Socket):
+	case s.Role == evidence.RoleInfra && !filepath.IsAbs(s.Socket):
 		return fmt.Errorf("%w: an infra agent needs the absolute daemon socket path", ErrInvalid)
-	case s.Role == Infra && s.Harness == Codex:
+	case s.Role == evidence.RoleInfra && s.Harness == evidence.Codex:
 		// Codex has no setting that opens one socket while the network is off.
 		return fmt.Errorf("%w: infra agent on codex", ErrUnsupported)
-	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == Codex:
+	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.Codex:
 		// codex exec resume takes none of the sandbox options, so a
 		// follow-up could not be held to the first start's limits.
 		return fmt.Errorf("%w: %s agent on codex", ErrUnsupported, s.Role)
-	case s.Harness == Codex && s.Session != "":
+	case s.Harness == evidence.Codex && s.Session != "":
 		return fmt.Errorf("%w: sessions on codex", ErrUnsupported)
 	case s.Resume && s.Session == "":
 		return fmt.Errorf("%w: resume needs a session", ErrInvalid)
@@ -246,7 +223,7 @@ func claude(s Spec) (Command, error) {
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}
-	return Command{Name: string(Claude), Args: args, Dir: s.Worktree}, nil
+	return Command{Name: string(evidence.Claude), Args: args, Dir: s.Worktree}, nil
 }
 
 func codex(s Spec) Command {
@@ -263,7 +240,7 @@ func codex(s Spec) Command {
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}
-	return Command{Name: string(Codex), Args: append(args, "-"), Dir: s.Worktree}
+	return Command{Name: string(evidence.Codex), Args: append(args, "-"), Dir: s.Worktree}
 }
 
 // loginDirs locate the CLIs' own sign-in; they are kept so the user's
@@ -275,49 +252,28 @@ var loginDirs = []string{"CODEX_HOME", "CLAUDE_CONFIG_DIR"}
 // to skip optional locks and never prompt. Agent sockets, tokens and API keys
 // in env are left out, so a CLI cannot fall back to an API key. A Claude
 // agent gets token, the stored setup token, when it is set.
-func Env(env []string, h Harness, token string) []string {
+func Env(env []string, h evidence.Harness, token string) []string {
 	set := map[string]string{
 		"GIT_OPTIONAL_LOCKS":  "0",
 		"GIT_TERMINAL_PROMPT": "0",
 	}
-	if SignInOf(h, token) == Token {
+	if SignInOf(h, token) == evidence.SignInToken {
 		set[TokenVar] = token
 	}
 	return environ.Apply(environ.Filter(env, loginDirs), set)
 }
-
-// SignIn is how an agent's CLI signs in to its model.
-type SignIn string
-
-const (
-	// Login is the login the user made with the CLI itself.
-	Login SignIn = "login"
-	// Token is a stored token from `claude setup-token`.
-	Token SignIn = "token"
-)
 
 // TokenVar is the variable the Claude CLI reads a setup token from, and the
 // secret name in config.json that holds it.
 const TokenVar = "CLAUDE_CODE_OAUTH_TOKEN"
 
 // SignInOf returns how an agent on h signs in when token is stored.
-func SignInOf(h Harness, token string) SignIn {
-	if h == Claude && token != "" {
-		return Token
+func SignInOf(h evidence.Harness, token string) evidence.SignIn {
+	if h == evidence.Claude && token != "" {
+		return evidence.SignInToken
 	}
-	return Login
+	return evidence.SignInLogin
 }
-
-// State is where an agent start stands.
-type State string
-
-const (
-	Running     State = "running"
-	Exited      State = "exited"
-	Failed      State = "failed"
-	CLIMissing  State = "cli_missing"
-	NotSignedIn State = "not_signed_in"
-)
 
 // Exit is how an agent's CLI ended.
 type Exit struct {
@@ -335,42 +291,21 @@ var loginAsks = []string{"Please run /login", "Not logged in", "Invalid API key"
 
 // Judge returns the state an ended agent leaves. It says nothing about the
 // work: the caller checks the worktree itself.
-func Judge(e Exit) State {
+func Judge(e Exit) evidence.AgentState {
 	switch {
 	case !e.Started:
-		return CLIMissing
+		return evidence.AgentCLIMissing
 	case e.Stopped:
-		return Failed
+		return evidence.AgentFailed
 	case e.Code == 0:
-		return Exited
+		return evidence.AgentExited
 	}
 	for _, ask := range loginAsks {
 		if bytes.Contains(e.Tail, []byte(ask)) {
-			return NotSignedIn
+			return evidence.AgentNotSignedIn
 		}
 	}
-	return Failed
-}
-
-// Record is what Redpact keeps about one agent start, in
-// agents/<id>/agent.json. It never holds the token.
-type Record struct {
-	ID        string     `json:"id"`
-	Checkout  string     `json:"checkoutId"`
-	Role      Role       `json:"role"`
-	Harness   Harness    `json:"cli"`
-	SignIn    SignIn     `json:"signIn"`
-	State     State      `json:"state"`
-	StartedAt time.Time  `json:"startedAt"`
-	EndedAt   *time.Time `json:"endedAt"`
-	// ExitCode is nil while running and when the CLI never started.
-	ExitCode *int `json:"exitCode"`
-	// Session is the CLI session an ask agent works in, Message the
-	// person's question and ReportVersion the work report version under
-	// review; all empty for other roles.
-	Session       string `json:"session,omitempty"`
-	Message       string `json:"message,omitempty"`
-	ReportVersion int    `json:"reportVersion,omitempty"`
+	return evidence.AgentFailed
 }
 
 // NewSession returns a version 4 UUID made from 16 random bytes, the form

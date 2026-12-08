@@ -10,17 +10,16 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
 type agentRecord struct {
-	Format int          `json:"format"`
-	Agent  agent.Record `json:"agent"`
+	Format int                  `json:"format"`
+	Agent  evidence.AgentRecord `json:"agent"`
 }
 
 // SaveAgent writes agents/<id>/agent.json.
-func (s Store) SaveAgent(r agent.Record) error {
+func (s Store) SaveAgent(r evidence.AgentRecord) error {
 	dir, err := s.agentDir(r.ID)
 	if err != nil {
 		return err
@@ -54,28 +53,28 @@ func (s Store) agentDir(id string) (string, error) {
 }
 
 // LoadAgent reads agents/<id>/agent.json.
-func (s Store) LoadAgent(id string) (agent.Record, error) {
+func (s Store) LoadAgent(id string) (evidence.AgentRecord, error) {
 	dir, err := s.agentDir(id)
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "agent.json"))
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	var r agentRecord
 	if err := json.Unmarshal(data, &r); err != nil {
-		return agent.Record{}, fmt.Errorf("agent %s: %w", id, err)
+		return evidence.AgentRecord{}, fmt.Errorf("agent %s: %w", id, err)
 	}
 	if r.Format != Format {
-		return agent.Record{}, fmt.Errorf("agent %s: format %d is not %d", id, r.Format, Format)
+		return evidence.AgentRecord{}, fmt.Errorf("agent %s: format %d is not %d", id, r.Format, Format)
 	}
 	return r.Agent, nil
 }
 
 // ListAgents returns every readable agent record, newest first. Folders
 // that are not agents and records that cannot be read are skipped.
-func (s Store) ListAgents() ([]agent.Record, error) {
+func (s Store) ListAgents() ([]evidence.AgentRecord, error) {
 	entries, err := os.ReadDir(filepath.Join(s.Dir, "agents"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -92,7 +91,7 @@ func (s Store) ListAgents() ([]agent.Record, error) {
 	// IDs sort by start time.
 	slices.Sort(ids)
 	slices.Reverse(ids)
-	var list []agent.Record
+	var list []evidence.AgentRecord
 	for _, id := range ids {
 		if r, err := s.LoadAgent(id); err == nil {
 			list = append(list, r)

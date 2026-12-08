@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
@@ -68,7 +67,7 @@ func newHarness(t *testing.T) *harness {
 			remote:     map[string]string{"main": "om"},
 		},
 		github:   &fakeGitHub{open: map[string]string{}, status: map[string]PRStatus{}},
-		agents:   &fakeAgents{state: agent.Exited},
+		agents:   &fakeAgents{state: evidence.AgentExited},
 		recorder: &fakeRecorder{},
 		events:   &fakeEvents{},
 		checkouts: fakeCheckouts{
@@ -87,7 +86,7 @@ func newHarness(t *testing.T) *harness {
 		Git: h.git, GitHub: h.github, Reports: h.reports, Checkouts: h.checkouts,
 		DeliveryHow: func(context.Context, string) string { return "pr" },
 		Agents:      h.agents, Recorder: h.recorder, Env: []string{"PATH=/bin"}, Events: h.events, Clock: fakeClock{},
-		Dir: stateDir, Harness: agent.Claude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
+		Dir: stateDir, Harness: evidence.Claude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
 	})
 	return h
 }
@@ -547,7 +546,7 @@ type fakeAgents struct {
 	mu       sync.Mutex
 	checkErr error
 	startErr error
-	state    agent.State
+	state    evidence.AgentState
 	work     func()
 	checked  []launch.Request
 	started  []launch.Request
@@ -560,22 +559,22 @@ func (f *fakeAgents) Check(req launch.Request) error {
 	return f.checkErr
 }
 
-func (f *fakeAgents) Start(_ context.Context, req launch.Request) (agent.Record, <-chan agent.Record, error) {
+func (f *fakeAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
-		return agent.Record{}, nil, f.startErr
+		return evidence.AgentRecord{}, nil, f.startErr
 	}
 	f.started = append(f.started, req)
-	rec := agent.Record{ID: fmt.Sprintf("agent-%d", len(f.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: agent.Running}
-	done := make(chan agent.Record, 1)
+	rec := evidence.AgentRecord{ID: fmt.Sprintf("agent-%d", len(f.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: evidence.AgentRunning}
+	done := make(chan evidence.AgentRecord, 1)
 	if f.work != nil {
 		f.work()
 	}
 	rec.State = f.state
 	done <- rec
 	close(done)
-	rec.State = agent.Running
+	rec.State = evidence.AgentRunning
 	return rec, done, nil
 }
 

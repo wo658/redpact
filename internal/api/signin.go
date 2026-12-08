@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
 	"github.com/wo658/redpact/internal/signin"
 )
@@ -120,8 +121,8 @@ func (h *handler) cancelLogin(w http.ResponseWriter, r *http.Request) {
 // limitsView is the fixed permissions matrix, read from
 // what agent.Build passes to the CLI.
 type limitsView struct {
-	Harness        agent.Harness `json:"harness"`
-	TimeoutMinutes int           `json:"timeoutMinutes"`
+	Harness        evidence.Harness `json:"harness"`
+	TimeoutMinutes int              `json:"timeoutMinutes"`
 	// Unreadable are home folders no agent may read.
 	Unreadable []string `json:"unreadable"`
 	// DataFolderUnreadable: Redpact's data folder is unreadable as well.
@@ -132,7 +133,7 @@ type limitsView struct {
 func (h *handler) agentLimits(w http.ResponseWriter, r *http.Request) {
 	view := limitsView{
 		// The one CLI Redpact starts agents on for now.
-		Harness:              agent.Claude,
+		Harness:              evidence.Claude,
 		TimeoutMinutes:       int(launch.DefaultTimeout.Minutes()),
 		Unreadable:           agent.Unreadable(),
 		DataFolderUnreadable: true,

@@ -15,10 +15,9 @@ linters:
         vocabulary:
           list-mode: strict
           files:
-            - "**/internal/{agent,config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain}/**"
+            - "**/internal/{config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain}/**"
           allow:
             - $gostd
-            - github.com/wo658/redpact/internal/agent$
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/environ$
@@ -40,7 +39,6 @@ linters:
             - $gostd
             - github.com/creack/pty
             - github.com/fsnotify/fsnotify
-            - github.com/wo658/redpact/internal/agent$
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/diagram$
             - github.com/wo658/redpact/internal/environ$
@@ -67,7 +65,7 @@ linters:
         usecase:
           files:
             - "**/internal/**"
-            - "!**/internal/{agent,config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
+            - "!**/internal/{config,diagram,environ,evidence,history,instruction,mirror,prereq,release,resource,setuptoken,stack,toolchain,channel,clock,docker,git,github,port,proc,result,store,term,api,cli,daemon}/**"
           deny:
             - pkg: github.com/wo658/redpact/internal/api$
               desc: entry points call use cases, never the other way

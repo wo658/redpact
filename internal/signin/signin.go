@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // ErrInvalid is a token whose shape is wrong.
@@ -19,8 +20,8 @@ type Secrets interface {
 
 // State is how agents sign in. It never holds the token.
 type State struct {
-	Way         agent.SignIn `json:"way"`
-	TokenStored bool         `json:"tokenStored"`
+	Way         evidence.SignIn `json:"way"`
+	TokenStored bool            `json:"tokenStored"`
 }
 
 // Service reads and changes the stored token. Use it through a pointer.
@@ -46,7 +47,7 @@ func (s *Service) State() (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return State{Way: agent.SignInOf(agent.Claude, token), TokenStored: token != ""}, nil
+	return State{Way: agent.SignInOf(evidence.Claude, token), TokenStored: token != ""}, nil
 }
 
 // StoreToken stores token after checking only its shape; nothing calls an

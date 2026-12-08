@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
@@ -21,20 +20,20 @@ const settingsBytes = 8000
 // An empty session starts a conversation; otherwise the
 // question follows that conversation, which must be one of the checkout's
 // setup conversations.
-func (s *Service) Setup(ctx context.Context, checkoutID, session, message string) (agent.Record, error) {
-	message, c, spec, err := s.prepare(ctx, agent.Setup, checkoutID, message)
+func (s *Service) Setup(ctx context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
+	message, c, spec, err := s.prepare(ctx, evidence.RoleSetup, checkoutID, message)
 	if err != nil {
-		return agent.Record{}, err
+		return evidence.AgentRecord{}, err
 	}
 	prompt := message
 	if session == "" {
 		if spec.Session, err = s.newSession(); err != nil {
-			return agent.Record{}, err
+			return evidence.AgentRecord{}, err
 		}
 		prompt = s.setupPrompt(c, message)
 	} else {
-		if _, err := s.ownSession(agent.Setup, checkoutID, session); err != nil {
-			return agent.Record{}, err
+		if _, err := s.ownSession(evidence.RoleSetup, checkoutID, session); err != nil {
+			return evidence.AgentRecord{}, err
 		}
 		spec.Session, spec.Resume = session, true
 	}

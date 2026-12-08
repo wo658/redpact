@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/daemon"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
@@ -37,19 +36,19 @@ func (s *scriptedAgents) script(work func(worktree string) error) {
 
 func (s *scriptedAgents) Check(launch.Request) error { return nil }
 
-func (s *scriptedAgents) Start(_ context.Context, req launch.Request) (agent.Record, <-chan agent.Record, error) {
+func (s *scriptedAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.started = append(s.started, req)
-	rec := agent.Record{ID: fmt.Sprintf("agent-%d", len(s.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: agent.Running}
+	rec := evidence.AgentRecord{ID: fmt.Sprintf("agent-%d", len(s.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: evidence.AgentRunning}
 	end := rec
-	end.State = agent.Exited
+	end.State = evidence.AgentExited
 	if s.work != nil {
 		if err := s.work(req.Spec.Worktree); err != nil {
-			end.State = agent.Failed
+			end.State = evidence.AgentFailed
 		}
 	}
-	done := make(chan agent.Record, 1)
+	done := make(chan evidence.AgentRecord, 1)
 	done <- end
 	close(done)
 	return rec, done, nil
@@ -310,7 +309,7 @@ func TestRuntimeDelivery(t *testing.T) {
 		// The agent worked in the merge worktree, with the Git folder to
 		// read only.
 		req := agents.last()
-		if req.Checkout != id || req.Spec.Role != agent.Merge || req.Spec.Worktree != mergeWorktree(repo) || req.Spec.GitDir != filepath.Join(repo, ".git") || !strings.Contains(req.Prompt, "a.txt") {
+		if req.Checkout != id || req.Spec.Role != evidence.RoleMerge || req.Spec.Worktree != mergeWorktree(repo) || req.Spec.GitDir != filepath.Join(repo, ".git") || !strings.Contains(req.Prompt, "a.txt") {
 			t.Fatalf("agent request = %+v", req)
 		}
 

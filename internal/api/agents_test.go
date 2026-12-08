@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/ask"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 // fakeQuestions remembers what it was asked and answers with err.
@@ -17,22 +17,22 @@ type fakeQuestions struct {
 	err   error
 }
 
-func (f *fakeQuestions) Ask(_ context.Context, checkoutID, session, message string) (agent.Record, error) {
+func (f *fakeQuestions) Ask(_ context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
 	f.calls = append(f.calls, "ask "+checkoutID+" "+session+" "+message)
 	if f.err != nil {
-		return agent.Record{}, f.err
+		return evidence.AgentRecord{}, f.err
 	}
-	return agent.Record{ID: "20261203-090000-000001", Checkout: checkoutID, Role: agent.Ask, State: agent.Running, Session: "s1", Message: message}, nil
+	return evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning, Session: "s1", Message: message}, nil
 }
 
-func (f *fakeQuestions) List(checkoutID string) ([]agent.Record, error) {
+func (f *fakeQuestions) List(checkoutID string) ([]evidence.AgentRecord, error) {
 	f.calls = append(f.calls, "list "+checkoutID)
-	return []agent.Record{{ID: "20261203-090000-000001", Checkout: checkoutID, Role: agent.Ask}}, f.err
+	return []evidence.AgentRecord{{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk}}, f.err
 }
 
-func (f *fakeQuestions) Output(id string) ([]agent.Item, error) {
+func (f *fakeQuestions) Output(id string) ([]evidence.AgentItem, error) {
 	f.calls = append(f.calls, "output "+id)
-	return []agent.Item{{Kind: agent.KindText, Text: "Hi."}}, f.err
+	return []evidence.AgentItem{{Kind: evidence.KindText, Text: "Hi."}}, f.err
 }
 
 func (f *fakeQuestions) Stop(id string) error {

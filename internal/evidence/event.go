@@ -2,8 +2,6 @@ package evidence
 
 import (
 	"time"
-
-	"github.com/wo658/redpact/internal/agent"
 )
 
 // EventType names a runtime event.
@@ -56,9 +54,9 @@ type Event struct {
 	Delivery *Delivery `json:"delivery,omitempty"`
 	// AgentID names the agent of an agent event; Agent is its record on
 	// start and finish, Items what it said or did.
-	AgentID string        `json:"agentId,omitempty"`
-	Agent   *agent.Record `json:"agent,omitempty"`
-	Items   []agent.Item  `json:"items,omitempty"`
+	AgentID string       `json:"agentId,omitempty"`
+	Agent   *AgentRecord `json:"agent,omitempty"`
+	Items   []AgentItem  `json:"items,omitempty"`
 }
 
 // Checkout is one worktree Redpact has run tests in. Fields later

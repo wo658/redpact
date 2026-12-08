@@ -4,31 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+
+	"github.com/wo658/redpact/internal/evidence"
 )
-
-// Kind is what an output item holds.
-type Kind string
-
-const (
-	// KindText is the agent's own text.
-	KindText Kind = "text"
-	// KindTool is a tool the agent used.
-	KindTool Kind = "tool"
-	// KindError is a result that is an error, such as running out of turns.
-	KindError Kind = "error"
-	// KindNote is a line that is not the CLI's JSON, such as Redpact saying
-	// the CLI is missing.
-	KindNote Kind = "note"
-)
-
-// Item is one thing an agent said or did, read from its output.
-type Item struct {
-	Kind Kind `json:"kind"`
-	// Tool names the tool of a KindTool item.
-	Tool string `json:"tool,omitempty"`
-	// Text is the text, or for a tool the file, pattern or command it used.
-	Text string `json:"text,omitempty"`
-}
 
 type claudeLine struct {
 	Type    string `json:"type"`
@@ -52,14 +30,14 @@ var toolTargets = []string{"file_path", "pattern", "path", "command", "url"}
 // Items reads one line of Claude's stream-json output. Tool results, the
 // start-up line and the final result, which repeats the last text, give
 // nothing.
-func Items(line []byte) []Item {
+func Items(line []byte) []evidence.AgentItem {
 	line = bytes.TrimSpace(line)
 	if len(line) == 0 {
 		return nil
 	}
 	var l claudeLine
 	if line[0] != '{' || json.Unmarshal(line, &l) != nil {
-		return []Item{{Kind: KindNote, Text: string(line)}}
+		return []evidence.AgentItem{{Kind: evidence.KindNote, Text: string(line)}}
 	}
 	switch l.Type {
 	case "assistant":
@@ -72,21 +50,21 @@ func Items(line []byte) []Item {
 		if text == "" {
 			text = l.Subtype
 		}
-		return []Item{{Kind: KindError, Text: text}}
+		return []evidence.AgentItem{{Kind: evidence.KindError, Text: text}}
 	}
 	return nil
 }
 
-func assistantItems(l claudeLine) []Item {
-	var items []Item
+func assistantItems(l claudeLine) []evidence.AgentItem {
+	var items []evidence.AgentItem
 	for _, c := range l.Message.Content {
 		switch c.Type {
 		case "text":
 			if strings.TrimSpace(c.Text) != "" {
-				items = append(items, Item{Kind: KindText, Text: c.Text})
+				items = append(items, evidence.AgentItem{Kind: evidence.KindText, Text: c.Text})
 			}
 		case "tool_use":
-			items = append(items, Item{Kind: KindTool, Tool: c.Name, Text: toolTarget(c.Input)})
+			items = append(items, evidence.AgentItem{Kind: evidence.KindTool, Tool: c.Name, Text: toolTarget(c.Input)})
 		}
 	}
 	return items

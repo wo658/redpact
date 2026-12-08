@@ -32,17 +32,17 @@ type fakeAgents struct {
 	running map[string]bool
 }
 
-func (a *fakeAgents) Start(_ context.Context, req launch.Request) (agent.Record, <-chan agent.Record, error) {
+func (a *fakeAgents) Start(_ context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.err != nil {
-		return agent.Record{}, nil, a.err
+		return evidence.AgentRecord{}, nil, a.err
 	}
 	a.reqs = append(a.reqs, req)
-	rec := agent.Record{ID: "20261203-090000-00000" + string(rune('0'+len(a.reqs))), Checkout: req.Checkout, Role: req.Spec.Role, State: agent.Running, Session: req.Spec.Session, Message: req.Message}
-	done := make(chan agent.Record, 1)
+	rec := evidence.AgentRecord{ID: "20261203-090000-00000" + string(rune('0'+len(a.reqs))), Checkout: req.Checkout, Role: req.Spec.Role, State: evidence.AgentRunning, Session: req.Spec.Session, Message: req.Message}
+	done := make(chan evidence.AgentRecord, 1)
 	end := rec
-	end.State = agent.Exited
+	end.State = evidence.AgentExited
 	done <- end
 	close(done)
 	return rec, done, nil
@@ -100,20 +100,20 @@ func (r fakeReports) Stored(_ context.Context, id string) (report.Report, eviden
 
 type fakeRecords struct {
 	mu    sync.Mutex
-	list  []agent.Record
+	list  []evidence.AgentRecord
 	logs  map[string]string
-	saved []agent.Record
+	saved []evidence.AgentRecord
 }
 
-func (r *fakeRecords) ListAgents() ([]agent.Record, error) { return r.list, nil }
+func (r *fakeRecords) ListAgents() ([]evidence.AgentRecord, error) { return r.list, nil }
 
-func (r *fakeRecords) LoadAgent(id string) (agent.Record, error) {
+func (r *fakeRecords) LoadAgent(id string) (evidence.AgentRecord, error) {
 	for _, rec := range r.list {
 		if rec.ID == id {
 			return rec, nil
 		}
 	}
-	return agent.Record{}, fs.ErrNotExist
+	return evidence.AgentRecord{}, fs.ErrNotExist
 }
 
 func (r *fakeRecords) ReadAgentLog(id string) ([]byte, error) {
@@ -124,7 +124,7 @@ func (r *fakeRecords) ReadAgentLog(id string) ([]byte, error) {
 	return []byte(log), nil
 }
 
-func (r *fakeRecords) SaveAgent(rec agent.Record) error {
+func (r *fakeRecords) SaveAgent(rec evidence.AgentRecord) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.saved = append(r.saved, rec)
@@ -176,11 +176,11 @@ func TestAskStartsAConversation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
-	if rec.Role != agent.Ask || rec.Message != "Why does unit fail?" || !agent.ValidSession(rec.Session) {
+	if rec.Role != evidence.RoleAsk || rec.Message != "Why does unit fail?" || !agent.ValidSession(rec.Session) {
 		t.Fatalf("record = %+v", rec)
 	}
 	req := agents.reqs[0]
-	want := agent.Spec{Role: agent.Ask, Harness: agent.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
+	want := agent.Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
 	if req.Spec != want || req.Checkout != checkoutID || req.Message != "Why does unit fail?" || req.ReportVersion != 2 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}
@@ -219,7 +219,7 @@ func TestAskWithoutFacts(t *testing.T) {
 
 func TestAskFollowsUp(t *testing.T) {
 	agents := &fakeAgents{}
-	records := &fakeRecords{list: []agent.Record{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: agent.Ask, Session: session, ReportVersion: 1}}}
+	records := &fakeRecords{list: []evidence.AgentRecord{{ID: "20261203-085000-000009", Checkout: checkoutID, Role: evidence.RoleAsk, Session: session, ReportVersion: 1}}}
 	s := newService(agents, records)
 	if _, err := s.Ask(context.Background(), checkoutID, session, "And the fix?"); err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -232,9 +232,9 @@ func TestAskFollowsUp(t *testing.T) {
 }
 
 func TestAskRefuses(t *testing.T) {
-	records := &fakeRecords{list: []agent.Record{
-		{ID: "20261203-085000-000009", Checkout: otherID, Role: agent.Ask, Session: session},
-		{ID: "20261203-085000-000008", Checkout: checkoutID, Role: agent.Merge, Session: "11111111-1111-4111-8111-111111111111"},
+	records := &fakeRecords{list: []evidence.AgentRecord{
+		{ID: "20261203-085000-000009", Checkout: otherID, Role: evidence.RoleAsk, Session: session},
+		{ID: "20261203-085000-000008", Checkout: checkoutID, Role: evidence.RoleMerge, Session: "11111111-1111-4111-8111-111111111111"},
 	}}
 	tests := []struct {
 		name     string
@@ -276,10 +276,10 @@ func TestAskRefuses(t *testing.T) {
 
 func TestReads(t *testing.T) {
 	records := &fakeRecords{
-		list: []agent.Record{
-			{ID: "20261203-091000-000003", Checkout: checkoutID, Role: agent.Ask},
-			{ID: "20261203-090500-000002", Checkout: otherID, Role: agent.Ask},
-			{ID: "20261203-090000-000001", Checkout: checkoutID, Role: agent.Merge},
+		list: []evidence.AgentRecord{
+			{ID: "20261203-091000-000003", Checkout: checkoutID, Role: evidence.RoleAsk},
+			{ID: "20261203-090500-000002", Checkout: otherID, Role: evidence.RoleAsk},
+			{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleMerge},
 		},
 		logs: map[string]string{"20261203-091000-000003": `{"type":"assistant","message":{"content":[{"type":"text","text":"Hi."}]}}` + "\nnot json\n"},
 	}
@@ -289,7 +289,7 @@ func TestReads(t *testing.T) {
 		t.Fatalf("List = %+v, %v", list, err)
 	}
 	items, err := s.Output("20261203-091000-000003")
-	want := []agent.Item{{Kind: agent.KindText, Text: "Hi."}, {Kind: agent.KindNote, Text: "not json"}}
+	want := []evidence.AgentItem{{Kind: evidence.KindText, Text: "Hi."}, {Kind: evidence.KindNote, Text: "not json"}}
 	if err != nil || len(items) != 2 || items[0] != want[0] || items[1] != want[1] {
 		t.Fatalf("Output = %+v, %v", items, err)
 	}
@@ -309,13 +309,13 @@ func TestReads(t *testing.T) {
 }
 
 func TestRecover(t *testing.T) {
-	records := &fakeRecords{list: []agent.Record{
-		{ID: "20261203-091000-000003", Checkout: checkoutID, Role: agent.Ask, State: agent.Running},
-		{ID: "20261203-090000-000001", Checkout: checkoutID, Role: agent.Ask, State: agent.Exited},
+	records := &fakeRecords{list: []evidence.AgentRecord{
+		{ID: "20261203-091000-000003", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning},
+		{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentExited},
 	}}
 	s := newService(&fakeAgents{}, records)
 	s.Recover()
-	if len(records.saved) != 1 || records.saved[0].State != agent.Failed || records.saved[0].EndedAt == nil {
+	if len(records.saved) != 1 || records.saved[0].State != evidence.AgentFailed || records.saved[0].EndedAt == nil {
 		t.Fatalf("saved = %+v", records.saved)
 	}
 }

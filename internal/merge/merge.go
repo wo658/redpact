@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/baseline"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/launch"
@@ -168,7 +167,7 @@ type Checkouts interface {
 type Agents interface {
 	// Check reports whether Start would refuse the request now.
 	Check(req launch.Request) error
-	Start(ctx context.Context, req launch.Request) (agent.Record, <-chan agent.Record, error)
+	Start(ctx context.Context, req launch.Request) (evidence.AgentRecord, <-chan evidence.AgentRecord, error)
 }
 
 // Recorder records the run on merged code like any run;
@@ -215,7 +214,7 @@ type Deps struct {
 	Dir string
 	// Harness is the CLI a merge agent runs on, and Home the user's home
 	// folder whose credential folders it may not read.
-	Harness agent.Harness
+	Harness evidence.Harness
 	Home    string
 	// DataDir is Redpact's data folder, which holds local values the agent
 	// may not read.

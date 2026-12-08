@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 const tok = "sk-ant-oat01-secret-value"
@@ -38,9 +39,9 @@ func TestState(t *testing.T) {
 		stored map[string]string
 		want   State
 	}{
-		{name: "nothing stored", stored: map[string]string{}, want: State{Way: agent.Login}},
-		{name: "another secret only", stored: map[string]string{"DB_PASSWORD": "p"}, want: State{Way: agent.Login}},
-		{name: "token stored", stored: map[string]string{agent.TokenVar: tok}, want: State{Way: agent.Token, TokenStored: true}},
+		{name: "nothing stored", stored: map[string]string{}, want: State{Way: evidence.SignInLogin}},
+		{name: "another secret only", stored: map[string]string{"DB_PASSWORD": "p"}, want: State{Way: evidence.SignInLogin}},
+		{name: "token stored", stored: map[string]string{agent.TokenVar: tok}, want: State{Way: evidence.SignInToken, TokenStored: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -103,7 +104,7 @@ func TestClearToken(t *testing.T) {
 	if secrets.values["DB_PASSWORD"] != "p" {
 		t.Fatal("another secret was removed")
 	}
-	if got, _ := s.State(); got != (State{Way: agent.Login}) {
+	if got, _ := s.State(); got != (State{Way: evidence.SignInLogin}) {
 		t.Fatalf("State = %+v, want login", got)
 	}
 }

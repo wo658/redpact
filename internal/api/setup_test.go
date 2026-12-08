@@ -7,18 +7,18 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/ask"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 )
 
-func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message string) (agent.Record, error) {
+func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message string) (evidence.AgentRecord, error) {
 	f.calls = append(f.calls, "setup "+checkoutID+" "+session+" "+message)
 	if f.err != nil {
-		return agent.Record{}, f.err
+		return evidence.AgentRecord{}, f.err
 	}
-	return agent.Record{ID: "20261203-090000-000002", Checkout: checkoutID, Role: agent.Setup, State: agent.Running, Session: "s2", Message: message}, nil
+	return evidence.AgentRecord{ID: "20261203-090000-000002", Checkout: checkoutID, Role: evidence.RoleSetup, State: evidence.AgentRunning, Session: "s2", Message: message}, nil
 }
 
 // fakeSetup remembers what it was asked and answers with err.

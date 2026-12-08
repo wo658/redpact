@@ -3,13 +3,15 @@ package agent
 import (
 	"slices"
 	"testing"
+
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 func TestItems(t *testing.T) {
 	tests := []struct {
 		name string
 		line string
-		want []Item
+		want []evidence.AgentItem
 	}{
 		{name: "start-up line", line: `{"type":"system","subtype":"init","session_id":"s","tools":["Read"]}`},
 		{
@@ -21,20 +23,20 @@ func TestItems(t *testing.T) {
 				`{"type":"tool_use","id":"3","name":"Bash","input":{"command":"git log -3","description":"x"}},` +
 				`{"type":"tool_use","id":"4","name":"TodoWrite","input":{"todos":[]}},` +
 				`{"type":"thinking","thinking":"hmm"}]}}`,
-			want: []Item{
-				{Kind: KindText, Text: "Reading the test."},
-				{Kind: KindTool, Tool: "Read", Text: "/w/src/a_test.go"},
-				{Kind: KindTool, Tool: "Grep", Text: "Refund"},
-				{Kind: KindTool, Tool: "Bash", Text: "git log -3"},
-				{Kind: KindTool, Tool: "TodoWrite"},
+			want: []evidence.AgentItem{
+				{Kind: evidence.KindText, Text: "Reading the test."},
+				{Kind: evidence.KindTool, Tool: "Read", Text: "/w/src/a_test.go"},
+				{Kind: evidence.KindTool, Tool: "Grep", Text: "Refund"},
+				{Kind: evidence.KindTool, Tool: "Bash", Text: "git log -3"},
+				{Kind: evidence.KindTool, Tool: "TodoWrite"},
 			},
 		},
 		{name: "blank text", line: `{"type":"assistant","message":{"content":[{"type":"text","text":"  \n"}]}}`},
 		{name: "tool results", line: `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"package a","is_error":false}]}}`},
 		{name: "a result repeats the last text", line: `{"type":"result","subtype":"success","is_error":false,"result":"The test expects 10."}`},
-		{name: "out of turns", line: `{"type":"result","subtype":"error_max_turns","is_error":true}`, want: []Item{{Kind: KindError, Text: "error_max_turns"}}},
-		{name: "error with text", line: `{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}`, want: []Item{{Kind: KindError, Text: "Not logged in · Please run /login"}}},
-		{name: "not json", line: `redpact: exec: "claude": executable file not found in $PATH`, want: []Item{{Kind: KindNote, Text: `redpact: exec: "claude": executable file not found in $PATH`}}},
+		{name: "out of turns", line: `{"type":"result","subtype":"error_max_turns","is_error":true}`, want: []evidence.AgentItem{{Kind: evidence.KindError, Text: "error_max_turns"}}},
+		{name: "error with text", line: `{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}`, want: []evidence.AgentItem{{Kind: evidence.KindError, Text: "Not logged in · Please run /login"}}},
+		{name: "not json", line: `redpact: exec: "claude": executable file not found in $PATH`, want: []evidence.AgentItem{{Kind: evidence.KindNote, Text: `redpact: exec: "claude": executable file not found in $PATH`}}},
 		{name: "blank line", line: "   "},
 		{name: "json of another shape", line: `{"type":"stream_event","event":{}}`},
 	}

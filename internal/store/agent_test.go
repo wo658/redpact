@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/agent"
+	"github.com/wo658/redpact/internal/evidence"
 )
 
 func TestSaveAgent(t *testing.T) {
@@ -18,9 +18,9 @@ func TestSaveAgent(t *testing.T) {
 	s := New(dir)
 	code := 0
 	end := time.Date(2026, 12, 3, 9, 5, 0, 0, time.UTC)
-	rec := agent.Record{
-		ID: "20261203-090000-ababab", Checkout: "c1", Role: agent.Merge, Harness: agent.Claude,
-		SignIn: agent.Token, State: agent.Exited, StartedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC),
+	rec := evidence.AgentRecord{
+		ID: "20261203-090000-ababab", Checkout: "c1", Role: evidence.RoleMerge, Harness: evidence.Claude,
+		SignIn: evidence.SignInToken, State: evidence.AgentExited, StartedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC),
 		EndedAt: &end, ExitCode: &code,
 	}
 	if err := s.SaveAgent(rec); err != nil {
@@ -63,7 +63,7 @@ func TestCreateAgentLog(t *testing.T) {
 func TestAgentRejectsBadID(t *testing.T) {
 	s := New(t.TempDir())
 	for _, id := range []string{"", "../x", "20261203-090000-ababab/../../x"} {
-		if err := s.SaveAgent(agent.Record{ID: id}); err == nil {
+		if err := s.SaveAgent(evidence.AgentRecord{ID: id}); err == nil {
 			t.Errorf("SaveAgent(%q) succeeded", id)
 		}
 		if _, err := s.CreateAgentLog(id); err == nil {
@@ -78,9 +78,9 @@ func TestLoadAndListAgents(t *testing.T) {
 	if list, err := s.ListAgents(); err != nil || len(list) != 0 {
 		t.Fatalf("ListAgents before any = %v, %v", list, err)
 	}
-	older := agent.Record{ID: "20261203-090000-000001", Checkout: "c1", Role: agent.Ask, State: agent.Exited, Session: "s", Message: "why?"}
-	newer := agent.Record{ID: "20261203-091500-000002", Checkout: "c2", Role: agent.Merge, State: agent.Running}
-	for _, r := range []agent.Record{older, newer} {
+	older := evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: "c1", Role: evidence.RoleAsk, State: evidence.AgentExited, Session: "s", Message: "why?"}
+	newer := evidence.AgentRecord{ID: "20261203-091500-000002", Checkout: "c2", Role: evidence.RoleMerge, State: evidence.AgentRunning}
+	for _, r := range []evidence.AgentRecord{older, newer} {
 		if err := s.SaveAgent(r); err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestLoadAndListAgents(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(dir, "agents", "20261203-100000-000003"), 0o700)
 
 	got, err := s.LoadAgent(older.ID)
-	if err != nil || got.Message != "why?" || got.Session != "s" || got.Role != agent.Ask {
+	if err != nil || got.Message != "why?" || got.Session != "s" || got.Role != evidence.RoleAsk {
 		t.Fatalf("LoadAgent = %+v, %v", got, err)
 	}
 	if _, err := s.LoadAgent("../runs"); err == nil {
