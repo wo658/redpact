@@ -51,16 +51,27 @@ const updateCheckEvery = time.Hour
 // serve runs the runtime until it is asked to stop (finishing its runs) or
 // gets a signal (stopping its runs). After an update from the web UI it
 // starts a runtime on the new binary once it has let go of the data folder.
-func serve(ctx context.Context, home string, services *runner.Services, stderr io.Writer) error {
+func serve(ctx context.Context, p paths, services *runner.Services, stderr io.Writer) error {
 	var restart atomic.Bool
-	if err := runRuntime(ctx, home, services, stderr, &restart); err != nil || !restart.Load() {
+	if err := runRuntime(ctx, p, services, stderr, &restart); err != nil || !restart.Load() {
 		return err
 	}
 	fmt.Fprintln(stderr, "redpact: restarting on the updated binary")
-	return api.Spawner(home)()
+	return api.Spawner(p.home)()
 }
 
-func runRuntime(ctx context.Context, home string, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
+// paths are the folders run reads once.
+type paths struct {
+	// home is the data folder.
+	home string
+	// dataDir is home made absolute, as an agent's sandbox needs.
+	dataDir string
+	// userHome is the user's home folder, or "" when it is unknown.
+	userHome string
+}
+
+func runRuntime(ctx context.Context, p paths, starter *runner.Services, stderr io.Writer, restart *atomic.Bool) error {
+	home := p.home
 	release, err := lock(ctx, home)
 	if errors.Is(err, api.ErrLocked) {
 		return fmt.Errorf("another runtime is running; see %s", filepath.Join(home, "runtime.json"))
@@ -174,33 +185,65 @@ func runRuntime(ctx context.Context, home string, starter *runner.Services, stde
 		merging = mergeAgents
 	}
 	// Deliveries end with a signal like runs do, and a shutdown request
-	// waits for them.
-	deliveries := mergeManager(runCtx, home, mergeParts{
-		OnMerged:  cleanup.AfterMerge,
+	// waits for them. Their merge worktrees are a cache beside the data
+	// folder: they can be made again.
+	deliveries := report.NewMerger(runCtx, report.MergeDeps{
+		Git:      git.CLI{},
+		OnMerged: cleanup.AfterMerge,
+		GitHub:   report.CLI{},
+		DeliveryHow: report.Preferences{
+			Home:     home,
+			Settings: testRunner("", nil).Settings,
+		}.DeliveryHow,
 		Reports:   reports,
 		Checkouts: checkouts,
-		Recorder:  rec,
-		Events:    bus,
 		Agents:    merging,
+		// Tests merged code when the target moved.
+		Recorder: rec,
+		Env:      os.Environ(),
+		Events:   bus,
+		Clock:    systemClock{},
+		Dir:      st.MergeDir(),
+		// The one CLI Redpact can sandbox today; a setting comes with a
+		// second one.
+		Harness: evidence.Claude,
+		// Without a home folder the agent's credential folders cannot be
+		// named, and agent.Build refuses the start.
+		Home:    p.userHome,
+		DataDir: p.dataDir,
 	})
 	checkouts.UseMergeQueue(deliveries)
-	asks := questions(runCtx, home, agents, report.AskDeps{Checkouts: checkouts, Reports: reports})
+	asks := report.NewAsker(runCtx, report.AskDeps{
+		Checkouts: checkouts,
+		Reports:   reports,
+		Agents:    agents,
+		Git:       git.CLI{},
+		Runs:      st,
+		Records:   st,
+		Files:     store.FS{},
+		Clock:     systemClock{},
+		Random:    rand.Reader,
+		Home:      p.userHome,
+		DataDir:   p.dataDir,
+	})
 	// Close abandoned agent records before a recovered delivery starts an agent.
 	asks.Recover()
 	deliveries.Recover(ctx)
 	// Work merged outside Redpact while it was stopped closes its report.
 	deliveries.Settle(ctx)
 	// Pull requests are merged or closed on GitHub, not here.
-	go follow(runCtx, deliveries)
+	followTicker := time.NewTicker(report.FollowEvery)
+	defer followTicker.Stop()
+	go deliveries.FollowEach(runCtx, followTicker.C)
 	// Commits, branch switches and new worktrees, as they happen.
-	go watchGit(runCtx, checkouts, bus, stderr)
+	go checkouts.WatchGit(runCtx, bus, stderr)
 	findDocker := dockerFinder(home)
 	repoService.Lists = st
 	repoService.Runs = runs
 	repoService.Instances = starter
 	repoService.Agents = agents
 	checkouts.UseProjects(func(repo string) string { return repoService.ProjectOf(runCtx, repo) })
-	skillCatalog, err := connectorCatalog(repoService)
+	skillCatalog, err := connectorCatalog(repoService, p.userHome)
 	if err != nil {
 		return err
 	}
@@ -242,7 +285,7 @@ func runRuntime(ctx context.Context, home string, starter *runner.Services, stde
 			Runs:         runs,
 			Checkouts:    checkouts,
 			Adder:        checkouts,
-			Home:         userHome(),
+			Home:         p.userHome,
 			Events:       bus,
 			Repos:        checkout.Judged{Service: repoService, Verdicts: verdicts},
 			Reports:      reports,
@@ -378,13 +421,11 @@ func listen(port int, fixed bool, warn io.Writer) (net.Listener, error) {
 
 // connectorCatalog lets the web UI install the connector skill the way
 // `redpact skills install` does.
-func connectorCatalog(projects setup.Projects) (setup.Catalog, error) {
+func connectorCatalog(projects setup.Projects, userHome string) (setup.Catalog, error) {
 	content, err := fs.ReadFile(skills.FS(), skills.ConnectorPath)
 	if err != nil {
 		return setup.Catalog{}, err
 	}
-	// A missing home only matters to user-scope installs, which report it.
-	userHome, _ := os.UserHomeDir()
 	return setup.Catalog{
 		Service:  setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		Projects: projects,

@@ -11,13 +11,14 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"time"
 
+	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/cli"
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
@@ -88,12 +89,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		services = newServices(home)
 	}
-	env.ReportStyle = reportStyle(machineHome, func(ctx context.Context, dir string) config.Report {
-		// Settings that cannot be read leave the report keys unset.
-		loaded, _ := tests.Settings(ctx, dir)
-		return loaded.Settings.Report
-	})
-	env.Instructions = guideInstructions(machineHome)
+	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
+	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForGuide
 	env.Setup = setupService(home, err, services)
 	env.Projects = projectLists(home, err)
 	if err != nil {
@@ -121,7 +118,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if os.Getenv(noRuntimeEnv) == "1" {
 		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
 	}
-	env.Serve = func(ctx context.Context) error { return serve(ctx, home, services, stderr) }
+	// An agent's sandbox needs the data folder by an absolute path.
+	dataDir, absErr := filepath.Abs(home)
+	if absErr != nil {
+		dataDir = home
+	}
+	p := paths{home: home, dataDir: dataDir, userHome: userHome}
+	env.Serve = func(ctx context.Context) error { return serve(ctx, p, services, stderr) }
 	env.Open = func(ctx context.Context) error { return open(ctx, home, stderr) }
 	return cli.Run(ctx, args, env)
 }

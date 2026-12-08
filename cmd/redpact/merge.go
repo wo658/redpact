@@ -1,14 +1,10 @@
 package main
 
 import (
-	"context"
 	"crypto/rand"
 	"os"
-	"path/filepath"
-	"time"
 
 	"github.com/wo658/redpact/internal/agent"
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
@@ -19,80 +15,6 @@ import (
 // mergeAgents replaces the agent CLI in tests, which never start one; nil
 // means the real CLI.
 var mergeAgents report.MergeAgents
-
-// mergeParts are the runtime's services the merge manager works with.
-type mergeParts struct {
-	OnMerged  func(context.Context, string)
-	Reports   report.MergeReports
-	Checkouts report.MergeCheckouts
-	// Recorder tests merged code when the target moved.
-	Recorder report.Recorder
-	Events   evidence.Publisher
-	// Agents starts merge agents; nil means the real CLI, sandboxed.
-	Agents report.MergeAgents
-}
-
-// mergeManager wires the merge manager over the data
-// folder. Its merge worktrees are a cache beside it (store.MergeDir): they can be
-// made again.
-func mergeManager(ctx context.Context, home string, p mergeParts) *report.Merger {
-	if p.Agents == nil {
-		p.Agents = launcher(home, nil)
-	}
-	// Without a home folder the agent's credential folders cannot be
-	// named, and agent.Build refuses the start.
-	userHome, _ := os.UserHomeDir()
-	return report.NewMerger(ctx, report.MergeDeps{
-		Git:         git.CLI{},
-		OnMerged:    p.OnMerged,
-		GitHub:      report.CLI{},
-		DeliveryHow: deliveryHow(home),
-		Reports:     p.Reports,
-		Checkouts:   p.Checkouts,
-		Agents:      p.Agents,
-		Recorder:    p.Recorder,
-		Env:         os.Environ(),
-		Events:      p.Events,
-		Clock:       systemClock{},
-		Dir:         store.New(home).MergeDir(),
-		// The one CLI Redpact can sandbox today; a setting comes with a
-		// second one.
-		Harness: evidence.Claude,
-		Home:    userHome,
-		DataDir: absDir(home),
-	})
-}
-
-// deliveryHow is the way of delivering a worktree's settings offer first:
-// the repository's delivery key over the machine's. Settings that cannot
-// be read count as unset.
-func deliveryHow(home string) func(ctx context.Context, dir string) string {
-	return func(ctx context.Context, dir string) string {
-		var machine config.Delivery
-		if local, err := store.New(home).Local(); err == nil {
-			machine = local.Delivery
-		}
-		loaded, _ := testRunner("", nil).Settings(ctx, dir)
-		return loaded.Settings.Delivery.Over(machine).How
-	}
-}
-
-// followEvery is how often open pull requests are asked about.
-const followEvery = time.Minute
-
-// follow asks GitHub about open pull requests until ctx ends.
-func follow(ctx context.Context, deliveries *report.Merger) {
-	tick := time.NewTicker(followEvery)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			deliveries.Follow(ctx)
-		}
-	}
-}
 
 // launcher starts the agent CLIs, sandboxed. The
 // runtime keeps one, so one agent runs per checkout whatever its role, and
@@ -107,25 +29,8 @@ func launcher(home string, events evidence.Publisher) *agent.Launcher {
 		Token:  signIns(home).Token,
 		Events: events,
 		// The person's instructions end every agent's first prompt.
-		Instructions: agentInstructions(home),
+		Instructions: agent.Instructions{Home: home, Worktree: git.CLI{}}.ForAgent,
 	}
-}
-
-// questions wires the ask agents over the runtime's
-// launcher.
-func questions(ctx context.Context, home string, agents *agent.Launcher, p report.AskDeps) *report.Asker {
-	userHome, _ := os.UserHomeDir()
-	st := store.New(home)
-	p.Agents = agents
-	p.Git = git.CLI{}
-	p.Runs = st
-	p.Records = st
-	p.Files = store.FS{}
-	p.Clock = systemClock{}
-	p.Random = rand.Reader
-	p.Home = userHome
-	p.DataDir = absDir(home)
-	return report.NewAsker(ctx, p)
 }
 
 // signIns reads and changes the agents' stored setup token in config.json.
@@ -139,22 +44,4 @@ func signIns(home string) *agent.SignInService {
 		// the runtime's own environment does not count.
 		Auth: proc.AuthStatus{Env: evidence.FilterEnv(os.Environ(), nil)},
 	}
-}
-
-// userHome is the user's home folder, or "" when it is unknown.
-func userHome() string {
-	dir, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return dir
-}
-
-// absDir makes a REDPACT_HOME given as a relative path absolute, as an
-// agent's sandbox needs; it is left as it is when that fails.
-func absDir(dir string) string {
-	if abs, err := filepath.Abs(dir); err == nil {
-		return abs
-	}
-	return dir
 }

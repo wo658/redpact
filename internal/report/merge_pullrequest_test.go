@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
 )
@@ -261,5 +262,38 @@ func TestFollowReadsNoWorktreeWithoutAnOpenPullRequest(t *testing.T) {
 				t.Fatalf("read the code of %d worktrees, want none", h.reports.stored)
 			}
 		})
+	}
+}
+
+func TestFollowEach(t *testing.T) {
+	const url = "https://github.com/acme/shop/pull/3"
+	h := newMergeHarness(t)
+	r := mergeReviewed(mergeCodeA)
+	r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}
+	h.reports.reports[mergeID] = r
+	h.github.status[url] = PRStatus{State: PRMerged, MergeCommit: "gm1"}
+
+	// Nothing is asked before the first tick.
+	stopped, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.FollowEach(stopped, nil)
+	if got := h.delivery(mergeID); got.State != evidence.DeliveryPROpen {
+		t.Fatalf("delivery before a tick = %+v, want it still open", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	tick := make(chan time.Time)
+	done := make(chan struct{})
+	go func() {
+		h.FollowEach(ctx, tick)
+		close(done)
+	}()
+	tick <- time.Time{}
+	// The loop takes the second tick only once the first was followed.
+	tick <- time.Time{}
+	cancel()
+	<-done
+	if got := h.delivery(mergeID); got.State != evidence.DeliveryMerged {
+		t.Fatalf("delivery after a tick = %+v, want merged", got)
 	}
 }

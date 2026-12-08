@@ -7,7 +7,7 @@ import (
 	"github.com/wo658/redpact/internal/store"
 )
 
-// mergeManager wires these together; this names the port a mismatch
+// The runtime wires these together; this names the port a mismatch
 // breaks.
 var (
 	_ agent.Executor     = agent.CLI{}

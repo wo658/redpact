@@ -182,6 +182,21 @@ func (r *delivery) openPR(ctx context.Context, base, head string) (string, error
 	return gh.CreatePR(ctx, c.Repo, r.job.into, c.Branch, title, body)
 }
 
+// FollowEvery is how often open pull requests are asked about.
+const FollowEvery = time.Minute
+
+// FollowEach runs Follow on every tick until ctx ends.
+func (s *Merger) FollowEach(ctx context.Context, tick <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+			s.Follow(ctx)
+		}
+	}
+}
+
 // Follow asks GitHub about every open pull request and closes the
 // delivery of one that was merged or closed.
 func (s *Merger) Follow(ctx context.Context) {

@@ -1,4 +1,4 @@
-package main
+package checkout
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 )
@@ -15,16 +14,16 @@ import (
 // known ones; a repository is learned from its first run.
 const watchSync = 15 * time.Second
 
-// watchGit tells the web when a checkout's git state moves outside a run,
+// WatchGit tells the web when a checkout's git state moves outside a run,
 // such as an agent's commit or a new worktree, so it need not keep asking.
 // It runs until ctx ends. Without a watcher the web still asks from time
 // to time, so a failure here only costs freshness.
-func watchGit(ctx context.Context, checkouts *checkout.Registry, bus *checkout.Bus, stderr io.Writer) {
+func (r *Registry) WatchGit(ctx context.Context, bus evidence.Publisher, warn io.Writer) {
 	w, err := git.NewWatcher(func(c git.StateChange) {
-		bus.Publish(changeEvent(c, time.Now().UTC()))
+		bus.Publish(changeEvent(c, r.clock.Now().UTC()))
 	}, git.WatchOptions{})
 	if err != nil {
-		fmt.Fprintf(stderr, "redpact: cannot watch git for changes: %v\n", err)
+		fmt.Fprintf(warn, "redpact: cannot watch git for changes: %v\n", err)
 		return
 	}
 	defer w.Close()
@@ -32,10 +31,10 @@ func watchGit(ctx context.Context, checkouts *checkout.Registry, bus *checkout.B
 	defer tick.Stop()
 	warned := false
 	for {
-		w.Sync(checkouts.Repos())
+		w.Sync(r.Repos())
 		if w.Full() && !warned {
 			warned = true
-			fmt.Fprintln(stderr, "redpact: too many git folders to watch; some changes show only when the web asks again")
+			fmt.Fprintln(warn, "redpact: too many git folders to watch; some changes show only when the web asks again")
 		}
 		select {
 		case <-ctx.Done():
