@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
@@ -72,12 +71,14 @@ type statusKnown struct {
 // StatusCodes are the error codes a status answers with.
 var StatusCodes = []string{string(runner.NoWorktree), string(runner.GitMissing), string(runner.NotSetup), string(runner.SettingsInvalid), "internal"}
 
-var statusNext = map[runner.Code]string{
-	runner.NoWorktree:      "Run redpact inside a git worktree.",
-	runner.GitMissing:      GitMissingNext,
-	runner.NotSetup:        "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes.",
-	runner.SettingsInvalid: "Fix .redpact/settings.json as error.message says, then run `redpact status` again.",
-}
+// statusRefusals has no statuses: a status the runtime could take is
+// answered with 200, its refusal in the body.
+var statusRefusals = refusals{codes: map[string]refusal{
+	string(runner.NoWorktree):      {0, "Run redpact inside a git worktree."},
+	string(runner.GitMissing):      {0, GitMissingNext},
+	string(runner.NotSetup):        {0, "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes."},
+	string(runner.SettingsInvalid): {0, "Fix .redpact/settings.json as error.message says, then run `redpact status` again."},
+}}
 
 // storedStatus is what status tells of a stored report as of the code the
 // worktree holds now; a report nobody wrote to is none.
@@ -138,7 +139,7 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 		Worktree: loaded.Root,
 		Report:   known.Report,
 		Error:    &Problem{Code: string(rerr.Code), Message: rerr.Err.Error()},
-		Next:     join(asked, statusNext[rerr.Code]),
+		Next:     join(asked, statusRefusals.codes[string(rerr.Code)].next),
 	}
 	if loaded.Root != "" {
 		out.Settings = &StatusSettings{Found: rerr.Code != runner.NotSetup, Tests: []string{}, Warnings: []string{}}
@@ -147,9 +148,8 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 }
 
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	loaded, err := h.Worktrees.Settings(r.Context(), c.Path)
@@ -199,14 +199,9 @@ func nonNil(s []string) []string {
 // its checkout as the web UI does. A refusal is an answer, not an error:
 // its Error says why.
 func (c Client) Status(ctx context.Context, dir string) (StatusAnswer, error) {
-	co, problem, err := c.checkoutOf(ctx, dir)
-	if err != nil {
-		return StatusAnswer{}, err
+	co, refused, err := c.checkoutOf(ctx, dir)
+	if err != nil || refused != nil {
+		return StatusAnswer{StatusOutput: StatusOutput{Error: refused, Next: statusRefusals.next(refused)}}, err
 	}
-	if problem != nil {
-		return StatusAnswer{StatusOutput: StatusOutput{Error: problem, Next: statusNext[runner.Code(problem.Code)]}}, nil
-	}
-	var out StatusAnswer
-	err = c.answer(ctx, http.MethodGet, "/api/v1/checkouts/"+url.PathEscape(co.ID)+"/status", nil, &out, func() bool { return out.OK || out.Error != nil })
-	return out, err
+	return ask[StatusAnswer](ctx, c, http.MethodGet, checkoutPath(co.ID)+"/status", nil)
 }

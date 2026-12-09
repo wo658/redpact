@@ -2,9 +2,7 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
@@ -42,10 +40,12 @@ type ExploreRequest struct {
 	Note    string             `json:"note,omitempty"`
 }
 
-var exploreStatus = map[runner.ExploreCode]int{
-	runner.ExploreActive:    http.StatusConflict,
-	runner.ExploreNotActive: http.StatusConflict,
-}
+// exploreRefusals has no next steps: `redpact explore` prints the
+// message alone.
+var exploreRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
+	string(runner.ExploreActive):    {status: http.StatusConflict},
+	string(runner.ExploreNotActive): {status: http.StatusConflict},
+}}
 
 func (h *handler) explorationState(w http.ResponseWriter, r *http.Request) {
 	dir, ok := h.exploredDir(w, r)
@@ -121,39 +121,22 @@ func exploreAnswer(err error) (int, ExploreOutput) {
 	if err == nil {
 		return http.StatusOK, ExploreOutput{OK: true}
 	}
-	var refused *runner.ExploreError
-	if !errors.As(err, &refused) {
-		return http.StatusInternalServerError, ExploreOutput{Error: &Problem{Code: "internal", Message: err.Error()}}
-	}
-	status, ok := exploreStatus[refused.Code]
-	if !ok {
-		status = http.StatusBadRequest
-	}
-	return status, ExploreOutput{Error: &Problem{Code: string(refused.Code), Message: refused.Error()}}
-}
-
-func exploreAnswered(out *ExploreOutput) func() bool {
-	return func() bool { return out.OK || out.Error != nil }
+	status, problem, _ := coded(exploreRefusals, err, func(e *runner.ExploreError) (string, error) { return string(e.Code), e.Err })
+	return status, ExploreOutput{Error: problem}
 }
 
 // explore asks the exploration of the checkout holding req.Dir; method is
 // GET for its state, which sends no body, and POST with a verb otherwise.
 func (c Client) explore(ctx context.Context, method, verb string, req ExploreRequest) (ExploreOutput, error) {
-	co, problem, err := c.checkoutOf(ctx, req.Dir)
-	if err != nil {
-		return ExploreOutput{}, err
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return ExploreOutput{Error: refused}, err
 	}
-	if problem != nil {
-		return ExploreOutput{Error: problem}, nil
-	}
-	path := "/api/v1/agent/checkouts/" + url.PathEscape(co.ID) + "/exploration" + verb
 	var body any
 	if method != http.MethodGet {
 		body = req
 	}
-	var out ExploreOutput
-	err = c.answer(ctx, method, path, body, &out, exploreAnswered(&out))
-	return out, err
+	return ask[ExploreOutput](ctx, c, method, agentPath(co.ID)+"/exploration"+verb, body)
 }
 
 // ExplorationState says whether the worktree holding dir has an open

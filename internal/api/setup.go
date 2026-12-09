@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 
@@ -125,14 +124,15 @@ type setupCheckLine struct {
 // SetupCodes are the error codes a settings check or write answers with.
 var SetupCodes = []string{string(setup.NoWorktree), string(setup.SettingsInvalid), string(setup.NotSupported), string(setup.NotChecked), string(setup.CheckFailed), string(setup.SettingsExist), "internal"}
 
-var setupNext = map[setup.Code]string{
-	setup.NoWorktree:      "Run redpact inside the git repository you are setting up.",
-	setup.SettingsInvalid: "Fix the proposal as error.message says, then check it again.",
-	setup.NotSupported:    "Leave out out-of-process tests for now; to start the app for a test, name it with uses (`redpact guide setup`).",
-	setup.NotChecked:      "Run `redpact setup check` on exactly this file first.",
-	setup.CheckFailed:     "Read the last `redpact setup check` result: fix the proposal and check again, or pass --accept-failed only if the user agreed to keep failing tests.",
-	setup.SettingsExist:   "The repository already has settings. Pass --replace only if the user asked to replace them.",
-}
+var setupRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
+	string(setup.NoWorktree):      {http.StatusNotFound, "Run redpact inside the git repository you are setting up."},
+	string(runner.GitMissing):     {http.StatusServiceUnavailable, GitMissingNext},
+	string(setup.SettingsInvalid): {0, "Fix the proposal as error.message says, then check it again."},
+	string(setup.NotSupported):    {0, "Leave out out-of-process tests for now; to start the app for a test, name it with uses (`redpact guide setup`)."},
+	string(setup.NotChecked):      {http.StatusConflict, "Run `redpact setup check` on exactly this file first."},
+	string(setup.CheckFailed):     {http.StatusConflict, "Read the last `redpact setup check` result: fix the proposal and check again, or pass --accept-failed only if the user agreed to keep failing tests."},
+	string(setup.SettingsExist):   {http.StatusConflict, "The repository already has settings. Pass --replace only if the user asked to replace them."},
+}}
 
 func (h *handler) askSetup(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -201,12 +201,8 @@ const setupFile = "<file>"
 // the answer; any other gets the answer alone.
 func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
 	var req SetupCheckRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.decodeAt(w, r, &req)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	env := req.Env
@@ -237,12 +233,8 @@ func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
 // applySetup writes checked settings into a checkout.
 func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
 	var req SetupApplyRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.decodeAt(w, r, &req)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	res, err := h.Setup.Apply(r.Context(), setup.ApplyRequest{Dir: c.Path, Content: []byte(req.Settings), AcceptFailed: req.AcceptFailed, Replace: req.Replace})
@@ -284,11 +276,8 @@ func setupApplyAnswer(res setup.ApplyResult, err error) (int, SetupOutput) {
 
 // SetupRefusal is the answer to a settings request that could not be done.
 func SetupRefusal(err error) (int, SetupOutput) {
-	var refused *setup.Error
-	if !errors.As(err, &refused) {
-		return http.StatusInternalServerError, SetupOutput{Error: &Problem{Code: "internal", Message: err.Error()}}
-	}
-	return setupStatus(refused.Code), SetupOutput{Error: &Problem{Code: string(refused.Code), Message: refused.Err.Error()}, Next: setupNext[refused.Code]}
+	status, problem, next := coded(setupRefusals, err, func(e *setup.Error) (string, error) { return string(e.Code), e.Err })
+	return status, SetupOutput{Error: problem, Next: next}
 }
 
 func checkedTests(tests []setup.Checked) []SetupCheckedTest {
@@ -300,16 +289,6 @@ func checkedTests(tests []setup.Checked) []SetupCheckedTest {
 		})
 	}
 	return out
-}
-
-func setupStatus(code setup.Code) int {
-	switch code {
-	case setup.NotChecked, setup.CheckFailed, setup.SettingsExist:
-		return http.StatusConflict
-	case setup.NoWorktree:
-		return http.StatusNotFound
-	}
-	return http.StatusBadRequest
 }
 
 // ndjson is the type of a streamed check: one JSON value per line.
@@ -378,31 +357,15 @@ func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, 
 	return out, nil, nil
 }
 
-// setupPath is a settings method of the checkout holding dir. A folder outside
-// a repository is refused with the answer a check or write would give.
-func (c Client) setupPath(ctx context.Context, dir, verb string) (string, SetupOutput, error) {
-	co, problem, err := c.checkoutOf(ctx, dir)
-	if err != nil {
-		return "", SetupOutput{}, err
-	}
-	if problem != nil && problem.Code == string(runner.GitMissing) {
-		return "", SetupOutput{Error: problem, Next: GitMissingNext}, nil
-	}
-	if problem != nil {
-		return "", SetupOutput{Error: problem, Next: setupNext[setup.NoWorktree]}, nil
-	}
-	return "/api/v1/checkouts/" + url.PathEscape(co.ID) + ":" + verb, SetupOutput{}, nil
-}
-
 // CheckSetup checks proposed settings in the runtime and passes each
 // test's progress to progress as it runs. A check the runtime refused is
 // an answer, not an error: its Error says why.
 func (c Client) CheckSetup(ctx context.Context, req SetupCheckRequest, progress func(SetupProgress)) (SetupOutput, error) {
-	path, refused, err := c.setupPath(ctx, req.Dir, "checkSettings")
-	if err != nil || refused.Error != nil {
-		return refused, err
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return SetupOutput{Error: refused, Next: setupRefusals.next(refused)}, err
 	}
-	httpReq, err := c.request(ctx, http.MethodPost, path, req)
+	httpReq, err := c.request(ctx, http.MethodPost, checkoutPath(co.ID)+":checkSettings", req)
 	if err != nil {
 		return SetupOutput{}, err
 	}
@@ -451,11 +414,9 @@ func setupLine(data []byte, progress func(SetupProgress)) (SetupOutput, bool) {
 // ApplySetup writes checked settings through the runtime. A write the
 // runtime refused is an answer, not an error: its Error says why.
 func (c Client) ApplySetup(ctx context.Context, req SetupApplyRequest) (SetupOutput, error) {
-	path, refused, err := c.setupPath(ctx, req.Dir, "applySettings")
-	if err != nil || refused.Error != nil {
-		return refused, err
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return SetupOutput{Error: refused, Next: setupRefusals.next(refused)}, err
 	}
-	var out SetupOutput
-	err = c.answer(ctx, http.MethodPost, path, req, &out, func() bool { return out.OK || out.Error != nil })
-	return out, err
+	return ask[SetupOutput](ctx, c, http.MethodPost, checkoutPath(co.ID)+":applySettings", req)
 }

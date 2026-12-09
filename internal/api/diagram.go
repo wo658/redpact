@@ -51,29 +51,19 @@ var DiagramCodes = []string{"page_unreadable", "too_large", "invalid_request", s
 // drawHint is what a page should be, said in every next that asks for one.
 var drawHint = fmt.Sprintf("one self-contained HTML file of at most %d KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere", diagram.MaxBytes>>10)
 
-var diagramNext = map[string]string{
-	"page_unreadable":         "Write the diagram to a file, " + drawHint + ", and pass its path.",
-	"too_large":               "Make the page smaller: " + drawHint + ". Draw with SVG shapes rather than embedded images.",
-	"invalid_request":         "The page is empty. Write the diagram as " + drawHint + ".",
-	string(runner.NoWorktree): "Run redpact inside one of the project's repositories.",
-	string(runner.GitMissing): GitMissingNext,
-	"runtime_mismatch":        "Ask the user to stop the runtime of the older Redpact version, then run this again.",
-}
-
-var diagramStatus = map[string]int{
-	"too_large":               http.StatusRequestEntityTooLarge,
-	"invalid_request":         http.StatusBadRequest,
-	string(runner.NoWorktree): http.StatusUnprocessableEntity,
-	string(runner.GitMissing): http.StatusServiceUnavailable,
-}
+var diagramRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
+	"page_unreadable":         {0, "Write the diagram to a file, " + drawHint + ", and pass its path."},
+	"too_large":               {http.StatusRequestEntityTooLarge, "Make the page smaller: " + drawHint + ". Draw with SVG shapes rather than embedded images."},
+	"invalid_request":         {http.StatusBadRequest, "The page is empty. Write the diagram as " + drawHint + "."},
+	string(runner.NoWorktree): {http.StatusUnprocessableEntity, "Run redpact inside one of the project's repositories."},
+	string(runner.GitMissing): {http.StatusServiceUnavailable, GitMissingNext},
+	"runtime_mismatch":        {0, "Ask the user to stop the runtime of the older Redpact version, then run this again."},
+}}
 
 // diagramFailure is the answer for an error code of DiagramCodes.
 func diagramFailure(code, message string) (int, ProjectOutput) {
-	status, ok := diagramStatus[code]
-	if !ok {
-		status = http.StatusInternalServerError
-	}
-	return status, ProjectOutput{Error: &Problem{Code: code, Message: message}, Next: diagramNext[code]}
+	status, problem, next := diagramRefusals.answer(code, message)
+	return status, ProjectOutput{Error: problem, Next: next}
 }
 
 // DiagramUnreadable is the answer for a page file the CLI cannot read: the
@@ -173,17 +163,11 @@ func (c Client) Diagram(ctx context.Context, req DiagramRequest) (ProjectOutput,
 		_, out := diagramTooLarge(req.File, len(req.HTML))
 		return out, nil
 	}
-	co, problem, err := c.checkoutOf(ctx, req.Dir)
-	if err != nil {
-		return ProjectOutput{}, err
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return ProjectOutput{Error: refused, Next: diagramRefusals.next(refused)}, err
 	}
-	if problem != nil {
-		_, out := diagramFailure(problem.Code, problem.Message)
-		return out, nil
-	}
-	var out ProjectOutput
-	err = c.answer(ctx, http.MethodPost, "/api/v1/agent/checkouts/"+url.PathEscape(co.ID)+":uploadDiagram", req, &out, projectAnswered(&out))
-	return out, err
+	return ask[ProjectOutput](ctx, c, http.MethodPost, agentPath(co.ID)+":uploadDiagram", req)
 }
 
 func (h *handler) getDiagram(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -118,37 +117,22 @@ var ProjectCodes = []string{
 	string(setup.ListExists), string(setup.NoList), string(setup.NotMember), string(setup.NoRemote), string(setup.StackExists), "internal",
 }
 
-var projectNext = map[setup.ProjectCode]string{
-	setup.ProjectNoWorktree:  "Pass folders inside the git repositories of the project, or run redpact inside one.",
-	setup.ListInvalid:        "Fix the list as error.message says, then check it again.",
-	setup.ProjectNotChecked:  "Run `redpact project check` on exactly this file first.",
-	setup.ProjectCheckFailed: "Read the last `redpact project check` result, fix the list and check it again.",
-	setup.ListExists:         "This machine already has a project of that name. Pass --replace only if the user asked to replace it.",
-	setup.NoList:             "Set the project up first: `redpact guide setup` says how.",
-	setup.NotMember:          "Run redpact inside one of the project's repositories.",
-	setup.NoRemote:           "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL.",
-	setup.StackExists:        "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it.",
-}
-
-var projectStatus = map[setup.ProjectCode]int{
-	setup.ProjectNotChecked:  http.StatusConflict,
-	setup.ProjectCheckFailed: http.StatusConflict,
-	setup.ListExists:         http.StatusConflict,
-	setup.StackExists:        http.StatusConflict,
-	setup.NoList:             http.StatusNotFound,
-}
+var projectRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
+	string(setup.ProjectNoWorktree):  {0, "Pass folders inside the git repositories of the project, or run redpact inside one."},
+	string(setup.ListInvalid):        {0, "Fix the list as error.message says, then check it again."},
+	string(setup.ProjectNotChecked):  {http.StatusConflict, "Run `redpact project check` on exactly this file first."},
+	string(setup.ProjectCheckFailed): {http.StatusConflict, "Read the last `redpact project check` result, fix the list and check it again."},
+	string(setup.ListExists):         {http.StatusConflict, "This machine already has a project of that name. Pass --replace only if the user asked to replace it."},
+	string(setup.NoList):             {http.StatusNotFound, "Set the project up first: `redpact guide setup` says how."},
+	string(setup.NotMember):          {0, "Run redpact inside one of the project's repositories."},
+	string(setup.NoRemote):           {0, "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL."},
+	string(setup.StackExists):        {http.StatusConflict, "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it."},
+}}
 
 // ProjectRefusal is the answer to a list request that could not be done.
 func ProjectRefusal(err error) (int, ProjectOutput) {
-	var refused *setup.ProjectError
-	if !errors.As(err, &refused) {
-		return http.StatusInternalServerError, ProjectOutput{Error: &Problem{Code: "internal", Message: err.Error()}}
-	}
-	status, ok := projectStatus[refused.Code]
-	if !ok {
-		status = http.StatusBadRequest
-	}
-	return status, ProjectOutput{Error: &Problem{Code: string(refused.Code), Message: refused.Err.Error()}, Next: projectNext[refused.Code]}
+	status, problem, next := coded(projectRefusals, err, func(e *setup.ProjectError) (string, error) { return string(e.Code), e.Err })
+	return status, ProjectOutput{Error: problem, Next: next}
 }
 
 func (h *handler) scanLists(w http.ResponseWriter, r *http.Request) {
@@ -296,38 +280,26 @@ func projectSaveAnswer(res setup.WriteResult, err error, name string) (int, Proj
 	}
 }
 
-func projectAnswered(out *ProjectOutput) func() bool {
-	return func() bool { return out.OK || out.Error != nil }
-}
-
 // ScanProjects drafts a list from the Compose files of the repositories
 // holding req.Dirs. A refusal is an answer, not an error: its Error says
 // why.
 func (c Client) ScanProjects(ctx context.Context, req ProjectScanRequest) (ProjectOutput, error) {
-	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:scan", req, &out, projectAnswered(&out))
-	return out, err
+	return ask[ProjectOutput](ctx, c, http.MethodPost, "/api/v1/projectLists:scan", req)
 }
 
 // CheckProjectList checks a proposed list in the runtime. A check the
 // runtime refused is an answer, not an error: its Error says why; so for
 // ApplyProjectList and SaveProjectList.
 func (c Client) CheckProjectList(ctx context.Context, req ProjectCheckRequest) (ProjectOutput, error) {
-	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:check", req, &out, projectAnswered(&out))
-	return out, err
+	return ask[ProjectOutput](ctx, c, http.MethodPost, "/api/v1/projectLists:check", req)
 }
 
 // ApplyProjectList keeps a checked list on this machine.
 func (c Client) ApplyProjectList(ctx context.Context, req ProjectApplyRequest) (ProjectOutput, error) {
-	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:apply", req, &out, projectAnswered(&out))
-	return out, err
+	return ask[ProjectOutput](ctx, c, http.MethodPost, "/api/v1/projectLists:apply", req)
 }
 
 // SaveProjectList writes a kept list into the repository holding req.Dir.
 func (c Client) SaveProjectList(ctx context.Context, req ProjectSaveRequest) (ProjectOutput, error) {
-	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:save", req, &out, projectAnswered(&out))
-	return out, err
+	return ask[ProjectOutput](ctx, c, http.MethodPost, "/api/v1/projectLists:save", req)
 }

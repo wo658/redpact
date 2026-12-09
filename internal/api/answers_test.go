@@ -24,7 +24,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 		answer func(code string) *Problem
 	}{
 		{
-			name: "test", codes: TestCodes, nexts: keys(testNext),
+			name: "test", codes: TestCodes, nexts: keys(testRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "interrupted" {
 					return Interrupted("", "").Error
@@ -33,7 +33,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "status", codes: StatusCodes, nexts: keys(statusNext),
+			name: "status", codes: StatusCodes, nexts: keys(statusRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return statusOf(runner.Loaded{}, fail, statusKnown{}, defaultStyle).Error
@@ -42,11 +42,11 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "result", codes: ResultCodes, nexts: keys(resultNext),
+			name: "result", codes: ResultCodes, nexts: keys(resultRefusals.codes),
 			answer: func(c string) *Problem { return resultFailure(c, "x", defaultStyle).Error },
 		},
 		{
-			name: "release", codes: ReleaseCodes, nexts: keys(releaseNext),
+			name: "release", codes: ReleaseCodes, nexts: keys(releaseRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(releaseAnswer(runner.Released{}, fail)).Error
@@ -55,7 +55,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "env", codes: EnvCodes, nexts: keys(envNext),
+			name: "env", codes: EnvCodes, nexts: keys(envRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(envRefusal(fail, "")).Error
@@ -64,7 +64,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "setup", codes: SetupCodes, nexts: keys(setupNext),
+			name: "setup", codes: SetupCodes, nexts: keys(setupRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(setupApplyAnswer(setup.ApplyResult{}, fail)).Error
@@ -73,7 +73,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "project", codes: ProjectCodes, nexts: keys(projectNext),
+			name: "project", codes: ProjectCodes, nexts: keys(projectRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(ProjectRefusal(fail)).Error
@@ -82,7 +82,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "project diagram", codes: DiagramCodes, nexts: keys(diagramNext),
+			name: "project diagram", codes: DiagramCodes, nexts: keys(diagramRefusals.codes),
 			answer: func(c string) *Problem { return second(diagramFailure(c, "x")).Error },
 		},
 	}
@@ -94,7 +94,9 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 				}
 			}
 			for _, c := range tt.nexts {
-				if !slices.Contains(tt.codes, c) {
+				// A missing git is every command's environment problem,
+				// found before the runtime is asked.
+				if c != string(runner.GitMissing) && !slices.Contains(tt.codes, c) {
 					t.Errorf("code %q has a next but is not listed", c)
 				}
 			}

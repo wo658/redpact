@@ -51,21 +51,13 @@ type ResultOutput struct {
 // adds interrupted.
 var ResultCodes = []string{string(runner.NoWorktree), string(runner.GitMissing), "not_tested", "invalid_request", "uncommitted", "runtime_mismatch", "internal"}
 
-var resultNext = map[string]string{
-	string(runner.NoWorktree): "Run redpact inside a git worktree.",
-	string(runner.GitMissing): GitMissingNext,
-	"not_tested":              "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
-	"invalid_request":         "Write the report to a file and pass it with " + SummaryHint + ".",
-	"uncommitted":             "Commit the tested changes as they are, then submit again with " + SummaryHint + ". Committing them as they are keeps the verdict, so no new run is needed.",
-}
-
-var resultStatus = map[string]int{
-	string(runner.NoWorktree): http.StatusUnprocessableEntity,
-	string(runner.GitMissing): http.StatusServiceUnavailable,
-	"not_tested":              http.StatusUnprocessableEntity,
-	"invalid_request":         http.StatusBadRequest,
-	"uncommitted":             http.StatusConflict,
-}
+var resultRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
+	string(runner.NoWorktree): {http.StatusUnprocessableEntity, "Run redpact inside a git worktree."},
+	string(runner.GitMissing): {http.StatusServiceUnavailable, GitMissingNext},
+	"not_tested":              {http.StatusUnprocessableEntity, "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again."},
+	"invalid_request":         {http.StatusBadRequest, "Write the report to a file and pass it with " + SummaryHint + "."},
+	"uncommitted":             {http.StatusConflict, "Commit the tested changes as they are, then submit again with " + SummaryHint + ". Committing them as they are keeps the verdict, so no new run is needed."},
+}}
 
 // ResultOf is the answer for a report and its web page.
 func ResultOf(v report.View, link string, style config.Report) ResultOutput {
@@ -74,7 +66,8 @@ func ResultOf(v report.View, link string, style config.Report) ResultOutput {
 
 // resultFailure is the answer for an error code of ResultCodes.
 func resultFailure(code, message string, style config.Report) ResultOutput {
-	return ResultOutput{Error: &Problem{Code: code, Message: message}, Next: WithStyle(resultNext[code], style)}
+	_, problem, next := resultRefusals.answer(code, message)
+	return ResultOutput{Error: problem, Next: WithStyle(next, style)}
 }
 
 // refusedFormat says why a summary in format does not meet the settings
@@ -96,10 +89,7 @@ func refusedFormat(style config.Report, file, format string) ResultOutput {
 
 func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 	var req ResultRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	c, ok := h.checkoutAt(w, r)
+	c, ok := h.decodeAt(w, r, &req)
 	if !ok {
 		return
 	}
@@ -107,10 +97,7 @@ func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 	out := h.answerResult(r.Context(), req, c.LastRunID != nil)
 	status := http.StatusOK
 	if out.Error != nil {
-		status = http.StatusInternalServerError
-		if s, ok := resultStatus[out.Error.Code]; ok {
-			status = s
-		}
+		status = resultRefusals.status(out.Error.Code)
 	}
 	writeJSON(w, status, out)
 }
@@ -206,15 +193,10 @@ func (h *handler) reportLink(id string) string {
 // Result asks for a worktree's work report, submitting a summary first
 // when asked. A refusal is an answer, not an error: its Error says why.
 func (c Client) Result(ctx context.Context, req ResultRequest) (ResultOutput, error) {
-	co, problem, err := c.checkoutOf(ctx, req.Dir)
-	if err != nil {
-		return ResultOutput{}, err
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		// Neither refusal's next names a summary, so no style is needed.
+		return ResultOutput{Error: refused, Next: resultRefusals.next(refused)}, err
 	}
-	if problem != nil {
-		// Neither answer's next names a summary, so no style is needed.
-		return resultFailure(problem.Code, problem.Message, config.Report{}), nil
-	}
-	var out ResultOutput
-	err = c.answer(ctx, http.MethodPost, "/api/v1/agent/checkouts/"+url.PathEscape(co.ID)+":submitReport", req, &out, func() bool { return out.OK || out.Error != nil })
-	return out, err
+	return ask[ResultOutput](ctx, c, http.MethodPost, agentPath(co.ID)+":submitReport", req)
 }

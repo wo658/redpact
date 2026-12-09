@@ -353,7 +353,7 @@ func TestClientCheckSetup(t *testing.T) {
 		},
 		{name: "a refusal is an answer", dir: "/wt", status: 400, body: `{"answer":{"ok":false,"error":{"code":"settings_invalid","message":"x"}}}` + "\n", wantErr: "settings_invalid"},
 		{name: "so is a refusal outside the stream", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}` + "\n", wantErr: "unauthorized"},
-		{name: "a folder outside a repository is refused before any check", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/v1/checkouts"}},
+		{name: "a folder outside a repository is refused before any check", dir: "/tmp", wantErr: "no_worktree", wantNext: setupRefusals.codes[string(setup.NoWorktree)].next, wantPaths: []string{"POST /api/v1/checkouts"}},
 		{name: "a stream that ends without an answer is an error", dir: "/wt", status: 200, body: `{"progress":{"step":"started","test":"unit"}}` + "\n", wantSteps: []string{"started"}, callErr: true},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true},
 	}
@@ -417,7 +417,7 @@ func TestClientApplySetup(t *testing.T) {
 		wantPaths []string
 	}{
 		{name: "asks the checkout", dir: "/wt", wantErr: "not_checked", wantNext: "n", wantPaths: []string{"POST /api/v1/checkouts", "POST /api/v1/checkouts/abc:applySettings"}},
-		{name: "a folder outside a repository is refused", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/v1/checkouts"}},
+		{name: "a folder outside a repository is refused", dir: "/tmp", wantErr: "no_worktree", wantNext: setupRefusals.codes[string(setup.NoWorktree)].next, wantPaths: []string{"POST /api/v1/checkouts"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

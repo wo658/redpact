@@ -54,14 +54,15 @@ type TestPlan struct {
 	Refused *TestOutput `json:"refused,omitempty"`
 }
 
-var testNext = map[string]string{
-	string(runner.NoWorktree):      "Run redpact inside a git worktree.",
-	string(runner.GitMissing):      GitMissingNext,
-	string(runner.NotSetup):        "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes.",
-	string(runner.SettingsInvalid): "Fix .redpact/settings.json and run `redpact test` again.",
-	string(runner.NoTestsMatched):  "Name a test from .redpact/settings.json, or run `redpact test` without names.",
-	string(runner.NotSupported):    "Run only in-process tests for now.",
-}
+var testRefusals = refusals{other: http.StatusUnprocessableEntity, codes: map[string]refusal{
+	string(runner.NoWorktree):      {0, "Run redpact inside a git worktree."},
+	string(runner.GitMissing):      {http.StatusServiceUnavailable, GitMissingNext},
+	string(runner.NotSetup):        {0, "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes."},
+	string(runner.SettingsInvalid): {0, "Fix .redpact/settings.json and run `redpact test` again."},
+	string(runner.NoTestsMatched):  {0, "Name a test from .redpact/settings.json, or run `redpact test` without names."},
+	string(runner.NotSupported):    {0, "Run only in-process tests for now."},
+	"docker_unavailable":           {http.StatusServiceUnavailable, ""},
+}}
 
 // TestCodes are the error codes `redpact test` prints; the guide's table
 // explains each to agents.
@@ -155,7 +156,8 @@ func TestRefusal(err error) TestOutput {
 	case errors.As(err, &coded) && slices.Contains(TestCodes, coded.ErrorCode()):
 		code = coded.ErrorCode()
 	}
-	return TestOutput{Error: &Problem{Code: code, Message: message}, Next: testNext[code]}
+	_, problem, next := testRefusals.answer(code, message)
+	return TestOutput{Error: problem, Next: next}
 }
 
 // Interrupted is the answer for a Ctrl-C while waiting for the runtime.
@@ -176,35 +178,20 @@ func Interrupted(runID, link string) TestOutput {
 	}
 }
 
-// testStatus is the HTTP status of a refusal with code.
-func testStatus(code string) int {
-	switch code {
-	case string(runner.GitMissing), "docker_unavailable":
-		return http.StatusServiceUnavailable
-	case "internal":
-		return http.StatusInternalServerError
-	}
-	return http.StatusUnprocessableEntity
-}
-
 // planTests checks the settings and names the variables the selected tests
 // pass through. Worktrees plans without reading the changes, so a change
 // run plans every default test and the names cover whichever the run
 // picks.
 func (h *handler) planTests(w http.ResponseWriter, r *http.Request) {
 	var req TestRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.decodeAt(w, r, &req)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	plan, err := h.Worktrees.Check(r.Context(), runner.Request{Dir: c.Path, Names: req.Names, Scope: req.Scope})
 	if err != nil {
 		refused := TestRefusal(err)
-		writeJSON(w, testStatus(refused.Error.Code), TestPlan{Refused: &refused})
+		writeJSON(w, testRefusals.status(refused.Error.Code), TestPlan{Refused: &refused})
 		return
 	}
 	names := []string{}
@@ -307,16 +294,13 @@ func (h *handler) runLink(id string) string {
 // Canceling ctx stops waiting; a run already queued goes on in the
 // runtime, and the answer says where.
 func (c Client) Test(ctx context.Context, req TestRequest, environ []string, progress func(evidence.Event)) (TestOutput, error) {
-	co, problem, err := c.checkoutOf(ctx, req.Dir)
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return TestOutput{Error: refused, Next: testRefusals.next(refused)}, err
+	}
+	path := checkoutPath(co.ID)
+	plan, err := ask[TestPlan](ctx, c, http.MethodPost, path+":planTests", req)
 	if err != nil {
-		return TestOutput{}, err
-	}
-	if problem != nil {
-		return TestOutput{Error: problem, Next: testNext[problem.Code]}, nil
-	}
-	path := "/api/v1/checkouts/" + url.PathEscape(co.ID)
-	var plan TestPlan
-	if err := c.answer(ctx, http.MethodPost, path+":planTests", req, &plan, func() bool { return plan.Refused != nil || plan.Passthrough != nil }); err != nil {
 		return TestOutput{}, err
 	}
 	if plan.Refused != nil {

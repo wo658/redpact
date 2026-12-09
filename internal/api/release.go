@@ -2,9 +2,7 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -38,19 +36,13 @@ type ReleaseFailure struct {
 // ReleaseCodes are the error codes a release answers with.
 var ReleaseCodes = []string{string(runner.ReleaseNoWorktree), string(runner.GitMissing), string(runner.ReleaseBusy), string(runner.ReleasePartial), string(runner.ReleaseEngineFailed), "internal"}
 
-var releaseNext = map[runner.ReleaseCode]string{
-	runner.ReleaseNoWorktree:   "Run redpact release inside the worktree whose volume you want to release.",
-	runner.ReleaseBusy:         "Wait for the run to end, then run `redpact release` again.",
-	runner.ReleasePartial:      "Some of the worktree's containers or volumes could not be removed (see failed). Run `redpact release` again; if it keeps failing, tell the user.",
-	runner.ReleaseEngineFailed: "Ask the user to start Docker, then run `redpact release` again.",
-}
-
-var releaseStatus = map[runner.ReleaseCode]int{
-	runner.ReleaseNoWorktree:   http.StatusBadRequest,
-	runner.ReleaseBusy:         http.StatusConflict,
-	runner.ReleasePartial:      http.StatusInternalServerError,
-	runner.ReleaseEngineFailed: http.StatusServiceUnavailable,
-}
+var releaseRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
+	string(runner.ReleaseNoWorktree):   {http.StatusBadRequest, "Run redpact release inside the worktree whose volume you want to release."},
+	string(runner.GitMissing):          {http.StatusServiceUnavailable, GitMissingNext},
+	string(runner.ReleaseBusy):         {http.StatusConflict, "Wait for the run to end, then run `redpact release` again."},
+	string(runner.ReleasePartial):      {0, "Some of the worktree's containers or volumes could not be removed (see failed). Run `redpact release` again; if it keeps failing, tell the user."},
+	string(runner.ReleaseEngineFailed): {http.StatusServiceUnavailable, "Ask the user to start Docker, then run `redpact release` again."},
+}}
 
 func (h *handler) release(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.checkoutAt(w, r)
@@ -75,22 +67,15 @@ func releaseAnswer(got runner.Released, err error) (int, ReleaseOutput) {
 		}
 		return http.StatusOK, ReleaseOutput{OK: true, Worktree: got.Worktree, CheckoutID: got.Checkout, Containers: list(got.Containers), Volumes: list(got.Volumes), Next: next}
 	}
-	var serr *runner.ReleaseError
-	if !errors.As(err, &serr) {
-		return http.StatusInternalServerError, ReleaseOutput{Error: &Problem{Code: "internal", Message: err.Error()}}
-	}
-	out := ReleaseOutput{Error: &Problem{Code: string(serr.Code), Message: serr.Err.Error()}, Next: releaseNext[serr.Code]}
-	if serr.Code == runner.ReleasePartial {
+	status, problem, next := coded(releaseRefusals, err, func(e *runner.ReleaseError) (string, error) { return string(e.Code), e.Err })
+	out := ReleaseOutput{Error: problem, Next: next}
+	if problem.Code == string(runner.ReleasePartial) {
 		// Say what went as well as what did not.
 		out.Worktree, out.CheckoutID = got.Worktree, got.Checkout
 		out.Containers, out.Volumes = list(got.Containers), list(got.Volumes)
 		for _, f := range got.Failed {
 			out.Failed = append(out.Failed, ReleaseFailure{Name: f.Name, Message: f.Err.Error()})
 		}
-	}
-	status, ok := releaseStatus[serr.Code]
-	if !ok {
-		status = http.StatusInternalServerError
 	}
 	return status, out
 }
@@ -107,17 +92,9 @@ func list[T any](items []T) *[]T {
 // through its checkout as the web does. A release the runtime refused is
 // an answer, not an error: its Error says why.
 func (c Client) Release(ctx context.Context, dir string) (ReleaseOutput, error) {
-	co, problem, err := c.checkoutOf(ctx, dir)
-	if err != nil {
-		return ReleaseOutput{}, err
+	co, refused, err := c.checkoutOf(ctx, dir)
+	if err != nil || refused != nil {
+		return ReleaseOutput{Error: refused, Next: releaseRefusals.next(refused)}, err
 	}
-	if problem != nil && problem.Code == string(runner.GitMissing) {
-		return ReleaseOutput{Error: problem, Next: GitMissingNext}, nil
-	}
-	if problem != nil {
-		return ReleaseOutput{Error: problem, Next: releaseNext[runner.ReleaseNoWorktree]}, nil
-	}
-	var out ReleaseOutput
-	err = c.answer(ctx, http.MethodPost, "/api/v1/checkouts/"+url.PathEscape(co.ID)+":release", nil, &out, func() bool { return out.OK || out.Error != nil })
-	return out, err
+	return ask[ReleaseOutput](ctx, c, http.MethodPost, checkoutPath(co.ID)+":release", nil)
 }

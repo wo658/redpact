@@ -314,6 +314,15 @@ func (h *handler) checkoutAt(w http.ResponseWriter, r *http.Request) (evidence.C
 	return c, ok
 }
 
+// decodeAt reads the request body into v and finds the checkout the path
+// names, answering when either fails.
+func (h *handler) decodeAt(w http.ResponseWriter, r *http.Request, v any) (evidence.Checkout, bool) {
+	if !decode(w, r, v) {
+		return evidence.Checkout{}, false
+	}
+	return h.checkoutAt(w, r)
+}
+
 // localOnly rejects requests addressed to another host name, so a web page
 // that rebinds its DNS name to 127.0.0.1 cannot reach the API.
 func (h *handler) localOnly(next http.Handler) http.Handler {
@@ -448,9 +457,8 @@ func (h *handler) listCheckouts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	if h.Explorations != nil {
@@ -468,9 +476,8 @@ func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
 // reveal shows the checkout's worktree in the file manager of the machine
 // the runtime runs on, which is the user's own.
 func (h *handler) reveal(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	if h.Reveal == nil {
