@@ -59,6 +59,9 @@ func TestRunSuggestsCorrectionsForTypos(t *testing.T) {
 		{name: "unrelated command", args: []string{"totally-unrelated"}},
 		{name: "unrelated flag", args: []string{"test", "--totally-unrelated"}},
 		{name: "unexpected argument", args: []string{"open", "extra"}},
+		{name: "schema command", args: []string{"schme"}, want: "schema"},
+		{name: "schema name", args: []string{"schema", "settigns"}, want: "settings"},
+		{name: "a second schema name", args: []string{"schema", "settings", "stack"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

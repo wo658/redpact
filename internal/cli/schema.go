@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/schema"
 )
@@ -12,8 +10,7 @@ import (
 // like guide, so it works without a runtime and from an agent's sandbox.
 func schemaCommand(args []string, env Env) int {
 	if len(args) > 1 {
-		fmt.Fprintf(env.Stderr, "redpact schema: unexpected argument %q\n%s\n", args[1], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact schema", "unexpected argument", args[1])
 	}
 	if len(args) == 0 {
 		printJSON(env, api.SchemaList{Schemas: schema.Names()})
@@ -21,8 +18,7 @@ func schemaCommand(args []string, env Env) int {
 	}
 	data, err := schema.Read(args[0])
 	if err != nil {
-		fmt.Fprintf(env.Stderr, "redpact schema: %v\n%s\n", err, usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact schema", "no schema", args[0], schema.Names()...)
 	}
 	_, _ = env.Stdout.Write(data)
 	return ExitPassed
