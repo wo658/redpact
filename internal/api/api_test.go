@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -167,7 +168,7 @@ func TestSecurity(t *testing.T) {
 		{name: "foreign origin", header: map[string]string{"Authorization": "", "Sec-Fetch-Site": "same-origin", "Origin": "https://example.org"}, want: http.StatusForbidden},
 		{name: "no token", header: map[string]string{"Authorization": ""}, want: http.StatusUnauthorized},
 		{name: "wrong token", header: map[string]string{"Authorization": "Bearer nope"}, want: http.StatusUnauthorized},
-		{name: "cookie", header: map[string]string{"Authorization": "", "Cookie": cookieName + "=" + token}, want: http.StatusOK},
+		{name: "cookie", header: map[string]string{"Authorization": "", "Cookie": s.tokenCookie() + "=" + token}, want: http.StatusOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -213,7 +214,7 @@ func TestSignIn(t *testing.T) {
 		t.Fatalf("status %d, location %q; want a redirect to /", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	cookie := resp.Cookies()
-	if len(cookie) != 1 || cookie[0].Name != cookieName || cookie[0].Value != token || !cookie[0].HttpOnly ||
+	if len(cookie) != 1 || cookie[0].Name != s.tokenCookie() || cookie[0].Value != token || !cookie[0].HttpOnly ||
 		cookie[0].SameSite != http.SameSiteStrictMode || cookie[0].MaxAge < 365*24*60*60 {
 		t.Fatalf("cookies = %+v, want an HttpOnly, SameSite=Strict cookie that lasts at least a year", cookie)
 	}
@@ -248,7 +249,7 @@ func (s *server) signInCode(t *testing.T) string {
 
 func TestRejectsOtherOrigins(t *testing.T) {
 	s := newServer(t, nil)
-	cookie := map[string]string{"Authorization": "", "Cookie": cookieName + "=" + token}
+	cookie := map[string]string{"Authorization": "", "Cookie": s.tokenCookie() + "=" + token}
 	tests := []struct {
 		name   string
 		origin string
@@ -598,4 +599,50 @@ func TestBrowserSignInHelp(t *testing.T) {
 	if resp := s.do(t, "GET", "/", "", headers); len(resp.Cookies()) != 0 {
 		t.Fatal("embedded document received a session")
 	}
+}
+
+// A browser tab opened on the runtime keeps working when the runtime
+// restarts, and a dev and a release runtime on other ports do not overwrite
+// each other's session: browsers share cookies across the ports of a host.
+func TestBrowserSessionSurvivesRestartAndOtherPorts(t *testing.T) {
+	cfg := Config{Token: token, Web: fstest.MapFS{"index.html": {Data: []byte("app")}}}
+	open := func(h http.Handler, port int) *http.Cookie {
+		t.Helper()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = fmt.Sprintf("127.0.0.1:%d", port)
+		req.Header.Set("Accept", "text/html")
+		req.Header.Set("Sec-Fetch-Mode", "navigate")
+		req.Header.Set("Sec-Fetch-Dest", "document")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		cookies := rec.Result().Cookies()
+		if len(cookies) != 1 {
+			t.Fatalf("port %d: want one session cookie, got %v", port, cookies)
+		}
+		return cookies[0]
+	}
+	health := func(h http.Handler, port int, c *http.Cookie) int {
+		req := httptest.NewRequest("GET", "/api/health", nil)
+		req.Host = fmt.Sprintf("127.0.0.1:%d", port)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.AddCookie(c)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	release := open(New(cfg, 23357), 23357)
+	if got := health(New(cfg, 23357), 23357, release); got != http.StatusOK {
+		t.Errorf("after a restart the open tab gets %d, want 200", got)
+	}
+	dev := open(New(cfg, 23358), 23358)
+	if dev.Name == release.Name {
+		t.Errorf("runtimes on two ports both set cookie %q", dev.Name)
+	}
+}
+
+// tokenCookie is the name of the token cookie for this server's port.
+func (s *server) tokenCookie() string {
+	_, port, _ := strings.Cut(s.Listener.Addr().String(), ":")
+	return cookieName + "_" + port
 }

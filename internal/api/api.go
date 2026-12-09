@@ -4,7 +4,9 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
@@ -28,10 +30,14 @@ import (
 	"github.com/wo658/redpact/internal/setup"
 )
 
-// cookieName holds the session token in the browser.
-const cookieName = "redpact_token"
-
-const browserCookieName = "redpact_browser"
+// cookieName holds the session token in the browser, and browserCookieName
+// the session a plain visit to the page gets. Browsers share cookies across
+// the ports of a host, so each name carries the runtime's port: a dev and a
+// release runtime side by side would otherwise overwrite each other's.
+const (
+	cookieName        = "redpact_token"
+	browserCookieName = "redpact_browser"
+)
 
 // signInCodeTTL is how long `redpact open` has to hand its one-time code
 // to the browser.
@@ -138,6 +144,8 @@ type handler struct {
 	Config
 	hosts          []string
 	browserSession string
+	tokenCookie    string
+	browserCookie  string
 
 	mu sync.Mutex
 	// codes are unused sign-in codes and when they expire.
@@ -154,7 +162,9 @@ func New(cfg Config, port int) http.Handler {
 	}
 	h := &handler{
 		Config:         cfg,
-		browserSession: rand.Text(),
+		browserSession: browserSession(cfg.Token),
+		tokenCookie:    fmt.Sprintf("%s_%d", cookieName, port),
+		browserCookie:  fmt.Sprintf("%s_%d", browserCookieName, port),
 		hosts:          []string{fmt.Sprintf("127.0.0.1:%d", port), fmt.Sprintf("localhost:%d", port)},
 		codes:          map[string]time.Time{},
 	}
@@ -230,6 +240,18 @@ func New(cfg Config, port int) http.Handler {
 	return h.localOnly(mux)
 }
 
+// browserSession derives the browser's session from the runtime token, which
+// stays the same across restarts, so a tab left open keeps working after the
+// runtime restarts. The token itself never reaches the browser this way.
+func browserSession(token string) string {
+	if token == "" {
+		return rand.Text()
+	}
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte("redpact browser session"))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
 // localOnly rejects requests addressed to another host name, so a web page
 // that rebinds its DNS name to 127.0.0.1 cannot reach the API.
 func (h *handler) localOnly(next http.Handler) http.Handler {
@@ -253,7 +275,7 @@ func (h *handler) authorized(next http.Handler) http.Handler {
 			writeError(w, http.StatusForbidden, "forbidden_origin", "requests from other web pages are not accepted")
 			return
 		}
-		if !h.validToken(requestToken(r)) && !h.browserSignedIn(r) {
+		if !h.validToken(h.requestToken(r)) && !h.browserSignedIn(r) {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing or wrong token; run `redpact open`")
 			return
 		}
@@ -263,7 +285,7 @@ func (h *handler) authorized(next http.Handler) http.Handler {
 
 // The local browser cookie is scoped to API calls made by the runtime UI.
 func (h *handler) browserSignedIn(r *http.Request) bool {
-	c, err := r.Cookie(browserCookieName)
+	c, err := r.Cookie(h.browserCookie)
 	return err == nil && r.Header.Get("Sec-Fetch-Site") == "same-origin" &&
 		subtle.ConstantTimeCompare([]byte(c.Value), []byte(h.browserSession)) == 1
 }
@@ -280,7 +302,7 @@ func (h *handler) ownOrigin(origin string) bool {
 // signInCode gives `redpact open` a one-time code to put in the browser's
 // URL, so the token itself never lands in browser history or process lists.
 func (h *handler) signInCode(w http.ResponseWriter, r *http.Request) {
-	if !h.validToken(requestToken(r)) {
+	if !h.validToken(h.requestToken(r)) {
 		writeError(w, http.StatusUnauthorized, "unauthorized", "a runtime token is required to issue a sign-in code")
 		return
 	}
@@ -312,11 +334,11 @@ func (h *handler) useCode(code string) bool {
 	return ok && !h.Now().After(until)
 }
 
-func requestToken(r *http.Request) string {
+func (h *handler) requestToken(r *http.Request) string {
 	if auth, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 		return auth
 	}
-	if c, err := r.Cookie(cookieName); err == nil {
+	if c, err := r.Cookie(h.tokenCookie); err == nil {
 		return c.Value
 	}
 	return ""
@@ -530,7 +552,7 @@ func (h *handler) web(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
-			Name:     cookieName,
+			Name:     h.tokenCookie,
 			Value:    h.Token,
 			Path:     "/",
 			MaxAge:   cookieMaxAge,
@@ -564,10 +586,10 @@ func (h *handler) web(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.Header.Get("Sec-Fetch-Mode") == "navigate" &&
 			r.Header.Get("Sec-Fetch-Dest") == "document" && (r.Header.Get("Origin") == "" || h.ownOrigin(r.Header.Get("Origin"))) {
 			http.SetCookie(w, &http.Cookie{
-				Name: browserCookieName, Value: h.browserSession, Path: "/api/",
+				Name: h.browserCookie, Value: h.browserSession, Path: "/api/",
 				HttpOnly: true, SameSite: http.SameSiteStrictMode,
 			})
-		} else if !h.validToken(requestToken(r)) {
+		} else if !h.validToken(h.requestToken(r)) {
 			h.signInHelp(w)
 			return
 		}

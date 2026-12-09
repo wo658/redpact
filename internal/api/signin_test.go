@@ -176,7 +176,7 @@ func TestSignInNeedsAuthorization(t *testing.T) {
 		{name: "no token", header: map[string]string{"Authorization": ""}, want: http.StatusUnauthorized},
 		{name: "wrong token", header: map[string]string{"Authorization": "Bearer nope"}, want: http.StatusUnauthorized},
 		{name: "another site", header: map[string]string{"Origin": "https://evil.example"}, want: http.StatusForbidden},
-		{name: "another site with the cookie", header: map[string]string{"Authorization": "", "Cookie": cookieName + "=" + token, "Origin": "https://evil.example"}, want: http.StatusForbidden}}
+		{name: "another site with the cookie", header: map[string]string{"Authorization": "", "Cookie": s.tokenCookie() + "=" + token, "Origin": "https://evil.example"}, want: http.StatusForbidden}}
 	for _, r := range routes {
 		for _, c := range callers {
 			t.Run(r.method+" "+r.path+" "+c.name, func(t *testing.T) {
