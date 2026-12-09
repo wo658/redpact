@@ -554,27 +554,20 @@ type dockerFunc func(context.Context) (docker.Host, error)
 
 func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ctx) }
 
-func TestDocker(t *testing.T) {
+// Routes no client calls are gone: a report goes in through POST
+// /api/results, the machine check names the Docker engine, and a scan
+// runs in the CLI's process.
+func TestRemovedRoutes(t *testing.T) {
 	s := newServer(t, nil)
-	for _, tt := range []struct {
-		host docker.Host
-		want string
-	}{
-		{host: docker.Host{Source: `context "colima"`, Addr: "unix:///c.sock"}, want: `{"source":"context \"colima\"","addr":"unix:///c.sock","portHost":"localhost"}`},
-		{host: docker.Host{Source: "DOCKER_HOST", Addr: "tcp://build:2375"}, want: `{"source":"DOCKER_HOST","addr":"tcp://build:2375","portHost":"build"}`},
+	for _, tt := range []struct{ method, path, body string }{
+		{"POST", "/api/reports", `{"dir":"/wt/a","summary":"s"}`},
+		{"GET", "/api/docker", ""},
+		{"POST", "/api/setup/scan", `{"dir":"/wt/a"}`},
 	} {
-		s.docker = fakeDocker{host: tt.host}
-		resp := s.do(t, "GET", "/api/docker", "", nil)
-		if body := strings.TrimSpace(readBody(t, resp)); resp.StatusCode != http.StatusOK || body != tt.want {
-			t.Fatalf("docker = %d %s, want %s", resp.StatusCode, body, tt.want)
+		resp := s.do(t, tt.method, tt.path, tt.body, nil)
+		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {
+			t.Errorf("%s %s = %d %s, want no such endpoint", tt.method, tt.path, resp.StatusCode, body)
 		}
-	}
-
-	s.docker = fakeDocker{err: errors.New("no Docker host answered:\n  default socket (unix:///var/run/docker.sock): refused")}
-	resp := s.do(t, "GET", "/api/docker", "", nil)
-	body := strings.TrimSpace(readBody(t, resp))
-	if resp.StatusCode != http.StatusServiceUnavailable || body != `{"error":{"code":"docker_unavailable","message":"no Docker host answered:\n  default socket (unix:///var/run/docker.sock): refused"}}` {
-		t.Fatalf("docker = %d %s", resp.StatusCode, body)
 	}
 }
 

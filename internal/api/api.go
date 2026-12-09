@@ -141,14 +141,6 @@ type DockerFinder interface {
 	Host(ctx context.Context) (docker.Host, error)
 }
 
-// DockerHost is the Docker engine the runtime uses and where published
-// container ports are reached.
-type DockerHost struct {
-	Source   string `json:"source"`
-	Addr     string `json:"addr"`
-	PortHost string `json:"portHost"`
-}
-
 type handler struct {
 	Config
 	hosts          []string
@@ -228,7 +220,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/agents/sign-in/login/code", h.submitCode)
 	api.HandleFunc("GET /api/agents/{id}/output", h.agentOutput)
 	api.HandleFunc("POST /api/agents/{id}/stop", h.stopAgent)
-	api.HandleFunc("POST /api/reports", h.submitReport)
 	api.HandleFunc("GET /api/reports/{id}", h.getReport)
 	api.HandleFunc("POST /api/reports/{id}/change-requests", h.requestChanges)
 	api.HandleFunc("GET /api/projects", h.listProjects)
@@ -237,7 +228,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/projects/{project}/diagram", h.getDiagram)
 	api.HandleFunc("GET /api/projects/{project}/diagram/page", h.diagramPage)
 	api.HandleFunc("POST /api/diagrams", h.submitDiagram)
-	api.HandleFunc("GET /api/docker", h.docker)
 	api.HandleFunc("GET /api/environment", h.environment)
 	api.HandleFunc("GET /api/skills", h.listSkills)
 	api.HandleFunc("POST /api/skills/install", h.installSkill)
@@ -360,15 +350,6 @@ func (h *handler) validToken(t string) bool {
 
 func (h *handler) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"version": h.Version})
-}
-
-func (h *handler) docker(w http.ResponseWriter, r *http.Request) {
-	host, err := h.Docker.Host(r.Context())
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "docker_unavailable", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, DockerHost{Source: host.Source, Addr: host.Addr, PortHost: host.PortHost()})
 }
 
 // Environment checks the machine the way `redpact doctor` does, at most
