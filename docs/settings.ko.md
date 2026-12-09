@@ -10,15 +10,15 @@ description: .redpact/settings.json에 무엇을 선언하는지, 테스트가 �
 결과를 실행해 보게 하세요.
 
 이 문서는 개념을 설명합니다. 전체 키와 타입, 기본값은 JSON Schema
-[`schema/settings.schema.json`](../schema/settings.schema.json)에 있습니다.
-모르는 키는 거부되며, 설치된 바이너리의 `redpact guide`가 그 버전이 지원하는
-내용을 정확히 알려 줍니다.
+[`schema/settings.schema.json`](../schema/settings.schema.json)에 있으며,
+`redpact schema settings`가 설치된 버전의 스키마를 출력합니다. 편집기 자동
+완성을 쓰려면 저장한 사본을 편집기에 지정하세요. 모르는 키는 거부되며, 설치된
+바이너리의 `redpact guide`가 그 버전이 지원하는 내용을 정확히 알려 줍니다.
 
 ## 간단한 예
 
 ```json
 {
-  "$schema": "https://redpact.dev/schema/settings.schema.json",
   "tests": {
     "unit": {"mode": "in-process", "command": "go test ./..."},
     "lint": {"mode": "in-process", "command": "golangci-lint run ./..."},
@@ -104,7 +104,8 @@ in-process 테스트가 기본 테스트입니다.
 중 하나에서 옵니다. 에이전트가 `redpact project scan`, `check`, `apply`로
 설정하고, `redpact project save <name>`이 커밋할 `.redpact/stack.json`을
 씁니다. 목록 형식은
-[`schema/stack.schema.json`](../schema/stack.schema.json)에 있습니다.
+[`schema/stack.schema.json`](../schema/stack.schema.json)에
+있습니다(`redpact schema stack`).
 
 다른 테스트가 앱을 필요로 하는 저장소는 설정의 `app`에 앱을 빌드하고 띄우는
 방법을 적습니다. 컨테이너 서비스는 `snapshot`으로 미리 채운 데이터에서 시작할
@@ -138,7 +139,8 @@ redpact env unset DATABASE_URL
   pull request를 엽니다.
 
 둘 다 `~/.redpact/config.json`에 적어 이 컴퓨터의 모든 저장소에 적용할 수도
-있습니다([`schema/config.schema.json`](../schema/config.schema.json)). 저장소
+있습니다([`schema/config.schema.json`](../schema/config.schema.json),
+`redpact schema config`). 저장소
 설정에 적은 키가 우선합니다. 여러 사람이 쓰는 저장소라면 `report`를 비워 두어
 읽는 사람이 각자 고르게 하세요.
 
