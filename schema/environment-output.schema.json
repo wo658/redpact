@@ -21,7 +21,7 @@
     },
     "docker": {
       "type": "object",
-      "description": "The docker check, read for a banner. GET /api/docker has the engine's source and port host.",
+      "description": "The docker check, read for a banner.",
       "required": ["reachable", "addr", "reason", "fix"],
       "properties": {
         "reachable": { "type": "boolean" },
