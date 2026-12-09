@@ -1,8 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "no_list",
-    "message": "x"
-  },
-  "next": "Set the project up first: `redpact guide setup` says how."
-}

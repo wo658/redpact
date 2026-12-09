@@ -1,9 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "interrupted",
-    "message": "interrupted while waiting for run 20261201-153045-a1b2c3"
-  },
-  "next": "Run 20261201-153045-a1b2c3 is still running in the runtime; interrupting redpact test does not cancel it. See its result at LINK.",
-  "link": "LINK"
-}

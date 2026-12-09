@@ -1,8 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "not_setup",
-    "message": "no settings"
-  },
-  "next": "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes."
-}

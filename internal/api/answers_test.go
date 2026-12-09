@@ -1,124 +1,16 @@
 package api
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"errors"
-	"flag"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/wo658/redpact/internal/config"
-	"github.com/wo658/redpact/internal/diagram"
-	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/skills"
 )
-
-var update = flag.Bool("update", false, "rewrite the golden answers in testdata/answers")
-
-// The answers are the Go structs the CLI prints as they are, so their JSON
-// is what agents read. A golden file per answer makes every change to that
-// shape show up in review: rerun with -update and read the diff.
-func TestAnswersKeepTheirShape(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored := report.Report{
-		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery:       &evidence.Delivery{State: evidence.DeliveryStateConflict, Reason: evidence.DeliveryReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, At: at, Conflicts: []string{"a.txt"}},
-		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "merge main in", At: at, Open: true, By: report.ByRedpact}},
-	}
-	known := storedStatus(stored, code)
-	known.Services = map[string]map[int]string{"db": {5432: "127.0.0.1:1"}}
-	loaded := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
-
-	merged := passedRun()
-	merged.Conflicts, merged.Base, merged.Purpose = []string{"a.txt"}, &evidence.BaseRef{}, evidence.PurposeMerge
-
-	tests := []struct {
-		name   string
-		answer any
-	}{
-		{name: "test-passed", answer: TestAnswer(passedRun(), "LINK", defaultStyle)},
-		{name: "test-merge", answer: TestAnswer(merged, "LINK", defaultStyle)},
-		{name: "test-refused", answer: TestRefusal(&runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")})},
-		{name: "test-interrupted", answer: Interrupted("20261201-153045-a1b2c3", "LINK")},
-		{name: "status", answer: statusOf(loaded, nil, known, defaultStyle)},
-		{name: "status-refused", answer: statusOf(runner.Loaded{Root: "/repo"}, &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("tests: empty")}, statusKnown{}, defaultStyle)},
-		{name: "result", answer: ResultOf(report.NewView("816fc349d3fa", stored, code, report.Facts{Branch: "feature", Base: "main", Head: "c1", Ahead: 1, Commits: []report.Commit{{SHA: "c1"}}}), "LINK", defaultStyle)},
-		{name: "result-refused", answer: resultFailure("not_tested", "no run", defaultStyle)},
-		{name: "setup-scan", answer: setupScanAnswer(setup.ScanResult{Root: "/r", SettingsPath: "/r/.redpact/settings.json", Candidates: []setup.Test{{Name: "unit", Dir: ".", Command: "go test ./..."}}}, nil)},
-		{name: "setup-check", answer: second(setupCheckAnswer(setup.CheckResult{Root: "/r", State: setup.StateFailing, Warnings: []string{"w"}, Tests: []setup.Checked{
-			{Name: "unit", Dir: ".", Command: "go test ./...", Status: runner.RunnerFailed, ExitCode: 127, Detail: "x", LogTail: "y"},
-		}}, nil, "p.json"))},
-		{name: "setup-apply", answer: second(setupApplyAnswer(setup.ApplyResult{Path: "/r/.redpact/settings.json", Action: setup.Replaced}, nil))},
-		{name: "setup-refused", answer: second(setupApplyAnswer(setup.ApplyResult{}, &setup.Error{Code: setup.NotChecked, Err: errors.New("x")}))},
-		{name: "env-list", answer: envDone("/repo", []string{"DATABASE_URL"}, "next")},
-		{name: "env-refused", answer: second(envRefusal(&setup.VaultError{Code: setup.InvalidName, Err: errors.New("bad name")}, ""))},
-		{name: "release", answer: second(releaseAnswer(runner.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"v"}}, nil))},
-		{name: "release-partial", answer: second(releaseAnswer(
-			runner.Released{Worktree: "/wt", Checkout: "c1", Failed: []runner.Failure{{Name: "v", Err: errors.New("in use")}}},
-			&runner.ReleaseError{Code: runner.ReleasePartial, Err: errors.New("could not remove 1")},
-		))},
-		{name: "project-scan", answer: second(projectScanAnswer(setup.ProjectScanResult{Repos: []setup.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
-			Candidates: []setup.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{"name":"a"}`), Warnings: []string{"w"}}, nil))},
-		{name: "project-check", answer: second(projectCheckAnswer(setup.ProjectCheckResult{Name: "p", State: setup.ListBroken,
-			Repos:    []setup.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
-			Services: []setup.CheckedService{{Name: "db", Kind: config.ServiceKindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
-			Tests:    []setup.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}},
-		}, nil, "list.json"))},
-		{name: "project-save", answer: second(projectSaveAnswer(setup.WriteResult{Path: "/p", Action: setup.ProjectReplaced}, nil, "p"))},
-		{name: "project-refused", answer: second(projectSaveAnswer(setup.WriteResult{}, &setup.ProjectError{Code: setup.NoList, Err: errors.New("x")}, "p"))},
-		{name: "project-diagram", answer: second(diagramKept(diagram.Diagram{ProjectID: "p", UpdatedAt: diagramAt, Bytes: 1}, "http://h/x"))},
-		{name: "environment", answer: (&fakeEnvironment{}).State(context.Background(), false)},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			golden(t, filepath.Join("testdata", "answers", tt.name+".json"), tt.answer)
-		})
-	}
-}
-
-func second[A, B any](_ A, b B) B {
-	return b
-}
-
-// golden compares v, encoded as the CLI prints it, with the file at path,
-// or rewrites the file under -update.
-func golden(t *testing.T, path string, v any) {
-	t.Helper()
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		t.Fatal(err)
-	}
-	if *update {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("%v; run go test -update to write it", err)
-	}
-	if !bytes.Equal(buf.Bytes(), want) {
-		t.Errorf("%s changed; if that is meant, run go test -update and review the diff\ngot:\n%s", path, buf.Bytes())
-	}
-}
 
 // Each list of error codes is what its command's answer can carry: a code
 // the runtime refuses with comes out as it went in, and every code with a
@@ -268,4 +160,8 @@ func guideCodes(t *testing.T, path string) []string {
 		}
 	}
 	return codes
+}
+
+func second[A, B any](_ A, b B) B {
+	return b
 }

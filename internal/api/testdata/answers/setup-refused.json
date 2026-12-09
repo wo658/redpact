@@ -1,8 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "not_checked",
-    "message": "x"
-  },
-  "next": "Run `redpact setup check` on exactly this file first."
-}

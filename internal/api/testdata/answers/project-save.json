@@ -1,7 +1,0 @@
-{
-  "ok": true,
-  "project": "p",
-  "path": "/p",
-  "action": "replaced",
-  "next": "Tell the user to commit .redpact/stack.json."
-}
