@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/setup"
 )
 
@@ -15,7 +16,7 @@ type Doctor interface {
 }
 
 // gitMissingNext is the next step wherever git cannot run.
-const gitMissingNext = "Git is missing or cannot run. Ask the user to run `redpact doctor` and install what it lists."
+const gitMissingNext = api.GitMissingNext
 
 // doctor prints its checks, as a table or with --json as
 // schema/doctor-output.schema.json. A failed check exits with 3.

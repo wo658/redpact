@@ -23,6 +23,8 @@ type fakeReports struct {
 	// stored are the reports status reads, by checkout ID.
 	stored    map[string]report.Report
 	storedErr error
+	// all answers for every checkout, not only reportID.
+	all bool
 }
 
 func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evidence.SourceState, error) {
@@ -37,7 +39,7 @@ func (f *fakeReports) answer(call string, id string) (report.View, error) {
 	if f.err != nil {
 		return report.View{}, f.err
 	}
-	if id != reportID {
+	if id != reportID && !f.all {
 		return report.View{}, report.ErrNotFound
 	}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

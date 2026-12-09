@@ -58,6 +58,7 @@ type server struct {
 	vault       *fakeVault
 	explorer    *fakeExplorer
 	services    *fakeSessionServices
+	worktrees   *fakeWorktrees
 }
 
 // fakeSettings reads the server's machine settings and local values.
@@ -71,7 +72,7 @@ func (f fakeSettings) LoadEnv(repoID string) (map[string]string, error) {
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
-	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
+	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, worktrees: &fakeWorktrees{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
 		Version:     "1.2.3",
@@ -108,6 +109,7 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 		LocalValues: s.vault,
 		Explorer:    s.explorer,
 		Services:    s.services,
+		Worktrees:   s.worktrees,
 	}
 	s.Server = httptest.NewUnstartedServer(nil)
 	s.Config.Handler = New(cfg, func() int {

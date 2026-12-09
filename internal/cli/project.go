@@ -177,3 +177,10 @@ func projectAnswer(env Env, out api.ProjectOutput, err error) int {
 		return ExitEnv
 	}
 }
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

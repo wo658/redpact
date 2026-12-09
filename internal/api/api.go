@@ -124,6 +124,9 @@ type Config struct {
 	// Services lists worktrees' running session services for
 	// `redpact status`.
 	Services SessionServices
+	// Worktrees reads worktrees' settings for `redpact status` and
+	// `redpact result`.
+	Worktrees Worktrees
 }
 
 // Settings is the data folder's machine settings and local values;
@@ -240,6 +243,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/local-values/set", h.setLocalValue)
 	api.HandleFunc("POST /api/local-values/unset", h.unsetLocalValue)
 	api.HandleFunc("POST /api/status", h.status)
+	api.HandleFunc("POST /api/results", h.result)
 	api.HandleFunc("POST /api/explorations/state", h.explorationState)
 	api.HandleFunc("POST /api/explorations/start", h.startExploration)
 	api.HandleFunc("POST /api/explorations/requests", h.addExploredRequest)

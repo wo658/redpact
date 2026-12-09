@@ -66,7 +66,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Version:   current,
 		Home:      userHome,
 		Skills:    skills.FS(),
-		Settings:  tests,
 		Installer: setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		Connector: setup.ProjectService{
 			Worktree: git.CLI{},
@@ -84,7 +83,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Updater = updates
 	}
 	// Only the commands that record or reach the runtime need the data
-	// folder, so status, guide and skills still work without one.
+	// folder, so guide and skills still work without one.
 	home, err := store.Home()
 	machineHome := home
 	if err != nil {
@@ -107,6 +106,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Tester = missing
 		noRuntime := func(context.Context) (api.Client, error) { return api.Client{}, err }
 		env.Vault = cli.RuntimeVault{Connect: noRuntime}
+		env.Reporter = cli.RuntimeReporter{Connect: noRuntime}
+		env.Status = cli.RuntimeStatus{Connect: noRuntime}
 		env.Setup = cli.RuntimeSetup{Connect: noRuntime}
 		env.Projects = cli.RuntimeProjects{Connect: noRuntime}
 		env.Serve, env.Open = missing.Run, missing.Run
@@ -120,11 +121,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Explore = cli.Explorer{Records: cli.RuntimeExplorations{Connect: connect}}.Run
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
-	// A data folder not made yet holds no report and no session, so status
-	// does not start a runtime to learn that.
-	if _, statErr := os.Stat(home); statErr == nil {
-		env.Status = cli.RuntimeStatus{Connect: connect}
-	}
+	env.Status = cli.RuntimeStatus{Connect: connect}
 	env.Vault = cli.RuntimeVault{Connect: connect}
 	env.Releaser = cli.RuntimeReleaser{Connect: connect}
 	env.Setup = cli.RuntimeSetup{Connect: connect}

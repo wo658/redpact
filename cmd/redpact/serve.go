@@ -268,6 +268,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			LocalValues:  locals(home),
 			Explorer:     runner.Explorer{Store: st, Git: git.CLI{}, Clock: systemClock{}},
 			Services:     sessionServices(home),
+			Worktrees:    testRunner("", nil),
 		},
 		Questions:  asks,
 		Deliveries: deliveries,

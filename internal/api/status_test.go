@@ -6,13 +6,15 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 type fakeSessionServices struct {
@@ -26,75 +28,114 @@ func (f *fakeSessionServices) List(_ context.Context, root string) (map[string]m
 	return f.services, f.err
 }
 
-func TestStatus(t *testing.T) {
+// The runtime reads the worktree's settings, its stored report and its
+// session's services, and writes the whole answer `redpact status` prints.
+func TestStatusRoute(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	// fakeReports.Stored says the worktree holds this code now.
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	conflict := "Merging this branch into main conflicts in: a.txt."
-	stored := report.Report{
-		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery: &evidence.Delivery{State: evidence.DeliveryPROpen, How: evidence.HowPR, Into: "main", Head: "c1", Version: 1, At: at, URL: "https://example.com/pr/1"},
-		ChangeRequests: []report.ChangeRequest{
-			{ID: 1, Body: "rename it", At: at, Open: true},
-			{ID: 2, Body: conflict, At: at, Open: true, By: report.ByRedpact},
-			{ID: 3, Body: "closed", At: at},
-		},
-	}
-	const root = "/wt/a"
+	const root = "/repo"
+	id := evidence.CheckoutID(root)
+	tests2 := map[string]config.Def{"unit": {}, "api": {}}
+	valid := runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2}}
+	inReview := report.Report{Version: 2, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at}
+	asked := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a test", At: at, Open: true}}}
+	askedOnce := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}}
+	settings := `"settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":[]}`
+	runTest := `"next":"Run ` + "`redpact test`" + ` to run the tests your changes touch."`
 	tests := []struct {
 		name      string
-		body      string
-		stored    map[string]report.Report
+		loaded    runner.Loaded
+		loadErr   error
+		stored    report.Report
 		storedErr error
 		services  fakeSessionServices
 		want      string
 		wantList  []string
 	}{
+		{name: "valid settings", loaded: valid, want: `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`},
 		{
-			name: "no report stored",
-			body: `{"dir":"/wt/a"}`,
-			want: `{"ok":true}`,
+			name:   "valid settings with warnings",
+			loaded: runner.Loaded{Root: root, Settings: valid.Settings, Warnings: []string{"w"}},
+			want:   `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":["w"]},` + runTest + `}`,
 		},
 		{
-			name:   "a stored report, with the requests the merge manager added named apart",
-			body:   `{"dir":"/wt/a"}`,
-			stored: map[string]report.Report{evidence.CheckoutID(root): stored},
-			want: `{"ok":true,"report":{"state":"pr_open","version":1,"changeRequests":["rename it","` + conflict + `"],
-				"delivery":{"state":"pr_open","how":"pr","into":"main","head":"c1","commit":"","runId":"","reason":"","detail":"","conflicts":[],"agentId":"","url":"https://example.com/pr/1","version":1,"at":"2026-12-01T10:00:00Z"}},
-				"askedByRedpact":["` + conflict + `"]}`,
+			name: "a report in review", loaded: valid, stored: inReview,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"review","version":2,"changeRequests":[]},` + runTest + `}`,
 		},
 		{
-			name:      "a report that cannot be read is left out",
-			body:      `{"dir":"/wt/a"}`,
-			storedErr: errors.New("disk on fire"),
-			want:      `{"ok":true}`,
+			name: "open change requests come first", loaded: valid, stored: asked,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it","add a test"]},
+				"next":"A person asked for changes: \"rename it\"; \"add a test\". Make them, then run ` + "`redpact test --full`" + ` and submit a new summary with ` + SummaryHint + `.` + howToWrite + `"}`,
 		},
 		{
-			name:     "the session's services when asked",
-			body:     `{"dir":"/wt/a","services":true}`,
+			name:   "the repository says how to write the report",
+			loaded: runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Report: config.Report{Language: "ko", Format: config.FormatHTML}}}, stored: askedOnce,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
+				"next":"A person asked for changes: \"rename it\". Make them, then run ` + "`redpact test --full`" + ` and submit a new summary with ` + SummaryHint + `. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as ` + "`redpact guide report`" + ` says."}`,
+		},
+		{name: "a report that cannot be read is left out", loaded: valid, storedErr: errors.New("disk on fire"), want: `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`},
+		{
+			name: "change requests come before a settings problem", loaded: runner.Loaded{Root: root}, loadErr: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad key")}, stored: askedOnce,
+			want: `{"ok":false,"worktree":"/repo","settings":{"found":true,"valid":false,"tests":[],"warnings":[]},
+				"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
+				"error":{"code":"settings_invalid","message":"bad key"},
+				"next":"A person asked for changes: \"rename it\". Fix .redpact/settings.json as error.message says, then run ` + "`redpact status`" + ` again."}`,
+		},
+		{
+			name: "no settings file: no report either", loaded: runner.Loaded{Root: root}, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, stored: askedOnce,
+			want: `{"ok":false,"worktree":"/repo","settings":{"found":false,"valid":false,"tests":[],"warnings":[]},
+				"error":{"code":"not_setup","message":"missing"},
+				"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}`,
+		},
+		{
+			name: "outside a worktree", loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside a git worktree."}`,
+		},
+		{
+			name: "git cannot run", loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")},
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}`,
+		},
+		{name: "unexpected error", loadErr: errors.New("disk on fire"), want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`},
+		{
+			name:   "a workspace kept for the run only has no session services",
+			loaded: runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepRun}}},
+			want:   `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`,
+		},
+		{
+			name:     "a workspace kept for the session",
+			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
 			services: fakeSessionServices{services: map[string]map[int]string{"db": {5432: "127.0.0.1:49153"}}},
-			want:     `{"ok":true,"services":{"db":{"5432":"127.0.0.1:49153"}}}`,
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"services":{"db":{"5432":"127.0.0.1:49153"}},` + runTest + `}`,
 			wantList: []string{root},
 		},
 		{
-			name:     "services that cannot be listed say why",
-			body:     `{"dir":"/wt/a","services":true}`,
+			name:     "services that cannot be listed are told on stderr",
+			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
 			services: fakeSessionServices{err: errors.New("engine hung")},
-			want:     `{"ok":true,"servicesError":"engine hung"}`,
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `,"stderr":"cannot list session services: engine hung"}`,
 			wantList: []string{root},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
-			s.reports.stored, s.reports.storedErr = tt.stored, tt.storedErr
+			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
+			if !tt.stored.IsZero() {
+				s.reports.stored = map[string]report.Report{id: tt.stored}
+			}
+			s.reports.storedErr = tt.storedErr
 			*s.services = tt.services
-			resp := s.do(t, http.MethodPost, "/api/status", tt.body, nil)
+			resp := s.do(t, http.MethodPost, "/api/status", `{"dir":"/repo/sub"}`, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("status %d: %s", resp.StatusCode, body)
 			}
 			sameJSON(t, json.RawMessage(body), tt.want)
-			if !reflect.DeepEqual(s.services.got, tt.wantList) {
+			if !slices.Equal(s.worktrees.asked, []string{"/repo/sub"}) {
+				t.Fatalf("settings read for %v, want /repo/sub", s.worktrees.asked)
+			}
+			if !slices.Equal(s.services.got, tt.wantList) {
 				t.Fatalf("services listed for %v, want %v", s.services.got, tt.wantList)
 			}
 		})
@@ -103,17 +144,17 @@ func TestStatus(t *testing.T) {
 
 func TestStatusNeedsAnAbsoluteFolder(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/status", `{"dir":"wt","services":true}`, nil)
+	resp := s.do(t, http.MethodPost, "/api/status", `{"dir":"wt"}`, nil)
 	if body := readBody(t, resp); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_request") {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
 	}
-	if len(s.services.got) != 0 {
-		t.Fatalf("services listed for %v", s.services.got)
+	if len(s.worktrees.asked) != 0 || len(s.services.got) != 0 {
+		t.Fatalf("settings read for %v, services listed for %v", s.worktrees.asked, s.services.got)
 	}
 }
 
-func TestStatusOf(t *testing.T) {
-	if got := StatusOf(report.Report{}, evidence.SourceState{}); !got.OK || got.Report != nil || got.AskedByRedpact != nil {
+func TestStoredStatus(t *testing.T) {
+	if got := storedStatus(report.Report{}, evidence.SourceState{}); got.Report != nil || got.AskedByRedpact != nil {
 		t.Fatalf("a report nobody wrote to = %+v, want none", got)
 	}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -123,23 +164,41 @@ func TestStatusOf(t *testing.T) {
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code},
 		Delivery: &evidence.Delivery{State: evidence.DeliveryConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1},
 	}
-	if got := StatusOf(stored, moved); got.Report == nil || got.Report.Delivery != nil || got.Report.State != report.Review || got.Report.ChangeRequests == nil {
+	if got := storedStatus(stored, moved); got.Report == nil || got.Report.Delivery != nil || got.Report.State != report.Review || got.Report.ChangeRequests == nil {
 		t.Fatalf("once the code moved: %+v, want review without the delivery", got.Report)
 	}
 }
 
-// The report status prints is the one schema/status-output.schema.json
-// declares, delivery and all.
-func TestStatusReportFollowsItsSchema(t *testing.T) {
+// The answer status prints is the one schema/status-output.schema.json
+// declares, report and delivery and all.
+func TestStatusOutputFollowsItsSchema(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	stored := report.Report{
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
 		Delivery: &evidence.Delivery{State: evidence.DeliveryPROpen, How: evidence.HowPR, Into: "main", Head: "c1", Version: 1, At: at, URL: "https://example.com/pr/1"},
 	}
-	s, got := schemaAndOutput(t, "status-output.schema.json", StatusOf(stored, code).Report)
-	declares(t, "status report", s["properties"].(map[string]any)["report"].(map[string]any), got)
-	declares(t, "status delivery", s["$defs"].(map[string]any)["delivery"].(map[string]any), got["delivery"].(map[string]any))
+	known := storedStatus(stored, code)
+	known.Services = map[string]map[int]string{"db": {5432: "127.0.0.1:1"}}
+	loaded := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
+	s, got := schemaAndOutput(t, "status-output.schema.json", statusOf(loaded, nil, known, defaultStyle))
+	declares(t, "status", s, got)
+	props := s["properties"].(map[string]any)
+	declares(t, "status settings", props["settings"].(map[string]any), got["settings"].(map[string]any))
+	declares(t, "status report", props["report"].(map[string]any), got["report"].(map[string]any))
+	declares(t, "status delivery", s["$defs"].(map[string]any)["delivery"].(map[string]any), got["report"].(map[string]any)["delivery"].(map[string]any))
+
+	// Every error code status answers with is one the schema lists.
+	codes := props["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
+	for _, code := range []runner.Code{runner.NoWorktree, runner.GitMissing, runner.NotSetup, runner.SettingsInvalid} {
+		out := statusOf(runner.Loaded{}, &runner.Error{Code: code, Err: errors.New("x")}, statusKnown{}, defaultStyle)
+		if !slices.Contains(codes, any(out.Error.Code)) {
+			t.Errorf("status: error code %q is not in the schema", out.Error.Code)
+		}
+	}
+	if out := statusOf(runner.Loaded{}, errors.New("x"), statusKnown{}, defaultStyle); !slices.Contains(codes, any(out.Error.Code)) {
+		t.Errorf("status: error code %q is not in the schema", out.Error.Code)
+	}
 }
 
 // declares checks that a schema declares every key of an output object and
@@ -152,7 +211,8 @@ func declares(t *testing.T, where string, schema, output map[string]any) {
 			t.Errorf("%s: the output has %q, which the schema does not declare", where, key)
 		}
 	}
-	for _, key := range schema["required"].([]any) {
+	required, _ := schema["required"].([]any)
+	for _, key := range required {
 		if _, ok := output[key.(string)]; !ok {
 			t.Errorf("%s: the schema requires %q, which the output lacks", where, key)
 		}
@@ -164,11 +224,17 @@ func TestClientStatus(t *testing.T) {
 		name    string
 		status  int
 		body    string
-		wantErr string
+		want    StatusOutput
 		callErr bool
 	}{
-		{name: "an answer", status: 200, body: `{"ok":true,"report":{"state":"review","version":1,"changeRequests":[]}}`},
-		{name: "a refusal is an answer too", status: 400, body: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`, wantErr: "invalid_request"},
+		{
+			name: "an answer", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"stderr":"cannot list session services: x"}`,
+			want: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}, Stderr: "cannot list session services: x"},
+		},
+		{
+			name: "a refusal is an answer too", status: 400, body: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`,
+			want: StatusOutput{Error: &Problem{Code: "invalid_request", Message: "dir must be an absolute path"}},
+		},
 		{name: "no JSON is an error", status: 502, body: `bad gateway`, callErr: true},
 	}
 	for _, tt := range tests {
@@ -184,7 +250,7 @@ func TestClientStatus(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-			out, err := c.Status(context.Background(), StatusRequest{Dir: "/wt", Services: true})
+			out, err := c.Status(context.Background(), "/wt")
 			if tt.callErr {
 				if err == nil {
 					t.Fatalf("no error: %+v", out)
@@ -194,15 +260,11 @@ func TestClientStatus(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != (StatusRequest{Dir: "/wt", Services: true}) {
+			if got != (StatusRequest{Dir: "/wt"}) {
 				t.Fatalf("request %+v", got)
 			}
-			if tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr) {
-				t.Fatalf("output %+v, want error %s", out, tt.wantErr)
-			}
-			if tt.wantErr == "" && (!out.OK || out.Report == nil || out.Report.State != report.Review) {
-				t.Fatalf("output %+v", out)
-			}
+			want, _ := json.Marshal(tt.want)
+			sameJSON(t, out, string(want))
 		})
 	}
 }

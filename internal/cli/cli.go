@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
@@ -61,7 +62,6 @@ type Env struct {
 	// Home is the user's home folder, where user-scope skills go.
 	Home      string
 	Skills    fs.FS
-	Settings  SettingsReader
 	Installer Installer
 	Connector Connector
 	// SetupScanner guesses test commands from build files.
@@ -86,12 +86,9 @@ type Env struct {
 	Open func(ctx context.Context) error
 	// Doctor checks the machine for what Redpact needs.
 	Doctor Doctor
-	// Reporter reaches work reports through the runtime; nil when this
-	// machine has no data folder.
+	// Reporter reaches work reports through the runtime.
 	Reporter Reporter
-	// Status asks the runtime for a worktree's work report and session
-	// services; nil when this machine has no data folder, and status then
-	// shows the settings only.
+	// Status asks the runtime what `redpact status` prints.
 	Status StatusSource
 	// Releaser removes a worktree's workspace volume; nil
 	// when this machine has no data folder.
@@ -106,7 +103,8 @@ type Env struct {
 	ReadSecret func(prompt string) (string, error)
 	// ReportStyle returns how work reports are written for the worktree
 	// containing dir, the repository's settings over the machine's;
-	// nil means the defaults.
+	// nil means the defaults. `redpact test` and `redpact guide` read it,
+	// and `redpact result` for a summary file it cannot read.
 	ReportStyle func(ctx context.Context, dir string) config.Report
 	// Instructions returns the person's instructions for the worktree
 	// containing dir, as the text the guide ends with; nil
@@ -373,7 +371,7 @@ func runOutput(run evidence.Run, style config.Report) output {
 				steps = append(steps, "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile.")
 				break
 			}
-			steps = append(steps, withStyle("Every test passed. Write the work report to a file and submit it with "+summaryHint+".", style))
+			steps = append(steps, api.WithStyle("Every test passed. Write the work report to a file and submit it with "+api.SummaryHint+".", style))
 		}
 	}
 	out.Next = strings.Join(steps, " ")

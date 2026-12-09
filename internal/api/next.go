@@ -1,18 +1,109 @@
-package cli
+package api
 
 import (
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/wo658/redpact/internal/api"
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 )
 
+// SummaryHint shows how to submit a summary. A next that names it ends
+// with how to write the report (WithStyle).
+const SummaryHint = "`redpact result --summary-file <file>`"
+
+// GitMissingNext is the next step wherever git cannot run.
+const GitMissingNext = "Git is missing or cannot run. Ask the user to run `redpact doctor` and install what it lists."
+
+// WithStyle ends a next that asks for a summary with how to write the
+// report: the agent reads it at the moment it writes one.
+func WithStyle(next string, style config.Report) string {
+	if !strings.Contains(next, SummaryHint) {
+		return next
+	}
+	return next + " " + style.Instruction()
+}
+
+// reportNext tells the agent what the report's state asks of it. A delivery
+// comes first, then open change requests: nothing else matters until they
+// are met.
+func reportNext(v report.View, link string) string {
+	people, redpact := openRequests(v.ChangeRequests)
+	if merge := mergeNext(v.State, v.Delivery, people, redpact); merge != "" {
+		return merge
+	}
+	if asked := changeRequestsNext(people, redpact); asked != "" {
+		if len(people) == 0 {
+			// The merge manager's request says all of it.
+			return asked
+		}
+		return asked + " Make them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "."
+	}
+	problem, fix := verdictProblem(v.Facts.Verdict)
+	if v.State == report.Draft {
+		if problem == "" && v.Facts.Uncommitted {
+			return "Commit the tested changes as they are, then submit your summary with " + SummaryHint + ". A report covers committed work only."
+		}
+		if problem == "" {
+			return "Submit your summary with " + SummaryHint + "."
+		}
+		return fmt.Sprintf("%s. %s, then submit your summary with %s.", upperFirst(problem), fix, SummaryHint)
+	}
+	// In review.
+	switch {
+	case v.Summary != nil && v.Summary.Stale && problem == "":
+		return "The code changed after the summary was written. Submit a new summary with " + SummaryHint + "."
+	case v.Summary != nil && v.Summary.Stale:
+		return fmt.Sprintf("The code changed after the summary was written, and %s. Run `redpact test --full`, then submit a new summary with %s.", problem, SummaryHint)
+	case problem != "":
+		return fmt.Sprintf("%s. %s, then submit a new summary with %s. The report is waiting for a person, who sees this verdict.", upperFirst(problem), fix, SummaryHint)
+	}
+	return fmt.Sprintf("The report is waiting for a person to review it at %s. Wait for their decision; never merge your own work.", link)
+}
+
+// verdictProblem says, as a clause, why a verdict is not ready, and how to
+// start on it; both are empty for a ready verdict.
+func verdictProblem(v *evidence.Verdict) (problem, fix string) {
+	switch {
+	case v == nil:
+		return "no full run has finished here yet", "Run `redpact test --full`"
+	case v.State == evidence.Ready:
+		return "", ""
+	}
+	reasons := make([]string, len(v.Reasons))
+	for i, r := range v.Reasons {
+		reasons[i] = string(r)
+	}
+	return fmt.Sprintf("the verdict is %s (%s), not ready", v.State, strings.Join(reasons, ", ")), "Fix what `redpact test --full` reports and run it again"
+}
+
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// changeRequestsNext quotes the open change requests people wrote and
+// repeats the ones the merge manager added, which are instructions already;
+// it returns "" when there are none.
+func changeRequestsNext(people, redpact []string) string {
+	var asked string
+	if len(people) > 0 {
+		quoted := make([]string, len(people))
+		for i, body := range people {
+			quoted[i] = fmt.Sprintf("%q", body)
+		}
+		asked = "A person asked for changes: " + strings.Join(quoted, "; ") + "."
+	}
+	return join(asked, strings.Join(redpact, " "))
+}
+
 // askedBy splits a stored report's open requests into what people asked
 // and what the merge manager did; redpact holds the bodies of the latter.
-func askedBy(r *api.StatusReport, redpact []string) (people, byRedpact []string) {
+func askedBy(r *StatusReport, redpact []string) (people, byRedpact []string) {
 	left := slices.Clone(redpact)
 	for _, body := range r.ChangeRequests {
 		if i := slices.Index(left, body); i >= 0 {
@@ -65,7 +156,7 @@ func mergeNext(state report.State, d evidence.Delivery, people, redpact []string
 	}
 
 	const again = "The user can ask Redpact to merge this code again; tell them and leave the code as it is."
-	resubmit := "commit, run `redpact test --full`, then submit a new summary with " + summaryHint + "; a person then decides on it again."
+	resubmit := "commit, run `redpact test --full`, then submit a new summary with " + SummaryHint + "; a person then decides on it again."
 	detail := d.Detail
 	if detail == "" {
 		detail = "the merge failed"
@@ -80,7 +171,7 @@ func mergeNext(state report.State, d evidence.Delivery, people, redpact []string
 	case evidence.ReasonAgentFailed, evidence.ReasonAgentOverreach:
 		failed = fmt.Sprintf("Nothing was merged into %[1]s: Redpact's merge agent did not resolve the conflicts (%[2]s). Merge %[1]s into this branch, resolve the conflicts, %[3]s", d.Into, detail, resubmit)
 	case evidence.ReasonUncommitted:
-		failed = "Nothing was merged: this worktree has changes that are not committed. Commit them, run `redpact test --full`, then submit a new summary with " + summaryHint + "; a person then decides on the committed work."
+		failed = "Nothing was merged: this worktree has changes that are not committed. Commit them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "; a person then decides on the committed work."
 	case evidence.ReasonTargetMoved:
 		failed = fmt.Sprintf("Nothing was merged: %s. %s", detail, again)
 	case evidence.ReasonTargetDirty:

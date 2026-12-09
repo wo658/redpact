@@ -1,14 +1,11 @@
-package cli
+package api
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
@@ -162,47 +159,24 @@ func TestDeliveryNext(t *testing.T) {
 			stored.ChangeRequests = tt.requests
 
 			view := report.NewView("816fc349d3fa", stored, tt.now, report.Facts{Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}})
-			var stdout, stderr bytes.Buffer
-			exit := Run(context.Background(), []string{"result"}, Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: &fakeReporter{view: view, link: "LINK"}})
-			var out struct {
-				OK       bool
-				Next     string
-				Delivery struct{ State, Into string }
+			out := ResultOf(view, "LINK", defaultStyle)
+			if !out.OK {
+				t.Fatalf("result: ok %v; want ok whatever the delivery", out.OK)
 			}
-			if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
-			}
-			if exit != ExitPassed || !out.OK {
-				t.Fatalf("result: exit code = %d, ok %v; want 0 whatever the delivery", exit, out.OK)
-			}
-			if out.Delivery.State != string(tt.delivery.State) || out.Delivery.Into != "main" {
+			if out.Delivery.State != tt.delivery.State || out.Delivery.Into != "main" {
 				t.Fatalf("result: delivery = %+v, want %s into main", out.Delivery, tt.delivery.State)
 			}
 			// A next that asks for a summary says how to write it.
 			want := tt.want
 			if strings.Contains(want, hint) {
-				want += " Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."
+				want += howToWrite
 			}
 			if out.Next != want {
 				t.Fatalf("result: next =\n%s\nwant\n%s", out.Next, want)
 			}
 
-			stdout.Reset()
-			env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Status: &fakeStatus{answer: api.StatusOf(stored, tt.now)}}
-			if exit := Run(context.Background(), []string{"status"}, env); exit != ExitPassed {
-				t.Fatalf("status: exit code = %d (stderr %q)", exit, stderr.String())
-			}
-			var status struct {
-				Next   string
-				Report struct {
-					State    string
-					Delivery *struct{ State, Into, Reason string }
-				}
-			}
-			if err := json.Unmarshal(stdout.Bytes(), &status); err != nil {
-				t.Fatalf("status: stdout is not JSON: %v\n%s", err, stdout.String())
-			}
-			if status.Report.Delivery == nil || status.Report.Delivery.State != string(tt.delivery.State) || status.Report.Delivery.Reason != string(tt.delivery.Reason) {
+			status := statusOf(valid, nil, storedStatus(stored, tt.now), defaultStyle)
+			if !status.OK || status.Report == nil || status.Report.Delivery == nil || status.Report.Delivery.State != tt.delivery.State || status.Report.Delivery.Reason != tt.delivery.Reason {
 				t.Fatalf("status: report = %+v, want the %s delivery", status.Report, tt.delivery.State)
 			}
 			if status.Next != want {
@@ -224,28 +198,58 @@ func TestDeliveryNextOnceTheCodeMoved(t *testing.T) {
 		Delivery:       &evidence.Delivery{State: evidence.DeliveryConflict, Reason: evidence.ReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, Conflicts: []string{"a.txt"}},
 		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: body, At: at, Open: true, By: report.ByRedpact}},
 	}
-	const hint = "`redpact result --summary-file <file>`"
 
-	view := report.NewView("816fc349d3fa", stored, moved, report.Facts{})
-	var stdout, stderr bytes.Buffer
-	Run(context.Background(), []string{"result"}, Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: &fakeReporter{view: view, link: "LINK"}})
-	var out struct {
-		State string
-		Next  string
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	want := `A person asked for changes: "rename it". ` + body + " Make them, run `redpact test --full`, then submit a new summary with " + hint + ". Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."
-	if out.State != "draft" || out.Next != want {
+	out := ResultOf(report.NewView("816fc349d3fa", stored, moved, report.Facts{}), "LINK", defaultStyle)
+	want := `A person asked for changes: "rename it". ` + body + " Make them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "." + howToWrite
+	if out.State != report.Draft || out.Next != want {
 		t.Fatalf("result: state %s, next =\n%s\nwant draft and\n%s", out.State, out.Next, want)
 	}
 
-	stdout.Reset()
 	valid := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
-	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Settings: &fakeSettings{loaded: valid}, Status: &fakeStatus{answer: api.StatusOf(stored, moved)}}
-	Run(context.Background(), []string{"status"}, env)
-	assertJSON(t, stdout.Bytes(), `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
+	sameJSON(t, statusOf(valid, nil, storedStatus(stored, moved), defaultStyle), `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
 		"report":{"state":"draft","version":1,"changeRequests":["rename it","`+body+`"]},
-		"next":"A person asked for changes: \"rename it\". `+body+` Make them, then run `+"`redpact test --full`"+` and submit a new summary with `+"`redpact result --summary-file <file>`"+`. Write the report as one HTML page that helps a person understand the work, made as `+"`redpact guide report`"+` says."}`)
+		"next":"A person asked for changes: \"rename it\". `+body+` Make them, then run `+"`redpact test --full`"+` and submit a new summary with `+SummaryHint+`.`+howToWrite+`"}`)
+}
+
+// A delivery is declared wherever an output carries it,
+// with every state and reason the merge manager can store.
+func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
+	stored := report.Report{
+		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
+		Delivery:       &evidence.Delivery{State: evidence.DeliveryConflict, Reason: evidence.ReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, At: at, Conflicts: []string{"a.txt"}},
+		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "merge main in", At: at, Open: true, By: report.ByRedpact}},
+	}
+	states := []any{"none", "queued", "merging", "resolving", "pushing", "merged", "pr_open", "conflict", "failed"}
+	reasons := []any{"", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "base_not_merged", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"}
+
+	result, out := schemaAndOutput(t, "result-output.schema.json", ResultOf(report.NewView("816fc349d3fa", stored, code, report.Facts{}), "LINK", defaultStyle))
+	request := result["properties"].(map[string]any)["changeRequests"].(map[string]any)["items"].(map[string]any)
+	declares(t, "result change request", request, out["changeRequests"].([]any)[0].(map[string]any))
+
+	status, statusOut := schemaAndOutput(t, "status-output.schema.json", statusOf(runner.Loaded{Root: "/repo"}, nil, storedStatus(stored, code), defaultStyle))
+	statusReport := statusOut["report"].(map[string]any)
+
+	for name, c := range map[string]struct {
+		schema map[string]any
+		got    any
+	}{
+		"result": {result, out["delivery"]},
+		"status": {status, statusReport["delivery"]},
+	} {
+		def, _ := c.schema["$defs"].(map[string]any)["delivery"].(map[string]any)
+		got, _ := c.got.(map[string]any)
+		if def == nil || got == nil {
+			t.Fatalf("%s: delivery schema %v, output %v", name, def != nil, c.got)
+		}
+		declares(t, name+" delivery", def, got)
+		props := def["properties"].(map[string]any)
+		if list := props["state"].(map[string]any)["enum"].([]any); !slices.Equal(list, states) {
+			t.Errorf("%s: delivery states = %v, want %v", name, list, states)
+		}
+		if list := props["reason"].(map[string]any)["enum"].([]any); !slices.Equal(list, reasons) {
+			t.Errorf("%s: delivery reasons = %v, want %v", name, list, reasons)
+		}
+	}
 }

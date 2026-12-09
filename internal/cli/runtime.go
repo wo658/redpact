@@ -8,7 +8,6 @@ import (
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
 
@@ -79,51 +78,6 @@ type publishFunc func(evidence.Event)
 
 func (f publishFunc) Publish(e evidence.Event) { f(e) }
 
-// RuntimeReporter reads and submits work reports through the runtime.
-type RuntimeReporter struct {
-	Connect Connect
-}
-
-func (r RuntimeReporter) Result(ctx context.Context, req ResultRequest) (Reported, error) {
-	// Finding the worktree here reports a wrong folder without a runtime,
-	// and names the checkout whose report is asked for.
-	root, err := worktreeRoot(ctx, req.Dir)
-	if err != nil {
-		return Reported{}, err
-	}
-	client, err := r.Connect(ctx)
-	if err != nil {
-		return Reported{}, err
-	}
-	return resultInRuntime(ctx, client, root, req)
-}
-
-// reportClient is the part of api.Client that reaches reports.
-type reportClient interface {
-	Report(ctx context.Context, checkoutID string) (report.View, error)
-	SubmitReport(ctx context.Context, dir, summary, format string) (report.View, error)
-	ReportLink(id string) string
-}
-
-func resultInRuntime(ctx context.Context, client reportClient, root string, req ResultRequest) (Reported, error) {
-	var view report.View
-	var err error
-	if req.Submit {
-		view, err = client.SubmitReport(ctx, root, req.Summary, req.Format)
-	} else {
-		view, err = client.Report(ctx, evidence.CheckoutID(root))
-	}
-	if err != nil {
-		// A checkout the runtime does not know has no run yet.
-		var apiErr *api.Error
-		if errors.As(err, &apiErr) && apiErr.Code == "not_found" {
-			return Reported{}, &api.Error{Status: apiErr.Status, Code: "not_tested", Message: "this worktree has no run yet: " + root}
-		}
-		return Reported{}, err
-	}
-	return Reported{Report: view, Link: client.ReportLink(view.ID)}, nil
-}
-
 // RuntimeDiagrams hands architecture diagrams to the runtime, which alone
 // writes them.
 type RuntimeDiagrams struct {
@@ -160,18 +114,4 @@ func worktreeRoot(ctx context.Context, dir string) (string, error) {
 		return "", err
 	}
 	return "", &runner.Error{Code: runner.NoWorktree, Err: err}
-}
-
-// RuntimeStatus asks the runtime, which keeps the work reports and starts
-// the session services.
-type RuntimeStatus struct {
-	Connect Connect
-}
-
-func (r RuntimeStatus) Status(ctx context.Context, req api.StatusRequest) (api.StatusAnswer, error) {
-	client, err := r.Connect(ctx)
-	if err != nil {
-		return api.StatusAnswer{}, err
-	}
-	return client.Status(ctx, req)
 }
