@@ -163,14 +163,17 @@ func lines(t *testing.T, body string) []map[string]any {
 	return out
 }
 
-func TestSetupCheckInAFolderStreamsProgress(t *testing.T) {
+// streamed asks for a check's progress as it runs, as the CLI does.
+var streamed = map[string]string{"Accept": "application/x-ndjson"}
+
+func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/setup/check", `{"dir":"/wt/a/sub","settings":"{}","file":"p.json","env":["HOME=/me"]}`, nil)
+	resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{}","file":"p.json","env":["HOME=/me"]}`, streamed)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/x-ndjson" {
 		t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
 	}
-	if want := []string{"check /wt/a/sub {} HOME=/me"}; !reflect.DeepEqual(s.setup.calls, want) {
+	if want := []string{"check /wt/a {} HOME=/me"}; !reflect.DeepEqual(s.setup.calls, want) {
 		t.Fatalf("calls %q, want %q", s.setup.calls, want)
 	}
 	got := lines(t, body)
@@ -191,51 +194,49 @@ func TestSetupCheckInAFolderStreamsProgress(t *testing.T) {
 	}
 }
 
-func TestSetupCheckInAFolderUsesTheRuntimeEnvironmentWithoutOne(t *testing.T) {
+func TestSetupCheckAnswersOnceWithoutAskingForProgress(t *testing.T) {
 	s := newServer(t, nil)
-	readBody(t, s.do(t, http.MethodPost, "/api/setup/check", `{"dir":"/wt/a","settings":"{}","file":"p.json"}`, nil))
+	resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{}","file":"p.json"}`, nil)
+	body := readBody(t, resp)
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
+	}
+	var out SetupOutput
+	if err := json.Unmarshal([]byte(body), &out); err != nil || !out.OK || out.State != "failing" || !strings.Contains(out.Next, "redpact setup apply p.json --accept-failed") {
+		t.Fatalf("body %s", body)
+	}
 	if want := []string{"check /wt/a {} PATH=/bin"}; !reflect.DeepEqual(s.setup.calls, want) {
 		t.Fatalf("calls %q, want %q", s.setup.calls, want)
 	}
 }
 
-func TestSetupCheckInAFolderRefusedBeforeAnyTest(t *testing.T) {
-	s := newServer(t, nil)
-	s.setup.err = &setup.Error{Code: setup.SettingsInvalid, Err: errors.New("bad")}
-	resp := s.do(t, http.MethodPost, "/api/setup/check", `{"dir":"/wt/a","settings":"{","file":"p.json"}`, nil)
-	body := readBody(t, resp)
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status %d: %s", resp.StatusCode, body)
+func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
+	tests := []struct {
+		name     string
+		header   map[string]string
+		wantType string
+	}{
+		{name: "streamed", header: streamed, wantType: "application/x-ndjson"},
+		{name: "at once", wantType: "application/json"},
 	}
-	got := lines(t, body)
-	answer, _ := got[0]["answer"].(map[string]any)
-	if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" {
-		t.Fatalf("body %s", body)
-	}
-}
-
-func TestSetupInAFolderNeedsAnAbsoluteFolder(t *testing.T) {
-	for _, path := range []string{"/api/setup/check", "/api/setup/apply"} {
-		s := newServer(t, nil)
-		resp := s.do(t, http.MethodPost, path, `{"dir":"wt","settings":"{}"}`, nil)
-		if body := readBody(t, resp); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_request") {
-			t.Fatalf("%s: status %d: %s", path, resp.StatusCode, body)
-		}
-		if len(s.setup.calls) != 0 {
-			t.Fatalf("%s: calls %q", path, s.setup.calls)
-		}
-	}
-}
-
-func TestSetupApplyInAFolder(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/setup/apply", `{"dir":"/wt/a","settings":"{}","acceptFailed":true}`, nil)
-	body := readBody(t, resp)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"path":"/wt/a/.redpact/settings.json"`) {
-		t.Fatalf("status %d: %s", resp.StatusCode, body)
-	}
-	if want := []string{"apply /wt/a {} accept-failed"}; !reflect.DeepEqual(s.setup.calls, want) {
-		t.Fatalf("calls %q, want %q", s.setup.calls, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			s.setup.err = &setup.Error{Code: setup.SettingsInvalid, Err: errors.New("bad")}
+			resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{","file":"p.json"}`, tt.header)
+			body := readBody(t, resp)
+			if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Content-Type") != tt.wantType {
+				t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
+			}
+			got := lines(t, body)
+			answer := got[0]
+			if tt.header != nil {
+				answer, _ = got[0]["answer"].(map[string]any)
+			}
+			if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" || answer["next"] == "" {
+				t.Fatalf("body %s", body)
+			}
+		})
 	}
 }
 
@@ -274,18 +275,104 @@ func TestSetupOutputFollowsItsSchema(t *testing.T) {
 	}
 }
 
+// setupRuntime answers the routes a client's settings request calls: it
+// registers /wt as checkout abc, refuses any other folder as no
+// repository, and answers the setup route with status and body.
+type setupRuntime struct {
+	status int
+	body   string
+	paths  []string
+	accept string
+	sent   map[string]any
+}
+
+func (f *setupRuntime) start(t *testing.T) Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.paths = append(f.paths, r.Method+" "+r.URL.Path)
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if r.URL.Path == "/api/checkouts" {
+			if body["dir"] != "/wt" {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":{"code":"not_repository","message":"no git repository at /tmp"}}`))
+				return
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":"abc","path":"/wt"}`))
+			return
+		}
+		f.accept, f.sent = r.Header.Get("Accept"), body
+		w.WriteHeader(f.status)
+		_, _ = w.Write([]byte(f.body))
+	}))
+	t.Cleanup(srv.Close)
+	return Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
+}
+
+func TestClientCheckoutOf(t *testing.T) {
+	tests := []struct {
+		name        string
+		dir         string
+		wantID      string
+		wantProblem string
+	}{
+		{name: "registers the worktree", dir: "/wt", wantID: "abc"},
+		{name: "a folder outside a repository is no worktree", dir: "/tmp", wantProblem: "no_worktree"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rt := &setupRuntime{}
+			c, problem, err := rt.start(t).checkoutOf(context.Background(), tt.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.ID != tt.wantID {
+				t.Errorf("checkout %+v, want %q", c, tt.wantID)
+			}
+			if tt.wantProblem == "" && problem != nil {
+				t.Fatalf("problem %+v", problem)
+			}
+			if tt.wantProblem != "" && (problem == nil || problem.Code != tt.wantProblem || problem.Message == "") {
+				t.Fatalf("problem %+v, want %s with a message", problem, tt.wantProblem)
+			}
+			if want := []string{"POST /api/checkouts"}; !slices.Equal(rt.paths, want) {
+				t.Errorf("paths %q, want %q", rt.paths, want)
+			}
+		})
+	}
+}
+
+func TestClientCheckoutOfFailsWhenTheRuntimeDoes(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"disk"}}`))
+	}))
+	defer srv.Close()
+	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
+	if _, problem, err := c.checkoutOf(context.Background(), "/wt"); err == nil || problem != nil {
+		t.Fatalf("problem %+v, err %v; want an error", problem, err)
+	}
+}
+
 func TestClientCheckSetup(t *testing.T) {
 	tests := []struct {
 		name      string
+		dir       string
+		env       []string
 		status    int
 		body      string
 		wantSteps []string
 		wantState string
 		wantErr   string
+		wantNext  string
 		callErr   bool
+		wantPaths []string
 	}{
 		{
 			name:   "progress, then the answer",
+			dir:    "/wt",
+			env:    []string{"HOME=/me"},
 			status: 200,
 			body: `{"progress":{"step":"started","test":"unit","command":"go test"}}` + "\n" +
 				`{"progress":{"step":"output","test":"unit","output":"b2sK"}}` + "\n" +
@@ -293,32 +380,31 @@ func TestClientCheckSetup(t *testing.T) {
 			wantSteps: []string{"started", "output"},
 			wantState: "passed",
 		},
-		{name: "a refusal is an answer", status: 400, body: `{"answer":{"ok":false,"error":{"code":"settings_invalid","message":"x"}}}` + "\n", wantErr: "settings_invalid"},
-		{name: "so is a refusal outside the stream", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}` + "\n", wantErr: "unauthorized"},
-		{name: "a stream that ends without an answer is an error", status: 200, body: `{"progress":{"step":"started","test":"unit"}}` + "\n", wantSteps: []string{"started"}, callErr: true},
-		{name: "no JSON is an error", status: 502, body: `bad gateway`, callErr: true},
+		{name: "a refusal is an answer", dir: "/wt", status: 400, body: `{"answer":{"ok":false,"error":{"code":"settings_invalid","message":"x"}}}` + "\n", wantErr: "settings_invalid"},
+		{name: "so is a refusal outside the stream", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}` + "\n", wantErr: "unauthorized"},
+		{name: "a folder outside a repository is refused before any check", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/checkouts"}},
+		{name: "a stream that ends without an answer is an error", dir: "/wt", status: 200, body: `{"progress":{"step":"started","test":"unit"}}` + "\n", wantSteps: []string{"started"}, callErr: true},
+		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var got SetupCheckRequest
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodPost || r.URL.Path != "/api/setup/check" {
-					t.Errorf("%s %s", r.Method, r.URL.Path)
-				}
-				_ = json.NewDecoder(r.Body).Decode(&got)
-				w.WriteHeader(tt.status)
-				_, _ = w.Write([]byte(tt.body))
-			}))
-			defer srv.Close()
-			c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
+			rt := &setupRuntime{status: tt.status, body: tt.body}
+			c := rt.start(t)
 			var steps []string
 			var output []byte
-			out, err := c.CheckSetup(context.Background(), SetupCheckRequest{Dir: "/wt", Settings: "{}", File: "p.json"}, func(p SetupProgress) {
+			out, err := c.CheckSetup(context.Background(), SetupCheckRequest{Dir: tt.dir, Settings: "{}", File: "p.json", Env: tt.env}, func(p SetupProgress) {
 				steps = append(steps, p.Step)
 				output = append(output, p.Output...)
 			})
 			if !slices.Equal(steps, tt.wantSteps) {
 				t.Errorf("steps %v, want %v", steps, tt.wantSteps)
+			}
+			wantPaths := tt.wantPaths
+			if wantPaths == nil {
+				wantPaths = []string{"POST /api/checkouts", "POST /api/checkouts/abc/setup/check"}
+			}
+			if !slices.Equal(rt.paths, wantPaths) {
+				t.Errorf("paths %q, want %q", rt.paths, wantPaths)
 			}
 			if tt.callErr {
 				if err == nil {
@@ -329,33 +415,55 @@ func TestClientCheckSetup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Dir != "/wt" || got.File != "p.json" || out.State != tt.wantState || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) {
-				t.Fatalf("request %+v, output %+v", got, out)
+			if out.State != tt.wantState || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) || (tt.wantNext != "" && out.Next != tt.wantNext) {
+				t.Fatalf("output %+v", out)
 			}
 			if tt.wantState == "passed" && string(output) != "ok\n" {
 				t.Errorf("output %q", output)
+			}
+			if tt.wantPaths != nil {
+				return
+			}
+			// The body names neither the folder nor more environment than
+			// the caller gave.
+			want := map[string]any{"settings": "{}", "file": "p.json"}
+			if tt.env != nil {
+				want["env"] = []any{"HOME=/me"}
+			}
+			if rt.accept != "application/x-ndjson" || !reflect.DeepEqual(rt.sent, want) {
+				t.Fatalf("accept %q, body %v, want %v", rt.accept, rt.sent, want)
 			}
 		})
 	}
 }
 
 func TestClientApplySetup(t *testing.T) {
-	var got SetupApplyRequest
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/setup/apply" {
-			t.Errorf("%s %s", r.Method, r.URL.Path)
-		}
-		_ = json.NewDecoder(r.Body).Decode(&got)
-		w.WriteHeader(http.StatusConflict)
-		_, _ = w.Write([]byte(`{"ok":false,"error":{"code":"not_checked","message":"x"},"next":"n"}`))
-	}))
-	defer srv.Close()
-	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-	out, err := c.ApplySetup(context.Background(), SetupApplyRequest{Dir: "/wt", Settings: "{}", Replace: true})
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name      string
+		dir       string
+		wantErr   string
+		wantNext  string
+		wantPaths []string
+	}{
+		{name: "asks the checkout", dir: "/wt", wantErr: "not_checked", wantNext: "n", wantPaths: []string{"POST /api/checkouts", "POST /api/checkouts/abc/setup/apply"}},
+		{name: "a folder outside a repository is refused", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/checkouts"}},
 	}
-	if !got.Replace || got.Dir != "/wt" || out.Error == nil || out.Error.Code != "not_checked" || out.Next != "n" {
-		t.Fatalf("request %+v, output %+v", got, out)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rt := &setupRuntime{status: http.StatusConflict, body: `{"ok":false,"error":{"code":"not_checked","message":"x"},"next":"n"}`}
+			out, err := rt.start(t).ApplySetup(context.Background(), SetupApplyRequest{Dir: tt.dir, Settings: "{}", Replace: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(rt.paths, tt.wantPaths) {
+				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
+			}
+			if out.Error == nil || out.Error.Code != tt.wantErr || out.Next != tt.wantNext {
+				t.Fatalf("output %+v", out)
+			}
+			if rt.sent != nil && !reflect.DeepEqual(rt.sent, map[string]any{"settings": "{}", "acceptFailed": false, "replace": true}) {
+				t.Fatalf("body %v", rt.sent)
+			}
+		})
 	}
 }

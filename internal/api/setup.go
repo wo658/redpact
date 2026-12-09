@@ -7,10 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
+	"net/url"
 	"strings"
 	"sync"
 
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 )
@@ -69,22 +70,23 @@ type SetupCheckedTest struct {
 	LogTail  string `json:"logTail"`
 }
 
-// SetupCheckRequest asks to check proposed settings in the worktree that
-// holds Dir.
+// SetupCheckRequest asks to check proposed settings in a checkout.
 type SetupCheckRequest struct {
-	Dir      string `json:"dir"`
+	// Dir is a folder in the worktree; the client turns it into the
+	// checkout it asks about, so it never travels.
+	Dir      string `json:"-"`
 	Settings string `json:"settings"`
 	// File is the proposal's path as the person named it; next repeats it.
-	File string `json:"file"`
+	File string `json:"file,omitempty"`
 	// Env is the environment the tests run with; empty means the
 	// runtime's own.
 	Env []string `json:"env,omitempty"`
 }
 
-// SetupApplyRequest asks to write checked settings into the worktree that
-// holds Dir.
+// SetupApplyRequest asks to write checked settings into a checkout.
 type SetupApplyRequest struct {
-	Dir          string `json:"dir"`
+	// Dir is a folder in the worktree, as in SetupCheckRequest.
+	Dir          string `json:"-"`
 	Settings     string `json:"settings"`
 	AcceptFailed bool   `json:"acceptFailed"`
 	Replace      bool   `json:"replace"`
@@ -129,17 +131,6 @@ var setupNext = map[setup.Code]string{
 	setup.SettingsExist:   "The repository already has settings. Pass --replace only if the user asked to replace them.",
 }
 
-type setupCheckOut struct {
-	State    string             `json:"state"`
-	Tests    []SetupCheckedTest `json:"tests"`
-	Warnings []string           `json:"warnings"`
-}
-
-type setupApplyOut struct {
-	Path   string `json:"path"`
-	Action string `json:"action"`
-}
-
 func (h *handler) askSetup(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Message string `json:"message"`
@@ -151,60 +142,6 @@ func (h *handler) askSetup(w http.ResponseWriter, r *http.Request) {
 	// The agent answers whether or not the client waits.
 	rec, err := h.Questions.Setup(context.WithoutCancel(r.Context()), r.PathValue("id"), req.Session, req.Message)
 	writeAgent(w, http.StatusAccepted, rec, err)
-}
-
-// setupDir reads a request's proposed settings and finds the worktree they
-// are for; it answers the request itself when either is missing.
-func (h *handler) setupDir(w http.ResponseWriter, r *http.Request, req any, settings *string) (string, bool) {
-	if !decode(w, r, req) {
-		return "", false
-	}
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
-	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
-		return "", false
-	}
-	if strings.TrimSpace(*settings) == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "settings is required")
-		return "", false
-	}
-	return c.Path, true
-}
-
-func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Settings string `json:"settings"`
-	}
-	dir, ok := h.setupDir(w, r, &req, &req.Settings)
-	if !ok {
-		return
-	}
-	// A check runs every proposed test; it ends with them, not with the
-	// request.
-	res, err := h.Setup.Check(context.WithoutCancel(r.Context()), setup.CheckRequest{Dir: dir, Content: []byte(req.Settings), Env: h.Environ})
-	if err != nil {
-		writeSetupError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, setupCheckOut{State: string(res.State), Tests: checkedTests(res.Tests), Warnings: append([]string{}, res.Warnings...)})
-}
-
-func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Settings     string `json:"settings"`
-		AcceptFailed bool   `json:"acceptFailed"`
-		Replace      bool   `json:"replace"`
-	}
-	dir, ok := h.setupDir(w, r, &req, &req.Settings)
-	if !ok {
-		return
-	}
-	res, err := h.Setup.Apply(r.Context(), setup.ApplyRequest{Dir: dir, Content: []byte(req.Settings), AcceptFailed: req.AcceptFailed, Replace: req.Replace})
-	if err != nil {
-		writeSetupError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, setupApplyOut{Path: res.Path, Action: string(res.Action)})
 }
 
 const setupScanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
@@ -252,42 +189,60 @@ func setupScanAnswer(res setup.ScanResult, err error) SetupOutput {
 	return out
 }
 
-// checkSetupIn checks proposed settings for the worktree holding a folder,
-// as `redpact setup check` asks, and streams each test's progress before
-// the answer.
-func (h *handler) checkSetupIn(w http.ResponseWriter, r *http.Request) {
+// setupFile stands for the proposal in next when the request did not name
+// its file, as the web UI does not.
+const setupFile = "<file>"
+
+// checkSetup checks proposed settings in a checkout. A client that accepts
+// NDJSON, as `redpact setup check` does, gets each test's progress before
+// the answer; any other gets the answer alone.
+func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
 	var req SetupCheckRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	env := req.Env
 	if len(env) == 0 {
 		env = h.Environ
 	}
-	stream := &setupStream{w: w}
+	file := req.File
+	if file == "" {
+		file = setupFile
+	}
+	check := setup.CheckRequest{Dir: c.Path, Content: []byte(req.Settings), Env: env}
+	var stream *setupStream
+	if strings.Contains(r.Header.Get("Accept"), ndjson) {
+		stream = &setupStream{w: w}
+		check.Observer = stream
+	}
 	// A check runs every proposed test; it ends with them, not with the
 	// request.
-	res, err := h.Setup.Check(context.WithoutCancel(r.Context()), setup.CheckRequest{Dir: req.Dir, Content: []byte(req.Settings), Env: env, Observer: stream})
-	status, out := setupCheckAnswer(res, err, req.File)
+	res, err := h.Setup.Check(context.WithoutCancel(r.Context()), check)
+	status, out := setupCheckAnswer(res, err, file)
+	if stream == nil {
+		writeJSON(w, status, out)
+		return
+	}
 	stream.send(status, setupCheckLine{Answer: &out})
 }
 
-// applySetupIn writes checked settings into the worktree holding a folder,
-// as `redpact setup apply` asks.
-func (h *handler) applySetupIn(w http.ResponseWriter, r *http.Request) {
+// applySetup writes checked settings into a checkout.
+func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
 	var req SetupApplyRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
-	res, err := h.Setup.Apply(r.Context(), setup.ApplyRequest{Dir: req.Dir, Content: []byte(req.Settings), AcceptFailed: req.AcceptFailed, Replace: req.Replace})
+	res, err := h.Setup.Apply(r.Context(), setup.ApplyRequest{Dir: c.Path, Content: []byte(req.Settings), AcceptFailed: req.AcceptFailed, Replace: req.Replace})
 	status, out := setupApplyAnswer(res, err)
 	writeJSON(w, status, out)
 }
@@ -344,16 +299,6 @@ func checkedTests(tests []setup.Checked) []SetupCheckedTest {
 	return out
 }
 
-// writeSetupError maps setup's refusals to HTTP statuses.
-func writeSetupError(w http.ResponseWriter, err error) {
-	var refused *setup.Error
-	if !errors.As(err, &refused) {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
-		return
-	}
-	writeError(w, setupStatus(refused.Code), string(refused.Code), refused.Err.Error())
-}
-
 func setupStatus(code setup.Code) int {
 	switch code {
 	case setup.NotChecked, setup.CheckFailed, setup.SettingsExist:
@@ -363,6 +308,9 @@ func setupStatus(code setup.Code) int {
 	}
 	return http.StatusBadRequest
 }
+
+// ndjson is the type of a streamed check: one JSON value per line.
+const ndjson = "application/x-ndjson"
 
 // setupStream sends a check's progress as it happens, one JSON line each,
 // and the answer as the last line. A check is not a run: it has no ID or
@@ -380,7 +328,7 @@ func (s *setupStream) send(status int, line setupCheckLine) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.started {
-		s.w.Header().Set("Content-Type", "application/x-ndjson")
+		s.w.Header().Set("Content-Type", ndjson)
 		s.w.WriteHeader(status)
 		s.started = true
 	}
@@ -405,14 +353,51 @@ func (s *setupStream) TestFinished(run runner.TestRun) {
 	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupFinished, Test: run.Name, Result: string(run.Status), ExitCode: run.ExitCode}})
 }
 
+// checkoutOf registers the worktree holding dir with the runtime, as
+// adding it on the web does, and answers its checkout; asking again finds
+// the same one. A folder outside a git repository is a problem to show,
+// not an error.
+func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, *Problem, error) {
+	var out evidence.Checkout
+	err := c.call(ctx, http.MethodPost, "/api/checkouts", struct {
+		Dir string `json:"dir"`
+	}{dir}, &out)
+	var refused *Error
+	if errors.As(err, &refused) && refused.Code == "not_repository" {
+		return evidence.Checkout{}, &Problem{Code: string(setup.NoWorktree), Message: refused.Message}, nil
+	}
+	if err != nil {
+		return evidence.Checkout{}, nil, err
+	}
+	return out, nil, nil
+}
+
+// setupPath is a setup route of the checkout holding dir. A folder outside
+// a repository is refused with the answer a check or write would give.
+func (c Client) setupPath(ctx context.Context, dir, action string) (string, SetupOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, dir)
+	if err != nil {
+		return "", SetupOutput{}, err
+	}
+	if problem != nil {
+		return "", SetupOutput{Error: problem, Next: setupNext[setup.NoWorktree]}, nil
+	}
+	return "/api/checkouts/" + url.PathEscape(co.ID) + "/setup/" + action, SetupOutput{}, nil
+}
+
 // CheckSetup checks proposed settings in the runtime and passes each
 // test's progress to progress as it runs. A check the runtime refused is
 // an answer, not an error: its Error says why.
 func (c Client) CheckSetup(ctx context.Context, req SetupCheckRequest, progress func(SetupProgress)) (SetupOutput, error) {
-	httpReq, err := c.request(ctx, http.MethodPost, "/api/setup/check", req)
+	path, refused, err := c.setupPath(ctx, req.Dir, "check")
+	if err != nil || refused.Error != nil {
+		return refused, err
+	}
+	httpReq, err := c.request(ctx, http.MethodPost, path, req)
 	if err != nil {
 		return SetupOutput{}, err
 	}
+	httpReq.Header.Set("Accept", ndjson)
 	resp, err := c.http().Do(httpReq)
 	if err != nil {
 		return SetupOutput{}, &Error{Code: "internal", Message: fmt.Sprintf("cannot reach the runtime: %v", err)}
@@ -457,7 +442,11 @@ func setupLine(data []byte, progress func(SetupProgress)) (SetupOutput, bool) {
 // ApplySetup writes checked settings through the runtime. A write the
 // runtime refused is an answer, not an error: its Error says why.
 func (c Client) ApplySetup(ctx context.Context, req SetupApplyRequest) (SetupOutput, error) {
+	path, refused, err := c.setupPath(ctx, req.Dir, "apply")
+	if err != nil || refused.Error != nil {
+		return refused, err
+	}
 	var out SetupOutput
-	err := c.answer(ctx, http.MethodPost, "/api/setup/apply", req, &out, func() bool { return out.OK || out.Error != nil })
+	err = c.answer(ctx, http.MethodPost, path, req, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

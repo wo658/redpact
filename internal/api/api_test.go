@@ -563,6 +563,8 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/reports", `{"dir":"/wt/a","summary":"s"}`},
 		{"GET", "/api/docker", ""},
 		{"POST", "/api/setup/scan", `{"dir":"/wt/a"}`},
+		{"POST", "/api/setup/check", `{"dir":"/wt/a","settings":"{}"}`},
+		{"POST", "/api/setup/apply", `{"dir":"/wt/a","settings":"{}"}`},
 	} {
 		resp := s.do(t, tt.method, tt.path, tt.body, nil)
 		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {
