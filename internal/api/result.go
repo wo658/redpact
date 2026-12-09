@@ -15,10 +15,11 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 )
 
-// Worktrees reads the settings of the worktree holding a folder, and finds
-// its root; runner.Service is one.
+// Worktrees reads the settings of the worktree holding a folder, finds
+// its root and plans which tests a request selects; runner.Service is one.
 type Worktrees interface {
 	Settings(ctx context.Context, dir string) (runner.Loaded, error)
+	Check(ctx context.Context, req runner.Request) (runner.Plan, error)
 }
 
 // ResultRequest asks for the work report of the worktree holding Dir, after
@@ -28,8 +29,11 @@ type ResultRequest struct {
 	Summary string `json:"summary,omitempty"`
 	// File is the base name of the file the summary came from, if any: its
 	// extension tells the format, and a refusal names it.
-	File   string `json:"file,omitempty"`
-	Submit bool   `json:"submit,omitempty"`
+	File string `json:"file,omitempty"`
+	// FileError says why the CLI could not read that file, which lives in
+	// the caller's sandbox; the runtime refuses the summary with it.
+	FileError string `json:"fileError,omitempty"`
+	Submit    bool   `json:"submit,omitempty"`
 }
 
 // ResultOutput is the answer to a ResultRequest. The runtime sends it and
@@ -118,6 +122,12 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest) ResultOut
 	style := h.reportStyle(loaded.Settings)
 	var format string
 	if req.Submit {
+		if req.FileError != "" {
+			return ResultOutput{
+				Error: &Problem{Code: "invalid_request", Message: "cannot read the summary file: " + req.FileError},
+				Next:  WithStyle("Write the report to a file and pass its path: "+SummaryHint+".", style),
+			}
+		}
 		if strings.TrimSpace(req.Summary) == "" {
 			return resultFailure("invalid_request", "the summary is empty", style)
 		}

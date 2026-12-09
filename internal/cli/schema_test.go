@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/wo658/redpact/internal/evidence"
 )
 
 // schema reads one of the JSON Schemas at the repository root.
@@ -47,21 +45,4 @@ func outputOf(t *testing.T, args []string, env Env) map[string]any {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
 	}
 	return out
-}
-
-func TestRunSchemaDeclaresConflicts(t *testing.T) {
-	s := schema(t, "run.schema.json")
-	run := s["$defs"].(map[string]any)["run"].(map[string]any)
-	data, err := json.Marshal(evidence.Info{Conflicts: []string{"a.txt"}, Base: &evidence.BaseRef{}, Source: &evidence.Source{}, Warnings: []string{"w"}, ID: "x", CheckoutID: "y", Result: evidence.Passed})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]any
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := out["conflicts"]; !ok {
-		t.Fatal("a run with conflicts does not print them")
-	}
-	declared(t, "run", run, out)
 }

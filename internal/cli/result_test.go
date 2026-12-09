@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/report"
 )
 
@@ -39,8 +38,6 @@ func TestResultRequest(t *testing.T) {
 		args     []string
 		want     api.ResultRequest
 		wantCode int
-		// wantError is the error code printed without asking the runtime.
-		wantError string
 	}{
 		{name: "read only", args: nil, want: api.ResultRequest{Dir: "/repo/sub"}},
 		{name: "summary text", args: []string{"--summary", "what and why"}, want: api.ResultRequest{Dir: "/repo/sub", Submit: true, Summary: "what and why"}},
@@ -49,7 +46,7 @@ func TestResultRequest(t *testing.T) {
 		{name: "summary file, relative to the folder", args: []string{"--summary-file", "notes.md"}, want: api.ResultRequest{Dir: "/repo/sub", Submit: true, Summary: "from a file\n", File: "notes.md"}},
 		{name: "summary file, absolute", args: []string{"--summary-file=/abs/notes.md"}, want: api.ResultRequest{Dir: "/repo/sub", Submit: true, Summary: "absolute\n", File: "notes.md"}},
 		{name: "html file", args: []string{"--summary-file", "report.html"}, want: api.ResultRequest{Dir: "/repo/sub", Submit: true, Summary: "<h1>Done</h1>\n", File: "report.html"}},
-		{name: "summary file that cannot be read", args: []string{"--summary-file", "missing.md"}, wantCode: ExitInput, wantError: "invalid_request"},
+		{name: "summary file that cannot be read is the runtime's to refuse", args: []string{"--summary-file", "missing.md"}, want: api.ResultRequest{Dir: "/repo/sub", Submit: true, File: "missing.md", FileError: "file does not exist"}},
 		{name: "both flags", args: []string{"--summary", "s", "--summary-file", "notes.md"}, wantCode: ExitInput},
 		{name: "a flag without its value", args: []string{"--summary"}, wantCode: ExitInput},
 		{name: "an unknown flag", args: []string{"--approve"}, wantCode: ExitInput},
@@ -79,37 +76,27 @@ func TestResultRequest(t *testing.T) {
 			if reporter.n != 0 {
 				t.Fatalf("the runtime was asked %+v, want no request", reporter.req)
 			}
-			if tt.wantError == "" && (stdout.Len() != 0 || !strings.Contains(stderr.String(), "redpact result")) {
+			if stdout.Len() != 0 || !strings.Contains(stderr.String(), "redpact result") {
 				t.Fatalf("stdout %q, stderr %q; want only a usage error", stdout.String(), stderr.String())
-			}
-			if tt.wantError != "" {
-				var out struct {
-					OK    bool
-					Error struct{ Code string }
-					Next  string
-				}
-				if err := json.Unmarshal(stdout.Bytes(), &out); err != nil || out.OK || out.Error.Code != tt.wantError || out.Next == "" {
-					t.Fatalf("stdout = %s, want error %s with a next step", stdout.String(), tt.wantError)
-				}
 			}
 		})
 	}
 }
 
-// A summary file that cannot be read is told here, where the file is, the
-// way the runtime tells other bad summaries.
+// A summary file that cannot be read is read here, where the file is, but
+// the runtime refuses it, the way it tells other bad summaries.
 func TestResultUnreadableSummaryFile(t *testing.T) {
-	korean := func(context.Context, string) config.Report {
-		return config.Report{Language: "ko", Format: config.FormatHTML}
-	}
+	refused := api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "cannot read the summary file: file does not exist"}, Next: "Write it."}
+	reporter := &fakeReporter{answer: refused}
 	var stdout, stderr bytes.Buffer
-	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: &fakeReporter{}, ReportStyle: korean, ReadFile: func(string) ([]byte, error) { return nil, fs.ErrNotExist }}
+	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: reporter, ReadFile: func(string) ([]byte, error) { return nil, fs.ErrNotExist }}
 	if code := Run(context.Background(), []string{"result", "--summary-file", "notes.md"}, env); code != ExitInput {
 		t.Fatalf("exit code = %d, want %d", code, ExitInput)
 	}
-	assertJSON(t, stdout.Bytes(), `{"ok": false,
-		"error": {"code": "invalid_request", "message": "cannot read the summary file: file does not exist"},
-		"next": "Write the report to a file and pass its path: `+api.SummaryHint+`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `+"`redpact guide report`"+` says."}`)
+	if want := (api.ResultRequest{Dir: "/repo", File: "notes.md", FileError: "file does not exist", Submit: true}); reporter.req != want {
+		t.Fatalf("request = %+v, want %+v", reporter.req, want)
+	}
+	assertJSON(t, stdout.Bytes(), `{"ok": false, "error": {"code": "invalid_request", "message": "cannot read the summary file: file does not exist"}, "next": "Write it."}`)
 }
 
 // The runtime's answer is printed as it came; its error code sets the

@@ -95,5 +95,5 @@ func projectDiagram(ctx context.Context, env Env, args []string) int {
 
 func diagramError(env Env, code, message string) int {
 	printJSON(env, api.ProjectOutput{Error: &api.Problem{Code: code, Message: message}, Next: diagramNext[code]})
-	return exitFor(runner.Code(code))
+	return exitFor(code)
 }

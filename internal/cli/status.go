@@ -11,7 +11,7 @@ import (
 // StatusSource answers what `redpact status` prints about the worktree
 // holding a folder.
 type StatusSource interface {
-	Status(ctx context.Context, dir string) (api.StatusOutput, error)
+	Status(ctx context.Context, dir string) (api.StatusAnswer, error)
 }
 
 // RuntimeStatus asks the runtime, which reads the settings and keeps the
@@ -20,10 +20,10 @@ type RuntimeStatus struct {
 	Connect Connect
 }
 
-func (r RuntimeStatus) Status(ctx context.Context, dir string) (api.StatusOutput, error) {
+func (r RuntimeStatus) Status(ctx context.Context, dir string) (api.StatusAnswer, error) {
 	client, err := r.Connect(ctx)
 	if err != nil {
-		return api.StatusOutput{}, err
+		return api.StatusAnswer{}, err
 	}
 	return client.Status(ctx, dir)
 }
@@ -42,16 +42,15 @@ func status(ctx context.Context, args []string, env Env) int {
 		printJSON(env, api.StatusOutput{Error: &api.Problem{Code: "internal", Message: "status is not available in this build"}})
 		return ExitEnv
 	}
-	out, err := env.Status.Status(ctx, env.Dir)
+	answer, err := env.Status.Status(ctx, env.Dir)
 	if err != nil {
-		out = api.StatusOutput{Error: unreached(err, statusCodes)}
+		answer = api.StatusAnswer{StatusOutput: api.StatusOutput{Error: unreached(err, statusCodes)}}
 	}
-	if out.Stderr != "" {
-		fmt.Fprintf(env.Stderr, "redpact: %s\n", out.Stderr)
-		out.Stderr = ""
+	if answer.Warning != "" {
+		fmt.Fprintf(env.Stderr, "redpact: %s\n", answer.Warning)
 	}
-	printJSON(env, out)
-	return exitOf(out.Error)
+	printJSON(env, answer.StatusOutput)
+	return exitOf(answer.Error)
 }
 
 // printJSON writes one indented JSON value to stdout.

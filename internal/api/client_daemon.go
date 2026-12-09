@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/store"
 )
@@ -237,65 +236,6 @@ func (c Client) Run(ctx context.Context, id string) (evidence.Run, error) {
 	var run evidence.Run
 	err := c.call(ctx, http.MethodGet, "/api/runs/"+url.PathEscape(id), nil, &run)
 	return run, err
-}
-
-// Test starts a run, passes its events to progress until it finishes and
-// returns the finished run. Canceling ctx stops waiting; the run goes on in
-// the runtime.
-func (c Client) Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error) {
-	if progress == nil {
-		progress = func(evidence.Event) {}
-	}
-	var run evidence.Run
-	body := map[string]any{"dir": dir, "names": names, "env": env}
-	if sc != "" {
-		body["scope"] = sc
-	}
-	if err := c.call(ctx, http.MethodPost, "/api/runs", body, &run); err != nil {
-		return run, err
-	}
-
-	wctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	watched := make(chan error, 1)
-	go func() { watched <- c.watch(wctx, run.ID, progress) }()
-
-	poll := c.Poll
-	if poll <= 0 {
-		poll = 2 * time.Second
-	}
-	ticker := time.NewTicker(poll)
-	defer ticker.Stop()
-	doneOnce := false
-	for {
-		select {
-		case err := <-watched:
-			got, gerr := c.Run(ctx, run.ID)
-			if gerr != nil {
-				return run, gerr
-			}
-			if err != nil && !ended(got) {
-				return got, &Error{Code: "internal", Message: err.Error()}
-			}
-			return got, nil
-		case <-ticker.C:
-			got, err := c.Run(ctx, run.ID)
-			if err != nil || !ended(got) {
-				continue
-			}
-			// Give the stream one more period to deliver the last logs.
-			if doneOnce {
-				cancel()
-				<-watched //nolint:errcheck // cancelled above; the error is expected
-				return got, nil
-			}
-			doneOnce = true
-		case <-ctx.Done():
-			cancel()
-			<-watched //nolint:errcheck // cancelled above; the error is expected
-			return run, ctx.Err()
-		}
-	}
 }
 
 func ended(run evidence.Run) bool {

@@ -24,9 +24,8 @@ type StatusRequest struct {
 	Dir string `json:"dir"`
 }
 
-// StatusOutput is the answer to a StatusRequest. The runtime sends it and
-// `redpact status` prints it as it is (schema/status-output.schema.json),
-// but for Stderr, which it writes to stderr instead.
+// StatusOutput is what `redpact status` prints, as it is
+// (schema/status-output.schema.json).
 type StatusOutput struct {
 	OK       bool                      `json:"ok"`
 	Worktree string                    `json:"worktree,omitempty"`
@@ -36,9 +35,15 @@ type StatusOutput struct {
 	Report *StatusReport `json:"report,omitempty"`
 	Error  *Problem      `json:"error,omitempty"`
 	Next   string        `json:"next,omitempty"`
-	// Stderr says what the answer could not tell, such as why the
-	// session's services could not be listed; it is no part of the output.
-	Stderr string `json:"stderr,omitempty"`
+}
+
+// StatusAnswer is what the runtime answers a StatusRequest with: the
+// output `redpact status` prints, and a warning it writes to stderr.
+type StatusAnswer struct {
+	StatusOutput
+	// Warning says what the output could not tell, such as why the
+	// session's services could not be listed.
+	Warning string `json:"warning,omitempty"`
 }
 
 // StatusSettings is what status says of the worktree's settings file.
@@ -112,10 +117,6 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 			asked = merge
 		}
 	}
-	var stderr string
-	if known.ServicesError != "" {
-		stderr = "cannot list session services: " + known.ServicesError
-	}
 	if err == nil {
 		next := "Run `redpact test` to run the tests your changes touch."
 		switch {
@@ -131,7 +132,6 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 			Services: known.Services,
 			Report:   known.Report,
 			Next:     WithStyle(next, style),
-			Stderr:   stderr,
 		}
 	}
 	var rerr *runner.Error
@@ -143,7 +143,6 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 		Report:   known.Report,
 		Error:    &Problem{Code: string(rerr.Code), Message: rerr.Err.Error()},
 		Next:     join(asked, statusNext[rerr.Code]),
-		Stderr:   stderr,
 	}
 	if loaded.Root != "" {
 		out.Settings = &StatusSettings{Found: rerr.Code != runner.NotSetup, Tests: []string{}, Warnings: []string{}}
@@ -161,7 +160,12 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loaded, err := h.Worktrees.Settings(r.Context(), req.Dir)
-	writeJSON(w, http.StatusOK, statusOf(loaded, err, h.known(r.Context(), loaded, err), h.reportStyle(loaded.Settings)))
+	known := h.known(r.Context(), loaded, err)
+	answer := StatusAnswer{StatusOutput: statusOf(loaded, err, known, h.reportStyle(loaded.Settings))}
+	if known.ServicesError != "" {
+		answer.Warning = "cannot list session services: " + known.ServicesError
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // known reads what the runtime keeps of a worktree. Only a set-up
@@ -200,8 +204,8 @@ func nonNil(s []string) []string {
 
 // Status asks about the worktree holding dir for `redpact status`. A
 // refusal is an answer, not an error: its Error says why.
-func (c Client) Status(ctx context.Context, dir string) (StatusOutput, error) {
-	var out StatusOutput
+func (c Client) Status(ctx context.Context, dir string) (StatusAnswer, error) {
+	var out StatusAnswer
 	err := c.answer(ctx, http.MethodPost, "/api/status", StatusRequest{Dir: dir}, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

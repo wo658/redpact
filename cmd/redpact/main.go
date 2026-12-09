@@ -126,9 +126,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Releaser = cli.RuntimeReleaser{Connect: connect}
 	env.Setup = cli.RuntimeSetup{Connect: connect}
 	env.Projects = cli.RuntimeProjects{Connect: connect}
-	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner("", nil), Env: os.Environ()}
+	env.Tester = cli.RuntimeTester{Connect: connect, Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
-		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
+		env.Tester = api.LocalTester{Recorder: recorder(home, services), Env: os.Environ(), Style: env.ReportStyle}
 	}
 	// An agent's sandbox needs the data folder by an absolute path.
 	dataDir, absErr := filepath.Abs(home)

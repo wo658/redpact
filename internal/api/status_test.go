@@ -110,10 +110,10 @@ func TestStatusRoute(t *testing.T) {
 			wantList: []string{root},
 		},
 		{
-			name:     "services that cannot be listed are told on stderr",
+			name:     "services that cannot be listed are a warning",
 			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
 			services: fakeSessionServices{err: errors.New("engine hung")},
-			want:     `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `,"stderr":"cannot list session services: engine hung"}`,
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `,"warning":"cannot list session services: engine hung"}`,
 			wantList: []string{root},
 		},
 	}
@@ -224,16 +224,16 @@ func TestClientStatus(t *testing.T) {
 		name    string
 		status  int
 		body    string
-		want    StatusOutput
+		want    StatusAnswer
 		callErr bool
 	}{
 		{
-			name: "an answer", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"stderr":"cannot list session services: x"}`,
-			want: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}, Stderr: "cannot list session services: x"},
+			name: "an answer", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"warning":"cannot list session services: x"}`,
+			want: StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
 		},
 		{
 			name: "a refusal is an answer too", status: 400, body: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`,
-			want: StatusOutput{Error: &Problem{Code: "invalid_request", Message: "dir must be an absolute path"}},
+			want: StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "invalid_request", Message: "dir must be an absolute path"}}},
 		},
 		{name: "no JSON is an error", status: 502, body: `bad gateway`, callErr: true},
 	}

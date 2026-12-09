@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/wo658/redpact/internal/api"
 )
 
 func TestUnavailable(t *testing.T) {
@@ -15,7 +17,7 @@ func TestUnavailable(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{name: "Test", call: func() error { _, err := u.Test(ctx, TestRequest{}); return err }},
+		{name: "Test", call: func() error { _, err := u.Test(ctx, api.TestRequest{}, nil); return err }},
 		{name: "Run", call: func() error { return u.Run(ctx) }},
 	}
 	for _, tt := range tests {

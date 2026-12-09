@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -73,6 +72,10 @@ type fakeRuntime struct {
 	posted  map[string]any
 	run     evidence.Run
 	events  []evidence.Event
+	// planned is the last plan request; passthrough is what the plan
+	// names.
+	planned     TestRequest
+	passthrough []string
 }
 
 func startRuntime(t *testing.T, home, version string) *fakeRuntime {
@@ -94,6 +97,15 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		w.WriteHeader(202)
 		go f.CloseClientConnections()
 	})
+	mux.HandleFunc("POST /api/test-plans", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&f.planned)
+		if f.planned.Dir == "/unset" {
+			w.WriteHeader(422)
+			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}}`)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})
+	})
 	mux.HandleFunc("POST /api/runs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&f.posted)
 		if f.posted["dir"] == "/bad" {
@@ -108,6 +120,11 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(f.run)
+	})
+	mux.HandleFunc("GET /api/runs/r1/answer", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(TestAnswer(f.run, "LINK", config.Report{}))
 	})
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("run") != "r1" || r.Header.Get("Last-Event-ID") != "0" {
@@ -203,60 +220,6 @@ func TestConnect(t *testing.T) {
 			t.Fatalf("err = %v, want runtime_mismatch", err)
 		}
 	})
-}
-
-func TestTest(t *testing.T) {
-	home := t.TempDir()
-	rt := startRuntime(t, home, "v1")
-	rt.events = []evidence.Event{
-		{Type: evidence.RunQueued, RunID: "r1"},
-		{Type: evidence.TestLog, RunID: "r1", Text: "hello\n"},
-		{Type: evidence.RunFinished, RunID: "r1", Result: "passed"},
-	}
-	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Finished, Result: evidence.Passed}}
-	client, err := Connector{Home: home, Version: "v1"}.Connect(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var seen []evidence.EventType
-	run, err := client.Test(context.Background(), "/wt", []string{"unit"}, config.Change, []string{"PATH=/bin"}, func(e evidence.Event) {
-		seen = append(seen, e.Type)
-	})
-	if err != nil {
-		t.Fatalf("Test: %v", err)
-	}
-	if run.ID != "r1" || run.Result != evidence.Passed {
-		t.Fatalf("run = %+v, want the finished run", run.Info)
-	}
-	if want := []evidence.EventType{evidence.RunQueued, evidence.TestLog, evidence.RunFinished}; !reflect.DeepEqual(seen, want) {
-		t.Fatalf("events = %v, want %v", seen, want)
-	}
-	if rt.posted["dir"] != "/wt" || rt.posted["scope"] != "change" || !reflect.DeepEqual(rt.posted["env"], []any{"PATH=/bin"}) {
-		t.Fatalf("posted %v, want dir, scope and env", rt.posted)
-	}
-	if got := client.Link("r1"); got != "http://"+client.Addr+"/#/runs/r1" {
-		t.Fatalf("Link = %q", got)
-	}
-
-	_, err = client.Test(context.Background(), "/bad", nil, config.Change, nil, nil)
-	var derr *Error
-	if !errors.As(err, &derr) || derr.Code != "settings_invalid" || derr.Message != "bad settings" {
-		t.Fatalf("err = %v, want the API error", err)
-	}
-}
-
-func TestTestFallsBackToPolling(t *testing.T) {
-	home := t.TempDir()
-	rt := startRuntime(t, home, "v1")
-	// The stream never says run.finished, but the run is done.
-	rt.events = []evidence.Event{{Type: evidence.RunQueued, RunID: "r1"}}
-	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Finished}}
-	client, _ := Connector{Home: home, Version: "v1"}.Connect(context.Background())
-	client.Poll = 10 * time.Millisecond
-	run, err := client.Test(context.Background(), "/wt", nil, config.Change, nil, func(evidence.Event) {})
-	if err != nil || run.Status != evidence.Finished {
-		t.Fatalf("Test = %+v, %v; want the finished run", run.Info, err)
-	}
 }
 
 func TestOpenURLUsesASignInCode(t *testing.T) {

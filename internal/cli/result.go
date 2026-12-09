@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/runner"
 )
 
 // Reporter reads and submits work reports through the runtime, which
@@ -65,15 +64,13 @@ func result(ctx context.Context, args []string, env Env) int {
 		if !filepath.IsAbs(file) {
 			file = filepath.Join(env.Dir, file)
 		}
+		// A file it cannot read goes as the reason, so the runtime refuses
+		// it in the report style it alone reads.
 		data, err := env.ReadFile(file)
-		if err != nil {
-			printJSON(env, api.ResultOutput{
-				Error: &api.Problem{Code: "invalid_request", Message: fmt.Sprintf("cannot read the summary file: %v", err)},
-				Next:  api.WithStyle("Write the report to a file and pass its path: "+api.SummaryHint+".", env.reportStyle(ctx)),
-			})
-			return ExitInput
-		}
 		req.Summary, req.File = string(data), filepath.Base(file)
+		if err != nil {
+			req.Summary, req.FileError = "", err.Error()
+		}
 	}
 	if env.Reporter == nil {
 		printJSON(env, api.ResultOutput{Error: &api.Problem{Code: "internal", Message: "reports are not available in this build"}})
@@ -111,5 +108,5 @@ func exitOf(problem *api.Problem) int {
 	if problem == nil {
 		return ExitPassed
 	}
-	return exitFor(runner.Code(problem.Code))
+	return exitFor(problem.Code)
 }

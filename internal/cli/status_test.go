@@ -13,12 +13,12 @@ import (
 )
 
 type fakeStatus struct {
-	answer api.StatusOutput
+	answer api.StatusAnswer
 	err    error
 	asked  []string
 }
 
-func (f *fakeStatus) Status(_ context.Context, dir string) (api.StatusOutput, error) {
+func (f *fakeStatus) Status(_ context.Context, dir string) (api.StatusAnswer, error) {
 	f.asked = append(f.asked, dir)
 	return f.answer, f.err
 }
@@ -34,6 +34,7 @@ func TestStatus(t *testing.T) {
 		wantCode   int
 		want       string
 		wantStderr string
+		warning    string
 	}{
 		{
 			name:   "valid settings and a report",
@@ -43,7 +44,8 @@ func TestStatus(t *testing.T) {
 		},
 		{
 			name:       "services that cannot be listed are told on stderr",
-			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Next: "Run.", Stderr: "cannot list session services: engine hung"},
+			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Next: "Run."},
+			warning:    "cannot list session services: engine hung",
 			want:       `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},"next":"Run."}`,
 			wantStderr: "redpact: cannot list session services: engine hung\n",
 		},
@@ -92,7 +94,7 @@ func TestStatus(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			runtime := &fakeStatus{answer: tt.answer, err: tt.err}
+			runtime := &fakeStatus{answer: api.StatusAnswer{StatusOutput: tt.answer, Warning: tt.warning}, err: tt.err}
 			var stdout, stderr bytes.Buffer
 			code := Run(context.Background(), []string{"status"}, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Status: runtime})
 			if code != tt.wantCode {

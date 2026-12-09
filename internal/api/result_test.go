@@ -24,11 +24,20 @@ type fakeWorktrees struct {
 	loaded runner.Loaded
 	err    error
 	asked  []string
+	// plan and planErr are what Check answers; planned are its requests.
+	plan    runner.Plan
+	planErr error
+	planned []runner.Request
 }
 
 func (f *fakeWorktrees) Settings(_ context.Context, dir string) (runner.Loaded, error) {
 	f.asked = append(f.asked, dir)
 	return f.loaded, f.err
+}
+
+func (f *fakeWorktrees) Check(_ context.Context, req runner.Request) (runner.Plan, error) {
+	f.planned = append(f.planned, req)
+	return f.plan, f.planErr
 }
 
 // defaultStyle is how reports are written when nothing says otherwise.
@@ -171,6 +180,11 @@ func TestResultRoute(t *testing.T) {
 			name: "an empty summary", body: `{"dir":"/wt/a","summary":" \n","submit":true}`, loaded: valid, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
 			wantNext: "Write the report to a file and pass it with " + SummaryHint + "." + howToWrite,
+		},
+		{
+			name: "a summary file the CLI could not read", body: `{"dir":"/wt/a","file":"notes.md","fileError":"open /wt/a/notes.md: no such file or directory","submit":true}`, loaded: korean, want: 400,
+			wantCode: "invalid_request", wantMsg: "cannot read the summary file: open /wt/a/notes.md: no such file or directory",
+			wantNext: "Write the report to a file and pass its path: " + SummaryHint + ". Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says.",
 		},
 		{
 			name: "an empty summary outside a worktree is refused as empty", body: `{"dir":"/tmp","summary":"","submit":true}`,
