@@ -562,9 +562,10 @@ type dockerFunc func(context.Context) (docker.Host, error)
 func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ctx) }
 
 // Routes no client calls are gone: a report goes in through POST
-// /api/results, the machine check names the Docker engine, a scan runs in
-// the CLI's process, and settings checks, runs and status are asked of a
-// checkout, and local values of a repository.
+// /api/agent/results, the machine check names the Docker engine, a scan
+// runs in the CLI's process, settings checks, runs and status are asked of
+// a checkout, local values of a repository, and the agent's own routes
+// live under /api/agent.
 func TestRemovedRoutes(t *testing.T) {
 	s := newServer(t, nil)
 	for _, tt := range []struct{ method, path, body string }{
@@ -579,6 +580,12 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/local-values/list", `{"dir":"/wt/a"}`},
 		{"POST", "/api/local-values/set", `{"dir":"/wt/a","name":"A","value":"v"}`},
 		{"POST", "/api/local-values/unset", `{"dir":"/wt/a","name":"A"}`},
+		{"POST", "/api/results", `{"dir":"/wt/a","summary":"s"}`},
+		{"POST", "/api/explorations/state", `{"dir":"/wt/a"}`},
+		{"POST", "/api/explorations/start", `{"dir":"/wt/a","title":"t"}`},
+		{"POST", "/api/explorations/requests", `{"dir":"/wt/a","request":{"method":"GET","path":"/"}}`},
+		{"POST", "/api/explorations/finish", `{"dir":"/wt/a","result":"pass"}`},
+		{"POST", "/api/diagrams", `{"dir":"/wt/a","page":"x"}`},
 	} {
 		resp := s.do(t, tt.method, tt.path, tt.body, nil)
 		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {

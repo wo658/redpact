@@ -137,20 +137,20 @@ func (c Client) explore(ctx context.Context, path string, req ExploreRequest) (E
 // session. A refusal is an answer, not an error: its Error says why; so
 // for the other exploration requests.
 func (c Client) ExplorationState(ctx context.Context, dir string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/explorations/state", ExploreRequest{Dir: dir})
+	return c.explore(ctx, "/api/agent/explorations/state", ExploreRequest{Dir: dir})
 }
 
 // StartExploration opens a session on the worktree holding dir.
 func (c Client) StartExploration(ctx context.Context, dir, title string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/explorations/start", ExploreRequest{Dir: dir, Title: title})
+	return c.explore(ctx, "/api/agent/explorations/start", ExploreRequest{Dir: dir, Title: title})
 }
 
 // AddExploredRequest records a request already sent in the open session.
 func (c Client) AddExploredRequest(ctx context.Context, dir string, entry evidence.Exchange) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/explorations/requests", ExploreRequest{Dir: dir, Request: &entry})
+	return c.explore(ctx, "/api/agent/explorations/requests", ExploreRequest{Dir: dir, Request: &entry})
 }
 
 // FinishExploration closes the open session with a result.
 func (c Client) FinishExploration(ctx context.Context, dir, result, note string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/explorations/finish", ExploreRequest{Dir: dir, Result: result, Note: note})
+	return c.explore(ctx, "/api/agent/explorations/finish", ExploreRequest{Dir: dir, Result: result, Note: note})
 }

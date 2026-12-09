@@ -170,7 +170,7 @@ func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp := s.do(t, "POST", "/api/diagrams", string(body), nil)
+	resp := s.do(t, "POST", "/api/agent/diagrams", string(body), nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d: %s", resp.StatusCode, readBody(t, resp))
 	}
@@ -238,7 +238,7 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 			s := newServer(t, nil)
 			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
 			s.diagrams.err = tt.submitErr
-			resp := s.do(t, http.MethodPost, "/api/diagrams", tt.body, nil)
+			resp := s.do(t, http.MethodPost, "/api/agent/diagrams", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)

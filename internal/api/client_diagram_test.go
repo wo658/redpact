@@ -16,7 +16,7 @@ func TestClientDiagram(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.URL.Path != "/api/diagrams" || r.Header.Get("Authorization") != "Bearer tok" {
+		if r.URL.Path != "/api/agent/diagrams" || r.Header.Get("Authorization") != "Bearer tok" {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
 		_ = json.NewDecoder(r.Body).Decode(&posted)

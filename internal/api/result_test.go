@@ -236,7 +236,7 @@ func TestResultRoute(t *testing.T) {
 			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
 			s.machine = tt.machine
 			s.reports.err, s.reports.all = tt.reportErr, true
-			resp := s.do(t, http.MethodPost, "/api/results", tt.body, nil)
+			resp := s.do(t, http.MethodPost, "/api/agent/results", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -320,7 +320,7 @@ func TestClientResult(t *testing.T) {
 			var got ResultRequest
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_ = json.NewDecoder(r.Body).Decode(&got)
-				if r.Method != http.MethodPost || r.URL.Path != "/api/results" {
+				if r.Method != http.MethodPost || r.URL.Path != "/api/agent/results" {
 					t.Errorf("%s %s", r.Method, r.URL.Path)
 				}
 				if tt.answer != nil {

@@ -224,17 +224,20 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/projects/{project}/inbox", h.projectInbox)
 	api.HandleFunc("GET /api/projects/{project}/diagram", h.getDiagram)
 	api.HandleFunc("GET /api/projects/{project}/diagram/page", h.diagramPage)
-	api.HandleFunc("POST /api/diagrams", h.submitDiagram)
 	api.HandleFunc("GET /api/environment", h.environment)
 	api.HandleFunc("GET /api/skills", h.listSkills)
 	api.HandleFunc("POST /api/skills/install", h.installSkill)
 	api.HandleFunc("POST /api/releases", h.release)
-	api.HandleFunc("POST /api/results", h.result)
-	api.HandleFunc("POST /api/explorations/state", h.explorationState)
-	api.HandleFunc("POST /api/explorations/start", h.startExploration)
-	api.HandleFunc("POST /api/explorations/requests", h.addExploredRequest)
-	api.HandleFunc("POST /api/explorations/finish", h.finishExploration)
 	api.HandleFunc("GET /api/events", h.events)
+	// /api/agent/ holds what only the agent working in a worktree asks,
+	// never the web UI, so agent and person tokens can be told apart by
+	// prefix. /api/agents/ is the people's management of agents.
+	api.HandleFunc("POST /api/agent/results", h.result)
+	api.HandleFunc("POST /api/agent/explorations/state", h.explorationState)
+	api.HandleFunc("POST /api/agent/explorations/start", h.startExploration)
+	api.HandleFunc("POST /api/agent/explorations/requests", h.addExploredRequest)
+	api.HandleFunc("POST /api/agent/explorations/finish", h.finishExploration)
+	api.HandleFunc("POST /api/agent/diagrams", h.submitDiagram)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})

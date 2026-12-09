@@ -202,6 +202,6 @@ func (h *handler) reportLink(id string) string {
 // when asked. A refusal is an answer, not an error: its Error says why.
 func (c Client) Result(ctx context.Context, req ResultRequest) (ResultOutput, error) {
 	var out ResultOutput
-	err := c.answer(ctx, http.MethodPost, "/api/results", req, &out, func() bool { return out.OK || out.Error != nil })
+	err := c.answer(ctx, http.MethodPost, "/api/agent/results", req, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

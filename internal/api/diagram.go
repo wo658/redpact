@@ -180,7 +180,7 @@ func (c Client) Diagram(ctx context.Context, req DiagramRequest) (ProjectOutput,
 		return out, nil
 	}
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/diagrams", req, &out, projectAnswered(&out))
+	err := c.answer(ctx, http.MethodPost, "/api/agent/diagrams", req, &out, projectAnswered(&out))
 	return out, err
 }
 
