@@ -130,13 +130,64 @@ func TestFollowsNewWorktrees(t *testing.T) {
 
 	added := filepath.Join(filepath.Dir(wt), "wt2")
 	git(t, repo, "worktree", "add", "-q", "-b", "second", added)
+	// The watcher adds the new worktree's folder before it reports this.
 	rec.waitFor(t, StateChange{Repo: repo})
 
-	// Let the watcher pick up the new worktree's folder.
-	time.Sleep(100 * time.Millisecond)
 	rec.reset()
 	git(t, added, "commit", "-q", "--allow-empty", "-m", "in wt2")
 	rec.waitFor(t, StateChange{Repo: repo, Worktree: added})
+}
+
+// git makes a linked worktree's folder, and its gitdir file, before it
+// writes where the worktree is. A folder read in that moment is watched
+// anyway, and its changes are named for the worktree once gitdir says
+// where it is.
+func TestFollowsWorktreesReadBeforeGitWroteThem(t *testing.T) {
+	repo, wt := repoWithWorktree(t)
+	_, rec := started(t, repo)
+
+	own := filepath.Join(repo, ".git", "worktrees", "wt2")
+	if err := os.Mkdir(own, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(own, "gitdir"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitFor(t, StateChange{Repo: repo})
+
+	added := filepath.Join(filepath.Dir(wt), "wt2")
+	if err := os.WriteFile(filepath.Join(own, "gitdir"), []byte(filepath.Join(added, ".git")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec.reset()
+	if err := os.WriteFile(filepath.Join(own, "HEAD"), []byte("ref: refs/heads/second\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitFor(t, StateChange{Repo: repo, Worktree: added})
+}
+
+func TestWorktreeOf(t *testing.T) {
+	root := t.TempDir()
+	tests := []struct {
+		name   string
+		gitdir string
+		want   string
+	}{
+		{"absolute path", filepath.Join(root, "wt", ".git") + "\n", filepath.Join(root, "wt")},
+		{"not written yet", "", ""},
+		{"written in part", filepath.Join(root, "w"), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			own := t.TempDir()
+			if err := os.WriteFile(filepath.Join(own, "gitdir"), []byte(tt.gitdir), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got := worktreeOf(own); got != tt.want {
+				t.Fatalf("worktreeOf = %q, want %q", got, tt.want)
+			}
+		})
+	}
 }
 
 // Lock files git writes before a rename, and a burst of writes, come out
