@@ -172,7 +172,7 @@ export class ApiError extends Error {
 }
 
 export function createHttpClient(base = ""): Client {
-  const events = sharedEvents(base + "/api/events");
+  const events = sharedEvents(base + "/api/v1/events");
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetch(base + path, {
       method,
@@ -186,26 +186,28 @@ export function createHttpClient(base = ""): Client {
     return (await res.json()) as T;
   }
   const id = encodeURIComponent;
+  // A file path keeps its slashes; each name in it is escaped.
+  const segments = (path: string) => path.split("/").map(id).join("/");
   // A commit lives under its repository; "wip:<checkout>" is not a commit
   // but a worktree as it is now, which lives under its checkout.
   const at = (r: string, sha: string) =>
-    sha.startsWith("wip:") ? `/api/checkouts/${id(sha.slice(4))}` : `/api/repos/${id(r)}/commits/${id(sha)}`;
+    sha.startsWith("wip:") ? `/api/v1/checkouts/${id(sha.slice(4))}` : `/api/v1/repos/${id(r)}/commits/${id(sha)}`;
 
   return {
-    listCheckouts: () => call("GET", "/api/checkouts"),
-    getCheckout: (c) => call("GET", `/api/checkouts/${id(c)}`),
-    getRepoGraph: (r) => call("GET", `/api/repos/${id(r)}/graph`),
+    listCheckouts: () => call("GET", "/api/v1/checkouts"),
+    getCheckout: (c) => call("GET", `/api/v1/checkouts/${id(c)}`),
+    getRepoGraph: (r) => call("GET", `/api/v1/repos/${id(r)}/graph`),
     getWork: async (r) => {
-      const board = await call<WorkBoard>("GET", `/api/repos/${id(r)}/work`);
+      const board = await call<WorkBoard>("GET", `/api/v1/repos/${id(r)}/work`);
       return { ...board, items: (board.items ?? []).map((w) => ({ ...w, delivery: wholeDelivery(w.delivery) })) };
     },
     // The runtime wraps capped lists with `truncated`; screens take the list.
-    getChanges: async (c) => (await call<{ files: FileChange[] }>("GET", `/api/checkouts/${id(c)}/changes`)).files,
+    getChanges: async (c) => (await call<{ files: FileChange[] }>("GET", `/api/v1/checkouts/${id(c)}/changes`)).files,
     getCommitChanges: async (r, sha) => (await call<{ files: FileChange[] }>("GET", `${at(r, sha)}/changes`)).files,
     getTree: async (r, sha) => (await call<{ paths: string[] }>("GET", `${at(r, sha)}/tree`)).paths,
     getFile: async (r, sha, path) => {
       try {
-        return (await call<{ lines: string[] }>("GET", `${at(r, sha)}/files?path=${id(path)}`)).lines;
+        return (await call<{ lines: string[] }>("GET", `${at(r, sha)}/files/${segments(path)}`)).lines;
       } catch (e) {
         // A file missing at that commit is an answer, not a failure.
         if (e instanceof ApiError && e.code === "not_found") {
@@ -214,73 +216,73 @@ export function createHttpClient(base = ""): Client {
         throw e;
       }
     },
-    getRun: (r) => call("GET", `/api/runs/${id(r)}`),
-    retest: (c) => call("POST", `/api/checkouts/${id(c)}/runs`, {}),
-    getReport: async (c) => whole(await call("GET", `/api/reports/${id(c)}`)),
+    getRun: (r) => call("GET", `/api/v1/runs/${id(r)}`),
+    retest: (c) => call("POST", `/api/v1/checkouts/${id(c)}:retest`),
+    getReport: async (c) => whole(await call("GET", `/api/v1/reports/${id(c)}`)),
     requestChanges: async (c, body, failures) =>
-      whole(await call("POST", `/api/reports/${id(c)}/change-requests`, failures ? { body, failures } : { body })),
+      whole(await call("POST", `/api/v1/reports/${id(c)}/changeRequests`, failures ? { body, failures } : { body })),
     deliver: async (c, version, how, into, autoResolve = true, remote) =>
       wholeDelivery(
         await call(
           "POST",
-          `/api/checkouts/${id(c)}/delivery`,
+          `/api/v1/checkouts/${id(c)}:deliver`,
           remote ? { version, how, into, autoResolve, remote } : { version, how, into, autoResolve },
         ),
       ),
-    getDeliveryOptions: (c) => call("GET", `/api/checkouts/${id(c)}/delivery/options`),
-    spawnFix: async (c) => wholeDelivery(await call("POST", `/api/checkouts/${id(c)}/fix`, {})),
-    ask: (c, message, session) => call("POST", `/api/checkouts/${id(c)}/questions`, session ? { message, session } : { message }),
+    getDeliveryOptions: (c) => call("GET", `/api/v1/checkouts/${id(c)}/deliveryOptions`),
+    spawnFix: async (c) => wholeDelivery(await call("POST", `/api/v1/checkouts/${id(c)}:fix`, {})),
+    ask: (c, message, session) => call("POST", `/api/v1/checkouts/${id(c)}/questions`, session ? { message, session } : { message }),
     askSetup: (c, message, session) =>
-      call("POST", `/api/checkouts/${id(c)}/setup-questions`, session ? { message, session } : { message }),
-    checkSetup: (c, settings) => call("POST", `/api/checkouts/${id(c)}/setup/check`, { settings }),
+      call("POST", `/api/v1/checkouts/${id(c)}/setupQuestions`, session ? { message, session } : { message }),
+    checkSetup: (c, settings) => call("POST", `/api/v1/checkouts/${id(c)}:checkSettings`, { settings }),
     applySetup: (c, settings, acceptFailed, replace) =>
-      call("POST", `/api/checkouts/${id(c)}/setup/apply`, { settings, acceptFailed, replace }),
-    listAgents: (c) => call("GET", `/api/agents?checkout=${id(c)}`),
-    getAgentOutput: (a) => call("GET", `/api/agents/${id(a)}/output`),
+      call("POST", `/api/v1/checkouts/${id(c)}:applySettings`, { settings, acceptFailed, replace }),
+    listAgents: (c) => call("GET", `/api/v1/agents?checkout=${id(c)}`),
+    getAgentOutput: (a) => call("GET", `/api/v1/agents/${id(a)}/output`),
     stopAgent: async (a) => {
-      await call("POST", `/api/agents/${id(a)}/stop`, {});
+      await call("POST", `/api/v1/agents/${id(a)}:stop`, {});
     },
-    getAgentSignIn: () => call("GET", "/api/agents/sign-in"),
-    checkAgentSignIn: () => call("GET", "/api/agents/sign-in/check"),
-    storeAgentToken: (token) => call("PUT", "/api/agents/sign-in/token", { token }),
-    clearAgentToken: () => call("DELETE", "/api/agents/sign-in/token"),
-    getAgentLogin: () => call("GET", "/api/agents/sign-in/login"),
-    startAgentLogin: () => call("POST", "/api/agents/sign-in/login"),
-    submitAgentLoginCode: (code) => call("POST", "/api/agents/sign-in/login/code", { code }),
-    cancelAgentLogin: () => call("DELETE", "/api/agents/sign-in/login"),
-    getAgentLimits: () => call("GET", "/api/agents/limits"),
+    getAgentSignIn: () => call("GET", "/api/v1/agentSignIn"),
+    checkAgentSignIn: () => call("GET", "/api/v1/agentSignIn:check"),
+    storeAgentToken: (token) => call("PUT", "/api/v1/agentSignIn/token", { token }),
+    clearAgentToken: () => call("DELETE", "/api/v1/agentSignIn/token"),
+    getAgentLogin: () => call("GET", "/api/v1/agentSignIn/login"),
+    startAgentLogin: () => call("POST", "/api/v1/agentSignIn/login"),
+    submitAgentLoginCode: (code) => call("POST", "/api/v1/agentSignIn/login:submitCode", { code }),
+    cancelAgentLogin: () => call("DELETE", "/api/v1/agentSignIn/login"),
+    getAgentLimits: () => call("GET", "/api/v1/agentLimits"),
     getRunLog: async (r, test) => {
-      const res = await fetch(`${base}/api/runs/${id(r)}/logs/${id(test)}`);
+      const res = await fetch(`${base}/api/v1/runs/${id(r)}/logs/${id(test)}`);
       if (!res.ok) {
         throw new ApiError("http_" + res.status, res.status);
       }
       return res.text();
     },
     reveal: async (c) => {
-      await call("POST", `/api/checkouts/${id(c)}/reveal`, {});
+      await call("POST", `/api/v1/checkouts/${id(c)}:reveal`, {});
     },
-    getTests: (r) => call("GET", `/api/repos/${id(r)}/tests`),
-    getLocalValues: async (r) => (await call<{ names: string[] }>("GET", `/api/repos/${id(r)}/local-values`)).names,
-    getMachine: () => call("GET", "/api/machine"),
-    getHealth: () => call("GET", "/api/health"),
-    getUpdate: () => call("GET", "/api/update"),
-    applyUpdate: () => call("POST", "/api/update", {}),
-    getEnvironment: (fresh) => call("GET", fresh ? "/api/environment?fresh=true" : "/api/environment"),
-    addCheckout: (dir) => call("POST", "/api/checkouts", { dir }),
+    getTests: (r) => call("GET", `/api/v1/repos/${id(r)}/tests`),
+    getLocalValues: async (r) => (await call<{ names: string[] }>("GET", `/api/v1/repos/${id(r)}/localValues`)).names,
+    getMachine: () => call("GET", "/api/v1/machineSettings"),
+    getHealth: () => call("GET", "/api/v1/runtime"),
+    getUpdate: () => call("GET", "/api/v1/runtime/update"),
+    applyUpdate: () => call("POST", "/api/v1/runtime:update", {}),
+    getEnvironment: (fresh) => call("GET", fresh ? "/api/v1/environment?fresh=true" : "/api/v1/environment"),
+    addCheckout: (dir) => call("POST", "/api/v1/checkouts", { dir }),
     removeCheckout: async (c) => {
-      await call("DELETE", `/api/checkouts/${id(c)}`);
+      await call("DELETE", `/api/v1/checkouts/${id(c)}`);
     },
     listProjects: async () => {
-      const [projects, repos] = await Promise.all([call<Project[]>("GET", "/api/projects"), call<Repo[]>("GET", "/api/repos")]);
+      const [projects, repos] = await Promise.all([call<Project[]>("GET", "/api/v1/projects"), call<Repo[]>("GET", "/api/v1/repos")]);
       return { projects, repos };
     },
-    getStack: (p) => call("GET", `/api/projects/${id(p)}/stack`),
-    getInbox: async (p) => wholeInbox(await call("GET", `/api/projects/${id(p)}/inbox`)),
-    listSkills: (p) => call("GET", p ? `/api/skills?project=${id(p)}` : "/api/skills"),
-    installSkill: (req) => call("POST", "/api/skills/install", req),
+    getStack: (p) => call("GET", `/api/v1/projects/${id(p)}/stack`),
+    getInbox: async (p) => wholeInbox(await call("GET", `/api/v1/projects/${id(p)}/inbox`)),
+    listSkills: (p) => call("GET", p ? `/api/v1/skills?project=${id(p)}` : "/api/v1/skills"),
+    installSkill: (req) => call("POST", "/api/v1/skills:install", req),
     getDiagram: async (p) => {
       try {
-        return await call<Diagram>("GET", `/api/projects/${id(p)}/diagram`);
+        return await call<Diagram>("GET", `/api/v1/projects/${id(p)}/diagram`);
       } catch (e) {
         // A project nobody drew yet is an answer, not a failure.
         if (e instanceof ApiError && e.code === "not_found") {
@@ -373,7 +375,7 @@ export function wholeDelivery(d: Partial<Delivery> | null | undefined): Delivery
   };
 }
 
-// sharedEvents keeps one /api/events stream for every subscriber. A browser
+// sharedEvents keeps one /api/v1/events stream for every subscriber. A browser
 // opens at most six HTTP/1.1 connections to the runtime, and a stream holds
 // one for as long as it is open, so a stream per subscriber would starve the
 // API calls. The stream opens with the first subscriber and closes with the

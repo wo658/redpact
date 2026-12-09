@@ -260,7 +260,7 @@ export interface WorkItem {
   updatedAt: string;
 }
 
-// The review inbox (GET /api/projects/{project}/inbox): a project's work,
+// The review inbox (GET /api/v1/projects/{project}/inbox): a project's work,
 // grouped by what it needs from a person, the groups in this order.
 export type InboxGroup = "needs_you" | "blocked" | "in_progress" | "unsubmitted" | "idle" | "done";
 
@@ -508,7 +508,7 @@ export interface AgentSignInCheck extends AgentSignIn {
   error?: string;
 }
 
-// The machine's state (GET /api/environment): the tools Redpact needs and
+// The machine's state (GET /api/v1/environment): the tools Redpact needs and
 // the Docker engine.
 export interface EnvironmentCheck {
   name: string;
@@ -635,7 +635,7 @@ export interface StackInstance {
   startedAt: string;
 }
 
-// One service of a project's list, as GET /api/projects/<project>/stack
+// One service of a project's list, as GET /api/v1/projects/<project>/stack
 // answers it (internal/board.StackService).
 export interface StackService {
   name: string;
@@ -664,7 +664,7 @@ export interface Stack {
   services: StackService[];
 }
 
-// GET /api/projects/<project>/diagram: the architecture page
+// GET /api/v1/projects/<project>/diagram: the architecture page
 // an agent drew for a project. Redpact keeps it as it came and never reads
 // it; show it at `url` in an <iframe sandbox="">, where it runs no script.
 export interface Diagram {
@@ -677,7 +677,7 @@ export interface Diagram {
   url: string;
 }
 
-// GET /api/repos/<repo>/tests: the tests the repository's settings declare.
+// GET /api/v1/repos/<repo>/tests: the tests the repository's settings declare.
 export interface DeclaredTest {
   name: string;
   mode: "in-process" | "out-of-process";
@@ -726,7 +726,7 @@ export interface WorkspaceSettings {
   docker: boolean;
 }
 
-// GET /api/machine: the machine's config.json. Secrets are named only.
+// GET /api/v1/machineSettings: the machine's config.json. Secrets are named only.
 export interface MachineSettings {
   port: number;
   // False when port is the default, which gives way to a free port.
@@ -779,13 +779,13 @@ export interface SkillAgent {
   places: SkillPlace[];
 }
 
-// GET /api/skills?project=<id>: Claude in user scope and in each repository
+// GET /api/v1/skills?project=<id>: Claude in user scope and in each repository
 // of the project, then Codex.
 export interface SkillsOverview {
   agents: SkillAgent[];
 }
 
-// POST /api/skills/install. repo is a repository id, required in repo scope.
+// POST /api/v1/skills:install. repo is a repository id, required in repo scope.
 export interface SkillInstallRequest {
   target: SkillTarget;
   scope: SkillScope;
@@ -800,13 +800,13 @@ export interface SkillInstall {
   action: "created" | "updated" | "unchanged";
 }
 
-// GET /api/health.
+// GET /api/v1/runtime.
 export interface Health {
   version: string;
 }
 
-// GET and POST /api/update: the running build and the newest published
-// one, looked up once a day.
+// GET /api/v1/runtime/update and POST /api/v1/runtime:update: the running
+// build and the newest published one, looked up once a day.
 export interface UpdateView {
   current: string;
   latest?: string;

@@ -18,7 +18,7 @@ export const mockProjects: Project[] = [
   { id: "9b3a6d2e1f47", name: "Ledger", stackRepoId: "9b3a6d2e1f47", repoIds: ["9b3a6d2e1f47"] },
 ];
 
-// Stacks in the shape GET /api/projects/<project>/stack answers. Commerce's
+// Stacks in the shape GET /api/v1/projects/<project>/stack answers. Commerce's
 // postgres is starting for a run. Ledger shows Docker not answering, so its
 // container service is down.
 const at = "2026-12-02T09:00:00Z";
