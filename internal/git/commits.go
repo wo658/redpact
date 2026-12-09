@@ -9,18 +9,6 @@ import (
 	"github.com/wo658/redpact/internal/evidence"
 )
 
-// Limits on the run history kept per checkout.
-const (
-	// MaxCommits caps a commit graph or list, newest first.
-	MaxCommits = 500
-	// MaxFiles caps file lists.
-	MaxFiles = 1000
-	// MaxFileBytes is the largest file whose lines are returned.
-	MaxFileBytes = 1 << 20
-	// binarySniff is how much of a file Git checks for a NUL byte.
-	binarySniff = 8000
-)
-
 // FileStat is one file a branch changed, with its line counts.
 type FileStat struct {
 	Path       string `json:"path"`

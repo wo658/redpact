@@ -95,9 +95,9 @@ type SetupApplyRequest struct {
 // SetupProgress is one step of a settings check as it runs: a test
 // started, wrote output or finished.
 type SetupProgress struct {
-	Step    string `json:"step"`
-	Test    string `json:"test"`
-	Command string `json:"command,omitempty"`
+	Step    SetupStep `json:"step"`
+	Test    string    `json:"test"`
+	Command string    `json:"command,omitempty"`
 	// Output is sent as bytes so the person sees exactly what the test
 	// wrote, even when it is not UTF-8.
 	Output   []byte `json:"output,omitempty"`
@@ -105,11 +105,14 @@ type SetupProgress struct {
 	ExitCode int    `json:"exitCode,omitempty"`
 }
 
+// SetupStep is what a SetupProgress line tells of a test.
+type SetupStep string
+
 // Steps of SetupProgress.
 const (
-	SetupStarted  = "started"
-	SetupOutputs  = "output"
-	SetupFinished = "finished"
+	SetupStepStarted  SetupStep = "started"
+	SetupStepOutput   SetupStep = "output"
+	SetupStepFinished SetupStep = "finished"
 )
 
 // setupCheckLine is one line of a streamed check: progress, or the answer
@@ -342,15 +345,15 @@ func (s *setupStream) send(status int, line setupCheckLine) {
 }
 
 func (s *setupStream) TestStarted(name, command string) {
-	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupStarted, Test: name, Command: command}})
+	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupStepStarted, Test: name, Command: command}})
 }
 
 func (s *setupStream) TestOutput(name string, p []byte) {
-	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupOutputs, Test: name, Output: p}})
+	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupStepOutput, Test: name, Output: p}})
 }
 
 func (s *setupStream) TestFinished(run runner.TestRun) {
-	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupFinished, Test: run.Name, Result: string(run.Status), ExitCode: run.ExitCode}})
+	s.send(http.StatusOK, setupCheckLine{Progress: &SetupProgress{Step: SetupStepFinished, Test: run.Name, Result: string(run.Status), ExitCode: run.ExitCode}})
 }
 
 // checkoutOf registers the worktree holding dir with the runtime, as

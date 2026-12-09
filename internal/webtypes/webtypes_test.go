@@ -5,6 +5,9 @@
 package webtypes
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -59,6 +62,75 @@ func TestGeneratedTypesAreFresh(t *testing.T) {
 			t.Errorf("%s/%s is not what tygo generates from the Go types; run `%s` at the repository root", generated, name, regenerate)
 		}
 	}
+}
+
+// tygo also turns a group of untyped constants into a union named for
+// their common prefix, a type Go never declared. Every union must be a
+// type of its package, so the web narrows only on real enums.
+func TestUnionsAreGoTypes(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := os.ReadFile(filepath.Join(root, "tygo.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	packages := regexp.MustCompile(`(?m)^\s*- path: github\.com/wo658/redpact/(internal/\w+)\n\s*output_path: (`+regexp.QuoteMeta(generated)+`/\w+\.ts)$`).FindAllStringSubmatch(string(config), -1)
+	if len(packages) == 0 {
+		t.Fatal("tygo.yaml lists no package")
+	}
+	unions := regexp.MustCompile(`(?m)^export type (\w+) = typeof `)
+	for _, p := range packages {
+		ts, err := os.ReadFile(filepath.Join(root, p[2]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		types := goTypes(t, filepath.Join(root, p[1]))
+		for _, m := range unions.FindAllStringSubmatch(string(ts), -1) {
+			if !slices.Contains(types, m[1]) {
+				t.Errorf("%s: union %s is no Go type of %s; give its constants a type, or move them out of the files tygo reads", p[2], m[1], p[1])
+			}
+		}
+	}
+}
+
+func isIdent(e ast.Expr) bool {
+	_, ok := e.(*ast.Ident)
+	return ok
+}
+
+// goTypes lists the types declared in the Go files of dir as another
+// named type.
+func goTypes(t *testing.T, dir string) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var types []string
+	fset := token.NewFileSet()
+	for _, path := range paths {
+		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range file.Decls {
+			gen, ok := d.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				// Only a type named for another, such as string, can
+				// have constants; a union named for a struct or an
+				// interface is a group that only shares its name.
+				if s := spec.(*ast.TypeSpec); isIdent(s.Type) {
+					types = append(types, s.Name.Name)
+				}
+			}
+		}
+	}
+	return types
 }
 
 func readGoSources(t *testing.T, dir string) {

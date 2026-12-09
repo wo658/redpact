@@ -154,11 +154,11 @@ func setupAnswer(env Env, out api.SetupOutput, err error) int {
 func stderrProgress(env Env) func(api.SetupProgress) {
 	return func(p api.SetupProgress) {
 		switch p.Step {
-		case api.SetupStarted:
+		case api.SetupStepStarted:
 			fmt.Fprintf(env.Stderr, "redpact: checking %s: %s\n", p.Test, p.Command)
-		case api.SetupOutputs:
+		case api.SetupStepOutput:
 			_, _ = env.Stderr.Write(p.Output)
-		case api.SetupFinished:
+		case api.SetupStepFinished:
 			fmt.Fprintf(env.Stderr, "redpact: %s %s (exit %d)\n", p.Test, p.Result, p.ExitCode)
 		}
 	}

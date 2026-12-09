@@ -29,9 +29,9 @@ func (f *fakeSetup) Scan(_ context.Context, dir string) (api.SetupOutput, error)
 
 func (f *fakeSetup) Check(_ context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error) {
 	f.called, f.checkRq = "check", req
-	progress(api.SetupProgress{Step: api.SetupStarted, Test: "unit", Command: "go test ./..."})
-	progress(api.SetupProgress{Step: api.SetupOutputs, Test: "unit", Output: []byte("ok\n")})
-	progress(api.SetupProgress{Step: api.SetupFinished, Test: "unit", Result: "passed"})
+	progress(api.SetupProgress{Step: api.SetupStepStarted, Test: "unit", Command: "go test ./..."})
+	progress(api.SetupProgress{Step: api.SetupStepOutput, Test: "unit", Output: []byte("ok\n")})
+	progress(api.SetupProgress{Step: api.SetupStepFinished, Test: "unit", Result: "passed"})
 	return f.out, f.err
 }
 

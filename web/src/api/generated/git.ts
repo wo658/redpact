@@ -5,22 +5,6 @@ import type * as evidence from "./evidence";
 // source: commits.go
 
 /**
- * MaxCommits caps a commit graph or list, newest first.
- */
-export const MaxCommits = 500;
-/**
- * MaxFiles caps file lists.
- */
-export const MaxFiles = 1000;
-/**
- * MaxFileBytes is the largest file whose lines are returned.
- */
-export const MaxFileBytes = 1 << 20;
-/**
- * Limits on the run history kept per checkout.
- */
-export type Max = typeof MaxCommits | typeof MaxFiles | typeof MaxFileBytes;
-/**
  * FileStat is one file a branch changed, with its line counts.
  */
 export interface FileStat {

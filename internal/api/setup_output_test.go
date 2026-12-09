@@ -364,7 +364,7 @@ func TestClientCheckSetup(t *testing.T) {
 			var steps []string
 			var output []byte
 			out, err := c.CheckSetup(context.Background(), SetupCheckRequest{Dir: tt.dir, Settings: "{}", File: "p.json", Env: tt.env}, func(p SetupProgress) {
-				steps = append(steps, p.Step)
+				steps = append(steps, string(p.Step))
 				output = append(output, p.Output...)
 			})
 			if !slices.Equal(steps, tt.wantSteps) {

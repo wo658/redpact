@@ -11,6 +11,7 @@ import type * as setup from "./setup";
  * Setup checks and writes a worktree's settings; internal/setup satisfies
  * it. Guessing them needs no runtime: see LocalScanner.
  */
+export type Setup = unknown;
 /**
  * SetupOutput is the answer to scanning a worktree or checking or writing
  * its proposed settings. The runtime sends it and `redpact setup` prints
@@ -84,7 +85,7 @@ export interface SetupApplyRequest {
  * started, wrote output or finished.
  */
 export interface SetupProgress {
-  step: string;
+  step: SetupStep;
   test: string;
   command?: string;
   /**
@@ -95,13 +96,16 @@ export interface SetupProgress {
   result?: string;
   exitCode?: number /* int */;
 }
-export const SetupStarted = "started";
-export const SetupOutputs = "output";
-export const SetupFinished = "finished";
+/**
+ * SetupStep is what a SetupProgress line tells of a test.
+ */
+export const SetupStepStarted = "started";
+export const SetupStepOutput = "output";
+export const SetupStepFinished = "finished";
 /**
  * Steps of SetupProgress.
  */
-export type Setup = typeof SetupStarted | typeof SetupOutputs | typeof SetupFinished;
+export type SetupStep = typeof SetupStepStarted | typeof SetupStepOutput | typeof SetupStepFinished;
 /**
  * SetupScanner guesses test commands from a worktree's build files;
  * internal/setup satisfies it.
