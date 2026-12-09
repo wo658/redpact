@@ -135,6 +135,10 @@ commands:
                    print the agent guide for this version, the guide to
                    setting repositories and projects up, or the guide to
                    making a work report's page
+  schema [settings|config|stack]
+                   print the JSON Schema of .redpact/settings.json, the
+                   machine's config.json or a project's stack.json, or
+                   list their names
   skills install [--target claude|codex] [--scope user|repo]
                    install a skill that tells agents to run redpact guide
   open             open the web UI in a browser
@@ -191,6 +195,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return status(ctx, args[1:], env)
 	case "guide":
 		return guide(ctx, args[1:], env)
+	case "schema":
+		return schemaCommand(args[1:], env)
 	case "skills":
 		return skillsCommand(ctx, args[1:], env)
 	case "env":

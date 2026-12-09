@@ -1,13 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://redpact.dev/schema/stack.schema.json",
   "title": "Redpact project service list",
   "description": "A project: its repositories and the one list of services their tests name with uses. Kept on this machine by `redpact project apply`, or committed as .redpact/stack.json by `redpact project save`.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "repos", "services"],
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": { "type": "string", "description": "Location of this schema, for editors (`redpact schema` prints it). Redpact ignores it." },
     "name": { "$ref": "#/$defs/name", "description": "The project's name." },
     "repos": {
       "type": "object",

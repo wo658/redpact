@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://redpact.dev/schema/settings.schema.json",
   "title": "Redpact settings",
   "description": "Repository settings in .redpact/settings.json. Unknown keys are rejected.",
   "type": "object",
@@ -9,7 +8,7 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "Location of this schema, for editors. Redpact ignores it."
+      "description": "Location of this schema, for editors (`redpact schema` prints it). Redpact ignores it."
     },
     "tests": {
       "type": "object",

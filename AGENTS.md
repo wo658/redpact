@@ -37,7 +37,7 @@ internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 skills/        agent skills, embedded in the binary
-schema/        JSON Schema of the files people and agents write: settings, config, stack
+schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
 ```
 
 Packages in `internal/` fall in five tiers. A package imports only its own
@@ -66,9 +66,10 @@ tier and the tiers below it:
    what must work without a runtime or from the agent's own sandbox runs
    in its process: the machine setup commands (`connect`, `doctor`,
    `skills`, `update`), explore's request, `setup scan` (a setup agent's
-   sandbox reaches no runtime; `api.LocalScanner`), `guide`, `serve`,
-   `open`, `version` and the no-runtime test path, which `cmd/redpact`
-   wires to `api.LocalTester`.
+   sandbox reaches no runtime; `api.LocalScanner`), `guide`, `schema`
+   (the embedded input schemas, which the runtime also serves at
+   `/api/v1/schemas`), `serve`, `open`, `version` and the no-runtime test
+   path, which `cmd/redpact` wires to `api.LocalTester`.
 
 Rules:
 
@@ -81,8 +82,8 @@ Rules:
 - depguard in `.golangci.yml` lists the tiers below features and enforces
   the imports; `scripts/check.sh` runs it. A package in no list counts as a
   feature. It also keeps `cli` to `api`, `config`, `evidence` and the
-  embedded skills, with `setup` and `proc` only in the files of the
-  exceptions above.
+  embedded skills and schemas, with `setup` and `proc` only in the files of
+  the exceptions above.
 
 ## Language
 

@@ -386,11 +386,11 @@ HTML page and hand it in with `redpact project diagram <file.html>`.
 
 `.redpact/settings.json` lives at the repository root and is committed.
 It is written through `redpact setup apply` (`redpact guide setup`).
-Unknown keys are rejected.
+Unknown keys are rejected. `redpact schema settings` prints the file's JSON
+Schema, every key with its type and default, for this version.
 
 ```json
 {
-  "$schema": "https://redpact.dev/schema/settings.schema.json",
   "tests": {
     "unit": {"mode": "in-process", "command": "go test ./..."},
     "lint": {"mode": "in-process", "command": "golangci-lint run ./..."}

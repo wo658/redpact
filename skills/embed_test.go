@@ -29,6 +29,9 @@ func TestSkillFiles(t *testing.T) {
 		{path: ReportPath, contains: "## The plan"},
 		{path: ReportPath, contains: "## Build it not to break"},
 		{path: ReportPath, contains: "report.style"},
+		// Schemas have no public address; the binary prints them.
+		{path: GuidePath, contains: "`redpact schema settings`"},
+		{path: SetupPath, contains: "`redpact schema stack`"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {

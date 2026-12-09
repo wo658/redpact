@@ -67,6 +67,20 @@ func TestSetupScanWithoutRuntime(t *testing.T) {
 	}
 }
 
+// TestSchemaWithoutRuntime prints a schema the way an agent does from its
+// sandbox, where no runtime can be found or started.
+func TestSchemaWithoutRuntime(t *testing.T) {
+	parent := t.TempDir()
+	writeFile(t, parent, "hidden", "")
+	r := redpact(t, t.TempDir(), environ("REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "schema", "settings")
+	var out struct {
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &out); err != nil || r.code != 0 || out.Title != "Redpact settings" {
+		t.Fatalf("schema settings = %d, %s (stderr %q); want 0 and the settings schema", r.code, r.stdout, r.stderr)
+	}
+}
+
 // TestFixtureSettings keeps every fixture's settings valid, including those
 // whose end-to-end tests skip for a missing tool.
 func TestFixtureSettings(t *testing.T) {

@@ -180,6 +180,8 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/v1/signInCodes", h.signInCode)
 	api.HandleFunc("GET /api/v1/machineSettings", h.machineSettings)
 	api.HandleFunc("GET /api/v1/environment", h.environment)
+	api.HandleFunc("GET /api/v1/schemas", h.listSchemas)
+	api.HandleFunc("GET /api/v1/schemas/{name}", h.getSchema)
 	api.HandleFunc("GET /api/v1/events", h.events)
 
 	api.HandleFunc("GET /api/v1/checkouts", h.listCheckouts)

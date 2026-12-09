@@ -20,9 +20,6 @@ import (
 // StackFile is where a repository keeps a saved project list, from its root.
 const StackFile = ".redpact/stack.json"
 
-// StackSchema lets editors find the list's JSON Schema.
-const StackSchema = "https://redpact.dev/schema/stack.schema.json"
-
 // composeNames are the Compose file names Scan looks for at a repository's
 // root, in Compose's own order of preference.
 var composeNames = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
@@ -262,7 +259,7 @@ func (l Lists) Scan(ctx context.Context, dirs []string) (ProjectScanResult, erro
 	if len(res.Repos) > 0 {
 		name = res.Repos[0].Name
 	}
-	draft, err := json.MarshalIndent(map[string]any{"$schema": StackSchema, "name": name, "repos": repos, "services": services}, "", "  ")
+	draft, err := json.MarshalIndent(map[string]any{"name": name, "repos": repos, "services": services}, "", "  ")
 	if err != nil {
 		return ProjectScanResult{}, err
 	}
@@ -465,7 +462,10 @@ func (l Lists) Save(ctx context.Context, name, dir string, replace bool) (WriteR
 	if err := json.Unmarshal(content, &raw); err != nil {
 		return WriteResult{}, &ProjectError{Code: ListInvalid, Err: err}
 	}
-	raw["$schema"], raw["repos"] = StackSchema, urls
+	raw["repos"] = urls
+	// Schemas have no public address to name: `redpact schema stack`
+	// prints it. A list kept from an older draft still names one.
+	delete(raw, "$schema")
 	out, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {
 		return WriteResult{}, err
