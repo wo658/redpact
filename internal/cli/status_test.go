@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/report"
 )
 
 type fakeStatus struct {
@@ -38,7 +37,7 @@ func TestStatus(t *testing.T) {
 	}{
 		{
 			name:   "valid settings and a report",
-			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: report.Draft, Version: 1, ChangeRequests: []string{"x"}}, Next: "Make them."},
+			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: "draft", Version: 1, ChangeRequests: []string{"x"}}, Next: "Make them."},
 			want: `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
 				"report":{"state":"draft","version":1,"changeRequests":["x"]},"next":"Make them."}`,
 		},

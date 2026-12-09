@@ -22,11 +22,18 @@ func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message st
 }
 
 // fakeSetup remembers what it was asked and answers with err, or with
-// checked when it is set. A check tells its observer about one test.
+// checked when it is set. A check tells its observer about one test; a
+// scan answers scanned.
 type fakeSetup struct {
 	calls   []string
 	err     error
 	checked *setup.CheckResult
+	scanned setup.ScanResult
+}
+
+func (f *fakeSetup) Scan(_ context.Context, dir string) (setup.ScanResult, error) {
+	f.calls = append(f.calls, "scan "+dir)
+	return f.scanned, f.err
 }
 
 func (f *fakeSetup) Check(_ context.Context, req setup.CheckRequest) (setup.CheckResult, error) {

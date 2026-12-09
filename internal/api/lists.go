@@ -12,17 +12,19 @@ import (
 	"github.com/wo658/redpact/internal/setup"
 )
 
-// Lists checks, keeps and saves projects' service lists in the data
-// folder; setup.Lists is one.
+// Lists drafts, checks, keeps and saves projects' service lists in the
+// data folder; setup.Lists is one.
 type Lists interface {
+	Scan(ctx context.Context, dirs []string) (setup.ProjectScanResult, error)
 	Check(ctx context.Context, content []byte) (setup.ProjectCheckResult, error)
 	Apply(ctx context.Context, content []byte, replace bool) (setup.WriteResult, error)
 	Save(ctx context.Context, name, dir string, replace bool) (setup.WriteResult, error)
 }
 
-// ProjectOutput is the answer to checking, keeping or saving a project's
-// service list. The runtime sends it and `redpact project` prints it as it
-// is (schema/project-output.schema.json); scan and diagram print one too.
+// ProjectOutput is the answer to drafting, checking, keeping or saving a
+// project's service list, or to keeping its diagram. The runtime sends it
+// and `redpact project` prints it as it is
+// (schema/project-output.schema.json).
 type ProjectOutput struct {
 	OK         bool               `json:"ok"`
 	Project    string             `json:"project,omitempty"`
@@ -43,6 +45,11 @@ type ProjectOutput struct {
 	Warnings  []string   `json:"warnings,omitempty"`
 	Error     *Problem   `json:"error,omitempty"`
 	Next      string     `json:"next,omitempty"`
+}
+
+// Passed says nothing failed: anything but a check that found problems.
+func (o ProjectOutput) Passed() bool {
+	return o.Error == nil && (o.State == "" || o.State == string(setup.ListPassed))
 }
 
 // ProjectRepo is a repository a scan read or a check looked at.
@@ -77,6 +84,12 @@ type ProjectTest struct {
 	Test     string   `json:"test"`
 	Services []string `json:"services"`
 	Problem  string   `json:"problem,omitempty"`
+}
+
+// ProjectScanRequest asks for a draft list from the Compose files of the
+// repositories holding Dirs, as `redpact project scan` does.
+type ProjectScanRequest struct {
+	Dirs []string `json:"dirs"`
 }
 
 // ProjectCheckRequest asks to check a proposed list.
@@ -127,7 +140,6 @@ var projectStatus = map[setup.ProjectCode]int{
 }
 
 // ProjectRefusal is the answer to a list request that could not be done.
-// The CLI answers scan, which it does itself, with it too.
 func ProjectRefusal(err error) (int, ProjectOutput) {
 	var refused *setup.ProjectError
 	if !errors.As(err, &refused) {
@@ -138,6 +150,44 @@ func ProjectRefusal(err error) (int, ProjectOutput) {
 		status = http.StatusBadRequest
 	}
 	return status, ProjectOutput{Error: &Problem{Code: string(refused.Code), Message: refused.Err.Error()}, Next: projectNext[refused.Code]}
+}
+
+func (h *handler) scanLists(w http.ResponseWriter, r *http.Request) {
+	var req ProjectScanRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if len(req.Dirs) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "dirs must name at least one folder")
+		return
+	}
+	for _, dir := range req.Dirs {
+		if !filepath.IsAbs(dir) {
+			writeError(w, http.StatusBadRequest, "invalid_request", "dirs must be absolute paths")
+			return
+		}
+	}
+	if !h.listsReady(w) {
+		return
+	}
+	status, out := projectScanAnswer(h.Lists.Scan(r.Context(), req.Dirs))
+	writeJSON(w, status, out)
+}
+
+// projectScanAnswer turns a scan into its HTTP status and answer.
+func projectScanAnswer(res setup.ProjectScanResult, err error) (int, ProjectOutput) {
+	if err != nil {
+		return ProjectRefusal(err)
+	}
+	out := ProjectOutput{OK: true, Draft: res.Draft, Warnings: res.Warnings}
+	for _, r := range res.Repos {
+		out.Repos = append(out.Repos, ProjectRepo{Name: r.Name, Root: r.Root, Compose: r.Compose})
+	}
+	for _, c := range res.Candidates {
+		out.Candidates = append(out.Candidates, ProjectCandidate(c))
+	}
+	out.Next = "The draft lists the Compose services found. Add the repositories' apps and the services no Compose file defines, drop what the tests do not need, write it to a file outside .redpact/ and run `redpact project check <file>`."
+	return http.StatusOK, out
 }
 
 func (h *handler) checkList(w http.ResponseWriter, r *http.Request) {
@@ -249,6 +299,15 @@ func projectSaveAnswer(res setup.WriteResult, err error, name string) (int, Proj
 
 func projectAnswered(out *ProjectOutput) func() bool {
 	return func() bool { return out.OK || out.Error != nil }
+}
+
+// ScanProjects drafts a list from the Compose files of the repositories
+// holding req.Dirs. A refusal is an answer, not an error: its Error says
+// why.
+func (c Client) ScanProjects(ctx context.Context, req ProjectScanRequest) (ProjectOutput, error) {
+	var out ProjectOutput
+	err := c.answer(ctx, http.MethodPost, "/api/project-lists/scan", req, &out, projectAnswered(&out))
+	return out, err
 }
 
 // CheckProjectList checks a proposed list in the runtime. A check the

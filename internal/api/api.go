@@ -87,7 +87,7 @@ type Config struct {
 	Skills Skills
 	// SignIns keeps the agents' Claude setup token.
 	SignIns *agent.SignInService
-	// Setup checks and writes a worktree's proposed settings.
+	// Setup guesses, checks and writes a worktree's settings.
 	Setup Setup
 	// Environ is the environment a settings check runs its tests with.
 	Environ []string
@@ -114,7 +114,7 @@ type Config struct {
 	Updates Updates
 	// Releaser removes worktrees' workspace volumes on request.
 	Releaser Releaser
-	// Lists checks, keeps and saves projects' service lists.
+	// Lists drafts, checks, keeps and saves projects' service lists.
 	Lists Lists
 	// LocalValues sets and removes repositories' local values for
 	// `redpact env`.
@@ -124,8 +124,8 @@ type Config struct {
 	// Services lists worktrees' running session services for
 	// `redpact status`.
 	Services SessionServices
-	// Worktrees reads worktrees' settings for `redpact status` and
-	// `redpact result`.
+	// Worktrees reads worktrees' settings and roots for `redpact status`,
+	// `redpact result`, `redpact test` and `redpact project diagram`.
 	Worktrees Worktrees
 }
 
@@ -210,8 +210,10 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/checkouts/{id}/setup-questions", h.askSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/check", h.checkSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/apply", h.applySetup)
+	api.HandleFunc("POST /api/setup/scan", h.scanSetupIn)
 	api.HandleFunc("POST /api/setup/check", h.checkSetupIn)
 	api.HandleFunc("POST /api/setup/apply", h.applySetupIn)
+	api.HandleFunc("POST /api/project-lists/scan", h.scanLists)
 	api.HandleFunc("POST /api/project-lists/check", h.checkList)
 	api.HandleFunc("POST /api/project-lists/apply", h.applyList)
 	api.HandleFunc("POST /api/project-lists/save", h.saveList)

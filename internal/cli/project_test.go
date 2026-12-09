@@ -6,23 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/setup"
 )
-
-type fakeProjectScanner struct {
-	scan setup.ProjectScanResult
-	err  error
-	dirs []string
-}
-
-func (f *fakeProjectScanner) Scan(_ context.Context, dirs []string) (setup.ProjectScanResult, error) {
-	f.dirs = dirs
-	return f.scan, f.err
-}
 
 // fakeProjects stands in for the runtime: it answers with out or fails
 // with err.
@@ -30,9 +17,15 @@ type fakeProjects struct {
 	out    api.ProjectOutput
 	err    error
 	called string
+	scan   api.ProjectScanRequest
 	check  api.ProjectCheckRequest
 	apply  api.ProjectApplyRequest
 	save   api.ProjectSaveRequest
+}
+
+func (f *fakeProjects) Scan(_ context.Context, req api.ProjectScanRequest) (api.ProjectOutput, error) {
+	f.called, f.scan = "scan", req
+	return f.out, f.err
 }
 
 func (f *fakeProjects) Check(_ context.Context, req api.ProjectCheckRequest) (api.ProjectOutput, error) {
@@ -71,21 +64,28 @@ func runProject(t *testing.T, env Env, args ...string) (int, map[string]any) {
 	return code, out
 }
 
-func TestProjectScan(t *testing.T) {
-	f := &fakeProjectScanner{scan: setup.ProjectScanResult{
-		Repos:      []setup.ScannedRepo{{Name: "channel-api", Root: "/src/channel-api", Compose: []string{"docker-compose.yml"}}},
-		Candidates: []setup.Candidate{{Name: "mysql", From: "channel-api/docker-compose.yml", Image: "mysql:8.4"}},
-		Draft:      []byte(`{"name": "channel-api"}`),
-	}}
-	code, out := runProject(t, Env{ProjectScanner: f}, "project", "scan", "../../src/channel-api", "/src/web")
-	if code != ExitPassed || !slices.Equal(f.dirs, []string{"/src/channel-api", "/src/web"}) {
-		t.Fatalf("code %d, scanned %v", code, f.dirs)
+// The runtime may run elsewhere than the shell, so the CLI sends the
+// folders as absolute paths, the current one when none is named.
+func TestProjectScanSendsAbsoluteFolders(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"relative and absolute", []string{"../../src/channel-api", "/src/web"}, []string{"/src/channel-api", "/src/web"}},
+		{"none", nil, []string{"/repo/sub"}},
 	}
-	if out["draft"].(map[string]any)["name"] != "channel-api" || len(out["candidates"].([]any)) != 1 || out["next"] == nil {
-		t.Fatalf("out = %v", out)
-	}
-	if _, _ = runProject(t, Env{ProjectScanner: f}, "project", "scan"); !slices.Equal(f.dirs, []string{"/repo/sub"}) {
-		t.Fatalf("scan without folders read %v, want the current one", f.dirs)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeProjects{out: api.ProjectOutput{OK: true, Draft: []byte(`{"name":"channel-api"}`), Next: "edit it"}}
+			code, out := runProject(t, Env{Projects: f}, append([]string{"project", "scan"}, tt.args...)...)
+			if code != ExitPassed || f.called != "scan" || !slices.Equal(f.scan.Dirs, tt.want) {
+				t.Fatalf("code %d, %s %v", code, f.called, f.scan.Dirs)
+			}
+			if out["draft"].(map[string]any)["name"] != "channel-api" || out["next"] != "edit it" {
+				t.Fatalf("out = %v", out)
+			}
+		})
 	}
 }
 
@@ -98,6 +98,10 @@ func TestProjectAsksTheRuntime(t *testing.T) {
 		wantCall string
 		wantCode int
 	}{
+		{"a scan", []string{"project", "scan"}, api.ProjectOutput{OK: true, Draft: []byte(`{}`), Next: "edit it"}, nil, "scan", ExitPassed},
+		{"a scan outside a worktree", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}, Next: "move"}, nil, "scan", ExitInput},
+		{"a scan with a broken disk", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, nil, "scan", ExitEnv},
+		{"a scan without a runtime", []string{"project", "scan"}, api.ProjectOutput{}, errors.New("no data folder"), "scan", ExitEnv},
 		{"a check that passes", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "passed", Next: "keep it"}, nil, "check", ExitPassed},
 		{"a check that finds problems", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "broken", Next: "fix"}, nil, "check", ExitFailed},
 		{"apply", []string{"project", "apply", "list.json", "--replace"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: "n"}, nil, "apply", ExitPassed},
@@ -155,20 +159,18 @@ func TestProjectErrors(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     []string
-		err      error
 		wantCode int
 		wantErr  string
 	}{
-		{"unknown subcommand", []string{"project", "list"}, nil, ExitInput, ""},
-		{"check without a file", []string{"project", "check"}, nil, ExitInput, ""},
-		{"replace on check", []string{"project", "check", "list.json", "--replace"}, nil, ExitInput, ""},
-		{"unreadable file", []string{"project", "check", "missing.json"}, nil, ExitInput, "proposal_unreadable"},
-		{"scan outside a worktree", []string{"project", "scan"}, &setup.ProjectError{Code: setup.ProjectNoWorktree, Err: errors.New("x")}, ExitInput, "no_worktree"},
-		{"scan with a broken disk", []string{"project", "scan"}, errors.New("disk"), ExitEnv, "internal"},
+		{"unknown subcommand", []string{"project", "list"}, ExitInput, ""},
+		{"check without a file", []string{"project", "check"}, ExitInput, ""},
+		{"replace on check", []string{"project", "check", "list.json", "--replace"}, ExitInput, ""},
+		{"replace on scan", []string{"project", "scan", "--replace"}, ExitInput, ""},
+		{"unreadable file", []string{"project", "check", "missing.json"}, ExitInput, "proposal_unreadable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			code, out := runProject(t, Env{ProjectScanner: &fakeProjectScanner{err: tt.err}, Projects: &fakeProjects{}}, tt.args...)
+			code, out := runProject(t, Env{Projects: &fakeProjects{}}, tt.args...)
 			if code != tt.wantCode {
 				t.Fatalf("code = %d, want %d", code, tt.wantCode)
 			}
@@ -183,16 +185,5 @@ func TestProjectErrors(t *testing.T) {
 				t.Fatalf("out = %v, want next", out)
 			}
 		})
-	}
-}
-
-func TestProjectScanOutputFollowsItsSchema(t *testing.T) {
-	s := schema(t, "project-output.schema.json")
-	f := &fakeProjectScanner{scan: setup.ProjectScanResult{Repos: []setup.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
-		Candidates: []setup.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{}`), Warnings: []string{"w"}}}
-	_, out := runProject(t, Env{ProjectScanner: f}, "project", "scan")
-	declared(t, "project scan", s, out)
-	if !strings.Contains(s["description"].(string), "scan") {
-		t.Errorf("the schema's description does not name `redpact project scan`")
 	}
 }

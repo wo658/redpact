@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/setup"
 )
 
@@ -14,9 +13,6 @@ import (
 type Doctor interface {
 	Check(ctx context.Context, dir string) setup.Report
 }
-
-// gitMissingNext is the next step wherever git cannot run.
-const gitMissingNext = api.GitMissingNext
 
 // doctor prints its checks, as a table or with --json as
 // schema/doctor-output.schema.json. A failed check exits with 3.

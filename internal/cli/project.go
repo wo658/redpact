@@ -9,30 +9,30 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/setup"
 )
 
-// ProjectScanner drafts a project's service list from its repositories'
-// Compose files; setup.Lists is one. A scan reads the repositories and
-// asks `docker compose config` to read the files, which needs no engine;
-// it touches neither the data folder nor Docker's state, so it runs in
-// this process and works without a data folder or a runtime.
-type ProjectScanner interface {
-	Scan(ctx context.Context, dirs []string) (setup.ProjectScanResult, error)
-}
-
-// Projects checks, keeps and saves projects' service lists and answers
-// with what `redpact project` prints.
+// Projects drafts, checks, keeps and saves projects' service lists and
+// answers with what `redpact project` prints.
 type Projects interface {
+	Scan(ctx context.Context, req api.ProjectScanRequest) (api.ProjectOutput, error)
 	Check(ctx context.Context, req api.ProjectCheckRequest) (api.ProjectOutput, error)
 	Apply(ctx context.Context, req api.ProjectApplyRequest) (api.ProjectOutput, error)
 	Save(ctx context.Context, req api.ProjectSaveRequest) (api.ProjectOutput, error)
 }
 
 // RuntimeProjects asks the runtime, which alone keeps the data folder's
-// project lists and their checks.
+// project lists and their checks and writes every answer, a scan's
+// included.
 type RuntimeProjects struct {
 	Connect Connect
+}
+
+func (r RuntimeProjects) Scan(ctx context.Context, req api.ProjectScanRequest) (api.ProjectOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ProjectOutput{}, err
+	}
+	return client.ScanProjects(ctx, req)
 }
 
 func (r RuntimeProjects) Check(ctx context.Context, req api.ProjectCheckRequest) (api.ProjectOutput, error) {
@@ -129,25 +129,17 @@ func projectScan(ctx context.Context, env Env, dirs []string) int {
 	if len(dirs) == 0 {
 		dirs = []string{env.Dir}
 	}
+	// The runtime runs in its own folder, so it gets absolute paths.
 	for i, d := range dirs {
 		if !filepath.IsAbs(d) {
 			dirs[i] = filepath.Join(env.Dir, d)
 		}
 	}
-	res, err := env.ProjectScanner.Scan(ctx, dirs)
-	if err != nil {
-		_, out := api.ProjectRefusal(err)
-		return projectAnswer(env, out, nil)
+	if env.Projects == nil {
+		return projectAnswer(env, api.ProjectOutput{}, errNoLists)
 	}
-	out := api.ProjectOutput{OK: true, Draft: res.Draft, Warnings: nonNil(res.Warnings)}
-	for _, r := range res.Repos {
-		out.Repos = append(out.Repos, api.ProjectRepo{Name: r.Name, Root: r.Root, Compose: r.Compose})
-	}
-	for _, c := range res.Candidates {
-		out.Candidates = append(out.Candidates, api.ProjectCandidate(c))
-	}
-	out.Next = "The draft lists the Compose services found. Add the repositories' apps and the services no Compose file defines, drop what the tests do not need, write it to a file outside .redpact/ and run `redpact project check <file>`."
-	return projectAnswer(env, out, nil)
+	out, err := env.Projects.Scan(ctx, api.ProjectScanRequest{Dirs: dirs})
+	return projectAnswer(env, out, err)
 }
 
 func projectSave(ctx context.Context, env Env, name string, replace bool) int {
@@ -167,7 +159,7 @@ func projectAnswer(env Env, out api.ProjectOutput, err error) int {
 	}
 	printJSON(env, out)
 	switch {
-	case out.Error == nil && (out.State == "" || out.State == string(setup.ListPassed)):
+	case out.Passed():
 		return ExitPassed
 	case out.Error == nil:
 		return ExitFailed
@@ -176,11 +168,4 @@ func projectAnswer(env Env, out api.ProjectOutput, err error) int {
 	default:
 		return ExitEnv
 	}
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }

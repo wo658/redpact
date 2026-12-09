@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,11 +124,9 @@ func TestExplorerRefuses(t *testing.T) {
 	}{
 		{name: "no subcommand", want: "expected explore start, curl or finish"},
 		{name: "an unknown subcommand", args: []string{"stop"}, want: "expected explore start, curl or finish"},
-		{name: "start without a title", args: []string{"start", " "}, want: "expected explore start <title>"},
 		{name: "start twice", active: true, args: []string{"start", "two"}, want: "finish the active exploration first"},
 		{name: "curl before start", args: []string{"curl", "http://127.0.0.1:1/"}, want: "start an exploration first"},
 		{name: "finish before start", args: []string{"finish"}, want: "start an exploration first"},
-		{name: "a result that is not one", active: true, args: []string{"finish", "--result", "maybe"}, want: "result must be pass, fail or observed"},
 		{name: "an option without its value", active: true, args: []string{"finish", "--note"}, want: "expected a value after --note"},
 		{name: "an unknown option", active: true, args: []string{"finish", "--why", "x"}, want: "unknown option --why"},
 		{name: "a curl argument it does not take", active: true, args: []string{"curl", "-o", "x", "http://127.0.0.1:1/"}, want: `unexpected curl argument "-o"`},
@@ -160,11 +159,23 @@ func TestExplorerRuntimeAnswers(t *testing.T) {
 		args      []string
 		want      string
 		wantInput bool
+		// wantAsked is the change the runtime was asked for, if any must be.
+		wantAsked string
 	}{
 		{
 			name:    "outside a worktree",
 			records: fakeRecords{state: &api.ExploreOutput{Error: &api.Problem{Code: "no_worktree", Message: "run redpact explore inside a git worktree: no"}}},
 			args:    []string{"start", "one"}, want: "run redpact explore inside a git worktree: no", wantInput: true,
+		},
+		{
+			name:    "start without a title",
+			records: fakeRecords{refuse: &api.Problem{Code: "invalid_request", Message: "expected explore start <title>"}},
+			args:    []string{"start", " "}, want: "expected explore start <title>", wantInput: true, wantAsked: "start /wt  ",
+		},
+		{
+			name:    "a result that is not one",
+			records: fakeRecords{active: true, refuse: &api.Problem{Code: "invalid_request", Message: "result must be pass, fail or observed"}},
+			args:    []string{"finish", "--result", "maybe"}, want: "result must be pass, fail or observed", wantInput: true, wantAsked: "finish /wt maybe ",
 		},
 		{
 			name:    "finished in between",
@@ -186,6 +197,11 @@ func TestExplorerRuntimeAnswers(t *testing.T) {
 			err := Explorer{Records: &tc.records}.Run(context.Background(), "/wt", tc.args, io.Discard)
 			if err == nil || err.Error() != tc.want || errors.As(err, new(InputError)) != tc.wantInput {
 				t.Fatalf("err = %v (%T), want %q (input %v)", err, err, tc.want, tc.wantInput)
+			}
+			// The runtime checks the title and result; the CLI does not
+			// repeat it.
+			if tc.wantAsked != "" && !slices.Contains(tc.records.calls, tc.wantAsked) {
+				t.Fatalf("calls = %q, want %q", tc.records.calls, tc.wantAsked)
 			}
 		})
 	}

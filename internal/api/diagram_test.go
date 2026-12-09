@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/wo658/redpact/internal/diagram"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // fakeDiagrams keeps one page for the project "community".
@@ -71,13 +73,6 @@ func TestDiagramRoutes(t *testing.T) {
 		{name: "read", method: "GET", path: "/api/projects/community/diagram", want: 200, wantCall: "get community", wantBody: meta},
 		{name: "read a project without one", method: "GET", path: "/api/projects/other/diagram", want: 404, wantCode: "not_found", wantCall: "get other"},
 		{name: "read from a broken store", method: "GET", path: "/api/projects/community/diagram", err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get community"},
-		{name: "submit", method: "POST", path: "/api/diagrams", body: `{"dir": "/wt/a", "html": "<p>x</p>"}`, want: 200, wantCall: `submit /wt/a "<p>x</p>"`,
-			wantBody: map[string]any{"projectId": "community", "updatedAt": "2026-12-04T09:00:00Z", "bytes": float64(8), "url": pageURL}},
-		{name: "submit with a relative dir", method: "POST", path: "/api/diagrams", body: `{"dir": "wt", "html": "x"}`, want: 400, wantCode: "invalid_request"},
-		{name: "submit without JSON", method: "POST", path: "/api/diagrams", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "submit an empty page", method: "POST", path: "/api/diagrams", body: `{"dir": "/wt/a", "html": ""}`, err: diagram.ErrEmpty, want: 400, wantCode: "invalid_request", wantCall: `submit /wt/a ""`},
-		{name: "submit a page over the limit", method: "POST", path: "/api/diagrams", body: `{"dir": "/wt/a", "html": "x"}`, err: diagram.ErrTooLarge, want: 413, wantCode: "too_large", wantCall: `submit /wt/a "x"`},
-		{name: "submit outside a worktree", method: "POST", path: "/api/diagrams", body: `{"dir": "/tmp", "html": "x"}`, err: fmt.Errorf("%w: /tmp", diagram.ErrNoWorktree), want: 422, wantCode: "no_worktree", wantCall: `submit /tmp "x"`},
 		{name: "the page of a project without one", method: "GET", path: "/api/projects/other/diagram/page", want: 404, wantCode: "not_found", wantCall: "page other"},
 	}
 	for _, tt := range tests {
@@ -166,7 +161,7 @@ func TestDiagramRoutesNeedToken(t *testing.T) {
 }
 
 // A page larger than the JSON limit of other routes still arrives, so the
-// service, not the decoder, says it is too large.
+// size check, not the decoder, says it is too large.
 func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 	s := newServer(t, nil)
 	page := strings.Repeat("<", diagram.MaxBytes)
@@ -179,4 +174,134 @@ func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d: %s", resp.StatusCode, readBody(t, resp))
 	}
+}
+
+// The runtime answers what `redpact project diagram` prints: it finds the
+// worktree, checks the page, keeps it and writes next.
+func TestSubmitDiagramAnswers(t *testing.T) {
+	const drew = "one self-contained HTML file of at most 1024 KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere"
+	root := runner.Loaded{Root: "/wt/a"}
+	tests := []struct {
+		name       string
+		body       string
+		loaded     runner.Loaded
+		loadErr    error
+		submitErr  error
+		wantStatus int
+		wantCall   string
+		want       string
+	}{
+		{
+			name: "a page kept", body: `{"dir":"/wt/a/sub","html":"<p>x</p>","file":"arch.html"}`, loaded: root,
+			wantStatus: 200, wantCall: `submit /wt/a "<p>x</p>"`,
+			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/projects/community/diagram/page?v=1796374800000",
+				"next":"The diagram replaced the project's previous one; people see it under Infra, Architecture. Draw it again and submit it when the project's repositories or services change."}`,
+		},
+		{
+			name: "outside a worktree", body: `{"dir":"/tmp","html":"x","file":"arch.html"}`,
+			loadErr:    &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
+			wantStatus: 422,
+			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside one of the project's repositories."}`,
+		},
+		{
+			name: "git missing", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`,
+			loadErr:    &runner.Error{Code: runner.GitMissing, Err: errors.New("no git")},
+			wantStatus: 503,
+			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"},"next":"` + GitMissingNext + `"}`,
+		},
+		{
+			name: "a worktree without settings still has a project", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`,
+			loaded: root, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
+			wantStatus: 200, wantCall: `submit /wt/a "x"`,
+		},
+		{
+			name: "an empty page", body: `{"dir":"/wt/a","html":"","file":"arch.html"}`, loaded: root, submitErr: diagram.ErrEmpty,
+			wantStatus: 400, wantCall: `submit /wt/a ""`,
+			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"},"next":"The page is empty. Write the diagram as ` + drew + `."}`,
+		},
+		{
+			name: "a page over the limit", body: `{"dir":"/wt/a","html":"` + strings.Repeat("a", diagram.MaxBytes+1) + `","file":"huge.html"}`, loaded: root,
+			wantStatus: 413,
+			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"},"next":"Make the page smaller: %s. Draw with SVG shapes rather than embedded images."}`,
+				diagram.MaxBytes+1, diagram.MaxBytes, drew),
+		},
+		{
+			name: "a broken store", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`, loaded: root, submitErr: errors.New("disk on fire"),
+			wantStatus: 500, wantCall: `submit /wt/a "x"`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
+		},
+		{name: "a relative dir", body: `{"dir":"wt","html":"x"}`, wantStatus: 400},
+		{name: "no JSON", body: `nope`, wantStatus: 400},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
+			s.diagrams.err = tt.submitErr
+			resp := s.do(t, http.MethodPost, "/api/diagrams", tt.body, nil)
+			body := readBody(t, resp)
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
+			}
+			var wantCalls []string
+			if tt.wantCall != "" {
+				wantCalls = []string{tt.wantCall}
+			}
+			if !reflect.DeepEqual(s.diagrams.calls, wantCalls) {
+				t.Fatalf("service calls = %q, want %q", s.diagrams.calls, wantCalls)
+			}
+			var got any
+			if err := json.Unmarshal([]byte(body), &got); err != nil {
+				t.Fatalf("body is not JSON: %s", body)
+			}
+			if tt.want == "" {
+				return
+			}
+			sameJSON(t, got, strings.ReplaceAll(tt.want, "HOST", strings.TrimPrefix(s.URL, "http://")))
+		})
+	}
+}
+
+func TestDiagramRefusal(t *testing.T) {
+	tests := []struct {
+		name     string
+		err      error
+		wantCode string
+		wantNext bool
+	}{
+		{"an old runtime", &Error{Code: "runtime_mismatch", Message: "old"}, "runtime_mismatch", true},
+		{"a code the command does not know", &Error{Code: "shutting_down", Message: "x"}, "internal", false},
+		{"no data folder", errors.New("no home"), "internal", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := DiagramRefusal(tt.err)
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Error.Message != tt.err.Error() || (out.Next != "") != tt.wantNext {
+				t.Fatalf("DiagramRefusal = %+v", out)
+			}
+		})
+	}
+}
+
+func TestDiagramUnreadable(t *testing.T) {
+	out := DiagramUnreadable("open /x: no such file")
+	want := `{"ok":false,"error":{"code":"page_unreadable","message":"open /x: no such file"},
+		"next":"Write the diagram to a file, one self-contained HTML file of at most 1024 KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere, and pass its path."}`
+	sameJSON(t, out, want)
+}
+
+func TestDiagramOutputFollowsItsSchema(t *testing.T) {
+	s, _ := schemaAndOutput(t, "project-output.schema.json", nil)
+	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
+	for _, code := range DiagramCodes {
+		if !slices.Contains(codes, any(code)) {
+			t.Errorf("project diagram: error code %q is not in the schema", code)
+		}
+	}
+	if !strings.Contains(s["description"].(string), "diagram") {
+		t.Errorf("the schema's description does not name `redpact project diagram`")
+	}
+	_, out := diagramKept(diagram.Diagram{ProjectID: "p", UpdatedAt: diagramAt, Bytes: 1}, "http://h/x")
+	_, got := schemaAndOutput(t, "project-output.schema.json", out)
+	declared(t, "project diagram", s, got)
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"strings"
 
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
@@ -89,9 +88,10 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 		if active {
 			return input("finish the active exploration first")
 		}
-		// The runtime checks the title and result too; checking them here
-		// first keeps the order of today's messages.
-		if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
+		// The runtime checks the title; here only its shape on the command
+		// line. The active session is checked first so that message comes
+		// before this one, as the runtime orders them.
+		if len(args) != 2 {
 			return input("expected explore start <title>")
 		}
 		_, err := answered(e.Records.Start(ctx, dir, args[1]))
@@ -129,9 +129,7 @@ func (e Explorer) Run(ctx context.Context, dir string, args []string, out io.Wri
 				return input("unknown option " + args[i])
 			}
 		}
-		if result != "pass" && result != "fail" && result != "observed" {
-			return input("result must be pass, fail or observed")
-		}
+		// The runtime checks the result.
 		_, err := answered(e.Records.Finish(ctx, dir, result, note))
 		return err
 	default:

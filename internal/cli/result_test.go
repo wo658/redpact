@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/report"
 )
 
 type fakeReporter struct {
@@ -102,13 +101,17 @@ func TestResultUnreadableSummaryFile(t *testing.T) {
 // The runtime's answer is printed as it came; its error code sets the
 // exit code.
 func TestResultPrintsTheAnswer(t *testing.T) {
-	view := report.View{ID: "816fc349d3fa", CheckoutID: "816fc349d3fa", State: report.Review, ChangeRequests: []report.ChangeRequest{}, Versions: []report.VersionView{}}
+	// The report arrives as JSON, so the test builds it from JSON too.
+	var reported api.ResultOutput
+	if err := json.Unmarshal([]byte(`{"ok":true,"id":"816fc349d3fa","checkoutId":"816fc349d3fa","state":"review","changeRequests":[],"versions":[],"next":"Wait.","link":"LINK"}`), &reported); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name     string
 		answer   api.ResultOutput
 		wantCode int
 	}{
-		{name: "a report", answer: api.ResultOutput{OK: true, View: &view, Next: "Wait.", Link: "LINK"}, wantCode: ExitPassed},
+		{name: "a report", answer: reported, wantCode: ExitPassed},
 		{name: "no run yet", answer: api.ResultOutput{Error: &api.Problem{Code: "not_tested", Message: "no run"}, Next: "Run `redpact test` first."}, wantCode: ExitInput},
 		{name: "a refused summary", answer: api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "the summary is empty"}, Next: "Write it."}, wantCode: ExitInput},
 		{name: "changes not committed", answer: api.ResultOutput{Error: &api.Problem{Code: "uncommitted", Message: "commit"}}, wantCode: ExitInput},

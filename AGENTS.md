@@ -59,7 +59,13 @@ tier and the tiers below it:
    `cmd/redpact` that only copies fields. Every feature takes
    `evidence.Clock` and `evidence.Publisher` rather than declaring its own.
 5. Entry points: `api` (HTTP API, event stream, web UI and the runtime
-   client) and `cli`.
+   client) and `cli`. `cli` is a thin client of the runtime API: it parses
+   arguments, asks `api` and prints the answer the runtime wrote. Only
+   what must work without a runtime or from the agent's own sandbox runs
+   in its process: the machine setup commands (`connect`, `doctor`,
+   `skills`, `update`), explore's request, `guide`, `serve`, `open`,
+   `version` and the no-runtime test path, which `cmd/redpact` wires to
+   `api.LocalTester`.
 
 Rules:
 
@@ -71,7 +77,9 @@ Rules:
   vocabulary package.
 - depguard in `.golangci.yml` lists the tiers below features and enforces
   the imports; `scripts/check.sh` runs it. A package in no list counts as a
-  feature.
+  feature. It also keeps `cli` to `api`, `config`, `evidence` and the
+  embedded skills, with `setup` and `proc` only in the files of the
+  exceptions above.
 
 ## Language
 

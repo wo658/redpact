@@ -3,51 +3,41 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/wo658/redpact/internal/diagram"
 )
 
-func TestSubmitDiagram(t *testing.T) {
-	var posted map[string]string
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/diagrams", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer tok" {
-			w.WriteHeader(401)
-			return
+func TestClientDiagram(t *testing.T) {
+	var posted DiagramRequest
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/api/diagrams" || r.Header.Get("Authorization") != "Bearer tok" {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
 		_ = json.NewDecoder(r.Body).Decode(&posted)
-		if posted["html"] == "" {
-			w.WriteHeader(400)
-			fmt.Fprint(w, `{"error":{"code":"invalid_request","message":"the page is empty"}}`)
-			return
-		}
-		fmt.Fprint(w, `{"projectId":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":9,"url":"/api/projects/community/diagram/page?v=1"}`)
-	})
-	srv := httptest.NewServer(mux)
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":"n"}`))
+	}))
 	defer srv.Close()
 	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: "tok"}
 	ctx := context.Background()
 
-	got, err := c.SubmitDiagram(ctx, "/wt/a", []byte("<p>x</p>"))
+	req := DiagramRequest{Dir: "/wt/a", HTML: "<p>x</p>", File: "arch.html"}
+	out, err := c.Diagram(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ProjectID != "community" || got.Bytes != 9 || !got.UpdatedAt.Equal(time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)) {
-		t.Fatalf("SubmitDiagram = %+v", got)
+	if posted != req || out.Error == nil || out.Error.Code != "no_worktree" || out.Next != "n" {
+		t.Fatalf("posted %+v, answer %+v", posted, out)
 	}
-	if want := srv.URL + "/api/projects/community/diagram/page?v=1"; got.Link != want {
-		t.Fatalf("Link = %q, want %q", got.Link, want)
-	}
-	if posted["dir"] != "/wt/a" || posted["html"] != "<p>x</p>" {
-		t.Fatalf("posted %v, want the dir and the page", posted)
-	}
-	var apiErr *Error
-	if _, err := c.SubmitDiagram(ctx, "/wt/a", nil); !errors.As(err, &apiErr) || apiErr.Code != "invalid_request" {
-		t.Fatalf("SubmitDiagram of nothing: error = %v, want invalid_request", err)
+	// A page the runtime would refuse is not sent.
+	out, err = c.Diagram(ctx, DiagramRequest{Dir: "/wt/a", HTML: strings.Repeat("a", diagram.MaxBytes+1), File: "huge.html"})
+	if err != nil || calls != 1 || out.Error == nil || out.Error.Code != "too_large" || out.Next == "" {
+		t.Fatalf("calls %d, answer %+v, error %v", calls, out, err)
 	}
 }

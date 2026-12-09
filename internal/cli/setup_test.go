@@ -9,19 +9,7 @@ import (
 	"testing"
 
 	"github.com/wo658/redpact/internal/api"
-	"github.com/wo658/redpact/internal/setup"
 )
-
-type fakeScanner struct {
-	scan setup.ScanResult
-	err  error
-	dir  string
-}
-
-func (f *fakeScanner) Scan(_ context.Context, dir string) (setup.ScanResult, error) {
-	f.dir = dir
-	return f.scan, f.err
-}
 
 // fakeSetup stands in for the runtime: it answers with out or fails with
 // err, and a check reports one test's progress first.
@@ -29,8 +17,14 @@ type fakeSetup struct {
 	out     api.SetupOutput
 	err     error
 	called  string
+	scanDir string
 	checkRq api.SetupCheckRequest
 	applyRq api.SetupApplyRequest
+}
+
+func (f *fakeSetup) Scan(_ context.Context, dir string) (api.SetupOutput, error) {
+	f.called, f.scanDir = "scan", dir
+	return f.out, f.err
 }
 
 func (f *fakeSetup) Check(_ context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error) {
@@ -53,51 +47,47 @@ func readFake(path string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
 }
 
+// The runtime writes the scan's answer; the CLI asks for its folder,
+// prints the answer as it is and exits by it.
 func TestSetupScan(t *testing.T) {
-	const settings = "/repo/.redpact/settings.json"
 	tests := []struct {
 		name     string
-		scanner  fakeScanner
+		fake     fakeSetup
 		wantCode int
 		want     string
 	}{
 		{
-			name: "guesses",
-			scanner: fakeScanner{scan: setup.ScanResult{Root: "/repo", SettingsPath: settings, Candidates: []setup.Test{
-				{Name: "go", Command: "go test ./..."}, {Name: "web", Dir: "web", Command: "npm test"},
-			}}},
+			name:     "guesses",
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", Settings: &api.SetupSettings{Path: "/p"}, Candidates: &[]api.SetupTest{{Name: "go", Command: "go test ./..."}}, Next: "check them"}},
 			wantCode: ExitPassed,
-			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":false},
-				"candidates":[{"name":"go","command":"go test ./..."},{"name":"web","dir":"web","command":"npm test"}],
-				"next":"New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run ` + "`redpact setup check <file>`" + `."}`,
-		},
-		{
-			name:     "finds nothing in a repository with settings",
-			scanner:  fakeScanner{scan: setup.ScanResult{Root: "/repo", SettingsPath: settings, SettingsFound: true}},
-			wantCode: ExitPassed,
-			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[],
-				"next":"These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run ` + "`redpact setup check <file>`" + `."}`,
+			want:     `{"ok":true,"repo":"/repo","settings":{"path":"/p","found":false},"candidates":[{"name":"go","command":"go test ./..."}],"next":"check them"}`,
 		},
 		{
 			name:     "outside a worktree",
-			scanner:  fakeScanner{err: &setup.Error{Code: setup.NoWorktree, Err: errors.New("not a git repository")}},
+			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "no_worktree", Message: "not a git repository"}, Next: "move"}},
 			wantCode: ExitInput,
-			want:     `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside the git repository you are setting up."}`,
+			want:     `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"move"}`,
 		},
 		{
 			name:     "a broken disk",
-			scanner:  fakeScanner{err: errors.New("disk")},
+			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}},
 			wantCode: ExitEnv,
 			want:     `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
+		},
+		{
+			name:     "no runtime",
+			fake:     fakeSetup{err: errors.New("no data folder")},
+			wantCode: ExitEnv,
+			want:     `{"ok":false,"error":{"code":"internal","message":"no data folder"}}`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			scanner := tt.scanner
+			fake := tt.fake
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), []string{"setup", "scan"}, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, SetupScanner: &scanner})
-			if code != tt.wantCode || scanner.dir != "/repo/sub" {
-				t.Fatalf("exit code = %d, want %d; scanned %q (stderr %q)", code, tt.wantCode, scanner.dir, stderr.String())
+			code := Run(context.Background(), []string{"setup", "scan"}, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Setup: &fake})
+			if code != tt.wantCode || fake.called != "scan" || fake.scanDir != "/repo/sub" {
+				t.Fatalf("exit code = %d, want %d; %s %q (stderr %q)", code, tt.wantCode, fake.called, fake.scanDir, stderr.String())
 			}
 			assertJSON(t, stdout.Bytes(), tt.want)
 		})
@@ -195,7 +185,7 @@ func TestSetup(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := tt.fake
 			var stdout, stderr bytes.Buffer
-			env := Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Setup: &fake, SetupScanner: &fakeScanner{}, ReadFile: readFake, Environ: []string{"PATH=/bin"}}
+			env := Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Setup: &fake, ReadFile: readFake, Environ: []string{"PATH=/bin"}}
 			code := Run(context.Background(), tt.args, env)
 			if code != tt.wantCode {
 				t.Fatalf("exit code = %d, want %d (stderr %q)", code, tt.wantCode, stderr.String())

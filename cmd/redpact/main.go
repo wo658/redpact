@@ -98,9 +98,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
 	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForGuide
-	// Scans only read repositories, so they run here, data folder or not.
-	env.SetupScanner = setup.Service{Worktree: git.CLI{}, Files: store.FS{}, Scanner: setup.FileScanner{}}
-	env.ProjectScanner = setup.Lists{Repos: git.CLI{}, Files: store.FS{}, Compose: docker.Reader{}}
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
 		env.Tester = missing
@@ -110,6 +107,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Status = cli.RuntimeStatus{Connect: noRuntime}
 		env.Setup = cli.RuntimeSetup{Connect: noRuntime}
 		env.Projects = cli.RuntimeProjects{Connect: noRuntime}
+		env.Diagrams = cli.RuntimeDiagrams{Connect: noRuntime}
 		env.Serve, env.Open = missing.Run, missing.Run
 		return cli.Run(ctx, args, env)
 	}

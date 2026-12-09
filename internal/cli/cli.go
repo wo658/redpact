@@ -47,16 +47,11 @@ type Env struct {
 	Skills    fs.FS
 	Installer Installer
 	Connector Connector
-	// SetupScanner guesses test commands from build files.
-	SetupScanner SetupScanner
-	// Setup checks and writes proposed settings.
+	// Setup guesses, checks and writes settings.
 	Setup Setup
-	// ProjectScanner drafts projects' service lists.
-	ProjectScanner ProjectScanner
-	// Projects checks, keeps and saves projects' service lists.
+	// Projects drafts, checks, keeps and saves projects' service lists.
 	Projects Projects
-	// Diagrams hands projects' architecture diagrams to the runtime;
-	// nil when this machine has no data folder.
+	// Diagrams hands projects' architecture diagrams to the runtime.
 	Diagrams Diagrammer
 	// ReadFile reads a file the user named on the command line.
 	ReadFile func(path string) ([]byte, error)

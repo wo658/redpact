@@ -15,17 +15,17 @@ import (
 	"github.com/wo658/redpact/internal/setup"
 )
 
-// Setup checks and writes a worktree's proposed settings; internal/setup
+// Setup guesses, checks and writes a worktree's settings; internal/setup
 // satisfies it.
 type Setup interface {
+	Scan(ctx context.Context, dir string) (setup.ScanResult, error)
 	Check(ctx context.Context, req setup.CheckRequest) (setup.CheckResult, error)
 	Apply(ctx context.Context, req setup.ApplyRequest) (setup.ApplyResult, error)
 }
 
-// SetupOutput is the answer to checking or writing a worktree's proposed
-// settings. The runtime sends it and `redpact setup` prints it as it is
-// (schema/setup-output.schema.json); `redpact setup scan`, which reads only
-// the repository, prints one too.
+// SetupOutput is the answer to scanning a worktree or checking or writing
+// its proposed settings. The runtime sends it and `redpact setup` prints
+// it as it is (schema/setup-output.schema.json).
 type SetupOutput struct {
 	OK         bool                `json:"ok"`
 	Repo       string              `json:"repo,omitempty"`
@@ -38,6 +38,12 @@ type SetupOutput struct {
 	Action     string              `json:"action,omitempty"`
 	Error      *Problem            `json:"error,omitempty"`
 	Next       string              `json:"next,omitempty"`
+}
+
+// Passed says nothing failed: a scan, a write or a check whose tests all
+// passed.
+func (o SetupOutput) Passed() bool {
+	return o.Error == nil && (o.State == "" || o.State == string(setup.Passed))
 }
 
 // SetupSettings says whether a repository already has settings.
@@ -202,6 +208,50 @@ func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, setupApplyOut{Path: res.Path, Action: string(res.Action)})
 }
 
+// SetupScanRequest asks for test commands guessed from the build files of
+// the worktree holding Dir, as `redpact setup scan` does.
+type SetupScanRequest struct {
+	Dir string `json:"dir"`
+}
+
+const setupScanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
+
+// scanSetupIn guesses test commands for the worktree holding a folder.
+func (h *handler) scanSetupIn(w http.ResponseWriter, r *http.Request) {
+	var req SetupScanRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if !filepath.IsAbs(req.Dir) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+		return
+	}
+	status, out := setupScanAnswer(h.Setup.Scan(r.Context(), req.Dir))
+	writeJSON(w, status, out)
+}
+
+// setupScanAnswer turns a scan into its HTTP status and answer.
+func setupScanAnswer(res setup.ScanResult, err error) (int, SetupOutput) {
+	if err != nil {
+		return SetupRefusal(err)
+	}
+	candidates := []SetupTest{}
+	for _, c := range res.Candidates {
+		candidates = append(candidates, SetupTest{Name: c.Name, Dir: c.Dir, Command: c.Command})
+	}
+	out := SetupOutput{
+		OK:         true,
+		Repo:       res.Root,
+		Settings:   &SetupSettings{Path: res.SettingsPath, Found: res.SettingsFound},
+		Candidates: &candidates,
+		Next:       setupScanNext,
+	}
+	if !res.SettingsFound {
+		out.Next = "New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. " + out.Next
+	}
+	return http.StatusOK, out
+}
+
 // checkSetupIn checks proposed settings for the worktree holding a folder,
 // as `redpact setup check` asks, and streams each test's progress before
 // the answer.
@@ -275,7 +325,6 @@ func setupApplyAnswer(res setup.ApplyResult, err error) (int, SetupOutput) {
 }
 
 // SetupRefusal is the answer to a settings request that could not be done.
-// The CLI answers scan, which it does itself, with it too.
 func SetupRefusal(err error) (int, SetupOutput) {
 	var refused *setup.Error
 	if !errors.As(err, &refused) {
@@ -403,6 +452,14 @@ func setupLine(data []byte, progress func(SetupProgress)) (SetupOutput, bool) {
 		return out, true
 	}
 	return SetupOutput{}, false
+}
+
+// ScanSetup guesses test commands for the worktree holding dir. A scan
+// the runtime refused is an answer, not an error: its Error says why.
+func (c Client) ScanSetup(ctx context.Context, dir string) (SetupOutput, error) {
+	var out SetupOutput
+	err := c.answer(ctx, http.MethodPost, "/api/setup/scan", SetupScanRequest{Dir: dir}, &out, func() bool { return out.OK || out.Error != nil })
+	return out, err
 }
 
 // ApplySetup writes checked settings through the runtime. A write the

@@ -20,7 +20,13 @@ type fakeLists struct {
 	calls []string
 	check setup.ProjectCheckResult
 	write setup.WriteResult
+	scan  setup.ProjectScanResult
 	err   error
+}
+
+func (f *fakeLists) Scan(_ context.Context, dirs []string) (setup.ProjectScanResult, error) {
+	f.calls = append(f.calls, "scan "+strings.Join(dirs, " "))
+	return f.scan, f.err
 }
 
 func (f *fakeLists) Check(_ context.Context, content []byte) (setup.ProjectCheckResult, error) {
