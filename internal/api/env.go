@@ -6,19 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
+	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 )
 
-// LocalValues keeps the local values of the repository that holds a
-// folder; setup.VaultService is one.
+// LocalValues keeps each repository's local values by repository ID;
+// setup.VaultService is one.
 type LocalValues interface {
-	Set(ctx context.Context, dir, name, value string) (repo string, err error)
-	Unset(ctx context.Context, dir, name string) (repo string, removed bool, err error)
-	Names(ctx context.Context, dir string) (repo string, names []string, err error)
+	Set(repoID, name, value string) error
+	Unset(repoID, name string) (removed bool, err error)
+	Names(repoID string) ([]string, error)
 }
 
 // EnvOutput is the answer to listing, setting or removing local values.
@@ -32,24 +33,18 @@ type EnvOutput struct {
 	Next  string    `json:"next,omitempty"`
 }
 
-// EnvRequest names the folder whose repository's values to list, and the
-// value to remove.
-type EnvRequest struct {
-	Dir  string `json:"dir"`
-	Name string `json:"name,omitempty"`
-}
-
-// EnvSetRequest keeps a value for the repository holding Dir. Value
-// crosses only the loopback, token-guarded API: the runtime stores it and
-// leaves it out of every answer and log.
+// EnvSetRequest is a value for the repository holding Dir. Only Value
+// leaves the shell, in the body of a request to the loopback,
+// token-guarded API: the runtime stores it and leaves it out of every
+// answer and log.
 type EnvSetRequest struct {
-	Dir   string `json:"dir"`
-	Name  string `json:"name"`
-	Value string `json:"value"`
+	Dir   string
+	Name  string
+	Value string
 }
 
 // EnvCodes are the error codes a local-value request answers with.
-var EnvCodes = []string{string(setup.VaultNoWorktree), string(setup.InvalidName), string(setup.EmptyValue), "internal"}
+var EnvCodes = []string{string(setup.VaultNoWorktree), string(runner.GitMissing), "not_found", string(setup.InvalidName), string(setup.EmptyValue), "internal"}
 
 var envNext = map[setup.VaultCode]string{
 	setup.VaultNoWorktree: "Run redpact env inside the repository the values are for.",
@@ -58,11 +53,11 @@ var envNext = map[setup.VaultCode]string{
 }
 
 func (h *handler) listLocalValues(w http.ResponseWriter, r *http.Request) {
-	var req EnvRequest
-	if !decode(w, r, &req) || !h.localValuesReady(w, req.Dir) {
+	id, repo, ok := h.localValuesRepo(w, r)
+	if !ok {
 		return
 	}
-	repo, names, err := h.LocalValues.Names(r.Context(), req.Dir)
+	names, err := h.LocalValues.Names(id)
 	if err != nil {
 		status, out := envRefusal(err, "")
 		writeJSON(w, status, out)
@@ -76,48 +71,50 @@ func (h *handler) listLocalValues(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) setLocalValue(w http.ResponseWriter, r *http.Request) {
-	var req EnvSetRequest
+	var req struct {
+		Value string `json:"value"`
+	}
 	// A decoding error may quote the body, and so the value.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "the request must be a JSON object with dir, name and value")
+		writeError(w, http.StatusBadRequest, "invalid_request", "the request must be a JSON object with value")
 		return
 	}
-	if !h.localValuesReady(w, req.Dir) {
+	id, repo, ok := h.localValuesRepo(w, r)
+	if !ok {
 		return
 	}
-	// Once stored, the value is kept whether or not the client waits.
-	ctx := context.WithoutCancel(r.Context())
-	if _, err := h.LocalValues.Set(ctx, req.Dir, req.Name, req.Value); err != nil {
+	name := r.PathValue("name")
+	if err := h.LocalValues.Set(id, name, req.Value); err != nil {
 		status, out := envRefusal(err, req.Value)
 		writeJSON(w, status, out)
 		return
 	}
-	h.answerNames(ctx, w, req.Dir, req.Value, fmt.Sprintf("Every test of this repository gets %s from now on, with its value hidden in logs.", req.Name))
+	h.answerNames(w, id, repo, req.Value, fmt.Sprintf("Every test of this repository gets %s from now on, with its value hidden in logs.", name))
 }
 
 func (h *handler) unsetLocalValue(w http.ResponseWriter, r *http.Request) {
-	var req EnvRequest
-	if !decode(w, r, &req) || !h.localValuesReady(w, req.Dir) {
+	id, repo, ok := h.localValuesRepo(w, r)
+	if !ok {
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
-	_, removed, err := h.LocalValues.Unset(ctx, req.Dir, req.Name)
+	name := r.PathValue("name")
+	removed, err := h.LocalValues.Unset(id, name)
 	if err != nil {
 		status, out := envRefusal(err, "")
 		writeJSON(w, status, out)
 		return
 	}
-	next := fmt.Sprintf("Removed %s; tests no longer get it.", req.Name)
+	next := fmt.Sprintf("Removed %s; tests no longer get it.", name)
 	if !removed {
-		next = fmt.Sprintf("%s was not set; nothing changed.", req.Name)
+		next = fmt.Sprintf("%s was not set; nothing changed.", name)
 	}
-	h.answerNames(ctx, w, req.Dir, "", next)
+	h.answerNames(w, id, repo, "", next)
 }
 
 // answerNames answers a change with the names after it; secret is the
 // value just set, kept out of the answer.
-func (h *handler) answerNames(ctx context.Context, w http.ResponseWriter, dir, secret, next string) {
-	repo, names, err := h.LocalValues.Names(ctx, dir)
+func (h *handler) answerNames(w http.ResponseWriter, id, repo, secret, next string) {
+	names, err := h.LocalValues.Names(id)
 	if err != nil {
 		status, out := envRefusal(err, secret)
 		writeJSON(w, status, out)
@@ -126,16 +123,22 @@ func (h *handler) answerNames(ctx context.Context, w http.ResponseWriter, dir, s
 	writeJSON(w, http.StatusOK, envDone(repo, names, next))
 }
 
-func (h *handler) localValuesReady(w http.ResponseWriter, dir string) bool {
-	if !filepath.IsAbs(dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return false
-	}
+// localValuesRepo answers the ID and main worktree of the request's
+// repository. Only a repository the runtime knows a checkout of has
+// values to change, so a mistyped ID is not kept as a new one.
+func (h *handler) localValuesRepo(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 	if h.LocalValues == nil {
 		writeJSON(w, http.StatusServiceUnavailable, EnvOutput{Error: &Problem{Code: "internal", Message: "this runtime cannot keep local values"}})
-		return false
+		return "", "", false
 	}
-	return true
+	id := r.PathValue("repo")
+	for _, c := range h.Checkouts.List() {
+		if c.Repo != "" && c.RepoID == id {
+			return id, c.Repo, true
+		}
+	}
+	writeJSON(w, http.StatusNotFound, EnvOutput{Error: &Problem{Code: "not_found", Message: "no repository " + id + " is known to this runtime"}, Next: "Run redpact env inside a worktree of the repository."})
+	return "", "", false
 }
 
 // envDone is the answer naming a repository's values, sorted.
@@ -174,22 +177,60 @@ func envAnswered(out *EnvOutput) func() bool {
 // holding dir. A refusal is an answer, not an error: its Error says why;
 // so for SetLocalValue and UnsetLocalValue.
 func (c Client) LocalValueNames(ctx context.Context, dir string) (EnvOutput, error) {
-	var out EnvOutput
-	err := c.answer(ctx, http.MethodPost, "/api/local-values/list", EnvRequest{Dir: dir}, &out, envAnswered(&out))
+	path, out, err := c.localValuesPath(ctx, dir)
+	if path == "" {
+		return out, err
+	}
+	err = c.answer(ctx, http.MethodGet, path, nil, &out, envAnswered(&out))
 	return out, err
 }
 
 // SetLocalValue keeps a value for the repository holding req.Dir. Neither
 // the answer nor an error holds the value.
 func (c Client) SetLocalValue(ctx context.Context, req EnvSetRequest) (EnvOutput, error) {
-	var out EnvOutput
-	err := c.answer(ctx, http.MethodPost, "/api/local-values/set", req, &out, envAnswered(&out))
+	// The name goes in the path, so a bad one is refused before the value
+	// is sent anywhere.
+	if err := setup.CheckName(req.Name); err != nil {
+		_, out := envRefusal(err, "")
+		return out, nil
+	}
+	path, out, err := c.localValuesPath(ctx, req.Dir)
+	if path == "" {
+		return out, err
+	}
+	body := struct {
+		Value string `json:"value"`
+	}{req.Value}
+	err = c.answer(ctx, http.MethodPut, path+"/"+url.PathEscape(req.Name), body, &out, envAnswered(&out))
 	return out, err
 }
 
 // UnsetLocalValue removes a value from the repository holding dir.
 func (c Client) UnsetLocalValue(ctx context.Context, dir, name string) (EnvOutput, error) {
-	var out EnvOutput
-	err := c.answer(ctx, http.MethodPost, "/api/local-values/unset", EnvRequest{Dir: dir, Name: name}, &out, envAnswered(&out))
+	if err := setup.CheckName(name); err != nil {
+		_, out := envRefusal(err, "")
+		return out, nil
+	}
+	path, out, err := c.localValuesPath(ctx, dir)
+	if path == "" {
+		return out, err
+	}
+	err = c.answer(ctx, http.MethodDelete, path+"/"+url.PathEscape(name), nil, &out, envAnswered(&out))
 	return out, err
+}
+
+// localValuesPath is the local-values route of the repository holding
+// dir; without one, out is the refusal to show, or err why not.
+func (c Client) localValuesPath(ctx context.Context, dir string) (string, EnvOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, dir)
+	if err != nil {
+		return "", EnvOutput{}, err
+	}
+	if problem != nil && problem.Code == string(runner.GitMissing) {
+		return "", EnvOutput{Error: problem, Next: GitMissingNext}, nil
+	}
+	if problem != nil {
+		return "", EnvOutput{Error: problem, Next: envNext[setup.VaultNoWorktree]}, nil
+	}
+	return "/api/repos/" + url.PathEscape(co.RepoID) + "/local-values", EnvOutput{}, nil
 }

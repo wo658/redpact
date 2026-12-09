@@ -50,25 +50,19 @@ type server struct {
 	// machine is config.json; machineErr makes reading it fail.
 	machine    config.Local
 	machineErr error
-	// localValues are local values by repository ID.
-	localValues map[string]map[string]string
-	updates     *fakeUpdates
-	releaser    *fakeReleaser
-	lists       *fakeLists
-	vault       *fakeVault
-	explorer    *fakeExplorer
-	services    *fakeSessionServices
-	worktrees   *fakeWorktrees
+	updates    *fakeUpdates
+	releaser   *fakeReleaser
+	lists      *fakeLists
+	vault      *fakeVault
+	explorer   *fakeExplorer
+	services   *fakeSessionServices
+	worktrees  *fakeWorktrees
 }
 
-// fakeSettings reads the server's machine settings and local values.
+// fakeSettings reads the server's machine settings.
 type fakeSettings struct{ s *server }
 
 func (f fakeSettings) Local() (config.Local, error) { return f.s.machine, f.s.machineErr }
-
-func (f fakeSettings) LoadEnv(repoID string) (map[string]string, error) {
-	return f.s.localValues[repoID], nil
-}
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
@@ -78,7 +72,7 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 		Version:     "1.2.3",
 		Token:       token,
 		Runs:        s.runs,
-		Checkouts:   fakeCheckouts{"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a"}},
+		Checkouts:   fakeCheckouts{"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a", RepoID: "r1", Repo: "/repo"}},
 		Adder:       s.adder,
 		Home:        "/home/me",
 		Events:      s.bus,
@@ -570,7 +564,7 @@ func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ct
 // Routes no client calls are gone: a report goes in through POST
 // /api/results, the machine check names the Docker engine, a scan runs in
 // the CLI's process, and settings checks, runs and status are asked of a
-// checkout.
+// checkout, and local values of a repository.
 func TestRemovedRoutes(t *testing.T) {
 	s := newServer(t, nil)
 	for _, tt := range []struct{ method, path, body string }{
@@ -582,6 +576,9 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/runs", `{"dir":"/wt/a","scope":"full"}`},
 		{"POST", "/api/test-plans", `{"dir":"/wt/a","scope":"full"}`},
 		{"POST", "/api/status", `{"dir":"/wt/a"}`},
+		{"POST", "/api/local-values/list", `{"dir":"/wt/a"}`},
+		{"POST", "/api/local-values/set", `{"dir":"/wt/a","name":"A","value":"v"}`},
+		{"POST", "/api/local-values/unset", `{"dir":"/wt/a","name":"A"}`},
 	} {
 		resp := s.do(t, tt.method, tt.path, tt.body, nil)
 		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {

@@ -93,14 +93,10 @@ func envDone(env Env, out api.EnvOutput, err error, secret string) int {
 		out.Error.Message = strings.ReplaceAll(out.Error.Message, secret, "[hidden]")
 	}
 	writeEnvJSON(env, out)
-	switch {
-	case out.Error == nil:
+	if out.Error == nil {
 		return ExitPassed
-	case out.Error.Code == "internal":
-		return ExitEnv
-	default:
-		return ExitInput
 	}
+	return exitFor(out.Error.Code)
 }
 
 func writeEnvJSON(env Env, out api.EnvOutput) {

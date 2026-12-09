@@ -42,18 +42,3 @@ func TestMachineSettings(t *testing.T) {
 		})
 	}
 }
-
-func TestLocalValueNames(t *testing.T) {
-	s := newServer(t, nil)
-	s.localValues = map[string]map[string]string{"r1": {"OPENAI_API_KEY": "k", "DATABASE_URL": "u"}}
-	tests := []struct{ repo, want string }{
-		{repo: "r1", want: `{"names":["DATABASE_URL","OPENAI_API_KEY"]}`},
-		{repo: "r2", want: `{"names":[]}`},
-	}
-	for _, tt := range tests {
-		body := readBody(t, s.do(t, "GET", "/api/repos/"+tt.repo+"/local-values", "", nil))
-		if strings.TrimSpace(body) != tt.want {
-			t.Fatalf("local values of %s = %s, want %s", tt.repo, body, tt.want)
-		}
-	}
-}

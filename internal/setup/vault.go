@@ -20,7 +20,8 @@ type Store interface {
 	SaveEnv(repoID string, values map[string]string) error
 }
 
-// VaultService reads and changes local values. Every field is required.
+// VaultService reads and changes local values: a test reads them by its
+// folder, a person changes them by repository ID. Every field is required.
 type VaultService struct {
 	Repos Repos
 	Store Store
@@ -55,54 +56,54 @@ func (s VaultService) Values(ctx context.Context, dir string) (map[string]string
 	return s.Store.LoadEnv(id)
 }
 
-// Names returns the repository's path and its value names, sorted.
-func (s VaultService) Names(ctx context.Context, dir string) (string, []string, error) {
-	repo, id, err := s.repo(ctx, dir)
+// Names returns the names of a repository's values, sorted.
+func (s VaultService) Names(repoID string) ([]string, error) {
+	values, err := s.Store.LoadEnv(repoID)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	values, err := s.Store.LoadEnv(id)
-	if err != nil {
-		return repo, nil, err
-	}
-	return repo, slices.Sorted(maps.Keys(values)), nil
+	return slices.Sorted(maps.Keys(values)), nil
 }
 
-// Set stores one value and returns the repository's path.
-func (s VaultService) Set(ctx context.Context, dir, name, value string) (string, error) {
-	if !evidence.ValidEnvName(name) {
-		return "", &VaultError{Code: InvalidName, Err: errors.New("a name must match [A-Za-z_][A-Za-z0-9_]*")}
+// Set stores one value of a repository.
+func (s VaultService) Set(repoID, name, value string) error {
+	if err := CheckName(name); err != nil {
+		return err
 	}
 	if value == "" {
-		return "", &VaultError{Code: EmptyValue, Err: errors.New("the value is empty; use `redpact env unset` to remove a name")}
+		return &VaultError{Code: EmptyValue, Err: errors.New("the value is empty; use `redpact env unset` to remove a name")}
 	}
-	repo, id, err := s.repo(ctx, dir)
+	values, err := s.Store.LoadEnv(repoID)
 	if err != nil {
-		return "", err
-	}
-	values, err := s.Store.LoadEnv(id)
-	if err != nil {
-		return repo, err
+		return err
 	}
 	values[name] = value
-	return repo, s.Store.SaveEnv(id, values)
+	return s.Store.SaveEnv(repoID, values)
 }
 
-// Unset removes one value and reports whether it was there.
-func (s VaultService) Unset(ctx context.Context, dir, name string) (string, bool, error) {
-	repo, id, err := s.repo(ctx, dir)
-	if err != nil {
-		return "", false, err
+// Unset removes one value of a repository and reports whether it was
+// there.
+func (s VaultService) Unset(repoID, name string) (bool, error) {
+	if err := CheckName(name); err != nil {
+		return false, err
 	}
-	values, err := s.Store.LoadEnv(id)
+	values, err := s.Store.LoadEnv(repoID)
 	if err != nil {
-		return repo, false, err
+		return false, err
 	}
 	if _, ok := values[name]; !ok {
-		return repo, false, nil
+		return false, nil
 	}
 	delete(values, name)
-	return repo, true, s.Store.SaveEnv(id, values)
+	return true, s.Store.SaveEnv(repoID, values)
+}
+
+// CheckName refuses a name no environment variable can have.
+func CheckName(name string) error {
+	if !evidence.ValidEnvName(name) {
+		return &VaultError{Code: InvalidName, Err: errors.New("a name must match [A-Za-z_][A-Za-z0-9_]*")}
+	}
+	return nil
 }
 
 func (s VaultService) repo(ctx context.Context, dir string) (string, string, error) {

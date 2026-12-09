@@ -86,6 +86,7 @@ func TestEnvPrintsTheAnswer(t *testing.T) {
 		{name: "unset", args: []string{"unset", "A"}, out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names, Next: "Removed A"}, wantCall: "unset /repo/sub A", wantCode: ExitPassed, want: "Removed A"},
 		{name: "outside git", args: []string{"list"}, out: api.EnvOutput{Error: &api.Problem{Code: "no_worktree", Message: "no"}}, wantCall: "names /repo/sub", wantCode: ExitInput, want: `"code": "no_worktree"`},
 		{name: "invalid name", args: []string{"set", "1A"}, out: api.EnvOutput{Error: &api.Problem{Code: "invalid_name", Message: "bad"}}, wantCall: "set /repo/sub 1A", wantCode: ExitInput, want: `"code": "invalid_name"`},
+		{name: "git cannot run", args: []string{"list"}, out: api.EnvOutput{Error: &api.Problem{Code: "git_missing", Message: "no git"}}, wantCall: "names /repo/sub", wantCode: ExitEnv, want: `"code": "git_missing"`},
 		{name: "store broken", args: []string{"list"}, out: api.EnvOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, wantCall: "names /repo/sub", wantCode: ExitEnv, want: `"code": "internal"`},
 		{name: "no runtime", args: []string{"unset", "A"}, err: errors.New("no data folder"), wantCall: "unset /repo/sub A", wantCode: ExitEnv, want: `"message": "no data folder"`},
 	}

@@ -106,8 +106,8 @@ type Config struct {
 	Reveal func(ctx context.Context, dir string) error
 	// Now is the clock for sign-in codes; nil means time.Now.
 	Now func() time.Time
-	// Settings reads config.json and the local values, which the API
-	// lists by name only.
+	// Settings reads config.json, which the API lists naming its secrets
+	// only.
 	Settings Settings
 	// Updates checks for and installs newer published builds.
 	Updates Updates
@@ -115,8 +115,8 @@ type Config struct {
 	Releaser Releaser
 	// Lists drafts, checks, keeps and saves projects' service lists.
 	Lists Lists
-	// LocalValues sets and removes repositories' local values for
-	// `redpact env`.
+	// LocalValues lists, sets and removes repositories' local values for
+	// `redpact env` and the web UI, which see their names only.
 	LocalValues LocalValues
 	// Explorer keeps `redpact explore` sessions.
 	Explorer Explorer
@@ -128,11 +128,9 @@ type Config struct {
 	Worktrees Worktrees
 }
 
-// Settings is the data folder's machine settings and local values;
-// store.Store is one.
+// Settings is the data folder's machine settings; store.Store is one.
 type Settings interface {
 	Local() (config.Local, error)
-	LoadEnv(repoID string) (map[string]string, error)
 }
 
 // DockerFinder finds the Docker engine; *docker.Finder is one.
@@ -189,7 +187,9 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/repos/{repo}/graph", h.repoGraph)
 	api.HandleFunc("GET /api/repos/{repo}/work", h.work)
 	api.HandleFunc("GET /api/repos/{repo}/tests", h.repoTests)
-	api.HandleFunc("GET /api/repos/{repo}/local-values", h.localValues)
+	api.HandleFunc("GET /api/repos/{repo}/local-values", h.listLocalValues)
+	api.HandleFunc("PUT /api/repos/{repo}/local-values/{name}", h.setLocalValue)
+	api.HandleFunc("DELETE /api/repos/{repo}/local-values/{name}", h.unsetLocalValue)
 	api.HandleFunc("GET /api/machine", h.machineSettings)
 	api.HandleFunc("GET /api/repos/{repo}/commits/{sha}/changes", h.commitChanges)
 	api.HandleFunc("GET /api/repos/{repo}/commits/{sha}/tree", h.commitTree)
@@ -229,9 +229,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/skills", h.listSkills)
 	api.HandleFunc("POST /api/skills/install", h.installSkill)
 	api.HandleFunc("POST /api/releases", h.release)
-	api.HandleFunc("POST /api/local-values/list", h.listLocalValues)
-	api.HandleFunc("POST /api/local-values/set", h.setLocalValue)
-	api.HandleFunc("POST /api/local-values/unset", h.unsetLocalValue)
 	api.HandleFunc("POST /api/results", h.result)
 	api.HandleFunc("POST /api/explorations/state", h.explorationState)
 	api.HandleFunc("POST /api/explorations/start", h.startExploration)
