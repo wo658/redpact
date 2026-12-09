@@ -135,7 +135,7 @@ func (c Client) OpenURL(ctx context.Context) (string, error) {
 	var out struct {
 		Code string `json:"code"`
 	}
-	if err := c.call(ctx, http.MethodPost, "/api/sign-in-codes", nil, &out); err != nil {
+	if err := c.call(ctx, http.MethodPost, "/api/v1/signInCodes", nil, &out); err != nil {
 		return "", err
 	}
 	return "http://" + c.Addr + "/?code=" + url.QueryEscape(out.Code), nil
@@ -222,19 +222,19 @@ func (c Client) Health(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	var out struct{ Version string }
-	err := c.call(ctx, http.MethodGet, "/api/health", nil, &out)
+	err := c.call(ctx, http.MethodGet, "/api/v1/runtime", nil, &out)
 	return out.Version, err
 }
 
 // Shutdown asks the runtime to stop after its current runs.
 func (c Client) Shutdown(ctx context.Context) error {
-	return c.call(ctx, http.MethodPost, "/api/shutdown", nil, nil)
+	return c.call(ctx, http.MethodPost, "/api/v1/runtime:shutdown", nil, nil)
 }
 
 // Run returns one run.
 func (c Client) Run(ctx context.Context, id string) (evidence.Run, error) {
 	var run evidence.Run
-	err := c.call(ctx, http.MethodGet, "/api/runs/"+url.PathEscape(id), nil, &run)
+	err := c.call(ctx, http.MethodGet, "/api/v1/runs/"+url.PathEscape(id), nil, &run)
 	return run, err
 }
 
@@ -244,7 +244,7 @@ func ended(run evidence.Run) bool {
 
 // watch streams a run's events from the first one kept until run.finished.
 func (c Client) watch(ctx context.Context, runID string, progress func(evidence.Event)) error {
-	req, err := c.request(ctx, http.MethodGet, "/api/events?run="+url.QueryEscape(runID), nil)
+	req, err := c.request(ctx, http.MethodGet, "/api/v1/events?run="+url.QueryEscape(runID), nil)
 	if err != nil {
 		return err
 	}

@@ -34,10 +34,10 @@ func TestMachineSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.machine, s.machineErr = tt.machine, tt.err
-			resp := s.do(t, "GET", "/api/machine", "", nil)
+			resp := s.do(t, "GET", "/api/v1/machineSettings", "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want || !strings.Contains(body, tt.wantBody) {
-				t.Fatalf("GET /api/machine = %d %s, want %d containing %s", resp.StatusCode, body, tt.want, tt.wantBody)
+				t.Fatalf("GET /api/v1/machineSettings = %d %s, want %d containing %s", resp.StatusCode, body, tt.want, tt.wantBody)
 			}
 		})
 	}

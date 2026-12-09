@@ -28,7 +28,7 @@
       "type": "object",
       "required": ["code", "message"],
       "properties": {
-        "code": { "enum": ["no_worktree", "busy", "partial", "docker_unavailable", "internal"] },
+        "code": { "enum": ["no_worktree", "git_missing", "busy", "partial", "docker_unavailable", "internal"] },
         "message": { "type": "string" }
       }
     }

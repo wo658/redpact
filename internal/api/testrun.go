@@ -217,9 +217,8 @@ func (h *handler) planTests(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, TestPlan{Passthrough: names})
 }
 
-// runRequest asks a checkout for a run. Empty, as the web UI sends it, it
-// retests the checkout whole with the runtime's environment; otherwise it
-// runs what `redpact test` names with the variables the CLI sends.
+// runRequest creates a run of what `redpact test` names, with the
+// variables the CLI sends. Empty, it runs the whole default list.
 type runRequest struct {
 	Names []string `json:"names,omitempty"`
 	// Scope is change or full; names, when given, win.
@@ -229,21 +228,13 @@ type runRequest struct {
 
 func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 	var req runRequest
-	// The web UI may send no body at all; that is an empty request.
+	// No body at all is an empty request.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
-		return
-	}
-	// The run belongs to the runtime, not to this request.
-	ctx := context.WithoutCancel(r.Context())
-	if len(req.Names) == 0 && req.Scope == "" && len(req.Env) == 0 {
-		run, err := h.Runs.Retest(ctx, c.ID)
-		writeRun(w, run, err)
 		return
 	}
 	switch req.Scope {
@@ -255,7 +246,19 @@ func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
 		return
 	}
-	run, err := h.Runs.Submit(ctx, runner.RecordRequest{Dir: c.Path, Names: req.Names, Scope: req.Scope, Env: req.Env})
+	// The run belongs to the runtime, not to this request.
+	run, err := h.Runs.Submit(context.WithoutCancel(r.Context()), runner.RecordRequest{Dir: c.Path, Names: req.Names, Scope: req.Scope, Env: req.Env})
+	writeRun(w, run, err)
+}
+
+// retest runs the checkout's tests again whole with the runtime's
+// environment, as the web UI asks; it takes no body.
+func (h *handler) retest(w http.ResponseWriter, r *http.Request) {
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
+		return
+	}
+	run, err := h.Runs.Retest(context.WithoutCancel(r.Context()), c.ID)
 	writeRun(w, run, err)
 }
 
@@ -297,8 +300,8 @@ func (h *handler) runLink(id string) string {
 // because it is one more cheap request on loopback and keeps every
 // endpoint a plain request and answer.
 //
-// The folder is first resolved to its checkout, so the run goes through
-// the same route a retest on the web takes.
+// The folder is first resolved to its checkout, whose runs collection the
+// run is created in.
 //
 // Canceling ctx stops waiting; a run already queued goes on in the
 // runtime, and the answer says where.
@@ -310,9 +313,9 @@ func (c Client) Test(ctx context.Context, req TestRequest, environ []string, pro
 	if problem != nil {
 		return TestOutput{Error: problem, Next: testNext[problem.Code]}, nil
 	}
-	path := "/api/checkouts/" + url.PathEscape(co.ID)
+	path := "/api/v1/checkouts/" + url.PathEscape(co.ID)
 	var plan TestPlan
-	if err := c.answer(ctx, http.MethodPost, path+"/test-plans", req, &plan, func() bool { return plan.Refused != nil || plan.Passthrough != nil }); err != nil {
+	if err := c.answer(ctx, http.MethodPost, path+":planTests", req, &plan, func() bool { return plan.Refused != nil || plan.Passthrough != nil }); err != nil {
 		return TestOutput{}, err
 	}
 	if plan.Refused != nil {
@@ -340,7 +343,7 @@ func (c Client) Test(ctx context.Context, req TestRequest, environ []string, pro
 		return TestOutput{}, err
 	}
 	var out TestOutput
-	if err := c.call(ctx, http.MethodGet, "/api/runs/"+url.PathEscape(run.ID)+"/answer", nil, &out); err != nil {
+	if err := c.call(ctx, http.MethodGet, "/api/v1/runs/"+url.PathEscape(run.ID)+"/testOutput", nil, &out); err != nil {
 		if ctx.Err() != nil {
 			return Interrupted(run.ID, c.Link(run.ID)), nil
 		}

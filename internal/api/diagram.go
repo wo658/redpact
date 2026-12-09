@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -38,7 +37,7 @@ type diagramOut struct {
 func outOf(d diagram.Diagram) diagramOut {
 	return diagramOut{
 		Diagram: d,
-		URL:     "/api/projects/" + url.PathEscape(d.ProjectID) + "/diagram/page?v=" + strconv.FormatInt(d.UpdatedAt.UnixMilli(), 10),
+		URL:     "/api/v1/projects/" + url.PathEscape(d.ProjectID) + "/diagram:render?v=" + strconv.FormatInt(d.UpdatedAt.UnixMilli(), 10),
 	}
 }
 
@@ -46,7 +45,8 @@ func outOf(d diagram.Diagram) diagramOut {
 // project of the repository holding Dir, as `redpact project diagram`
 // does.
 type DiagramRequest struct {
-	Dir  string `json:"dir"`
+	// Dir finds the checkout, which the route names; it is not sent.
+	Dir  string `json:"-"`
 	HTML string `json:"html"`
 	// File is the page's path as the person named it; a refusal names it.
 	File string `json:"file,omitempty"`
@@ -130,10 +130,11 @@ func (h *handler) submitDiagram(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
 		return
 	}
+	req.Dir = c.Path
 	status, out := h.answerDiagram(r.Context(), req)
 	writeJSON(w, status, out)
 }
@@ -179,8 +180,16 @@ func (c Client) Diagram(ctx context.Context, req DiagramRequest) (ProjectOutput,
 		_, out := diagramTooLarge(req.File, len(req.HTML))
 		return out, nil
 	}
+	co, problem, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil {
+		return ProjectOutput{}, err
+	}
+	if problem != nil {
+		_, out := diagramFailure(problem.Code, problem.Message)
+		return out, nil
+	}
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/agent/diagrams", req, &out, projectAnswered(&out))
+	err = c.answer(ctx, http.MethodPost, "/api/v1/agent/checkouts/"+url.PathEscape(co.ID)+":uploadDiagram", req, &out, projectAnswered(&out))
 	return out, err
 }
 

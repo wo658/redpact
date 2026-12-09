@@ -112,7 +112,7 @@ func TestProjectScanRoute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			*s.lists = tt.lists
-			resp := s.do(t, http.MethodPost, "/api/project-lists/scan", tt.body, nil)
+			resp := s.do(t, http.MethodPost, "/api/v1/projectLists:scan", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
@@ -164,7 +164,7 @@ func TestClientScans(t *testing.T) {
 	ctx := context.Background()
 
 	projectOut, err := c.ScanProjects(ctx, ProjectScanRequest{Dirs: []string{"/a", "/b"}})
-	if err != nil || path != "/api/project-lists/scan" || !reflect.DeepEqual(body, map[string]any{"dirs": []any{"/a", "/b"}}) || projectOut.Error == nil || projectOut.Next != "n" {
+	if err != nil || path != "/api/v1/projectLists:scan" || !reflect.DeepEqual(body, map[string]any{"dirs": []any{"/a", "/b"}}) || projectOut.Error == nil || projectOut.Next != "n" {
 		t.Fatalf("project scan: %s %v, answer %+v, error %v", path, body, projectOut, err)
 	}
 }

@@ -3,7 +3,7 @@ package setup
 import "time"
 
 // Environment is the machine's state as the web UI's banner shows it
-// (GET /api/environment): the doctor's machine-wide checks, the Docker
+// (GET /api/v1/environment): the doctor's machine-wide checks, the Docker
 // engine read from them, the runtime and the repositories not set up.
 type Environment struct {
 	// OK is true when nothing needs attention: no check is an error,

@@ -306,7 +306,7 @@ func projectAnswered(out *ProjectOutput) func() bool {
 // why.
 func (c Client) ScanProjects(ctx context.Context, req ProjectScanRequest) (ProjectOutput, error) {
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/project-lists/scan", req, &out, projectAnswered(&out))
+	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:scan", req, &out, projectAnswered(&out))
 	return out, err
 }
 
@@ -315,20 +315,20 @@ func (c Client) ScanProjects(ctx context.Context, req ProjectScanRequest) (Proje
 // ApplyProjectList and SaveProjectList.
 func (c Client) CheckProjectList(ctx context.Context, req ProjectCheckRequest) (ProjectOutput, error) {
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/project-lists/check", req, &out, projectAnswered(&out))
+	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:check", req, &out, projectAnswered(&out))
 	return out, err
 }
 
 // ApplyProjectList keeps a checked list on this machine.
 func (c Client) ApplyProjectList(ctx context.Context, req ProjectApplyRequest) (ProjectOutput, error) {
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/project-lists/apply", req, &out, projectAnswered(&out))
+	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:apply", req, &out, projectAnswered(&out))
 	return out, err
 }
 
 // SaveProjectList writes a kept list into the repository holding req.Dir.
 func (c Client) SaveProjectList(ctx context.Context, req ProjectSaveRequest) (ProjectOutput, error) {
 	var out ProjectOutput
-	err := c.answer(ctx, http.MethodPost, "/api/project-lists/save", req, &out, projectAnswered(&out))
+	err := c.answer(ctx, http.MethodPost, "/api/v1/projectLists:save", req, &out, projectAnswered(&out))
 	return out, err
 }

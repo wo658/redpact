@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,10 +70,14 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, worktrees: &fakeWorktrees{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
-		Version:     "1.2.3",
-		Token:       token,
-		Runs:        s.runs,
-		Checkouts:   fakeCheckouts{"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a", RepoID: "r1", Repo: "/repo"}},
+		Version: "1.2.3",
+		Token:   token,
+		Runs:    s.runs,
+		Checkouts: fakeCheckouts{
+			"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a", RepoID: "r1", Repo: "/repo", LastRunID: new("r1")},
+			// A worktree added but never tested.
+			"cccccccccccc": {ID: "cccccccccccc", Path: "/wt/c", RepoID: "r1", Repo: "/repo"},
+		},
 		Adder:       s.adder,
 		Home:        "/home/me",
 		Events:      s.bus,
@@ -177,7 +182,7 @@ func TestSecurity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req, _ := http.NewRequest("GET", s.URL+"/api/health", nil)
+			req, _ := http.NewRequest("GET", s.URL+"/api/v1/runtime", nil)
 			req.Header.Set("Authorization", "Bearer "+token)
 			for k, v := range tt.header {
 				switch {
@@ -209,7 +214,7 @@ func TestSignIn(t *testing.T) {
 	if resp := s.do(t, "GET", "/?token="+token, "", noAuth); len(resp.Cookies()) != 0 {
 		t.Fatalf("?token= set cookies %+v; only a sign-in code may", resp.Cookies())
 	}
-	if resp := s.do(t, "POST", "/api/sign-in-codes", "", noAuth); resp.StatusCode != http.StatusUnauthorized {
+	if resp := s.do(t, "POST", "/api/v1/signInCodes", "", noAuth); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("code without the token: status %d, want 401", resp.StatusCode)
 	}
 
@@ -239,7 +244,7 @@ func TestSignIn(t *testing.T) {
 
 func (s *server) signInCode(t *testing.T) string {
 	t.Helper()
-	resp := s.do(t, "POST", "/api/sign-in-codes", "", nil)
+	resp := s.do(t, "POST", "/api/v1/signInCodes", "", nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("sign-in code: status %d, body %s", resp.StatusCode, readBody(t, resp))
 	}
@@ -273,7 +278,7 @@ func TestRejectsOtherOrigins(t *testing.T) {
 				header[k] = v
 			}
 			header["Origin"] = tt.origin
-			if resp := s.do(t, "POST", "/api/shutdown", "", header); resp.StatusCode != tt.want {
+			if resp := s.do(t, "POST", "/api/v1/runtime:shutdown", "", header); resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d", resp.StatusCode, tt.want)
 			}
 		})
@@ -282,17 +287,17 @@ func TestRejectsOtherOrigins(t *testing.T) {
 
 func TestHealthAndShutdown(t *testing.T) {
 	s := newServer(t, nil)
-	if body := readBody(t, s.do(t, "GET", "/api/health", "", nil)); strings.TrimSpace(body) != `{"version":"1.2.3"}` {
+	if body := readBody(t, s.do(t, "GET", "/api/v1/runtime", "", nil)); strings.TrimSpace(body) != `{"version":"1.2.3"}` {
 		t.Fatalf("health = %s", body)
 	}
-	if resp := s.do(t, "POST", "/api/shutdown", "", nil); resp.StatusCode != http.StatusAccepted || s.shutdowns != 1 {
+	if resp := s.do(t, "POST", "/api/v1/runtime:shutdown", "", nil); resp.StatusCode != http.StatusAccepted || s.shutdowns != 1 {
 		t.Fatalf("shutdown: status %d, calls %d; want 202 and one call", resp.StatusCode, s.shutdowns)
 	}
 }
 
-// A checkout's runs route serves both clients: an empty body retests the
-// checkout as the web UI asks, and names or a scope run in its worktree as
-// `redpact test` asks, with the environment the CLI sends.
+// A checkout's runs collection creates a run in its worktree from names, a
+// scope and the environment `redpact test` sends; an empty body runs the
+// whole default list. Retesting is the checkout's own custom method.
 func TestCheckoutRuns(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -304,8 +309,10 @@ func TestCheckoutRuns(t *testing.T) {
 		wantRetested  string
 		wantSubmitted *runner.RecordRequest
 	}{
-		{name: "an empty object retests", body: `{}`, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
-		{name: "no body retests", body: ``, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
+		{name: "an empty object runs the default list", body: `{}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
+		{name: "no body runs the default list", body: ``, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
+		{name: "retest", path: "/api/v1/checkouts/aaaaaaaaaaaa:retest", body: `{}`, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
+		{name: "retest without a body", path: "/api/v1/checkouts/aaaaaaaaaaaa:retest", body: ``, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
 		{
 			name: "names, scope and env run in the worktree", body: `{"names": ["unit"], "scope": "change", "env": ["PATH=/bin"]}`, wantCode: 202,
 			wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}},
@@ -314,8 +321,8 @@ func TestCheckoutRuns(t *testing.T) {
 		// Clients from before scopes asked for the whole default list.
 		{name: "names without a scope", body: `{"names": ["unit"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Full}},
 		{name: "env alone is not a retest", body: `{"env": ["A=1"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full, Env: []string{"A=1"}}},
-		{name: "unknown checkout", path: "/api/checkouts/bbbbbbbbbbbb/runs", body: `{"scope": "full"}`, wantCode: 404, wantErr: "not_found"},
-		{name: "unknown checkout on retest", path: "/api/checkouts/bbbbbbbbbbbb/runs", body: `{}`, wantCode: 404, wantErr: "not_found"},
+		{name: "unknown checkout", path: "/api/v1/checkouts/bbbbbbbbbbbb/runs", body: `{"scope": "full"}`, wantCode: 404, wantErr: "not_found"},
+		{name: "unknown checkout on retest", path: "/api/v1/checkouts/bbbbbbbbbbbb:retest", body: `{}`, wantCode: 404, wantErr: "not_found"},
 		{name: "bad json", body: `{`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "unknown scope", body: `{"scope": "named"}`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "settings problem", body: `{"scope": "change"}`, err: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad")}, wantCode: 422, wantErr: "settings_invalid"},
@@ -328,7 +335,7 @@ func TestCheckoutRuns(t *testing.T) {
 			s.runs.err = tt.err
 			path := tt.path
 			if path == "" {
-				path = "/api/checkouts/aaaaaaaaaaaa/runs"
+				path = "/api/v1/checkouts/aaaaaaaaaaaa/runs"
 			}
 			resp := s.do(t, "POST", path, tt.body, nil)
 			var body struct {
@@ -359,13 +366,13 @@ func TestCheckoutRuns(t *testing.T) {
 
 func TestReadRuns(t *testing.T) {
 	s := newServer(t, nil)
-	if body := readBody(t, s.do(t, "GET", "/api/runs/r1", "", nil)); !strings.Contains(body, `"name":"unit"`) {
+	if body := readBody(t, s.do(t, "GET", "/api/v1/runs/r1", "", nil)); !strings.Contains(body, `"name":"unit"`) {
 		t.Fatalf("run = %s, want its tests", body)
 	}
-	if resp := s.do(t, "GET", "/api/runs/missing", "", nil); resp.StatusCode != 404 {
+	if resp := s.do(t, "GET", "/api/v1/runs/missing", "", nil); resp.StatusCode != 404 {
 		t.Fatalf("missing run: status %d, want 404", resp.StatusCode)
 	}
-	resp := s.do(t, "GET", "/api/runs/r1/logs/unit", "", nil)
+	resp := s.do(t, "GET", "/api/v1/runs/r1/logs/unit", "", nil)
 	if resp.Header.Get("Content-Type") != "text/plain; charset=utf-8" || readBody(t, resp) != "log of r1/unit" {
 		t.Fatalf("log: content type %q", resp.Header.Get("Content-Type"))
 	}
@@ -373,16 +380,16 @@ func TestReadRuns(t *testing.T) {
 
 func TestCheckouts(t *testing.T) {
 	s := newServer(t, nil)
-	if body := readBody(t, s.do(t, "GET", "/api/checkouts", "", nil)); !strings.HasPrefix(body, `[{"id":"aaaaaaaaaaaa"`) {
+	if body := readBody(t, s.do(t, "GET", "/api/v1/checkouts", "", nil)); !strings.HasPrefix(body, `[{"id":"aaaaaaaaaaaa"`) {
 		t.Fatalf("checkouts = %s", body)
 	}
-	if resp := s.do(t, "GET", "/api/checkouts/aaaaaaaaaaaa", "", nil); resp.StatusCode != 200 {
+	if resp := s.do(t, "GET", "/api/v1/checkouts/aaaaaaaaaaaa", "", nil); resp.StatusCode != 200 {
 		t.Fatalf("checkout: status %d", resp.StatusCode)
 	}
-	if resp := s.do(t, "GET", "/api/checkouts/bbbbbbbbbbbb", "", nil); resp.StatusCode != 404 {
+	if resp := s.do(t, "GET", "/api/v1/checkouts/bbbbbbbbbbbb", "", nil); resp.StatusCode != 404 {
 		t.Fatalf("unknown checkout: status %d, want 404", resp.StatusCode)
 	}
-	if resp := s.do(t, "POST", "/api/checkouts/aaaaaaaaaaaa/runs", "{}", nil); resp.StatusCode != 202 || s.runs.retested != "aaaaaaaaaaaa" {
+	if resp := s.do(t, "POST", "/api/v1/checkouts/aaaaaaaaaaaa:retest", "", nil); resp.StatusCode != 202 || s.runs.retested != "aaaaaaaaaaaa" {
 		t.Fatalf("retest: status %d, retested %q", resp.StatusCode, s.runs.retested)
 	}
 }
@@ -393,7 +400,7 @@ func TestEvents(t *testing.T) {
 	s.bus.Publish(evidence.Event{Type: evidence.RunQueued, RunID: "r2"})
 
 	t.Run("resume one run", func(t *testing.T) {
-		resp := s.do(t, "GET", "/api/events?run=r1", "", map[string]string{"Last-Event-ID": "0"})
+		resp := s.do(t, "GET", "/api/v1/events?run=r1", "", map[string]string{"Last-Event-ID": "0"})
 		if resp.Header.Get("Content-Type") != "text/event-stream" {
 			t.Fatalf("content type = %q", resp.Header.Get("Content-Type"))
 		}
@@ -409,7 +416,7 @@ func TestEvents(t *testing.T) {
 	})
 
 	t.Run("new subscribers get no backlog", func(t *testing.T) {
-		resp := s.do(t, "GET", "/api/events", "", nil)
+		resp := s.do(t, "GET", "/api/v1/events", "", nil)
 		r := bufio.NewReader(resp.Body)
 		s.bus.Publish(evidence.Event{Type: evidence.RunStarted, RunID: "r3"})
 		if _, data := nextEvent(t, r); !strings.Contains(data, `"runId":"r3"`) {
@@ -418,7 +425,7 @@ func TestEvents(t *testing.T) {
 	})
 
 	t.Run("streams end on shutdown", func(t *testing.T) {
-		resp := s.do(t, "GET", "/api/events", "", nil)
+		resp := s.do(t, "GET", "/api/v1/events", "", nil)
 		close(s.done)
 		done := make(chan struct{})
 		go func() {
@@ -531,6 +538,7 @@ func (f fakeCheckouts) List() []evidence.Checkout {
 	for _, c := range f {
 		out = append(out, c)
 	}
+	slices.SortFunc(out, func(a, b evidence.Checkout) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 
@@ -543,7 +551,7 @@ func TestEventsRejectsBadLastEventID(t *testing.T) {
 	s := newServer(t, nil)
 	for _, last := range []string{"-1", "x", "1.5", "99999999999999999999"} {
 		t.Run(last, func(t *testing.T) {
-			resp := s.do(t, "GET", "/api/events", "", map[string]string{"Last-Event-ID": last})
+			resp := s.do(t, "GET", "/api/v1/events", "", map[string]string{"Last-Event-ID": last})
 			defer resp.Body.Close()
 			if resp.StatusCode != http.StatusBadRequest {
 				t.Fatalf("status %d, want 400", resp.StatusCode)
@@ -561,11 +569,11 @@ type dockerFunc func(context.Context) (docker.Host, error)
 
 func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ctx) }
 
-// Routes no client calls are gone: a report goes in through POST
-// /api/agent/results, the machine check names the Docker engine, a scan
-// runs in the CLI's process, settings checks, runs and status are asked of
-// a checkout, local values of a repository, and the agent's own routes
-// live under /api/agent.
+// Routes no client calls are gone and answer the router's own 404: a report
+// goes in through the agent's submitReport, the machine check names the
+// Docker engine, a scan runs in the CLI's process, settings checks, runs and
+// status are asked of a checkout, local values of a repository, and every
+// route moved under /api/v1 with no alias left at its old path.
 func TestRemovedRoutes(t *testing.T) {
 	s := newServer(t, nil)
 	for _, tt := range []struct{ method, path, body string }{
@@ -586,6 +594,81 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/explorations/requests", `{"dir":"/wt/a","request":{"method":"GET","path":"/"}}`},
 		{"POST", "/api/explorations/finish", `{"dir":"/wt/a","result":"pass"}`},
 		{"POST", "/api/diagrams", `{"dir":"/wt/a","page":"x"}`},
+		// The routes before the version prefix and Google API style names.
+		{"GET", "/api/health", ""},
+		{"POST", "/api/shutdown", ""},
+		{"GET", "/api/update", ""},
+		{"POST", "/api/update", ""},
+		{"POST", "/api/sign-in-codes", ""},
+		{"GET", "/api/machine", ""},
+		{"GET", "/api/environment", ""},
+		{"GET", "/api/events", ""},
+		{"GET", "/api/runs/r1", ""},
+		{"GET", "/api/runs/r1/answer", ""},
+		{"GET", "/api/runs/r1/logs/unit", ""},
+		{"GET", "/api/checkouts", ""},
+		{"POST", "/api/checkouts", `{"dir":"/wt/a"}`},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa", ""},
+		{"DELETE", "/api/checkouts/aaaaaaaaaaaa", ""},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/runs", `{}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/test-plans", `{"scope":"full"}`},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa/status", ""},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa/changes", ""},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa/tree", ""},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa/files?path=w.txt", ""},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/reveal", `{}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/delivery", `{}`},
+		{"GET", "/api/checkouts/aaaaaaaaaaaa/delivery/options", ""},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/fix", `{}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/questions", `{"message":"m"}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/setup-questions", `{"message":"m"}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{}"}`},
+		{"POST", "/api/checkouts/aaaaaaaaaaaa/setup/apply", `{"settings":"{}"}`},
+		{"POST", "/api/releases", `{"dir":"/wt/a"}`},
+		{"GET", "/api/repos", ""},
+		{"GET", "/api/repos/r1/graph", ""},
+		{"GET", "/api/repos/r1/work", ""},
+		{"GET", "/api/repos/r1/tests", ""},
+		{"GET", "/api/repos/r1/local-values", ""},
+		{"PUT", "/api/repos/r1/local-values/A", `{"value":"v"}`},
+		{"DELETE", "/api/repos/r1/local-values/A", ""},
+		{"GET", "/api/repos/r1/commits/" + strings.Repeat("a", 40) + "/changes", ""},
+		{"GET", "/api/repos/r1/commits/" + strings.Repeat("a", 40) + "/tree", ""},
+		{"GET", "/api/repos/r1/commits/" + strings.Repeat("a", 40) + "/files?path=a.txt", ""},
+		{"GET", "/api/reports/aaaaaaaaaaaa", ""},
+		{"POST", "/api/reports/aaaaaaaaaaaa/change-requests", `{"body":"b"}`},
+		{"GET", "/api/projects", ""},
+		{"GET", "/api/projects/r1/stack", ""},
+		{"GET", "/api/projects/r1/inbox", ""},
+		{"GET", "/api/projects/r1/diagram", ""},
+		{"GET", "/api/projects/r1/diagram/page", ""},
+		{"POST", "/api/project-lists/scan", `{}`},
+		{"POST", "/api/project-lists/check", `{}`},
+		{"POST", "/api/project-lists/apply", `{}`},
+		{"POST", "/api/project-lists/save", `{}`},
+		{"GET", "/api/agents?checkout=aaaaaaaaaaaa", ""},
+		{"GET", "/api/agents/a1/output", ""},
+		{"POST", "/api/agents/a1/stop", `{}`},
+		{"GET", "/api/agents/limits", ""},
+		{"GET", "/api/agents/sign-in", ""},
+		{"PUT", "/api/agents/sign-in/token", `{"token":"t"}`},
+		{"DELETE", "/api/agents/sign-in/token", ""},
+		{"GET", "/api/agents/sign-in/check", ""},
+		{"GET", "/api/agents/sign-in/login", ""},
+		{"POST", "/api/agents/sign-in/login", ""},
+		{"DELETE", "/api/agents/sign-in/login", ""},
+		{"POST", "/api/agents/sign-in/login/code", `{"code":"c"}`},
+		{"GET", "/api/skills", ""},
+		{"POST", "/api/skills/install", `{}`},
+		{"POST", "/api/agent/results", `{"dir":"/wt/a","summary":"s"}`},
+		{"POST", "/api/agent/explorations/state", `{"dir":"/wt/a"}`},
+		{"POST", "/api/agent/explorations/start", `{"dir":"/wt/a","title":"t"}`},
+		{"POST", "/api/agent/explorations/requests", `{"dir":"/wt/a","request":{"method":"GET","path":"/"}}`},
+		{"POST", "/api/agent/explorations/finish", `{"dir":"/wt/a","result":"pass"}`},
+		{"POST", "/api/agent/diagrams", `{"dir":"/wt/a","html":"x"}`},
+		// Under the new prefix, the old shapes are gone too.
+		{"PUT", "/api/v1/repos/r1/localValues/A", `{"value":"v"}`},
+		{"POST", "/api/v1/agent/checkouts/aaaaaaaaaaaa/exploration", ""},
 	} {
 		resp := s.do(t, tt.method, tt.path, tt.body, nil)
 		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {
@@ -616,14 +699,64 @@ func TestBrowserSignInHelp(t *testing.T) {
 		t.Fatal("want a separate HttpOnly, SameSite=Strict browser session")
 	}
 	session := map[string]string{"Authorization": "", "Cookie": cookies[0].Name + "=" + cookies[0].Value, "Sec-Fetch-Site": "same-origin"}
-	if resp := s.do(t, "GET", "/api/health", "", session); resp.StatusCode != http.StatusOK {
+	if resp := s.do(t, "GET", "/api/v1/runtime", "", session); resp.StatusCode != http.StatusOK {
 		t.Fatalf("browser session: status %d", resp.StatusCode)
 	}
-	if resp := s.do(t, "POST", "/api/sign-in-codes", "", session); resp.StatusCode != http.StatusUnauthorized {
+	if resp := s.do(t, "POST", "/api/v1/signInCodes", "", session); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("browser session issuing runtime credentials: status %d", resp.StatusCode)
 	}
 	headers["Sec-Fetch-Dest"] = "iframe"
 	if resp := s.do(t, "GET", "/", "", headers); len(resp.Cookies()) != 0 {
 		t.Fatal("embedded document received a session")
+	}
+}
+
+// A custom method shares its resource's path segment: the router matches
+// the segment, and the verb after its last colon picks the handler, which
+// reads the resource's id without it. Anything else answers as the router's
+// catch-all does.
+func TestResourceMethods(t *testing.T) {
+	mux := http.NewServeMux()
+	answer := func(name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, name+" "+r.PathValue("id"))
+		}
+	}
+	resource(mux, "/things/{id}", map[string]http.HandlerFunc{
+		"GET":          answer("get"),
+		"DELETE":       answer("delete"),
+		"POST :retest": answer("retest"),
+		"POST :fix":    answer("fix"),
+	})
+	mux.HandleFunc("/", noSuchEndpoint)
+	tests := []struct {
+		name, method, path string
+		status             int
+		body               string
+	}{
+		{"get keeps working", "GET", "/things/a1", 200, "get a1"},
+		{"delete keeps working", "DELETE", "/things/a1", 200, "delete a1"},
+		{"a verb", "POST", "/things/a1:retest", 200, "retest a1"},
+		{"another verb", "POST", "/things/a1:fix", 200, "fix a1"},
+		{"an escaped colon", "POST", "/things/a1%3Aretest", 200, "retest a1"},
+		{"an id with a colon splits at the last", "POST", "/things/a:b:fix", 200, "fix a:b"},
+		{"a missing verb", "POST", "/things/a1", 404, "no such endpoint"},
+		{"an unknown verb", "POST", "/things/a1:nope", 404, "no such endpoint"},
+		{"an empty verb", "POST", "/things/a1:", 404, "no such endpoint"},
+		{"a verb with the wrong method", "GET", "/things/a1:retest", 404, "no such endpoint"},
+		{"delete with a verb", "DELETE", "/things/a1:retest", 404, "no such endpoint"},
+		{"a method the resource lacks", "PUT", "/things/a1", 404, "no such endpoint"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.body) {
+				t.Fatalf("%s %s = %d %s, want %d %q", tt.method, tt.path, rec.Code, rec.Body.String(), tt.status, tt.body)
+			}
+			if tt.status == http.StatusNotFound && !strings.Contains(rec.Body.String(), `"not_found"`) {
+				t.Fatalf("%s %s = %s, want the router's not_found", tt.method, tt.path, rec.Body.String())
+			}
+		})
 	}
 }

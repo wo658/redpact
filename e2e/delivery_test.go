@@ -185,7 +185,7 @@ func delivered(t *testing.T, info api.Info, id string) deliveredReport {
 	deadline := time.Now().Add(60 * time.Second)
 	for {
 		var r deliveredReport
-		get(t, info, "/api/reports/"+id, &r)
+		get(t, info, "/api/v1/reports/"+id, &r)
 		if r.State != "merging" {
 			return r
 		}
@@ -231,14 +231,14 @@ func TestRuntimeDelivery(t *testing.T) {
 		id = evidence.CheckoutID(feat)
 
 		var refused apiError
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 2, "how": "merge", "into": "main"}`, &refused); code != 409 || refused.Error.Code != "version_mismatch" {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 2, "how": "merge", "into": "main"}`, &refused); code != 409 || refused.Error.Code != "version_mismatch" {
 			t.Fatalf("delivery of an unknown version = %d %+v, want 409 version_mismatch", code, refused)
 		}
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/fix", `{}`, &refused); code != 409 || refused.Error.Code != "no_conflict" {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":fix", `{}`, &refused); code != 409 || refused.Error.Code != "no_conflict" {
 			t.Fatalf("fix before a conflict = %d %+v, want 409 no_conflict", code, refused)
 		}
 		var queued deliveryView
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 1, "how": "merge", "into": "main", "autoResolve": false}`, &queued); code != 202 || queued.State != "queued" || queued.Into != "main" || queued.Head != gitIn(t, feat, "rev-parse", "HEAD") {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 1, "how": "merge", "into": "main", "autoResolve": false}`, &queued); code != 202 || queued.State != "queued" || queued.Into != "main" || queued.Head != gitIn(t, feat, "rev-parse", "HEAD") {
 			t.Fatalf("delivery = %d %+v, want 202 and queued", code, queued)
 		}
 		r := delivered(t, info, id)
@@ -253,7 +253,7 @@ func TestRuntimeDelivery(t *testing.T) {
 	fix := func(t *testing.T, id string) deliveredReport {
 		t.Helper()
 		var queued deliveryView
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/fix", `{}`, &queued); code != 202 || queued.State != "queued" {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":fix", `{}`, &queued); code != 202 || queued.State != "queued" {
 			t.Fatalf("fix = %d %+v, want 202 and queued", code, queued)
 		}
 		return delivered(t, info, id)
@@ -311,7 +311,7 @@ func TestRuntimeDelivery(t *testing.T) {
 			LastRunID string
 			Delivery  *deliveryView
 		}
-		get(t, info, "/api/checkouts/"+id, &checkout)
+		get(t, info, "/api/v1/checkouts/"+id, &checkout)
 		if checkout.LastRunID == "" || checkout.LastRunID == d.RunID {
 			t.Fatalf("checkout's last run = %q, want its own, not the merge run %s", checkout.LastRunID, d.RunID)
 		}
@@ -321,7 +321,7 @@ func TestRuntimeDelivery(t *testing.T) {
 
 		// Merged work is not delivered twice.
 		var refused apiError
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 1, "how": "merge", "into": "main"}`, &refused); code != 409 || refused.Error.Code != "not_reviewable" {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 1, "how": "merge", "into": "main"}`, &refused); code != 409 || refused.Error.Code != "not_reviewable" {
 			t.Fatalf("second delivery = %d %+v, want 409 not_reviewable", code, refused)
 		}
 	})
@@ -344,7 +344,7 @@ func TestRuntimeDelivery(t *testing.T) {
 		// The failure stands for the same code, so a person may ask again.
 		claude.plan(t, resolve)
 		var queued deliveryView
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 1, "how": "merge", "into": "main", "autoResolve": true}`, &queued); code != 202 || queued.State != "queued" || queued.Reason != "" {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 1, "how": "merge", "into": "main", "autoResolve": true}`, &queued); code != 202 || queued.State != "queued" || queued.Reason != "" {
 			t.Fatalf("retry = %d %+v, want 202 and queued", code, queued)
 		}
 		if r := delivered(t, info, id); r.State != "merged" || gitIn(t, repo, "rev-parse", "main") != r.Delivery.Commit {
@@ -362,7 +362,7 @@ func TestRuntimeDelivery(t *testing.T) {
 		}
 		id := evidence.CheckoutID(feat)
 		before := gitIn(t, repo, "rev-parse", "main")
-		if code := call(t, info, "POST", "/api/checkouts/"+id+"/delivery", `{"version": 1, "how": "merge", "into": "main", "autoResolve": false}`, nil); code != 202 {
+		if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 1, "how": "merge", "into": "main", "autoResolve": false}`, nil); code != 202 {
 			t.Fatalf("delivery = %d", code)
 		}
 		r := delivered(t, info, id)

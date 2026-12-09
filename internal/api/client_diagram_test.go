@@ -2,9 +2,8 @@ package api
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,32 +11,48 @@ import (
 )
 
 func TestClientDiagram(t *testing.T) {
-	var posted DiagramRequest
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		if r.URL.Path != "/api/agent/diagrams" || r.Header.Get("Authorization") != "Bearer tok" {
-			t.Errorf("%s %s", r.Method, r.URL.Path)
-		}
-		_ = json.NewDecoder(r.Body).Decode(&posted)
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = w.Write([]byte(`{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":"n"}`))
-	}))
-	defer srv.Close()
-	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: "tok"}
-	ctx := context.Background()
-
-	req := DiagramRequest{Dir: "/wt/a", HTML: "<p>x</p>", File: "arch.html"}
-	out, err := c.Diagram(ctx, req)
-	if err != nil {
-		t.Fatal(err)
+	asked := []string{"POST /api/v1/checkouts", "POST /api/v1/agent/checkouts/abc:uploadDiagram"}
+	tests := []struct {
+		name      string
+		req       DiagramRequest
+		wantPaths []string
+		wantSent  map[string]any
+		wantCode  string
+		wantNext  string
+	}{
+		{
+			name: "a page goes to the checkout holding the folder", req: DiagramRequest{Dir: "/wt", HTML: "<p>x</p>", File: "arch.html"},
+			wantPaths: asked, wantSent: map[string]any{"html": "<p>x</p>", "file": "arch.html"}, wantCode: "too_large", wantNext: "n",
+		},
+		{
+			name: "a page the runtime would refuse is not sent", req: DiagramRequest{Dir: "/wt", HTML: strings.Repeat("a", diagram.MaxBytes+1), File: "huge.html"},
+			wantCode: "too_large", wantNext: "smaller",
+		},
+		{
+			name: "a folder outside a repository", req: DiagramRequest{Dir: "/tmp", HTML: "x"},
+			wantPaths: []string{"POST /api/v1/checkouts"}, wantCode: "no_worktree", wantNext: "one of the project's repositories",
+		},
+		{
+			name: "a git that cannot run", req: DiagramRequest{Dir: "/nogit", HTML: "x"},
+			wantPaths: []string{"POST /api/v1/checkouts"}, wantCode: "git_missing", wantNext: GitMissingNext,
+		},
 	}
-	if posted != req || out.Error == nil || out.Error.Code != "no_worktree" || out.Next != "n" {
-		t.Fatalf("posted %+v, answer %+v", posted, out)
-	}
-	// A page the runtime would refuse is not sent.
-	out, err = c.Diagram(ctx, DiagramRequest{Dir: "/wt/a", HTML: strings.Repeat("a", diagram.MaxBytes+1), File: "huge.html"})
-	if err != nil || calls != 1 || out.Error == nil || out.Error.Code != "too_large" || out.Next == "" {
-		t.Fatalf("calls %d, answer %+v, error %v", calls, out, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rt := &setupRuntime{status: 413, body: `{"ok":false,"error":{"code":"too_large","message":"x"},"next":"n"}`}
+			out, err := rt.start(t).Diagram(context.Background(), tt.req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(rt.paths, tt.wantPaths) {
+				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
+			}
+			if tt.wantSent != nil && !maps.Equal(rt.sent, tt.wantSent) {
+				t.Errorf("sent %v, want %v", rt.sent, tt.wantSent)
+			}
+			if out.Error == nil || out.Error.Code != tt.wantCode || !strings.Contains(out.Next, tt.wantNext) {
+				t.Fatalf("answer %+v", out)
+			}
+		})
 	}
 }

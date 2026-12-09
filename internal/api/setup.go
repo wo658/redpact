@@ -359,7 +359,7 @@ func (s *setupStream) TestFinished(run runner.TestRun) {
 // run, is a problem to show, not an error.
 func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, *Problem, error) {
 	var out evidence.Checkout
-	err := c.call(ctx, http.MethodPost, "/api/checkouts", struct {
+	err := c.call(ctx, http.MethodPost, "/api/v1/checkouts", struct {
 		Dir string `json:"dir"`
 	}{dir}, &out)
 	var refused *Error
@@ -375,9 +375,9 @@ func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, 
 	return out, nil, nil
 }
 
-// setupPath is a setup route of the checkout holding dir. A folder outside
+// setupPath is a settings method of the checkout holding dir. A folder outside
 // a repository is refused with the answer a check or write would give.
-func (c Client) setupPath(ctx context.Context, dir, action string) (string, SetupOutput, error) {
+func (c Client) setupPath(ctx context.Context, dir, verb string) (string, SetupOutput, error) {
 	co, problem, err := c.checkoutOf(ctx, dir)
 	if err != nil {
 		return "", SetupOutput{}, err
@@ -388,14 +388,14 @@ func (c Client) setupPath(ctx context.Context, dir, action string) (string, Setu
 	if problem != nil {
 		return "", SetupOutput{Error: problem, Next: setupNext[setup.NoWorktree]}, nil
 	}
-	return "/api/checkouts/" + url.PathEscape(co.ID) + "/setup/" + action, SetupOutput{}, nil
+	return "/api/v1/checkouts/" + url.PathEscape(co.ID) + ":" + verb, SetupOutput{}, nil
 }
 
 // CheckSetup checks proposed settings in the runtime and passes each
 // test's progress to progress as it runs. A check the runtime refused is
 // an answer, not an error: its Error says why.
 func (c Client) CheckSetup(ctx context.Context, req SetupCheckRequest, progress func(SetupProgress)) (SetupOutput, error) {
-	path, refused, err := c.setupPath(ctx, req.Dir, "check")
+	path, refused, err := c.setupPath(ctx, req.Dir, "checkSettings")
 	if err != nil || refused.Error != nil {
 		return refused, err
 	}
@@ -448,7 +448,7 @@ func setupLine(data []byte, progress func(SetupProgress)) (SetupOutput, bool) {
 // ApplySetup writes checked settings through the runtime. A write the
 // runtime refused is an answer, not an error: its Error says why.
 func (c Client) ApplySetup(ctx context.Context, req SetupApplyRequest) (SetupOutput, error) {
-	path, refused, err := c.setupPath(ctx, req.Dir, "apply")
+	path, refused, err := c.setupPath(ctx, req.Dir, "applySettings")
 	if err != nil || refused.Error != nil {
 		return refused, err
 	}

@@ -156,7 +156,7 @@
         "message": { "type": "string", "description": "The failure's first words, at most 2 KiB." },
         "log": {
           "type": "object",
-          "description": "Lines of the test's log that hold the case's output, 1-based and inclusive. Redpact writes them after the command's own output. GET /api/runs/<id>/logs/<test>?case=<index> serves them.",
+          "description": "Lines of the test's log that hold the case's output, 1-based and inclusive. Redpact writes them after the command's own output. GET /api/v1/runs/<id>/logs/<test>?case=<index> serves them.",
           "required": ["from", "to"],
           "properties": {
             "from": { "type": "integer", "minimum": 1 },

@@ -355,7 +355,7 @@ func TestPlanTestsRoute(t *testing.T) {
 			if id == "" {
 				id = "aaaaaaaaaaaa"
 			}
-			resp := s.do(t, http.MethodPost, "/api/checkouts/"+id+"/test-plans", tt.body, nil)
+			resp := s.do(t, http.MethodPost, "/api/v1/checkouts/"+id+":planTests", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -381,7 +381,7 @@ func TestRunAnswerRoute(t *testing.T) {
 	s.runs.run = &run
 	s.worktrees.loaded = runner.Loaded{Root: "/wt/a", Settings: config.Settings{Report: config.Report{Language: "ko"}}}
 	s.machine = config.Local{Report: config.Report{Language: "en", Format: config.FormatHTML}}
-	resp := s.do(t, http.MethodGet, "/api/runs/r1/answer", "", nil)
+	resp := s.do(t, http.MethodGet, "/api/v1/runs/r1/testOutput", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
@@ -398,7 +398,7 @@ func TestRunAnswerRoute(t *testing.T) {
 	if !reflect.DeepEqual(s.worktrees.asked, []string{"/wt/a"}) {
 		t.Fatalf("settings read for %v, want the run's worktree", s.worktrees.asked)
 	}
-	if resp := s.do(t, http.MethodGet, "/api/runs/missing/answer", "", nil); resp.StatusCode != http.StatusNotFound {
+	if resp := s.do(t, http.MethodGet, "/api/v1/runs/missing/testOutput", "", nil); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("missing run: status %d, want 404", resp.StatusCode)
 	}
 }

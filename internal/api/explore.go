@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
+	"net/url"
 
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/runner"
@@ -31,10 +31,11 @@ type ExploreOutput struct {
 	Error  *Problem `json:"error,omitempty"`
 }
 
-// ExploreRequest names the worktree's folder and what to do in it: Title
-// starts a session, Request adds one and Result with Note finishes it.
+// ExploreRequest says what to do in the worktree holding Dir: Title starts
+// a session, Request adds one and Result with Note finishes it.
 type ExploreRequest struct {
-	Dir     string             `json:"dir"`
+	// Dir finds the checkout, which the route names; it is not sent.
+	Dir     string             `json:"-"`
 	Title   string             `json:"title,omitempty"`
 	Request *evidence.Exchange `json:"request,omitempty"`
 	Result  string             `json:"result,omitempty"`
@@ -47,11 +48,11 @@ var exploreStatus = map[runner.ExploreCode]int{
 }
 
 func (h *handler) explorationState(w http.ResponseWriter, r *http.Request) {
-	req, ok := h.exploreRequest(w, r)
+	dir, ok := h.exploredDir(w, r)
 	if !ok {
 		return
 	}
-	active, err := h.Explorer.Active(r.Context(), req.Dir)
+	active, err := h.Explorer.Active(r.Context(), dir)
 	status, out := exploreAnswer(err)
 	if err == nil {
 		out.Active = &active
@@ -60,16 +61,16 @@ func (h *handler) explorationState(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) startExploration(w http.ResponseWriter, r *http.Request) {
-	req, ok := h.exploreRequest(w, r)
+	req, dir, ok := h.exploreRequest(w, r)
 	if !ok {
 		return
 	}
-	status, out := exploreAnswer(h.Explorer.Start(context.WithoutCancel(r.Context()), req.Dir, req.Title))
+	status, out := exploreAnswer(h.Explorer.Start(context.WithoutCancel(r.Context()), dir, req.Title))
 	writeJSON(w, status, out)
 }
 
 func (h *handler) addExploredRequest(w http.ResponseWriter, r *http.Request) {
-	req, ok := h.exploreRequest(w, r)
+	req, dir, ok := h.exploreRequest(w, r)
 	if !ok {
 		return
 	}
@@ -77,33 +78,41 @@ func (h *handler) addExploredRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "request is missing")
 		return
 	}
-	status, out := exploreAnswer(h.Explorer.Add(context.WithoutCancel(r.Context()), req.Dir, *req.Request))
+	status, out := exploreAnswer(h.Explorer.Add(context.WithoutCancel(r.Context()), dir, *req.Request))
 	writeJSON(w, status, out)
 }
 
 func (h *handler) finishExploration(w http.ResponseWriter, r *http.Request) {
-	req, ok := h.exploreRequest(w, r)
+	req, dir, ok := h.exploreRequest(w, r)
 	if !ok {
 		return
 	}
-	status, out := exploreAnswer(h.Explorer.Finish(context.WithoutCancel(r.Context()), req.Dir, req.Result, req.Note))
+	status, out := exploreAnswer(h.Explorer.Finish(context.WithoutCancel(r.Context()), dir, req.Result, req.Note))
 	writeJSON(w, status, out)
 }
 
-func (h *handler) exploreRequest(w http.ResponseWriter, r *http.Request) (ExploreRequest, bool) {
+// exploreRequest decodes what to do and finds the checkout's folder.
+func (h *handler) exploreRequest(w http.ResponseWriter, r *http.Request) (ExploreRequest, string, bool) {
 	var req ExploreRequest
 	if !decode(w, r, &req) {
-		return req, false
+		return req, "", false
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return req, false
+	dir, ok := h.exploredDir(w, r)
+	return req, dir, ok
+}
+
+// exploredDir is the folder of the checkout the path names, when this
+// runtime keeps explorations.
+func (h *handler) exploredDir(w http.ResponseWriter, r *http.Request) (string, bool) {
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
+		return "", false
 	}
 	if h.Explorer == nil {
 		writeJSON(w, http.StatusServiceUnavailable, ExploreOutput{Error: &Problem{Code: "internal", Message: "this runtime cannot keep explorations"}})
-		return req, false
+		return "", false
 	}
-	return req, true
+	return c.Path, true
 }
 
 // exploreAnswer turns an exploration request's error into its HTTP status
@@ -127,9 +136,23 @@ func exploreAnswered(out *ExploreOutput) func() bool {
 	return func() bool { return out.OK || out.Error != nil }
 }
 
-func (c Client) explore(ctx context.Context, path string, req ExploreRequest) (ExploreOutput, error) {
+// explore asks the exploration of the checkout holding req.Dir; method is
+// GET for its state, which sends no body, and POST with a verb otherwise.
+func (c Client) explore(ctx context.Context, method, verb string, req ExploreRequest) (ExploreOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil {
+		return ExploreOutput{}, err
+	}
+	if problem != nil {
+		return ExploreOutput{Error: problem}, nil
+	}
+	path := "/api/v1/agent/checkouts/" + url.PathEscape(co.ID) + "/exploration" + verb
+	var body any
+	if method != http.MethodGet {
+		body = req
+	}
 	var out ExploreOutput
-	err := c.answer(ctx, http.MethodPost, path, req, &out, exploreAnswered(&out))
+	err = c.answer(ctx, method, path, body, &out, exploreAnswered(&out))
 	return out, err
 }
 
@@ -137,20 +160,20 @@ func (c Client) explore(ctx context.Context, path string, req ExploreRequest) (E
 // session. A refusal is an answer, not an error: its Error says why; so
 // for the other exploration requests.
 func (c Client) ExplorationState(ctx context.Context, dir string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/agent/explorations/state", ExploreRequest{Dir: dir})
+	return c.explore(ctx, http.MethodGet, "", ExploreRequest{Dir: dir})
 }
 
 // StartExploration opens a session on the worktree holding dir.
 func (c Client) StartExploration(ctx context.Context, dir, title string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/agent/explorations/start", ExploreRequest{Dir: dir, Title: title})
+	return c.explore(ctx, http.MethodPost, ":start", ExploreRequest{Dir: dir, Title: title})
 }
 
 // AddExploredRequest records a request already sent in the open session.
 func (c Client) AddExploredRequest(ctx context.Context, dir string, entry evidence.Exchange) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/agent/explorations/requests", ExploreRequest{Dir: dir, Request: &entry})
+	return c.explore(ctx, http.MethodPost, ":addRequest", ExploreRequest{Dir: dir, Request: &entry})
 }
 
 // FinishExploration closes the open session with a result.
 func (c Client) FinishExploration(ctx context.Context, dir, result, note string) (ExploreOutput, error) {
-	return c.explore(ctx, "/api/agent/explorations/finish", ExploreRequest{Dir: dir, Result: result, Note: note})
+	return c.explore(ctx, http.MethodPost, ":finish", ExploreRequest{Dir: dir, Result: result, Note: note})
 }

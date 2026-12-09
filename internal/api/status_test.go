@@ -125,7 +125,7 @@ func TestStatusRoute(t *testing.T) {
 			}
 			s.reports.storedErr = tt.storedErr
 			*s.services = tt.services
-			resp := s.do(t, http.MethodGet, "/api/checkouts/aaaaaaaaaaaa/status", "", nil)
+			resp := s.do(t, http.MethodGet, "/api/v1/checkouts/aaaaaaaaaaaa/status", "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("status %d: %s", resp.StatusCode, body)
@@ -143,7 +143,7 @@ func TestStatusRoute(t *testing.T) {
 
 func TestStatusOfAnUnknownCheckout(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodGet, "/api/checkouts/bbbbbbbbbbbb/status", "", nil)
+	resp := s.do(t, http.MethodGet, "/api/v1/checkouts/bbbbbbbbbbbb/status", "", nil)
 	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
 	}
@@ -219,7 +219,7 @@ func declares(t *testing.T, where string, schema, output map[string]any) {
 }
 
 func TestClientStatus(t *testing.T) {
-	asked := []string{"POST /api/checkouts", "GET /api/checkouts/abc/status"}
+	asked := []string{"POST /api/v1/checkouts", "GET /api/v1/checkouts/abc/status"}
 	tests := []struct {
 		name      string
 		dir       string
@@ -242,12 +242,12 @@ func TestClientStatus(t *testing.T) {
 		{
 			name: "a folder outside a repository", dir: "/tmp",
 			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."}},
-			wantPaths: []string{"POST /api/checkouts"},
+			wantPaths: []string{"POST /api/v1/checkouts"},
 		},
 		{
 			name: "a git that cannot run", dir: "/nogit",
 			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "git_missing", Message: "git cannot run"}, Next: GitMissingNext}},
-			wantPaths: []string{"POST /api/checkouts"},
+			wantPaths: []string{"POST /api/v1/checkouts"},
 		},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true, wantPaths: asked},
 	}

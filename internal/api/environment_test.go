@@ -85,10 +85,10 @@ func TestEnvironment(t *testing.T) {
 		path      string
 		wantFresh []bool
 	}{
-		{name: "polled", path: "/api/environment", wantFresh: []bool{false}},
-		{name: "checked anew", path: "/api/environment?fresh=1", wantFresh: []bool{true}},
-		{name: "fresh=0 reads the cache", path: "/api/environment?fresh=0", wantFresh: []bool{false}},
-		{name: "fresh=true checks anew", path: "/api/environment?fresh=true", wantFresh: []bool{true}},
+		{name: "polled", path: "/api/v1/environment", wantFresh: []bool{false}},
+		{name: "checked anew", path: "/api/v1/environment?fresh=1", wantFresh: []bool{true}},
+		{name: "fresh=0 reads the cache", path: "/api/v1/environment?fresh=0", wantFresh: []bool{false}},
+		{name: "fresh=true checks anew", path: "/api/v1/environment?fresh=true", wantFresh: []bool{true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

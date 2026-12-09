@@ -78,7 +78,7 @@ func TestLocalValues(t *testing.T) {
 			name:       "lists names",
 			vault:      fakeVault{values: map[string]string{"B": "2", "A": "1"}},
 			method:     http.MethodGet,
-			path:       "/api/repos/r1/local-values",
+			path:       "/api/v1/repos/r1/localValues",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"A", "B"},
 			wantNext:   "Every test of this repository gets these values",
@@ -87,7 +87,7 @@ func TestLocalValues(t *testing.T) {
 			name:       "lists none",
 			vault:      fakeVault{values: map[string]string{}},
 			method:     http.MethodGet,
-			path:       "/api/repos/r1/local-values",
+			path:       "/api/v1/repos/r1/localValues",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{},
 			wantNext:   "No local values yet.",
@@ -95,8 +95,8 @@ func TestLocalValues(t *testing.T) {
 		{
 			name:       "sets a value",
 			vault:      fakeVault{values: map[string]string{}},
-			method:     http.MethodPut,
-			path:       "/api/repos/r1/local-values/DATABASE_URL",
+			method:     http.MethodPatch,
+			path:       "/api/v1/repos/r1/localValues/DATABASE_URL",
 			body:       `{"value":"` + secretValue + `"}`,
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"DATABASE_URL"},
@@ -106,7 +106,7 @@ func TestLocalValues(t *testing.T) {
 			name:       "unsets a value",
 			vault:      fakeVault{values: map[string]string{"A": "1", "B": "2"}},
 			method:     http.MethodDelete,
-			path:       "/api/repos/r1/local-values/A",
+			path:       "/api/v1/repos/r1/localValues/A",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"B"},
 			wantNext:   "Removed A; tests no longer get it.",
@@ -115,7 +115,7 @@ func TestLocalValues(t *testing.T) {
 			name:       "unsets a value that was not set",
 			vault:      fakeVault{values: map[string]string{}},
 			method:     http.MethodDelete,
-			path:       "/api/repos/r1/local-values/A",
+			path:       "/api/v1/repos/r1/localValues/A",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{},
 			wantNext:   "A was not set; nothing changed.",
@@ -124,15 +124,15 @@ func TestLocalValues(t *testing.T) {
 			name:       "an unknown repository",
 			vault:      fakeVault{values: map[string]string{}},
 			method:     http.MethodGet,
-			path:       "/api/repos/r2/local-values",
+			path:       "/api/v1/repos/r2/localValues",
 			wantStatus: http.StatusNotFound,
 			wantErr:    "not_found",
 		},
 		{
 			name:       "an unknown repository to set",
 			vault:      fakeVault{values: map[string]string{}},
-			method:     http.MethodPut,
-			path:       "/api/repos/r2/local-values/A",
+			method:     http.MethodPatch,
+			path:       "/api/v1/repos/r2/localValues/A",
 			body:       `{"value":"v"}`,
 			wantStatus: http.StatusNotFound,
 			wantErr:    "not_found",
@@ -140,8 +140,8 @@ func TestLocalValues(t *testing.T) {
 		{
 			name:       "an invalid name",
 			vault:      fakeVault{setErr: &setup.VaultError{Code: setup.InvalidName, Err: errors.New("a name must match")}},
-			method:     http.MethodPut,
-			path:       "/api/repos/r1/local-values/1A",
+			method:     http.MethodPatch,
+			path:       "/api/v1/repos/r1/localValues/1A",
 			body:       `{"value":"v"}`,
 			wantStatus: http.StatusBadRequest,
 			wantErr:    "invalid_name",
@@ -151,7 +151,7 @@ func TestLocalValues(t *testing.T) {
 			name:       "the store fails",
 			vault:      fakeVault{err: errors.New("disk full")},
 			method:     http.MethodDelete,
-			path:       "/api/repos/r1/local-values/A",
+			path:       "/api/v1/repos/r1/localValues/A",
 			wantStatus: http.StatusInternalServerError,
 			wantErr:    "internal",
 		},
@@ -190,7 +190,7 @@ func TestLocalValues(t *testing.T) {
 // even an error from below that happens to quote it, or a request the
 // runtime cannot read.
 func TestSettingAValueNeverAnswersWithIt(t *testing.T) {
-	const path = "/api/repos/r1/local-values/A"
+	const path = "/api/v1/repos/r1/localValues/A"
 	body := `{"value":"` + secretValue + `"}`
 	tests := []struct {
 		name  string
@@ -204,13 +204,13 @@ func TestSettingAValueNeverAnswersWithIt(t *testing.T) {
 		{name: "names fail after the set and quote it", vault: fakeVault{values: map[string]string{}, namesErr: errors.New("cannot read " + secretValue)}, path: path, body: body},
 		{name: "a broken request", vault: fakeVault{values: map[string]string{}}, path: path, body: `{"value":"` + secretValue + `\x"}`},
 		{name: "a request of the wrong type", vault: fakeVault{values: map[string]string{}}, path: path, body: `{"value":["` + secretValue + `"]}`},
-		{name: "an unknown repository", vault: fakeVault{values: map[string]string{}}, path: "/api/repos/r2/local-values/A", body: body},
+		{name: "an unknown repository", vault: fakeVault{values: map[string]string{}}, path: "/api/v1/repos/r2/localValues/A", body: body},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			*s.vault = tt.vault
-			resp := s.do(t, http.MethodPut, tt.path, tt.body, nil)
+			resp := s.do(t, http.MethodPatch, tt.path, tt.body, nil)
 			if body := readBody(t, resp); strings.Contains(body, secretValue) || strings.Contains(body, "hunter2") {
 				t.Fatalf("the answer holds the value: %s", body)
 			}
@@ -278,7 +278,7 @@ func (f *localValuesRuntime) start(t *testing.T) Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.paths = append(f.paths, r.Method+" "+r.URL.Path)
-		if r.URL.Path == "/api/checkouts" {
+		if r.URL.Path == "/api/v1/checkouts" {
 			var req struct{ Dir string }
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			switch req.Dir {
@@ -323,25 +323,25 @@ func TestClientLocalValues(t *testing.T) {
 		{
 			name: "list", status: 200, body: `{"ok":true,"repo":"/repo","names":[]}`,
 			call:      func(c Client) (EnvOutput, error) { return c.LocalValueNames(context.Background(), "/wt") },
-			wantPaths: []string{"POST /api/checkouts", "GET /api/repos/r1/local-values"}, wantOK: true,
+			wantPaths: []string{"POST /api/v1/checkouts", "GET /api/v1/repos/r1/localValues"}, wantOK: true,
 		},
 		{
 			name: "set", status: 200, body: `{"ok":true,"repo":"/repo","names":["A"]}`,
 			call:      set("/wt", "A"),
-			wantPaths: []string{"POST /api/checkouts", "PUT /api/repos/r1/local-values/A"}, wantSent: map[string]string{"value": secretValue}, wantOK: true,
+			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]string{"value": secretValue}, wantOK: true,
 		},
 		{
 			name: "unset refused is an answer", status: 400, body: `{"ok":false,"error":{"code":"invalid_name","message":"no"}}`,
 			call:      func(c Client) (EnvOutput, error) { return c.UnsetLocalValue(context.Background(), "/wt", "A") },
-			wantPaths: []string{"POST /api/checkouts", "DELETE /api/repos/r1/local-values/A"}, wantErr: "invalid_name",
+			wantPaths: []string{"POST /api/v1/checkouts", "DELETE /api/v1/repos/r1/localValues/A"}, wantErr: "invalid_name",
 		},
 		{
 			name: "a folder outside a repository", call: set("/tmp", "A"),
-			wantPaths: []string{"POST /api/checkouts"}, wantErr: "no_worktree", wantNext: "Run redpact env inside the repository the values are for.",
+			wantPaths: []string{"POST /api/v1/checkouts"}, wantErr: "no_worktree", wantNext: "Run redpact env inside the repository the values are for.",
 		},
 		{
 			name: "a git that cannot run", call: set("/nogit", "A"),
-			wantPaths: []string{"POST /api/checkouts"}, wantErr: "git_missing", wantNext: GitMissingNext,
+			wantPaths: []string{"POST /api/v1/checkouts"}, wantErr: "git_missing", wantNext: GitMissingNext,
 		},
 		{
 			name: "an invalid name never leaves the shell with the value", call: set("/wt", "A/B"),
@@ -354,7 +354,7 @@ func TestClientLocalValues(t *testing.T) {
 		{
 			name: "no JSON is an error that does not hold the value", status: 502, body: `bad gateway`,
 			call:      set("/wt", "A"),
-			wantPaths: []string{"POST /api/checkouts", "PUT /api/repos/r1/local-values/A"}, wantSent: map[string]string{"value": secretValue}, callErr: true,
+			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]string{"value": secretValue}, callErr: true,
 		},
 	}
 	for _, tt := range tests {

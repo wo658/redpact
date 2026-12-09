@@ -69,11 +69,11 @@ func TestReportRoutes(t *testing.T) {
 		wantCode string
 		wantCall string
 	}{
-		{name: "read", method: "GET", path: "/api/reports/" + reportID, want: 200, wantCall: "get " + reportID},
-		{name: "read an unknown checkout", method: "GET", path: "/api/reports/bbbbbbbbbbbb", want: 404, wantCode: "not_found", wantCall: "get bbbbbbbbbbbb"},
-		{name: "ask for changes", method: "POST", path: "/api/reports/" + reportID + "/change-requests", body: `{"body": "rename it"}`, want: 200, wantCall: "request " + reportID + ` "rename it"`},
-		{name: "ask for changes without a body", method: "POST", path: "/api/reports/" + reportID + "/change-requests", body: `{"body": ""}`, err: fmt.Errorf("%w: empty", report.ErrInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + reportID + ` ""`},
-		{name: "a broken store", method: "GET", path: "/api/reports/" + reportID, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get " + reportID},
+		{name: "read", method: "GET", path: "/api/v1/reports/" + reportID, want: 200, wantCall: "get " + reportID},
+		{name: "read an unknown checkout", method: "GET", path: "/api/v1/reports/bbbbbbbbbbbb", want: 404, wantCode: "not_found", wantCall: "get bbbbbbbbbbbb"},
+		{name: "ask for changes", method: "POST", path: "/api/v1/reports/" + reportID + "/changeRequests", body: `{"body": "rename it"}`, want: 200, wantCall: "request " + reportID + ` "rename it"`},
+		{name: "ask for changes without a body", method: "POST", path: "/api/v1/reports/" + reportID + "/changeRequests", body: `{"body": ""}`, err: fmt.Errorf("%w: empty", report.ErrInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + reportID + ` ""`},
+		{name: "a broken store", method: "GET", path: "/api/v1/reports/" + reportID, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get " + reportID},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -131,7 +131,7 @@ func TestReportRoutes(t *testing.T) {
 
 func TestReportRoutesNeedToken(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/reports/"+reportID, "", map[string]string{"Authorization": ""})
+	resp := s.do(t, "GET", "/api/v1/reports/"+reportID, "", map[string]string{"Authorization": ""})
 	if resp.StatusCode != http.StatusUnauthorized || len(s.reports.calls) != 0 {
 		t.Fatalf("status = %d after %d service calls, want 401 and none", resp.StatusCode, len(s.reports.calls))
 	}

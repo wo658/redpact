@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
+	"net/url"
 
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -44,7 +44,7 @@ type ReleaseFailure struct {
 }
 
 // ReleaseCodes are the error codes a release answers with.
-var ReleaseCodes = []string{string(runner.ReleaseNoWorktree), string(runner.ReleaseBusy), string(runner.ReleasePartial), string(runner.ReleaseEngineFailed), "internal"}
+var ReleaseCodes = []string{string(runner.ReleaseNoWorktree), string(runner.GitMissing), string(runner.ReleaseBusy), string(runner.ReleasePartial), string(runner.ReleaseEngineFailed), "internal"}
 
 var releaseNext = map[runner.ReleaseCode]string{
 	runner.ReleaseNoWorktree:   "Run redpact release inside the worktree whose volume you want to release.",
@@ -61,14 +61,8 @@ var releaseStatus = map[runner.ReleaseCode]int{
 }
 
 func (h *handler) release(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir string `json:"dir"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
 		return
 	}
 	if h.Releaser == nil {
@@ -76,7 +70,7 @@ func (h *handler) release(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Once started, removals finish whether or not the client waits.
-	status, out := releaseAnswer(h.Releaser.Release(context.WithoutCancel(r.Context()), req.Dir))
+	status, out := releaseAnswer(h.Releaser.Release(context.WithoutCancel(r.Context()), c.Path))
 	writeJSON(w, status, out)
 }
 
@@ -117,11 +111,21 @@ func list[T any](items []T) *[]T {
 	return &items
 }
 
-// Release removes the workspace volume of the worktree holding dir. A
-// release the runtime refused is an answer, not an error: its Error says
-// why.
+// Release removes the workspace volume of the worktree holding dir,
+// through its checkout as the web does. A release the runtime refused is
+// an answer, not an error: its Error says why.
 func (c Client) Release(ctx context.Context, dir string) (ReleaseOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, dir)
+	if err != nil {
+		return ReleaseOutput{}, err
+	}
+	if problem != nil && problem.Code == string(runner.GitMissing) {
+		return ReleaseOutput{Error: problem, Next: GitMissingNext}, nil
+	}
+	if problem != nil {
+		return ReleaseOutput{Error: problem, Next: releaseNext[runner.ReleaseNoWorktree]}, nil
+	}
 	var out ReleaseOutput
-	err := c.answer(ctx, http.MethodPost, "/api/releases", map[string]string{"dir": dir}, &out, func() bool { return out.OK || out.Error != nil })
+	err = c.answer(ctx, http.MethodPost, "/api/v1/checkouts/"+url.PathEscape(co.ID)+":release", nil, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -160,6 +160,7 @@ func TestResultRoute(t *testing.T) {
 	korean := runner.Loaded{Root: root, Settings: config.Settings{Report: config.Report{Language: "ko", Format: config.FormatHTML}}}
 	tests := []struct {
 		name      string
+		checkout  string
 		body      string
 		loaded    runner.Loaded
 		loadErr   error
@@ -171,64 +172,70 @@ func TestResultRoute(t *testing.T) {
 		wantNext  string
 		wantCall  string
 	}{
-		{name: "read", body: `{"dir":"/wt/a/sub"}`, loaded: valid, want: 200, wantCall: "get " + id},
-		{name: "submit a summary", body: `{"dir":"/wt/a","summary":"<p>done</p>","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<p>done</p>" html`},
-		{name: "a file's name tells its format", body: `{"dir":"/wt/a","summary":"<h1>Done</h1>","file":"report.html","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<h1>Done</h1>" html`},
-		{name: "the repository's settings come before the machine's", body: `{"dir":"/wt/a","summary":"## Done","submit":true}`, loaded: markdown, machine: config.Local{Report: config.Report{Format: config.FormatHTML}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
-		{name: "the machine's settings apply when the repository has none", body: `{"dir":"/wt/a","summary":"## Done","submit":true}`, loaded: valid, machine: config.Local{Report: config.Report{Format: config.FormatAny}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
+		{name: "read", body: `{}`, loaded: valid, want: 200, wantCall: "get " + id},
+		{name: "submit a summary", body: `{"summary":"<p>done</p>","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<p>done</p>" html`},
+		{name: "a file's name tells its format", body: `{"summary":"<h1>Done</h1>","file":"report.html","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<h1>Done</h1>" html`},
+		{name: "the repository's settings come before the machine's", body: `{"summary":"## Done","submit":true}`, loaded: markdown, machine: config.Local{Report: config.Report{Format: config.FormatHTML}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
+		{name: "the machine's settings apply when the repository has none", body: `{"summary":"## Done","submit":true}`, loaded: valid, machine: config.Local{Report: config.Report{Format: config.FormatAny}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
 		{
-			name: "an empty summary", body: `{"dir":"/wt/a","summary":" \n","submit":true}`, loaded: valid, want: 400,
+			name: "an empty summary", body: `{"summary":" \n","submit":true}`, loaded: valid, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
 			wantNext: "Write the report to a file and pass it with " + SummaryHint + "." + howToWrite,
 		},
 		{
-			name: "a summary file the CLI could not read", body: `{"dir":"/wt/a","file":"notes.md","fileError":"open /wt/a/notes.md: no such file or directory","submit":true}`, loaded: korean, want: 400,
+			name: "a summary file the CLI could not read", body: `{"file":"notes.md","fileError":"open /wt/a/notes.md: no such file or directory","submit":true}`, loaded: korean, want: 400,
 			wantCode: "invalid_request", wantMsg: "cannot read the summary file: open /wt/a/notes.md: no such file or directory",
 			wantNext: "Write the report to a file and pass its path: " + SummaryHint + ". Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says.",
 		},
 		{
-			name: "an empty summary outside a worktree is refused as empty", body: `{"dir":"/tmp","summary":"","submit":true}`,
+			name: "an empty summary outside a worktree is refused as empty", body: `{"summary":"","submit":true}`,
 			loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")}, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
 			wantNext: "Write the report to a file and pass it with " + SummaryHint + "." + howToWrite,
 		},
 		{
-			name: "markdown where the settings ask for html", body: `{"dir":"/wt/a","summary":"## Done","file":"notes.md","submit":true}`, loaded: korean, want: 400,
+			name: "markdown where the settings ask for html", body: `{"summary":"## Done","file":"notes.md","submit":true}`, loaded: korean, want: 400,
 			wantCode: "invalid_request", wantMsg: "the settings ask for html reports, and notes.md is markdown",
 			wantNext: "Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says. Pass it with `redpact result --summary-file report.html`.",
 		},
 		{
-			name: "html where the settings ask for markdown", body: `{"dir":"/wt/a","summary":"<p>done</p>","submit":true}`, loaded: markdown, want: 400,
+			name: "html where the settings ask for markdown", body: `{"summary":"<p>done</p>","submit":true}`, loaded: markdown, want: 400,
 			wantCode: "invalid_request", wantMsg: "the settings ask for markdown reports, and the summary is html",
 			wantNext: "Write the report as one Markdown file. Pass it with `redpact result --summary-file report.md`.",
 		},
-		{name: "reading needs no format", body: `{"dir":"/wt/a"}`, loaded: markdown, want: 200, wantCall: "get " + id},
+		{name: "reading needs no format", body: `{}`, loaded: markdown, want: 200, wantCall: "get " + id},
 		{
-			name: "outside a worktree", body: `{"dir":"/tmp"}`, loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")}, want: 422,
+			name: "outside a worktree", body: `{}`, loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")}, want: 422,
 			wantCode: "no_worktree", wantMsg: "not a git repository", wantNext: "Run redpact inside a git worktree.",
 		},
 		{
-			name: "git cannot run", body: `{"dir":"/wt/a"}`, loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
+			name: "git cannot run", body: `{}`, loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
 			wantCode: "git_missing", wantMsg: "git cannot run", wantNext: GitMissingNext,
 		},
-		{name: "a worktree not set up still has its report", body: `{"dir":"/wt/a"}`, loaded: valid, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, want: 200, wantCall: "get " + id},
+		{name: "a worktree not set up still has its report", body: `{}`, loaded: valid, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, want: 200, wantCall: "get " + id},
 		{
-			name: "no run yet", body: `{"dir":"/wt/a"}`, loaded: valid, reportErr: report.ErrNotFound, want: 422, wantCall: "get " + id,
+			name: "no run yet", body: `{}`, loaded: valid, reportErr: report.ErrNotFound, want: 422, wantCall: "get " + id,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
 			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
 		{
-			name: "a summary before any run", body: `{"dir":"/wt/a","summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCall: `submit /wt/a "<p>s</p>" html`,
+			name: "a summary before any run", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCall: `submit /wt/a "<p>s</p>" html`,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
 			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
 		{
-			name: "changes not committed", body: `{"dir":"/wt/a","summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCall: `submit /wt/a "<p>s</p>" html`,
+			name: "changes not committed", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCall: `submit /wt/a "<p>s</p>" html`,
 			wantCode: "uncommitted",
 			wantNext: "Commit the tested changes as they are, then submit again with " + SummaryHint + ". Committing them as they are keeps the verdict, so no new run is needed." + howToWrite,
 		},
-		{name: "a broken store", body: `{"dir":"/wt/a"}`, loaded: valid, reportErr: errors.New("disk on fire"), want: 500, wantCall: "get " + id, wantCode: "internal", wantMsg: "disk on fire"},
-		{name: "a relative folder", body: `{"dir":"wt"}`, want: 400, wantCode: "invalid_request", wantMsg: "dir must be an absolute path"},
+		{name: "a broken store", body: `{}`, loaded: valid, reportErr: errors.New("disk on fire"), want: 500, wantCall: "get " + id, wantCode: "internal", wantMsg: "disk on fire"},
+		{
+			// Finding the checkout adds it; a report still sums up tested work.
+			name: "a checkout never tested", checkout: "cccccccccccc", body: `{}`, loaded: runner.Loaded{Root: "/wt/c"}, want: 422,
+			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/c",
+			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
+		},
+		{name: "an unknown checkout", checkout: "bbbbbbbbbbbb", body: `{}`, want: 404, wantCode: "not_found", wantMsg: "unknown checkout"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,7 +243,11 @@ func TestResultRoute(t *testing.T) {
 			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
 			s.machine = tt.machine
 			s.reports.err, s.reports.all = tt.reportErr, true
-			resp := s.do(t, http.MethodPost, "/api/agent/results", tt.body, nil)
+			checkout := tt.checkout
+			if checkout == "" {
+				checkout = "aaaaaaaaaaaa"
+			}
+			resp := s.do(t, http.MethodPost, "/api/v1/agent/checkouts/"+checkout+":submitReport", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -298,42 +309,48 @@ func TestResultOutputFollowsItsSchema(t *testing.T) {
 	declares(t, "result error", map[string]any{"properties": s["properties"], "required": []any{"ok", "error"}}, failed)
 }
 
-// The client hands the runtime's answer over as it came, refusals too.
+// The client finds the checkout holding its folder and hands the runtime's
+// answer over as it came, refusals too.
 func TestClientResult(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	stored := report.Report{Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at}
 	ok := ResultOf(report.NewView("816fc349d3fa", stored, code, report.Facts{}), "LINK", defaultStyle)
+	asked := []string{"POST /api/v1/checkouts", "POST /api/v1/agent/checkouts/abc:submitReport"}
 	tests := []struct {
-		name    string
-		status  int
-		answer  any
-		body    string
-		callErr bool
+		name      string
+		dir       string
+		status    int
+		answer    any
+		body      string
+		want      any
+		wantPaths []string
+		callErr   bool
 	}{
-		{name: "a report", status: 200, answer: ok},
-		{name: "a refusal is an answer too", status: 422, answer: resultFailure("not_tested", "this worktree has no run yet: /wt", defaultStyle)},
-		{name: "no JSON is an error", status: 502, body: "bad gateway", callErr: true},
+		{name: "a report", dir: "/wt", status: 200, answer: ok, wantPaths: asked},
+		{name: "a refusal is an answer too", dir: "/wt", status: 422, answer: resultFailure("not_tested", "this worktree has no run yet: /wt", defaultStyle), wantPaths: asked},
+		{
+			name: "a folder outside a repository", dir: "/tmp", wantPaths: []string{"POST /api/v1/checkouts"},
+			want: ResultOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."},
+		},
+		{
+			name: "a git that cannot run", dir: "/nogit", wantPaths: []string{"POST /api/v1/checkouts"},
+			want: ResultOutput{Error: &Problem{Code: "git_missing", Message: "git cannot run"}, Next: GitMissingNext},
+		},
+		{name: "no JSON is an error", dir: "/wt", status: 502, body: "bad gateway", callErr: true, wantPaths: asked},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var got ResultRequest
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				_ = json.NewDecoder(r.Body).Decode(&got)
-				if r.Method != http.MethodPost || r.URL.Path != "/api/agent/results" {
-					t.Errorf("%s %s", r.Method, r.URL.Path)
-				}
-				if tt.answer != nil {
-					writeJSON(w, tt.status, tt.answer)
-					return
-				}
-				w.WriteHeader(tt.status)
-				_, _ = w.Write([]byte(tt.body))
-			}))
-			defer srv.Close()
-			c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-			req := ResultRequest{Dir: "/wt", Summary: "s", File: "notes.md", Submit: true}
-			out, err := c.Result(context.Background(), req)
+			rt := &setupRuntime{status: tt.status, body: tt.body}
+			if tt.answer != nil {
+				data, _ := json.Marshal(tt.answer)
+				rt.body = string(data)
+			}
+			req := ResultRequest{Dir: tt.dir, Summary: "s", File: "notes.md", Submit: true}
+			out, err := rt.start(t).Result(context.Background(), req)
+			if !slices.Equal(rt.paths, tt.wantPaths) {
+				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
+			}
 			if tt.callErr {
 				if err == nil {
 					t.Fatalf("no error: %+v", out)
@@ -343,11 +360,17 @@ func TestClientResult(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != req {
-				t.Fatalf("request %+v, want %+v", got, req)
+			want := tt.want
+			if want == nil {
+				want = tt.answer
+				// The folder only finds the checkout; the route names it.
+				sent := map[string]any{"summary": "s", "file": "notes.md", "submit": true}
+				if !reflect.DeepEqual(rt.sent, sent) {
+					t.Fatalf("request %v, want %v", rt.sent, sent)
+				}
 			}
-			want, _ := json.Marshal(tt.answer)
-			sameJSON(t, out, string(want))
+			data, _ := json.Marshal(want)
+			sameJSON(t, out, string(data))
 		})
 	}
 }

@@ -51,21 +51,21 @@ func TestSkillRoutes(t *testing.T) {
 		wantCall string
 		wantBody string
 	}{
-		{name: "list", method: "GET", path: "/api/skills?project=commerce", want: 200, wantCall: "list commerce",
+		{name: "list", method: "GET", path: "/api/v1/skills?project=commerce", want: 200, wantCall: "list commerce",
 			wantBody: `{"agents":[{"target":"claude","places":[{"scope":"user","path":"/home/me/.claude/skills/redpact/SKILL.md","state":"installed"},{"scope":"repo","repoId":"r1","repoName":"shop","path":"/src/shop/.claude/skills/redpact/SKILL.md","state":"conflict"}]},{"target":"codex","places":[{"scope":"user","path":"/home/me/.agents/skills/redpact/SKILL.md","state":"not_installed"}]}]}`},
-		{name: "list without a project", method: "GET", path: "/api/skills", want: 200, wantCall: "list "},
-		{name: "list an unknown project", method: "GET", path: "/api/skills?project=nope", err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "list nope"},
-		{name: "list with a broken disk", method: "GET", path: "/api/skills", err: errors.New("disk"), want: 500, wantCode: "internal", wantCall: "list "},
-		{name: "install", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, want: 200, wantCall: "install claude repo r1",
+		{name: "list without a project", method: "GET", path: "/api/v1/skills", want: 200, wantCall: "list "},
+		{name: "list an unknown project", method: "GET", path: "/api/v1/skills?project=nope", err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "list nope"},
+		{name: "list with a broken disk", method: "GET", path: "/api/v1/skills", err: errors.New("disk"), want: 500, wantCode: "internal", wantCall: "list "},
+		{name: "install", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, want: 200, wantCall: "install claude repo r1",
 			wantBody: `{"target":"claude","scope":"repo","repo":"r1","path":"/src/shop/.claude/skills/redpact/SKILL.md","action":"updated"}`},
-		{name: "install for the user", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"user"}`, want: 200, wantCall: "install claude user ",
+		{name: "install for the user", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"user"}`, want: 200, wantCall: "install claude user ",
 			wantBody: `{"target":"claude","scope":"user","path":"/src/shop/.claude/skills/redpact/SKILL.md","action":"updated"}`},
-		{name: "install without JSON", method: "POST", path: "/api/skills/install", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "install over someone else's file", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.Conflict), want: 409, wantCode: "skill_conflict", wantCall: "install claude repo r1"},
-		{name: "install for codex", method: "POST", path: "/api/skills/install", body: `{"target":"codex","scope":"user"}`, want: 200, wantCall: "install codex user "},
-		{name: "install into a missing folder", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.ConnectorNoWorktree), want: 422, wantCode: "no_worktree", wantCall: "install claude repo r1"},
-		{name: "install into an unknown repository", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"repo","repo":"r9"}`, err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "install claude repo r9"},
-		{name: "install without a repository", method: "POST", path: "/api/skills/install", body: `{"target":"claude","scope":"repo"}`, err: refused(setup.Invalid), want: 400, wantCode: "invalid_request", wantCall: "install claude repo "},
+		{name: "install without JSON", method: "POST", path: "/api/v1/skills:install", body: `nope`, want: 400, wantCode: "invalid_request"},
+		{name: "install over someone else's file", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.Conflict), want: 409, wantCode: "skill_conflict", wantCall: "install claude repo r1"},
+		{name: "install for codex", method: "POST", path: "/api/v1/skills:install", body: `{"target":"codex","scope":"user"}`, want: 200, wantCall: "install codex user "},
+		{name: "install into a missing folder", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.ConnectorNoWorktree), want: 422, wantCode: "no_worktree", wantCall: "install claude repo r1"},
+		{name: "install into an unknown repository", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r9"}`, err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "install claude repo r9"},
+		{name: "install without a repository", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo"}`, err: refused(setup.Invalid), want: 400, wantCode: "invalid_request", wantCall: "install claude repo "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -56,7 +56,7 @@ func TestAddCheckout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
-			resp := s.do(t, "POST", "/api/checkouts", tt.body, nil)
+			resp := s.do(t, "POST", "/api/v1/checkouts", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -73,7 +73,7 @@ func TestAddCheckout(t *testing.T) {
 
 func TestSignInCheck(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/agents/sign-in/check", "", nil)
+	resp := s.do(t, "GET", "/api/v1/agentSignIn:check", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != 200 || !strings.Contains(body, `"ready":false`) || !strings.Contains(body, `"cli":`) {
 		t.Fatalf("check = %d %s, want a check that is not ready", resp.StatusCode, body)
@@ -93,7 +93,7 @@ func TestRemoveCheckout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			s := newServer(t, nil)
-			resp := s.do(t, "DELETE", "/api/checkouts/"+tt.id, "", nil)
+			resp := s.do(t, "DELETE", "/api/v1/checkouts/"+tt.id, "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"strings"
 
 	"github.com/wo658/redpact/internal/config"
@@ -25,7 +24,8 @@ type Worktrees interface {
 // ResultRequest asks for the work report of the worktree holding Dir, after
 // submitting Summary when Submit is set, as `redpact result` does.
 type ResultRequest struct {
-	Dir     string `json:"dir"`
+	// Dir finds the checkout, which the route names; it is not sent.
+	Dir     string `json:"-"`
 	Summary string `json:"summary,omitempty"`
 	// File is the base name of the file the summary came from, if any: its
 	// extension tells the format, and a refusal names it.
@@ -99,11 +99,12 @@ func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
 		return
 	}
-	out := h.answerResult(r.Context(), req)
+	req.Dir = c.Path
+	out := h.answerResult(r.Context(), req, c.LastRunID != nil)
 	status := http.StatusOK
 	if out.Error != nil {
 		status = http.StatusInternalServerError
@@ -115,8 +116,10 @@ func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerResult checks the summary before the worktree, so an empty or
-// misformatted one is told as such wherever it was sent from.
-func (h *handler) answerResult(ctx context.Context, req ResultRequest) ResultOutput {
+// misformatted one is told as such wherever it was sent from. Finding the
+// checkout adds it, so an untested one is told apart here: a report sums
+// up tested work.
+func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bool) ResultOutput {
 	loaded, err := h.Worktrees.Settings(ctx, req.Dir)
 	// Settings that cannot be read leave the machine's style.
 	style := h.reportStyle(loaded.Settings)
@@ -149,6 +152,8 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest) ResultOut
 	if req.Submit {
 		// Once accepted, a summary is stored whether or not the client waits.
 		view, err = h.Reports.Submit(context.WithoutCancel(ctx), root, req.Summary, format)
+	} else if !tested {
+		err = report.ErrNotFound
 	} else {
 		view, err = h.Reports.Get(ctx, evidence.CheckoutID(root))
 	}
@@ -201,7 +206,15 @@ func (h *handler) reportLink(id string) string {
 // Result asks for a worktree's work report, submitting a summary first
 // when asked. A refusal is an answer, not an error: its Error says why.
 func (c Client) Result(ctx context.Context, req ResultRequest) (ResultOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil {
+		return ResultOutput{}, err
+	}
+	if problem != nil {
+		// Neither answer's next names a summary, so no style is needed.
+		return resultFailure(problem.Code, problem.Message, config.Report{}), nil
+	}
 	var out ResultOutput
-	err := c.answer(ctx, http.MethodPost, "/api/agent/results", req, &out, func() bool { return out.OK || out.Error != nil })
+	err = c.answer(ctx, http.MethodPost, "/api/v1/agent/checkouts/"+url.PathEscape(co.ID)+":submitReport", req, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

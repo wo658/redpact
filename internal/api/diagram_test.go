@@ -57,7 +57,7 @@ func (f *fakeDiagrams) Page(project string) ([]byte, error) {
 }
 
 func TestDiagramRoutes(t *testing.T) {
-	const pageURL = "/api/projects/community/diagram/page?v=1796374800000"
+	const pageURL = "/api/v1/projects/community/diagram:render?v=1796374800000"
 	meta := map[string]any{"projectId": "community", "updatedAt": "2026-12-04T09:00:00Z", "bytes": float64(len(diagramPage)), "url": pageURL}
 	tests := []struct {
 		name     string
@@ -70,10 +70,10 @@ func TestDiagramRoutes(t *testing.T) {
 		wantCall string
 		wantBody map[string]any
 	}{
-		{name: "read", method: "GET", path: "/api/projects/community/diagram", want: 200, wantCall: "get community", wantBody: meta},
-		{name: "read a project without one", method: "GET", path: "/api/projects/other/diagram", want: 404, wantCode: "not_found", wantCall: "get other"},
-		{name: "read from a broken store", method: "GET", path: "/api/projects/community/diagram", err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get community"},
-		{name: "the page of a project without one", method: "GET", path: "/api/projects/other/diagram/page", want: 404, wantCode: "not_found", wantCall: "page other"},
+		{name: "read", method: "GET", path: "/api/v1/projects/community/diagram", want: 200, wantCall: "get community", wantBody: meta},
+		{name: "read a project without one", method: "GET", path: "/api/v1/projects/other/diagram", want: 404, wantCode: "not_found", wantCall: "get other"},
+		{name: "read from a broken store", method: "GET", path: "/api/v1/projects/community/diagram", err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get community"},
+		{name: "the page of a project without one", method: "GET", path: "/api/v1/projects/other/diagram:render", want: 404, wantCode: "not_found", wantCall: "page other"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestDiagramRoutes(t *testing.T) {
 // and it cannot reach the API, whether framed or opened on its own.
 func TestDiagramPageIsSandboxed(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/projects/community/diagram/page?v=1", "", nil)
+	resp := s.do(t, "GET", "/api/v1/projects/community/diagram:render?v=1", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(body, diagramPage) || !strings.Contains(body, "::-webkit-scrollbar-thumb:hover") {
 		t.Fatalf("status %d, body %q", resp.StatusCode, body)
@@ -149,7 +149,7 @@ func TestDiagramPageIsSandboxed(t *testing.T) {
 
 func TestDiagramRoutesNeedToken(t *testing.T) {
 	s := newServer(t, nil)
-	for _, path := range []string{"/api/projects/community/diagram", "/api/projects/community/diagram/page"} {
+	for _, path := range []string{"/api/v1/projects/community/diagram", "/api/v1/projects/community/diagram:render"} {
 		resp := s.do(t, "GET", path, "", map[string]string{"Authorization": ""})
 		if resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s: status = %d, want 401", path, resp.StatusCode)
@@ -166,11 +166,11 @@ func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 	s := newServer(t, nil)
 	page := strings.Repeat("<", diagram.MaxBytes)
 	// Escaped as an encoder escapes HTML: six bytes for each '<'.
-	body, err := json.Marshal(map[string]string{"dir": "/wt/a", "html": page})
+	body, err := json.Marshal(map[string]string{"html": page})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp := s.do(t, "POST", "/api/agent/diagrams", string(body), nil)
+	resp := s.do(t, "POST", "/api/v1/agent/checkouts/aaaaaaaaaaaa:uploadDiagram", string(body), nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d: %s", resp.StatusCode, readBody(t, resp))
 	}
@@ -183,6 +183,7 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 	root := runner.Loaded{Root: "/wt/a"}
 	tests := []struct {
 		name       string
+		checkout   string
 		body       string
 		loaded     runner.Loaded
 		loadErr    error
@@ -192,45 +193,45 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 		want       string
 	}{
 		{
-			name: "a page kept", body: `{"dir":"/wt/a/sub","html":"<p>x</p>","file":"arch.html"}`, loaded: root,
+			name: "a page kept", body: `{"html":"<p>x</p>","file":"arch.html"}`, loaded: root,
 			wantStatus: 200, wantCall: `submit /wt/a "<p>x</p>"`,
-			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/projects/community/diagram/page?v=1796374800000",
+			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/v1/projects/community/diagram:render?v=1796374800000",
 				"next":"The diagram replaced the project's previous one; people see it under Infra, Architecture. Draw it again and submit it when the project's repositories or services change."}`,
 		},
 		{
-			name: "outside a worktree", body: `{"dir":"/tmp","html":"x","file":"arch.html"}`,
+			name: "outside a worktree", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
 			wantStatus: 422,
 			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside one of the project's repositories."}`,
 		},
 		{
-			name: "git missing", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`,
+			name: "git missing", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.GitMissing, Err: errors.New("no git")},
 			wantStatus: 503,
 			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"},"next":"` + GitMissingNext + `"}`,
 		},
 		{
-			name: "a worktree without settings still has a project", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`,
+			name: "a worktree without settings still has a project", body: `{"html":"x","file":"arch.html"}`,
 			loaded: root, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
 			wantStatus: 200, wantCall: `submit /wt/a "x"`,
 		},
 		{
-			name: "an empty page", body: `{"dir":"/wt/a","html":"","file":"arch.html"}`, loaded: root, submitErr: diagram.ErrEmpty,
+			name: "an empty page", body: `{"html":"","file":"arch.html"}`, loaded: root, submitErr: diagram.ErrEmpty,
 			wantStatus: 400, wantCall: `submit /wt/a ""`,
 			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"},"next":"The page is empty. Write the diagram as ` + drew + `."}`,
 		},
 		{
-			name: "a page over the limit", body: `{"dir":"/wt/a","html":"` + strings.Repeat("a", diagram.MaxBytes+1) + `","file":"huge.html"}`, loaded: root,
+			name: "a page over the limit", body: `{"html":"` + strings.Repeat("a", diagram.MaxBytes+1) + `","file":"huge.html"}`, loaded: root,
 			wantStatus: 413,
 			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"},"next":"Make the page smaller: %s. Draw with SVG shapes rather than embedded images."}`,
 				diagram.MaxBytes+1, diagram.MaxBytes, drew),
 		},
 		{
-			name: "a broken store", body: `{"dir":"/wt/a","html":"x","file":"arch.html"}`, loaded: root, submitErr: errors.New("disk on fire"),
+			name: "a broken store", body: `{"html":"x","file":"arch.html"}`, loaded: root, submitErr: errors.New("disk on fire"),
 			wantStatus: 500, wantCall: `submit /wt/a "x"`,
 			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
 		},
-		{name: "a relative dir", body: `{"dir":"wt","html":"x"}`, wantStatus: 400},
+		{name: "an unknown checkout", checkout: "bbbbbbbbbbbb", body: `{"html":"x"}`, wantStatus: 404, want: `{"error":{"code":"not_found","message":"unknown checkout"}}`},
 		{name: "no JSON", body: `nope`, wantStatus: 400},
 	}
 	for _, tt := range tests {
@@ -238,7 +239,11 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 			s := newServer(t, nil)
 			s.worktrees.loaded, s.worktrees.err = tt.loaded, tt.loadErr
 			s.diagrams.err = tt.submitErr
-			resp := s.do(t, http.MethodPost, "/api/agent/diagrams", tt.body, nil)
+			checkout := tt.checkout
+			if checkout == "" {
+				checkout = "aaaaaaaaaaaa"
+			}
+			resp := s.do(t, http.MethodPost, "/api/v1/agent/checkouts/"+checkout+":uploadDiagram", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)

@@ -201,7 +201,7 @@ func (c Client) SetLocalValue(ctx context.Context, req EnvSetRequest) (EnvOutput
 	body := struct {
 		Value string `json:"value"`
 	}{req.Value}
-	err = c.answer(ctx, http.MethodPut, path+"/"+url.PathEscape(req.Name), body, &out, envAnswered(&out))
+	err = c.answer(ctx, http.MethodPatch, path+"/"+url.PathEscape(req.Name), body, &out, envAnswered(&out))
 	return out, err
 }
 
@@ -219,7 +219,7 @@ func (c Client) UnsetLocalValue(ctx context.Context, dir, name string) (EnvOutpu
 	return out, err
 }
 
-// localValuesPath is the local-values route of the repository holding
+// localValuesPath is the localValues collection of the repository holding
 // dir; without one, out is the refusal to show, or err why not.
 func (c Client) localValuesPath(ctx context.Context, dir string) (string, EnvOutput, error) {
 	co, problem, err := c.checkoutOf(ctx, dir)
@@ -232,5 +232,5 @@ func (c Client) localValuesPath(ctx context.Context, dir string) (string, EnvOut
 	if problem != nil {
 		return "", EnvOutput{Error: problem, Next: envNext[setup.VaultNoWorktree]}, nil
 	}
-	return "/api/repos/" + url.PathEscape(co.RepoID) + "/local-values", EnvOutput{}, nil
+	return "/api/v1/repos/" + url.PathEscape(co.RepoID) + "/localValues", EnvOutput{}, nil
 }

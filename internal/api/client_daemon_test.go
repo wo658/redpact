@@ -82,14 +82,14 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 	t.Helper()
 	f := &fakeRuntime{home: home, version: version}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/runtime", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" {
 			w.WriteHeader(401)
 			return
 		}
 		fmt.Fprintf(w, `{"version":%q}`, f.version)
 	})
-	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/v1/runtime:shutdown", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.stopped = true
 		f.mu.Unlock()
@@ -99,7 +99,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 	})
 	// Every absolute folder but /tmp is a worktree; its checkout ID is
 	// the folder without slashes.
-	mux.HandleFunc("POST /api/checkouts", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/v1/checkouts", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Dir string `json:"dir"`
 		}
@@ -117,7 +117,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		w.WriteHeader(201)
 		_ = json.NewEncoder(w).Encode(evidence.Checkout{ID: strings.ReplaceAll(req.Dir, "/", ""), Path: req.Dir})
 	})
-	mux.HandleFunc("POST /api/checkouts/{id}/test-plans", func(w http.ResponseWriter, r *http.Request) {
+	resource(mux, "/api/v1/checkouts/{id}", map[string]http.HandlerFunc{"POST :planTests": func(w http.ResponseWriter, r *http.Request) {
 		f.planned = TestRequest{}
 		_ = json.NewDecoder(r.Body).Decode(&f.planned)
 		f.planned.Dir = "/" + r.PathValue("id")
@@ -127,8 +127,8 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})
-	})
-	mux.HandleFunc("POST /api/checkouts/{id}/runs", func(w http.ResponseWriter, r *http.Request) {
+	}})
+	mux.HandleFunc("POST /api/v1/checkouts/{id}/runs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&f.posted)
 		f.posted["checkout"] = r.PathValue("id")
 		if f.posted["checkout"] == "bad" {
@@ -139,17 +139,17 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		w.WriteHeader(202)
 		_ = json.NewEncoder(w).Encode(evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Queued}})
 	})
-	mux.HandleFunc("GET /api/runs/r1", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/runs/r1", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(f.run)
 	})
-	mux.HandleFunc("GET /api/runs/r1/answer", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/runs/r1/testOutput", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(TestAnswer(f.run, "LINK", config.Report{}))
 	})
-	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("run") != "r1" || r.Header.Get("Last-Event-ID") != "0" {
 			w.WriteHeader(400)
 			return
@@ -247,7 +247,7 @@ func TestConnect(t *testing.T) {
 
 func TestOpenURLUsesASignInCode(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/sign-in-codes" || r.Header.Get("Authorization") != "Bearer tok" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/signInCodes" || r.Header.Get("Authorization") != "Bearer tok" {
 			http.Error(w, "unexpected request", http.StatusBadRequest)
 			return
 		}

@@ -168,7 +168,7 @@ var streamed = map[string]string{"Accept": "application/x-ndjson"}
 
 func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{}","file":"p.json","env":["HOME=/me"]}`, streamed)
+	resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{}","file":"p.json","env":["HOME=/me"]}`, streamed)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/x-ndjson" {
 		t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
@@ -196,7 +196,7 @@ func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 
 func TestSetupCheckAnswersOnceWithoutAskingForProgress(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{}","file":"p.json"}`, nil)
+	resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{}","file":"p.json"}`, nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" {
 		t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
@@ -223,7 +223,7 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.setup.err = &setup.Error{Code: setup.SettingsInvalid, Err: errors.New("bad")}
-			resp := s.do(t, http.MethodPost, "/api/checkouts/aaaaaaaaaaaa/setup/check", `{"settings":"{","file":"p.json"}`, tt.header)
+			resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{","file":"p.json"}`, tt.header)
 			body := readBody(t, resp)
 			if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Content-Type") != tt.wantType {
 				t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
@@ -292,7 +292,7 @@ func (f *setupRuntime) start(t *testing.T) Client {
 		f.paths = append(f.paths, r.Method+" "+r.URL.Path)
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		if r.URL.Path == "/api/checkouts" {
+		if r.URL.Path == "/api/v1/checkouts" {
 			if body["dir"] == "/nogit" {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				_, _ = w.Write([]byte(`{"error":{"code":"git_missing","message":"git cannot run"}}`))
@@ -342,7 +342,7 @@ func TestClientCheckoutOf(t *testing.T) {
 			if tt.wantProblem != "" && (problem == nil || problem.Code != tt.wantProblem || problem.Message == "") {
 				t.Fatalf("problem %+v, want %s with a message", problem, tt.wantProblem)
 			}
-			if want := []string{"POST /api/checkouts"}; !slices.Equal(rt.paths, want) {
+			if want := []string{"POST /api/v1/checkouts"}; !slices.Equal(rt.paths, want) {
 				t.Errorf("paths %q, want %q", rt.paths, want)
 			}
 		})
@@ -388,7 +388,7 @@ func TestClientCheckSetup(t *testing.T) {
 		},
 		{name: "a refusal is an answer", dir: "/wt", status: 400, body: `{"answer":{"ok":false,"error":{"code":"settings_invalid","message":"x"}}}` + "\n", wantErr: "settings_invalid"},
 		{name: "so is a refusal outside the stream", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}` + "\n", wantErr: "unauthorized"},
-		{name: "a folder outside a repository is refused before any check", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/checkouts"}},
+		{name: "a folder outside a repository is refused before any check", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/v1/checkouts"}},
 		{name: "a stream that ends without an answer is an error", dir: "/wt", status: 200, body: `{"progress":{"step":"started","test":"unit"}}` + "\n", wantSteps: []string{"started"}, callErr: true},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true},
 	}
@@ -407,7 +407,7 @@ func TestClientCheckSetup(t *testing.T) {
 			}
 			wantPaths := tt.wantPaths
 			if wantPaths == nil {
-				wantPaths = []string{"POST /api/checkouts", "POST /api/checkouts/abc/setup/check"}
+				wantPaths = []string{"POST /api/v1/checkouts", "POST /api/v1/checkouts/abc:checkSettings"}
 			}
 			if !slices.Equal(rt.paths, wantPaths) {
 				t.Errorf("paths %q, want %q", rt.paths, wantPaths)
@@ -451,8 +451,8 @@ func TestClientApplySetup(t *testing.T) {
 		wantNext  string
 		wantPaths []string
 	}{
-		{name: "asks the checkout", dir: "/wt", wantErr: "not_checked", wantNext: "n", wantPaths: []string{"POST /api/checkouts", "POST /api/checkouts/abc/setup/apply"}},
-		{name: "a folder outside a repository is refused", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/checkouts"}},
+		{name: "asks the checkout", dir: "/wt", wantErr: "not_checked", wantNext: "n", wantPaths: []string{"POST /api/v1/checkouts", "POST /api/v1/checkouts/abc:applySettings"}},
+		{name: "a folder outside a repository is refused", dir: "/tmp", wantErr: "no_worktree", wantNext: setupNext[setup.NoWorktree], wantPaths: []string{"POST /api/v1/checkouts"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
