@@ -51,7 +51,7 @@ export function limitsRow(r: RoleLimits, timeoutMinutes: number): LimitsRow {
     writes: r.writes === "worktree" ? "Its worktree" : "Nothing",
     tools,
     commits: r.writes === "worktree",
-    network: r.network === "socket" ? "Redpact's socket only" : "None",
+    network: "None",
     time: `${timeoutMinutes} min`,
   };
 }

@@ -469,7 +469,7 @@ export type RuntimeEvent =
 // agent, an ask agent answering a person's question about a report, or a
 // setup agent helping them set a worktree up. Its record never holds a
 // token.
-export type AgentRole = "merge" | "infra" | "ask" | "setup";
+export type AgentRole = "merge" | "ask" | "setup";
 export type AgentRunState = "running" | "exited" | "failed" | "cli_missing" | "not_signed_in";
 
 export interface AgentRecord {
@@ -551,8 +551,8 @@ export interface RoleLimits {
   tools: string[];
   // Tools refused by name as well.
   denied: string[];
-  // "socket": the Redpact daemon's socket only.
-  network: "none" | "socket";
+  // "none": no network.
+  network: "none";
 }
 
 export interface AgentLimits {

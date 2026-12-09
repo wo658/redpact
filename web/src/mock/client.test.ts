@@ -667,7 +667,6 @@ describe("mock agent sign-in", () => {
     expect(limits.timeoutMinutes).toBe(30);
     expect(limits.roles.map((r) => [r.role, r.writes, r.network])).toEqual([
       ["merge", "worktree", "none"],
-      ["infra", "worktree", "socket"],
       ["ask", "nothing", "none"],
     ]);
   });

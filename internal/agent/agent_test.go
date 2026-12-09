@@ -12,7 +12,6 @@ const (
 	worktree = "/work/repo-merge-1"
 	gitDir   = "/work/repo/.git"
 	home     = "/Users/me"
-	socket   = "/Users/me/.redpact/redpact.sock"
 )
 
 func TestBuildClaude(t *testing.T) {
@@ -28,7 +27,7 @@ func TestBuildClaude(t *testing.T) {
 		wantModel    bool
 	}{
 		{
-			name:      "merge agent gets git reads and no socket",
+			name:      "merge agent gets git reads",
 			spec:      Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home},
 			wantTools: readOnlyTools,
 			wantSettings: `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,` +
@@ -38,11 +37,11 @@ func TestBuildClaude(t *testing.T) {
 				`"disableAllHooks":true}`,
 		},
 		{
-			name:      "infra agent may reach the daemon socket and run stack check",
-			spec:      Spec{Role: evidence.RoleInfra, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home, DataDir: "/Users/me/.redpact", Socket: socket, Model: "sonnet"},
-			wantTools: append(slices.Clone(readOnlyTools), "Bash(redpact stack check:*)"),
+			name:      "an agent may not read the data folder and runs the model asked",
+			spec:      Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home, DataDir: "/Users/me/.redpact", Model: "sonnet"},
+			wantTools: readOnlyTools,
 			wantSettings: `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,` +
-				`"network":{"allowedDomains":[],"allowUnixSockets":["/Users/me/.redpact/redpact.sock"]},` +
+				`"network":{"allowedDomains":[]},` +
 				`"filesystem":{"denyWrite":["/work/repo/.git"],"denyRead":["/Users/me/.ssh","/Users/me/.aws","/Users/me/.config/gh","/Users/me/.gnupg","/Users/me/.docker","/Users/me/.redpact"]}},` +
 				`"permissions":{"deny":["Read(~/.ssh/**)","Read(~/.aws/**)","Read(~/.config/gh/**)","Read(~/.gnupg/**)","Read(~/.docker/**)","Read(//Users/me/.redpact/**)"]},` +
 				`"disableAllHooks":true}`,
@@ -109,9 +108,6 @@ func TestBuildRefuses(t *testing.T) {
 		{name: "git dir inside the worktree", change: func(s *Spec) { s.GitDir = worktree + "/.git" }, want: ErrInvalid},
 		{name: "claude without home", change: func(s *Spec) { s.Home = "" }, want: ErrInvalid},
 		{name: "relative data folder", change: func(s *Spec) { s.DataDir = ".redpact" }, want: ErrInvalid},
-		{name: "merge agent with a socket", change: func(s *Spec) { s.Socket = socket }, want: ErrInvalid},
-		{name: "infra agent without a socket", change: func(s *Spec) { s.Role = evidence.RoleInfra }, want: ErrInvalid},
-		{name: "infra agent on codex", change: func(s *Spec) { s.Role, s.Harness, s.Socket = evidence.RoleInfra, evidence.Codex, socket }, want: ErrUnsupported},
 		{name: "model that looks like a flag", change: func(s *Spec) { s.Model = "--dangerously-skip-permissions" }, want: ErrInvalid},
 	}
 	for _, tt := range tests {

@@ -68,13 +68,6 @@ export const mockAgentLimits: AgentLimits = {
   roles: [
     { role: "merge", writes: "worktree", tools: fileTools, denied: ["WebFetch", "WebSearch"], network: "none" },
     {
-      role: "infra",
-      writes: "worktree",
-      tools: [...fileTools, "Bash(redpact stack check:*)"],
-      denied: ["WebFetch", "WebSearch"],
-      network: "socket",
-    },
-    {
       role: "ask",
       writes: "nothing",
       tools: ["Read", "Grep", "Glob", ...gitReads],

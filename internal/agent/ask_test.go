@@ -55,7 +55,6 @@ func TestBuildRefusesAsk(t *testing.T) {
 		want   error
 	}{
 		{name: "ask on codex", change: func(s *Spec) { s.Harness = evidence.Codex }, want: ErrUnsupported},
-		{name: "ask with a socket", change: func(s *Spec) { s.Socket = socket }, want: ErrInvalid},
 		{name: "session that is not a uuid", change: func(s *Spec) { s.Session = "--dangerously-skip-permissions" }, want: ErrInvalid},
 		{name: "upper-case session", change: func(s *Spec) { s.Session = "0F8FAD5B-D9CB-469F-A165-70867728950E" }, want: ErrInvalid},
 		{name: "resume without a session", change: func(s *Spec) { s.Session, s.Resume = "", true }, want: ErrInvalid},

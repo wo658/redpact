@@ -8,8 +8,6 @@ type AgentRole string
 const (
 	// RoleMerge fixes a merge worktree until the merged result passes.
 	RoleMerge AgentRole = "merge"
-	// RoleInfra fixes the shared dependency stack definition.
-	RoleInfra AgentRole = "infra"
 	// RoleAsk answers a person's question about a checkout and changes nothing.
 	RoleAsk AgentRole = "ask"
 	// RoleSetup helps a person set a worktree up: it reads and proposes settings

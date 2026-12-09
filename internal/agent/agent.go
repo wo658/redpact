@@ -48,9 +48,6 @@ type Spec struct {
 	// DataDir is Redpact's data folder, which holds local values;
 	// the agent may not read it. Empty skips the rule.
 	DataDir string
-	// Socket is the Redpact daemon socket an infra agent asks to check a
-	// stack through; a merge agent has none.
-	Socket string
 	// Model is passed to the CLI when set.
 	Model string
 	// Session is the CLI session the agent starts (a lowercase UUID), so a
@@ -94,7 +91,7 @@ func Build(s Spec) (Command, error) {
 }
 
 func check(s Spec) error {
-	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleInfra && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
+	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
 		return fmt.Errorf("%w: role %q", ErrUnsupported, s.Role)
 	}
 	if s.Harness != evidence.Claude && s.Harness != evidence.Codex {
@@ -115,13 +112,6 @@ func check(s Spec) error {
 		return fmt.Errorf("%w: data folder %q must be absolute", ErrInvalid, s.DataDir)
 	}
 	switch {
-	case s.Role != evidence.RoleInfra && s.Socket != "":
-		return fmt.Errorf("%w: a %s agent reaches no socket", ErrInvalid, s.Role)
-	case s.Role == evidence.RoleInfra && !filepath.IsAbs(s.Socket):
-		return fmt.Errorf("%w: an infra agent needs the absolute daemon socket path", ErrInvalid)
-	case s.Role == evidence.RoleInfra && s.Harness == evidence.Codex:
-		// Codex has no setting that opens one socket while the network is off.
-		return fmt.Errorf("%w: infra agent on codex", ErrUnsupported)
 	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.Codex:
 		// codex exec resume takes none of the sandbox options, so a
 		// follow-up could not be held to the first start's limits.
@@ -160,8 +150,7 @@ type claudeSandbox struct {
 }
 
 type claudeNetwork struct {
-	AllowedDomains   []string `json:"allowedDomains"`
-	AllowUnixSockets []string `json:"allowUnixSockets,omitempty"`
+	AllowedDomains []string `json:"allowedDomains"`
 }
 
 type claudeFilesystem struct {
@@ -197,9 +186,6 @@ func claude(s Spec) (Command, error) {
 	limits := LimitsOf(s.Role)
 	if limits.Writes == WritesNothing {
 		settings.Sandbox.Filesystem.DenyWrite = append(settings.Sandbox.Filesystem.DenyWrite, s.Worktree)
-	}
-	if limits.Network == NetworkSocket {
-		settings.Sandbox.Network.AllowUnixSockets = []string{s.Socket}
 	}
 	data, err := json.Marshal(settings)
 	if err != nil {

@@ -16,9 +16,11 @@ func TestLimitsOf(t *testing.T) {
 		want Limits
 	}{
 		{evidence.RoleMerge, Limits{Role: evidence.RoleMerge, Writes: WritesWorktree, Tools: fileTools, Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
-		{evidence.RoleInfra, Limits{Role: evidence.RoleInfra, Writes: WritesWorktree, Tools: append(slices.Clone(fileTools), "Bash(redpact stack check:*)"), Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkSocket}},
 		{evidence.RoleAsk, Limits{Role: evidence.RoleAsk, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, gitTools...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
 		{evidence.RoleSetup, Limits{Role: evidence.RoleSetup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Bash(redpact guide:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
+	}
+	if want := []evidence.AgentRole{evidence.RoleMerge, evidence.RoleAsk, evidence.RoleSetup}; !slices.Equal(Roles, want) {
+		t.Fatalf("Roles = %q, want %q", Roles, want)
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.role), func(t *testing.T) {
@@ -34,9 +36,6 @@ func TestBuildFollowsLimits(t *testing.T) {
 	for _, role := range Roles {
 		t.Run(string(role), func(t *testing.T) {
 			s := Spec{Role: role, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home}
-			if role == evidence.RoleInfra {
-				s.Socket = socket
-			}
 			cmd, err := Build(s)
 			if err != nil {
 				t.Fatal(err)

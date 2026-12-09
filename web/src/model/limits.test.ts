@@ -27,13 +27,17 @@ describe("limitsRow", () => {
       },
     ],
     [
-      "infra: its extra command, and the socket",
-      role({ role: "infra", tools: [...fileTools, "Bash(redpact stack check:*)"], network: "socket" }),
+      "setup: its extra commands",
+      role({ role: "setup", writes: "nothing", tools: ["Bash(git log:*)", "Bash(redpact guide:*)", "Bash(redpact setup scan:*)"] }),
       {
-        writes: "Its worktree",
-        tools: [{ text: "File tools" }, { text: "git diff/status/log/show", code: true }, { text: "redpact stack check", code: true }],
-        commits: true,
-        network: "Redpact's socket only",
+        writes: "Nothing",
+        tools: [
+          { text: "git log", code: true },
+          { text: "redpact guide", code: true },
+          { text: "redpact setup scan", code: true },
+        ],
+        commits: false,
+        network: "None",
         time: "30 min",
       },
     ],

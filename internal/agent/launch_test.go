@@ -271,7 +271,7 @@ func TestStartRefuses(t *testing.T) {
 		{name: "no checkout", req: Request{Spec: spec(), Prompt: "p"}, code: Invalid},
 		{name: "no prompt", req: Request{Checkout: "c1", Spec: spec()}, code: Invalid},
 		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
-		{name: "infra agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleInfra, Harness: evidence.Codex, Worktree: "/w", GitDir: "/g", Socket: "/s"}, Prompt: "p"}, code: NotSupported},
+		{name: "ask agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleAsk, Harness: evidence.Codex, Worktree: "/w", GitDir: "/g"}, Prompt: "p"}, code: NotSupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
