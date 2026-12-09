@@ -200,3 +200,73 @@ func TestWatchRun(t *testing.T) {
 		t.Fatalf("log after the end = %q, want nothing", log.String())
 	}
 }
+
+// Check asks even when today's check is done: a release published later
+// in the day is otherwise missed until tomorrow.
+func TestWatchCheck(t *testing.T) {
+	boom := errors.New("boom")
+	morning := time.Date(2026, 12, 9, 0, 8, 0, 0, time.UTC)
+	later := morning.Add(4 * time.Hour)
+	tests := []struct {
+		name       string
+		fromSource bool
+		sourceErr  error
+		wantErr    error
+		wantAsked  int
+		wantView   View
+	}{
+		{
+			name:      "asks again the same day",
+			wantAsked: 1,
+			wantView:  View{Current: "v0.1.0", Latest: "v0.1.1", Available: true, CheckedAt: &later},
+		},
+		{
+			name:       "built from source",
+			fromSource: true,
+			wantErr:    ErrFromSource,
+			wantView:   View{Current: "v0.1.0", FromSource: true},
+		},
+		{
+			name:      "the check fails",
+			sourceErr: boom,
+			wantErr:   boom,
+			wantAsked: 1,
+			wantView:  View{Current: "v0.1.0", Latest: "v0.1.0", CheckedAt: &morning},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			asked := 0
+			w := &Watch{
+				Service: UpdateService{
+					Current:    "v0.1.0",
+					FromSource: tt.fromSource,
+					Source:     countingSource{fakeSource: fakeSource{latest: "v0.1.1", err: tt.sourceErr}, asked: &asked},
+				},
+				Memory: &fakeMemory{latest: "v0.1.0", at: morning},
+				Now:    func() time.Time { return later },
+			}
+			v, err := w.Check(context.Background())
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err %v, want %v", err, tt.wantErr)
+			}
+			if asked != tt.wantAsked {
+				t.Fatalf("asked %d times, want %d", asked, tt.wantAsked)
+			}
+			if !sameView(v, tt.wantView) {
+				t.Fatalf("view %+v, want %+v", v, tt.wantView)
+			}
+		})
+	}
+}
+
+func sameView(a, b View) bool {
+	if (a.CheckedAt == nil) != (b.CheckedAt == nil) {
+		return false
+	}
+	if a.CheckedAt != nil && !a.CheckedAt.Equal(*b.CheckedAt) {
+		return false
+	}
+	a.CheckedAt, b.CheckedAt = nil, nil
+	return a == b
+}

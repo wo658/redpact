@@ -84,6 +84,20 @@ func (w *Watch) Tick(ctx context.Context) error {
 	if !due {
 		return nil
 	}
+	return w.ask(ctx, now)
+}
+
+// Check asks for the newest release now, even when today's check is done:
+// a release published later in the day would otherwise wait for tomorrow.
+func (w *Watch) Check(ctx context.Context) (View, error) {
+	if w.Service.FromSource {
+		return w.View(), ErrFromSource
+	}
+	err := w.ask(ctx, w.Now())
+	return w.View(), err
+}
+
+func (w *Watch) ask(ctx context.Context, now time.Time) error {
 	latest, err := w.Service.Source.Latest(ctx)
 	if err != nil {
 		return err
