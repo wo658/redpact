@@ -29,7 +29,7 @@ There is no house style. Each page takes the look its work calls for.
 
 ## What the page is for
 
-The Changes tab already shows the diff, and Redpact shows the verdict, the
+The Diff tab already shows the diff, and Redpact shows the verdict, the
 commits and the changed files beside the page. The page does what they
 cannot: it makes the work easy to understand for a person who did not do
 it, so they can decide in a few minutes whether it goes in.

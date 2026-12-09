@@ -41,7 +41,7 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
 
 - **Report:** 에이전트가 만든 페이지. 샌드박스된 프레임 안에 표시되고,
   대시보드의 밝은·어두운 테마를 따르며, 링크로 바뀐 파일을 열 수 있습니다.
-- **Changes:** 파일별 diff
+- **Diff:** 파일별 변경. 탭에 더하고 뺀 줄 수가 보입니다.
 - **Tests:** 실행 기록과 로그, 기준 브랜치와의 비교
 
 ### 작업에 대해 묻기

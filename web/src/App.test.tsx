@@ -165,7 +165,7 @@ describe("App", () => {
     expect(link.getAttribute("href")).toBe("#/settings/app");
   });
 
-  it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {
+  it("opens work from History: the branch, its state, and Report, Tests and Diff tabs", async () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
     await go("#/history/commit/a1c4e9f02b7d/worktree/co-1");
@@ -174,7 +174,7 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
     expect(screen.getByText("Ready")).toBeTruthy();
     const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Changes5"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Diff+312 −10"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();

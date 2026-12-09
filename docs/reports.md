@@ -40,7 +40,8 @@ Select one to see:
 
 - **Report:** the agent's page, shown in a sandboxed frame. It follows the
   dashboard's light or dark theme, and its links can open a changed file.
-- **Changes:** the diff, file by file.
+- **Diff:** the changes, file by file, with the lines added and removed on
+  the tab.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
 ### Ask about the work

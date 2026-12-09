@@ -20,7 +20,8 @@ describe("ChangesPage", () => {
   it("lists the changed files with their marks and totals beside the open file's diff", async () => {
     await mount("feat/order-refund");
     const files = await screen.findByRole("region", { name: "Files" });
-    expect(within(files).getByLabelText("+312 −10 lines").textContent).toBe("+312 −10");
+    // The totals are on the Diff tab; the list starts with the files.
+    expect(within(files).queryByText(/^\+312/)).toBeNull();
     const tree = within(files).getByRole("tree", { name: "Changed files" });
     const row = within(tree).getByTitle("src/orders/OrderController.kt");
     // The counts, then the change letter, as the design orders them.

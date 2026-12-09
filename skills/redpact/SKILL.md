@@ -186,7 +186,7 @@ decision.
 ### Writing the report
 
 A person reads the report to decide whether the work goes in, often without
-reading the diff. The Changes tab already shows the diff, and Redpact shows
+reading the diff. The Diff tab already shows the diff, and Redpact shows
 the verdict, the commits and the changed files beside the page, so do not
 repeat them. Make the page the way Claude makes an artifact, for that person,
 not for another agent: it helps them understand the work quickly. It fills
@@ -204,7 +204,7 @@ Start from what the reader must understand, not from a list of headings:
 5. **What is left**: risks, and anything you could not verify. Mark it so
    it stands out.
 
-Leave code diffs out of the page: the reader reads them in the Changes tab,
+Leave code diffs out of the page: the reader reads them in the Diff tab,
 and code in the page makes it harder to read. Name a file with a link that
 opens it there (below) when the text needs it. Keep prose short. Run `redpact guide report`
 before you make the page: it says how to plan it, pick its picture, draw
@@ -238,9 +238,9 @@ What Redpact gives the page:
   as `redpact result` prints them) and `changes` (each changed file's
   `path`, `status`, `additions`, `deletions` and `hunks`; null when they
   could not be read). `redpact.openFile(path)` opens a changed file in the
-  Changes tab.
+  Diff tab.
 - A link with `data-file="path"` or `href="redpact:changes/path"` opens a
-  changed file in the Changes tab; an `https:` link opens in a new tab
+  changed file in the Diff tab; an `https:` link opens in a new tab
   when the reader clicks it.
 - CSS variables for the app's light and dark theme, which the page follows
   as the reader switches: `--rp-bg`, `--rp-fg`, `--rp-muted`, `--rp-line`,

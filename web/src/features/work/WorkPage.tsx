@@ -21,12 +21,17 @@ import { ChangeRequestDialog } from "./ChangeRequestDialog";
 import { PushDialog } from "./PushDialog";
 import { consentToPush, pushConsented } from "../../ui/pushConsent";
 
-const tabLabels: Record<WorkTab, string> = { report: "Report", tests: "Tests", changes: "Changes" };
+const tabLabels: Record<WorkTab, string> = { report: "Report", tests: "Tests", changes: "Diff" };
+
+const lineTotals = (files: { insertions: number; deletions: number }[]) => ({
+  added: files.reduce((n, f) => n + f.insertions, 0),
+  deleted: files.reduce((n, f) => n + f.deletions, 0),
+});
 
 type Dialog = { kind: "changes"; text: string } | { kind: "fix" } | { kind: "push"; remote: string; go: () => void };
 
 // WorkPage frames one piece of work: the header (branch, state, actions) and
-// the Report, Tests and Changes tabs; the shell puts the tab's page inside.
+// the Report, Tests and Diff tabs; the shell puts the tab's page inside.
 // The header's actions follow the work's state (model/review.ts); they are
 // built here, once for every tab, and so is the change request dialog.
 export function WorkPage({
@@ -235,7 +240,7 @@ export function WorkPage({
                     label: tabLabels[t],
                     href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
                     current: t === tab,
-                    count: t === "changes" && row ? row.files.length : undefined,
+                    lines: t === "changes" && row ? lineTotals(row.files) : undefined,
                   }))}
                 />
                 {/* The report's own tools (its version) sit right after the tabs, as the Report tab's. */}

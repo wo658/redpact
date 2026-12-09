@@ -168,8 +168,8 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
 function versionOptions(r: Report) {
   return r.versions.toReversed().map((v) => ({
     value: String(v.version),
-    label: v.version === r.version ? `v${v.version} · latest` : `v${v.version}`,
-    description: when(v.submittedAt),
+    label: `v${v.version}`,
+    description: v.version === r.version ? `Latest · ${when(v.submittedAt)}` : when(v.submittedAt),
   }));
 }
 

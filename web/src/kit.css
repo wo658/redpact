@@ -2367,3 +2367,23 @@
     margin-left: -1px;
   }
 }
+
+/* Under the work header the tabs' content shares the header's surface: no
+   grey bar or rule starts a second band, the way Linear's diff sits under
+   its tabs. Only the file list keeps a faint line beside the diff. */
+@layer app {
+  .work-content .viewer-bar {
+    border-bottom: 0;
+    background: transparent;
+  }
+  .work-content .files-side {
+    border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .work-content .files-side > .tree {
+    padding-top: 4px;
+  }
+  .work-views .tab-count .add,
+  .work-views .tab-count .del {
+    font-size: 0.75rem;
+  }
+}

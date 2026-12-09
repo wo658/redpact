@@ -102,7 +102,7 @@ describe("work header and report", () => {
     mount();
     await openReport("feat/order-refund");
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    for (const name of [/Changes/, /Tests/]) {
+    for (const name of [/Diff/, /Tests/]) {
       await go(screen.getByRole("tab", { name }).getAttribute("href")!);
       expect(screen.getByRole("button", { name: "Ask" }).getAttribute("aria-pressed")).toBe("true");
       expect(within(screen.getByRole("tabpanel")).getByRole("region", { name: "Ask" })).toBeTruthy();
@@ -156,7 +156,8 @@ describe("work header and report", () => {
     expect(latest).toContain("charges B");
     fireEvent.pointerDown(picker, { button: 0, pointerType: "mouse" });
     const options = await screen.findAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual([expect.stringMatching(/^v2 · latest/), expect.stringMatching(/^v1/)]);
+    expect(picker.textContent).not.toContain("latest");
+    expect(options.map((o) => o.textContent)).toEqual([expect.stringMatching(/^v2Latest · /), expect.stringMatching(/^v1[^L]/)]);
     await act(async () => {
       fireEvent.pointerUp(options[1], { button: 0, pointerType: "mouse" });
     });
