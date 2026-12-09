@@ -81,14 +81,6 @@ func TestReveal(t *testing.T) {
 	}
 }
 
-func TestGitEndpointsNeedToken(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/v1/repos", "", map[string]string{"Authorization": ""})
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status %d, want 401", resp.StatusCode)
-	}
-}
-
 // fakeRepos answers for repository r1 and checkout aaaaaaaaaaaa, and
 // validates commit IDs and paths the way the service does.
 type fakeRepos struct{}

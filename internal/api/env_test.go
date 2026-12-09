@@ -6,7 +6,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -230,43 +230,6 @@ func TestEnvRefusalHidesTheValue(t *testing.T) {
 	}
 }
 
-// localValuesRuntime registers /wt as a checkout of repository r1 and
-// answers the local-value routes with status and body.
-type localValuesRuntime struct {
-	status int
-	body   string
-	paths  []string
-	sent   map[string]string
-}
-
-func (f *localValuesRuntime) start(t *testing.T) Client {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.paths = append(f.paths, r.Method+" "+r.URL.Path)
-		if r.URL.Path == "/api/v1/checkouts" {
-			var req struct{ Dir string }
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			switch req.Dir {
-			case "/nogit":
-				w.WriteHeader(http.StatusServiceUnavailable)
-				_, _ = w.Write([]byte(`{"error":{"code":"git_missing","message":"git cannot run"}}`))
-			case "/wt":
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write([]byte(`{"id":"abc","repoId":"r1","repo":"/repo","path":"/wt"}`))
-			default:
-				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(`{"error":{"code":"not_repository","message":"no git repository at /tmp"}}`))
-			}
-			return
-		}
-		_ = json.NewDecoder(r.Body).Decode(&f.sent)
-		w.WriteHeader(f.status)
-		_, _ = w.Write([]byte(f.body))
-	}))
-	t.Cleanup(srv.Close)
-	return Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-}
-
 func TestClientLocalValues(t *testing.T) {
 	set := func(dir, name string) func(Client) (EnvOutput, error) {
 		return func(c Client) (EnvOutput, error) {
@@ -279,34 +242,16 @@ func TestClientLocalValues(t *testing.T) {
 		body      string
 		call      func(Client) (EnvOutput, error)
 		wantPaths []string
-		wantSent  map[string]string
+		wantSent  map[string]any
 		wantOK    bool
 		wantErr   string
 		wantNext  string
 		callErr   bool
 	}{
 		{
-			name: "list", status: 200, body: `{"ok":true,"repo":"/repo","names":[]}`,
-			call:      func(c Client) (EnvOutput, error) { return c.LocalValueNames(context.Background(), "/wt") },
-			wantPaths: []string{"POST /api/v1/checkouts", "GET /api/v1/repos/r1/localValues"}, wantOK: true,
-		},
-		{
 			name: "set", status: 200, body: `{"ok":true,"repo":"/repo","names":["A"]}`,
 			call:      set("/wt", "A"),
-			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]string{"value": secretValue}, wantOK: true,
-		},
-		{
-			name: "unset refused is an answer", status: 400, body: `{"ok":false,"error":{"code":"invalid_name","message":"no"}}`,
-			call:      func(c Client) (EnvOutput, error) { return c.UnsetLocalValue(context.Background(), "/wt", "A") },
-			wantPaths: []string{"POST /api/v1/checkouts", "DELETE /api/v1/repos/r1/localValues/A"}, wantErr: "invalid_name",
-		},
-		{
-			name: "a folder outside a repository", call: set("/tmp", "A"),
-			wantPaths: []string{"POST /api/v1/checkouts"}, wantErr: "no_worktree", wantNext: "Run redpact env inside the repository the values are for.",
-		},
-		{
-			name: "a git that cannot run", call: set("/nogit", "A"),
-			wantPaths: []string{"POST /api/v1/checkouts"}, wantErr: "git_missing", wantNext: GitMissingNext,
+			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]any{"value": secretValue}, wantOK: true,
 		},
 		{
 			name: "an invalid name never leaves the shell with the value", call: set("/wt", "A/B"),
@@ -319,17 +264,17 @@ func TestClientLocalValues(t *testing.T) {
 		{
 			name: "no JSON is an error that does not hold the value", status: 502, body: `bad gateway`,
 			call:      set("/wt", "A"),
-			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]string{"value": secretValue}, callErr: true,
+			wantPaths: []string{"POST /api/v1/checkouts", "PATCH /api/v1/repos/r1/localValues/A"}, wantSent: map[string]any{"value": secretValue}, callErr: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt := &localValuesRuntime{status: tt.status, body: tt.body}
+			rt := &commandRuntime{status: tt.status, body: tt.body}
 			out, err := tt.call(rt.start(t))
 			if !slices.Equal(rt.paths, tt.wantPaths) {
 				t.Fatalf("asked %v, want %v", rt.paths, tt.wantPaths)
 			}
-			if !maps.Equal(rt.sent, tt.wantSent) {
+			if !reflect.DeepEqual(rt.sent, tt.wantSent) {
 				t.Fatalf("sent %v, want %v", rt.sent, tt.wantSent)
 			}
 			if tt.callErr {

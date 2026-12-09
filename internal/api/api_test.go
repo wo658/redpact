@@ -206,6 +206,29 @@ func TestSecurity(t *testing.T) {
 	}
 }
 
+// Every route under /api needs the token, whichever service answers it,
+// and none is asked before.
+func TestEveryRouteNeedsTheToken(t *testing.T) {
+	routes := []struct{ method, path string }{
+		{"GET", "/api/v1/schemas"}, {"GET", "/api/v1/repos"}, {"GET", "/api/v1/reports/" + reportID},
+		{"GET", "/api/v1/projects/community/diagram"}, {"GET", "/api/v1/projects/community/diagram:render"},
+		{"GET", "/api/v1/checkouts/aaaaaaaaaaaa/status"}, {"POST", "/api/v1/checkouts/aaaaaaaaaaaa:release"},
+		{"POST", "/api/v1/checkouts/aaaaaaaaaaaa/runs"}, {"POST", "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings"},
+		{"GET", "/api/v1/repos/r1/localValues"}, {"PATCH", "/api/v1/repos/r1/localValues/A"},
+		{"POST", "/api/v1/agent/checkouts/aaaaaaaaaaaa:submitReport"}, {"POST", "/api/v1/projectLists:check"},
+	}
+	s := newServer(t, nil)
+	for _, r := range routes {
+		resp := s.do(t, r.method, r.path, `{"value":"v"}`, map[string]string{"Authorization": ""})
+		if body := readBody(t, resp); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s %s = %d %s, want 401", r.method, r.path, resp.StatusCode, body)
+		}
+	}
+	if len(s.diagrams.calls) != 0 || len(s.reports.calls) != 0 || s.releaser.got != "" || len(s.worktrees.asked) != 0 || len(s.setup.calls) != 0 || len(s.vault.values) != 0 {
+		t.Fatal("a service was asked without the token")
+	}
+}
+
 func TestSignIn(t *testing.T) {
 	s := newServer(t, nil)
 	noAuth := map[string]string{"Authorization": ""}
@@ -321,8 +344,6 @@ func TestCheckoutRuns(t *testing.T) {
 		// Clients from before scopes asked for the whole default list.
 		{name: "names without a scope", body: `{"names": ["unit"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.ScopeFull}},
 		{name: "env alone is not a retest", body: `{"env": ["A=1"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.ScopeFull, Env: []string{"A=1"}}},
-		{name: "unknown checkout", path: "/api/v1/checkouts/bbbbbbbbbbbb/runs", body: `{"scope": "full"}`, wantCode: 404, wantErr: "not_found"},
-		{name: "unknown checkout on retest", path: "/api/v1/checkouts/bbbbbbbbbbbb:retest", body: `{}`, wantCode: 404, wantErr: "not_found"},
 		{name: "bad json", body: `{`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "unknown scope", body: `{"scope": "named"}`, wantCode: 400, wantErr: "invalid_request"},
 		{name: "settings problem", body: `{"scope": "change"}`, err: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad")}, wantCode: 422, wantErr: "settings_invalid"},
@@ -364,6 +385,30 @@ func TestCheckoutRuns(t *testing.T) {
 	}
 }
 
+// Every route of a checkout the runtime does not know answers not_found
+// before it reads a body or asks a service.
+func TestUnknownCheckout(t *testing.T) {
+	const at, agent = "/api/v1/checkouts/bbbbbbbbbbbb", "/api/v1/agent/checkouts/bbbbbbbbbbbb"
+	routes := []struct{ method, path string }{
+		{"GET", at}, {"GET", at + "/status"}, {"POST", at + "/runs"}, {"POST", at + ":retest"},
+		{"POST", at + ":planTests"}, {"POST", at + ":reveal"}, {"POST", at + ":release"},
+		{"POST", at + ":checkSettings"}, {"POST", at + ":applySettings"},
+		{"POST", agent + ":submitReport"}, {"POST", agent + ":uploadDiagram"},
+		{"GET", agent + "/exploration"}, {"POST", agent + "/exploration:start"},
+		{"POST", agent + "/exploration:addRequest"}, {"POST", agent + "/exploration:finish"},
+	}
+	s := newServer(t, nil)
+	for _, r := range routes {
+		resp := s.do(t, r.method, r.path, `{"title":"t","request":{"method":"GET"}}`, nil)
+		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `{"code":"not_found","message":"unknown checkout"}`) {
+			t.Errorf("%s %s = %d %s, want not_found", r.method, r.path, resp.StatusCode, body)
+		}
+	}
+	if s.runs.retested != "" || s.releaser.got != "" || len(s.explorer.calls) != 0 || len(s.worktrees.asked) != 0 || s.revealed != "" {
+		t.Fatal("a route asked a service about an unknown checkout")
+	}
+}
+
 func TestReadRuns(t *testing.T) {
 	s := newServer(t, nil)
 	if body := readBody(t, s.do(t, "GET", "/api/v1/runs/r1", "", nil)); !strings.Contains(body, `"name":"unit"`) {
@@ -385,12 +430,6 @@ func TestCheckouts(t *testing.T) {
 	}
 	if resp := s.do(t, "GET", "/api/v1/checkouts/aaaaaaaaaaaa", "", nil); resp.StatusCode != 200 {
 		t.Fatalf("checkout: status %d", resp.StatusCode)
-	}
-	if resp := s.do(t, "GET", "/api/v1/checkouts/bbbbbbbbbbbb", "", nil); resp.StatusCode != 404 {
-		t.Fatalf("unknown checkout: status %d, want 404", resp.StatusCode)
-	}
-	if resp := s.do(t, "POST", "/api/v1/checkouts/aaaaaaaaaaaa:retest", "", nil); resp.StatusCode != 202 || s.runs.retested != "aaaaaaaaaaaa" {
-		t.Fatalf("retest: status %d, retested %q", resp.StatusCode, s.runs.retested)
 	}
 }
 

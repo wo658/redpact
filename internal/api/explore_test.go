@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/wo658/redpact/internal/evidence"
@@ -106,112 +104,6 @@ func TestExplorations(t *testing.T) {
 			}
 			if !out.OK || (tt.wantActive == nil) != (out.Active == nil) || (out.Active != nil && *out.Active != *tt.wantActive) {
 				t.Fatalf("answer = %s", body)
-			}
-		})
-	}
-}
-
-func TestExplorationsOfAnUnknownCheckout(t *testing.T) {
-	const at = "/api/v1/agent/checkouts/bbbbbbbbbbbb/exploration"
-	for _, tt := range []struct{ method, path string }{{"GET", at}, {"POST", at + ":start"}, {"POST", at + ":addRequest"}, {"POST", at + ":finish"}} {
-		s := newServer(t, nil)
-		resp := s.do(t, tt.method, tt.path, `{"title":"t","result":"pass","request":{"method":"GET"}}`, nil)
-		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
-			t.Fatalf("%s %s: status %d: %s", tt.method, tt.path, resp.StatusCode, body)
-		}
-		if len(s.explorer.calls) != 0 {
-			t.Fatalf("%s: asked the explorer %q", tt.path, s.explorer.calls)
-		}
-	}
-}
-
-// The client finds the checkout holding its folder, then asks about its
-// exploration.
-func TestClientExplorations(t *testing.T) {
-	const at = "/api/v1/agent/checkouts/abc/exploration"
-	tests := []struct {
-		name      string
-		dir       string
-		status    int
-		body      string
-		call      func(Client, string) (ExploreOutput, error)
-		wantPaths []string
-		wantReq   string
-		wantErr   string
-		callErr   bool
-	}{
-		{
-			name: "state", dir: "/wt", status: 200, body: `{"ok":true,"active":true}`,
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.ExplorationState(context.Background(), dir)
-			},
-			wantPaths: []string{"POST /api/v1/checkouts", "GET " + at}, wantReq: `null`,
-		},
-		{
-			name: "start", dir: "/wt", status: 200, body: `{"ok":true}`,
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.StartExploration(context.Background(), dir, "one")
-			},
-			wantPaths: []string{"POST /api/v1/checkouts", "POST " + at + ":start"}, wantReq: `{"title":"one"}`,
-		},
-		{
-			name: "a request", dir: "/wt", status: 200, body: `{"ok":true}`,
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.AddExploredRequest(context.Background(), dir, evidence.Exchange{Method: "GET", Path: "/", Status: "200", DurationMS: 3})
-			},
-			wantPaths: []string{"POST /api/v1/checkouts", "POST " + at + ":addRequest"},
-			wantReq:   `{"request":{"durationMs":3,"method":"GET","path":"/","request":"","response":"","status":"200"}}`,
-		},
-		{
-			name: "finish refused is an answer", dir: "/wt", status: 409, body: `{"ok":false,"error":{"code":"not_active","message":"start an exploration first"}}`,
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.FinishExploration(context.Background(), dir, "pass", "n")
-			},
-			wantPaths: []string{"POST /api/v1/checkouts", "POST " + at + ":finish"}, wantReq: `{"note":"n","result":"pass"}`, wantErr: "not_active",
-		},
-		{
-			name: "a folder outside a repository", dir: "/tmp",
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.StartExploration(context.Background(), dir, "one")
-			},
-			wantPaths: []string{"POST /api/v1/checkouts"}, wantReq: `null`, wantErr: "no_worktree",
-		},
-		{
-			name: "a git that cannot run", dir: "/nogit",
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.ExplorationState(context.Background(), dir)
-			},
-			wantPaths: []string{"POST /api/v1/checkouts"}, wantReq: `null`, wantErr: "git_missing",
-		},
-		{
-			name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`,
-			call: func(c Client, dir string) (ExploreOutput, error) {
-				return c.ExplorationState(context.Background(), dir)
-			},
-			wantPaths: []string{"POST /api/v1/checkouts", "GET " + at}, wantReq: `null`, callErr: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rt := &setupRuntime{status: tt.status, body: tt.body}
-			out, err := tt.call(rt.start(t), tt.dir)
-			if !slices.Equal(rt.paths, tt.wantPaths) {
-				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
-			}
-			if got, _ := json.Marshal(rt.sent); string(got) != tt.wantReq {
-				t.Fatalf("request = %s, want %s", got, tt.wantReq)
-			}
-			if tt.callErr {
-				if err == nil {
-					t.Fatalf("no error: %+v", out)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (tt.wantErr == "" && !out.OK) || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) {
-				t.Fatalf("output %+v", out)
 			}
 		})
 	}

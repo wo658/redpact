@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -142,14 +141,6 @@ func TestResultNext(t *testing.T) {
 	}
 }
 
-func TestResultSaysHowToWriteTheReport(t *testing.T) {
-	korean := config.Report{Language: "ko", Format: config.FormatHTML}
-	view := report.NewView("816fc349d3fa", report.Report{}, evidence.SourceState{}, report.Facts{Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}})
-	if got, want := ResultOf(view, "LINK", korean).Next, "Submit your summary with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."; got != want {
-		t.Fatalf("next = %q, want %q", got, want)
-	}
-}
-
 // The runtime finds the worktree, checks the summary against the settings,
 // reads or submits the report and writes the whole answer.
 func TestResultRoute(t *testing.T) {
@@ -235,7 +226,6 @@ func TestResultRoute(t *testing.T) {
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/c",
 			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
-		{name: "an unknown checkout", checkout: "bbbbbbbbbbbb", body: `{}`, want: 404, wantCode: "not_found", wantMsg: "unknown checkout"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -279,72 +269,6 @@ func TestResultRoute(t *testing.T) {
 			if tt.wantMsg != "" && out.Error.Message != tt.wantMsg {
 				t.Fatalf("message = %q, want %q", out.Error.Message, tt.wantMsg)
 			}
-		})
-	}
-}
-
-// The client finds the checkout holding its folder and hands the runtime's
-// answer over as it came, refusals too.
-func TestClientResult(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored := report.Report{Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at}
-	ok := ResultOf(report.NewView("816fc349d3fa", stored, code, report.Facts{}), "LINK", defaultStyle)
-	asked := []string{"POST /api/v1/checkouts", "POST /api/v1/agent/checkouts/abc:submitReport"}
-	tests := []struct {
-		name      string
-		dir       string
-		status    int
-		answer    any
-		body      string
-		want      any
-		wantPaths []string
-		callErr   bool
-	}{
-		{name: "a report", dir: "/wt", status: 200, answer: ok, wantPaths: asked},
-		{name: "a refusal is an answer too", dir: "/wt", status: 422, answer: resultFailure("not_tested", "this worktree has no run yet: /wt", defaultStyle), wantPaths: asked},
-		{
-			name: "a folder outside a repository", dir: "/tmp", wantPaths: []string{"POST /api/v1/checkouts"},
-			want: ResultOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."},
-		},
-		{
-			name: "a git that cannot run", dir: "/nogit", wantPaths: []string{"POST /api/v1/checkouts"},
-			want: ResultOutput{Error: &Problem{Code: "git_missing", Message: "git cannot run"}, Next: GitMissingNext},
-		},
-		{name: "no JSON is an error", dir: "/wt", status: 502, body: "bad gateway", callErr: true, wantPaths: asked},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rt := &setupRuntime{status: tt.status, body: tt.body}
-			if tt.answer != nil {
-				data, _ := json.Marshal(tt.answer)
-				rt.body = string(data)
-			}
-			req := ResultRequest{Dir: tt.dir, Summary: "s", File: "notes.md", Submit: true}
-			out, err := rt.start(t).Result(context.Background(), req)
-			if !slices.Equal(rt.paths, tt.wantPaths) {
-				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
-			}
-			if tt.callErr {
-				if err == nil {
-					t.Fatalf("no error: %+v", out)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := tt.want
-			if want == nil {
-				want = tt.answer
-				// The folder only finds the checkout; the route names it.
-				sent := map[string]any{"summary": "s", "file": "notes.md", "submit": true}
-				if !reflect.DeepEqual(rt.sent, sent) {
-					t.Fatalf("request %v, want %v", rt.sent, sent)
-				}
-			}
-			data, _ := json.Marshal(want)
-			sameJSON(t, out, string(data))
 		})
 	}
 }

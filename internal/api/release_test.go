@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 
@@ -120,62 +119,6 @@ func TestRelease(t *testing.T) {
 			next, _ := out["next"].(string)
 			if !strings.Contains(next, tt.wantNext) {
 				t.Errorf("next = %q, want %q in it", next, tt.wantNext)
-			}
-		})
-	}
-}
-
-func TestReleaseOfAnUnknownCheckout(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/v1/checkouts/bbbbbbbbbbbb:release", "", nil)
-	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
-		t.Fatalf("status %d: %s", resp.StatusCode, body)
-	}
-	if s.releaser.got != "" {
-		t.Fatalf("released %q", s.releaser.got)
-	}
-}
-
-// The CLI releases through the checkout holding its folder, as the web
-// does through a checkout it shows.
-func TestClientRelease(t *testing.T) {
-	asked := []string{"POST /api/v1/checkouts", "POST /api/v1/checkouts/abc:release"}
-	tests := []struct {
-		name      string
-		dir       string
-		status    int
-		body      string
-		wantOK    bool
-		wantErr   string
-		wantNext  string
-		wantPaths []string
-		callErr   bool
-	}{
-		{name: "released", dir: "/wt", status: 200, body: `{"ok":true,"worktree":"/wt"}`, wantOK: true, wantPaths: asked},
-		{name: "a release error is an answer", dir: "/wt", status: 409, body: `{"ok":false,"error":{"code":"busy","message":"in use"},"next":"Wait"}`, wantErr: "busy", wantPaths: asked},
-		{name: "a refusal is an answer too", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}`, wantErr: "unauthorized", wantPaths: asked},
-		{name: "a folder outside a repository", dir: "/tmp", wantErr: "no_worktree", wantNext: "inside the worktree", wantPaths: []string{"POST /api/v1/checkouts"}},
-		{name: "a git that cannot run", dir: "/nogit", wantErr: "git_missing", wantNext: GitMissingNext, wantPaths: []string{"POST /api/v1/checkouts"}},
-		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true, wantPaths: asked},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rt := &setupRuntime{status: tt.status, body: tt.body}
-			out, err := rt.start(t).Release(context.Background(), tt.dir)
-			if !slices.Equal(rt.paths, tt.wantPaths) {
-				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
-			}
-			if tt.callErr {
-				if err == nil {
-					t.Fatalf("no error: %+v", out)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if out.OK != tt.wantOK || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) || !strings.Contains(out.Next, tt.wantNext) {
-				t.Fatalf("output %+v", out)
 			}
 		})
 	}

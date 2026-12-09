@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"net/http"
 	"testing"
 
 	"github.com/wo658/redpact/schema"
@@ -50,15 +49,5 @@ func TestSchemaRoutes(t *testing.T) {
 				t.Fatalf("body =\n%s\nwant\n%s", body, tt.wantBody)
 			}
 		})
-	}
-}
-
-// The schemas are served to anyone the runtime serves, as every route is,
-// and not without its token.
-func TestSchemaRoutesNeedTheToken(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/v1/schemas", "", map[string]string{"Authorization": ""})
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401", resp.StatusCode)
 	}
 }

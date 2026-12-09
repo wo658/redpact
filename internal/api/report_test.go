@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"reflect"
 	"testing"
 	"time"
@@ -126,13 +125,5 @@ func TestReportRoutes(t *testing.T) {
 				t.Fatalf("facts = %v\nwant %v", facts, wantFacts)
 			}
 		})
-	}
-}
-
-func TestReportRoutesNeedToken(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/v1/reports/"+reportID, "", map[string]string{"Authorization": ""})
-	if resp.StatusCode != http.StatusUnauthorized || len(s.reports.calls) != 0 {
-		t.Fatalf("status = %d after %d service calls, want 401 and none", resp.StatusCode, len(s.reports.calls))
 	}
 }

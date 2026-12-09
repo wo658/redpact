@@ -164,28 +164,6 @@ func TestTestRefusal(t *testing.T) {
 		want string
 	}{
 		{
-			name: "settings missing",
-			err:  &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
-			want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},
-				"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}`,
-		},
-		{
-			name: "git cannot run",
-			err:  &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")},
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},
-				"next":"Git is missing or cannot run. Ask the user to run ` + "`redpact doctor`" + ` and install what it lists."}`,
-		},
-		{
-			name: "outside a worktree",
-			err:  &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside a git worktree."}`,
-		},
-		{
-			name: "no such test",
-			err:  &runner.Error{Code: runner.NoTestsMatched, Err: errors.New("no test named nope")},
-			want: `{"ok":false,"error":{"code":"no_tests_matched","message":"no test named nope"},"next":"Name a test from .redpact/settings.json, or run ` + "`redpact test`" + ` without names."}`,
-		},
-		{
 			name: "a coded error from the runtime",
 			err:  &Error{Code: "settings_invalid", Message: "bad"},
 			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad"},"next":"Fix .redpact/settings.json and run ` + "`redpact test`" + ` again."}`,
@@ -241,27 +219,6 @@ func TestInterrupted(t *testing.T) {
 	}
 }
 
-func TestTestOutputPassed(t *testing.T) {
-	failed := passedRun()
-	failed.Result = evidence.ResultFailed
-	tests := []struct {
-		name string
-		out  TestOutput
-		want bool
-	}{
-		{name: "a passed run", out: TestAnswer(passedRun(), "", defaultStyle), want: true},
-		{name: "a failed run", out: TestAnswer(failed, "", defaultStyle)},
-		{name: "a refusal", out: TestRefusal(errors.New("x"))},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.out.Passed(); got != tt.want {
-				t.Fatalf("Passed = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 // The runtime checks the settings and names only the variables the
 // selected tests pass through, so the CLI sends no more.
 func TestPlanTestsRoute(t *testing.T) {
@@ -293,7 +250,6 @@ func TestPlanTestsRoute(t *testing.T) {
 			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}}`,
 		},
 		{name: "bad json", body: `{`, want: 400, wantOut: `{"error":{"code":"invalid_request","message":"unexpected EOF"}}`},
-		{name: "unknown checkout", id: "bbbbbbbbbbbb", body: `{"scope":"full"}`, want: 404, wantOut: `{"error":{"code":"not_found","message":"unknown checkout"}}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

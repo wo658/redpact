@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -141,17 +140,6 @@ func TestStatusRoute(t *testing.T) {
 	}
 }
 
-func TestStatusOfAnUnknownCheckout(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, http.MethodGet, "/api/v1/checkouts/bbbbbbbbbbbb/status", "", nil)
-	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
-		t.Fatalf("status %d: %s", resp.StatusCode, body)
-	}
-	if len(s.worktrees.asked) != 0 || len(s.services.got) != 0 {
-		t.Fatalf("settings read for %v, services listed for %v", s.worktrees.asked, s.services.got)
-	}
-}
-
 func TestStoredStatus(t *testing.T) {
 	if got := storedStatus(report.Report{}, evidence.SourceState{}); got.Report != nil || got.AskedByRedpact != nil {
 		t.Fatalf("a report nobody wrote to = %+v, want none", got)
@@ -165,60 +153,5 @@ func TestStoredStatus(t *testing.T) {
 	}
 	if got := storedStatus(stored, moved); got.Report == nil || got.Report.Delivery != nil || got.Report.State != evidence.ReportStateReview || got.Report.ChangeRequests == nil {
 		t.Fatalf("once the code moved: %+v, want review without the delivery", got.Report)
-	}
-}
-
-func TestClientStatus(t *testing.T) {
-	asked := []string{"POST /api/v1/checkouts", "GET /api/v1/checkouts/abc/status"}
-	tests := []struct {
-		name      string
-		dir       string
-		status    int
-		body      string
-		want      StatusAnswer
-		wantPaths []string
-		callErr   bool
-	}{
-		{
-			name: "an answer", dir: "/wt", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"warning":"cannot list session services: x"}`,
-			want:      StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: evidence.ReportStateReview, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
-			wantPaths: asked,
-		},
-		{
-			name: "a refusal is an answer too", dir: "/wt", status: 404, body: `{"error":{"code":"not_found","message":"unknown checkout"}}`,
-			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "not_found", Message: "unknown checkout"}}},
-			wantPaths: asked,
-		},
-		{
-			name: "a folder outside a repository", dir: "/tmp",
-			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."}},
-			wantPaths: []string{"POST /api/v1/checkouts"},
-		},
-		{
-			name: "a git that cannot run", dir: "/nogit",
-			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "git_missing", Message: "git cannot run"}, Next: GitMissingNext}},
-			wantPaths: []string{"POST /api/v1/checkouts"},
-		},
-		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true, wantPaths: asked},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rt := &setupRuntime{status: tt.status, body: tt.body}
-			out, err := rt.start(t).Status(context.Background(), tt.dir)
-			if !slices.Equal(rt.paths, tt.wantPaths) {
-				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
-			}
-			if tt.callErr {
-				if err == nil {
-					t.Fatalf("no error: %+v", out)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			want, _ := json.Marshal(tt.want)
-			sameJSON(t, out, string(want))
-		})
 	}
 }

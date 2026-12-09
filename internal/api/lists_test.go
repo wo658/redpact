@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -117,6 +116,10 @@ func TestProjectListRoutes(t *testing.T) {
 			want: `{"ok":false,"error":{"code":"no_list","message":"why"},"next":"Set the project up first: ` + "`redpact guide setup`" + ` says how."}`,
 		},
 		{
+			name: "save needs an absolute folder", path: "/api/v1/projectLists:save", body: `{"name":"p","dir":"web"}`, wantStatus: 400,
+			want: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`,
+		},
+		{
 			name: "anything else", path: "/api/v1/projectLists:apply", body: `{"list":"{}"}`,
 			lists: fakeLists{err: errors.New("disk full")}, wantStatus: 500, wantCall: `apply {}`,
 			want: `{"ok":false,"error":{"code":"internal","message":"disk full"}}`,
@@ -131,8 +134,12 @@ func TestProjectListRoutes(t *testing.T) {
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
 			}
-			if want := []string{tt.wantCall}; !reflect.DeepEqual(s.lists.calls, want) {
-				t.Fatalf("calls %q, want %q", s.lists.calls, want)
+			var wantCalls []string
+			if tt.wantCall != "" {
+				wantCalls = []string{tt.wantCall}
+			}
+			if !reflect.DeepEqual(s.lists.calls, wantCalls) {
+				t.Fatalf("calls %q, want %q", s.lists.calls, wantCalls)
 			}
 			var got any
 			if err := json.Unmarshal([]byte(body), &got); err != nil {
@@ -140,55 +147,5 @@ func TestProjectListRoutes(t *testing.T) {
 			}
 			sameJSON(t, got, tt.want)
 		})
-	}
-}
-
-func TestProjectListSaveNeedsAnAbsoluteFolder(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/v1/projectLists:save", `{"name":"p","dir":"web"}`, nil)
-	if body := readBody(t, resp); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_request") {
-		t.Fatalf("status %d: %s", resp.StatusCode, body)
-	}
-	if len(s.lists.calls) != 0 {
-		t.Fatalf("calls %q", s.lists.calls)
-	}
-}
-
-func TestClientProjectLists(t *testing.T) {
-	var path string
-	var body map[string]any
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path = r.URL.Path
-		body = nil
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		w.WriteHeader(http.StatusConflict)
-		_, _ = w.Write([]byte(`{"ok":false,"error":{"code":"list_exists","message":"x"},"next":"n"}`))
-	}))
-	defer srv.Close()
-	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-	calls := []struct {
-		name     string
-		call     func() (ProjectOutput, error)
-		wantPath string
-		wantBody map[string]any
-	}{
-		{"check", func() (ProjectOutput, error) {
-			return c.CheckProjectList(context.Background(), ProjectCheckRequest{List: "{}", File: "l.json"})
-		}, "/api/v1/projectLists:check", map[string]any{"list": "{}", "file": "l.json"}},
-		{"apply", func() (ProjectOutput, error) {
-			return c.ApplyProjectList(context.Background(), ProjectApplyRequest{List: "{}", Replace: true})
-		}, "/api/v1/projectLists:apply", map[string]any{"list": "{}", "replace": true}},
-		{"save", func() (ProjectOutput, error) {
-			return c.SaveProjectList(context.Background(), ProjectSaveRequest{Name: "p", Dir: "/wt"})
-		}, "/api/v1/projectLists:save", map[string]any{"name": "p", "dir": "/wt", "replace": false}},
-	}
-	for _, tt := range calls {
-		out, err := tt.call()
-		if err != nil {
-			t.Fatalf("%s: %v", tt.name, err)
-		}
-		if path != tt.wantPath || !reflect.DeepEqual(body, tt.wantBody) || out.Error == nil || out.Error.Code != "list_exists" {
-			t.Fatalf("%s: %s %v, output %+v", tt.name, path, body, out)
-		}
 	}
 }

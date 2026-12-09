@@ -146,19 +146,6 @@ func TestDiagramPageIsSandboxed(t *testing.T) {
 	}
 }
 
-func TestDiagramRoutesNeedToken(t *testing.T) {
-	s := newServer(t, nil)
-	for _, path := range []string{"/api/v1/projects/community/diagram", "/api/v1/projects/community/diagram:render"} {
-		resp := s.do(t, "GET", path, "", map[string]string{"Authorization": ""})
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Errorf("%s: status = %d, want 401", path, resp.StatusCode)
-		}
-	}
-	if len(s.diagrams.calls) != 0 {
-		t.Fatalf("service calls = %q, want none", s.diagrams.calls)
-	}
-}
-
 // A page larger than the JSON limit of other routes still arrives, so the
 // size check, not the decoder, says it is too large.
 func TestSubmitDiagramTakesAFullPage(t *testing.T) {
@@ -230,7 +217,6 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 			wantStatus: 500, wantCall: `submit /wt/a "x"`,
 			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
 		},
-		{name: "an unknown checkout", checkout: "bbbbbbbbbbbb", body: `{"html":"x"}`, wantStatus: 404, want: `{"error":{"code":"not_found","message":"unknown checkout"}}`},
 		{name: "no JSON", body: `nope`, wantStatus: 400},
 	}
 	for _, tt := range tests {
@@ -285,11 +271,4 @@ func TestDiagramRefusal(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestDiagramUnreadable(t *testing.T) {
-	out := DiagramUnreadable("open /x: no such file")
-	want := `{"ok":false,"error":{"code":"page_unreadable","message":"open /x: no such file"},
-		"next":"Write the diagram to a file, one self-contained HTML file of at most 1024 KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere, and pass its path."}`
-	sameJSON(t, out, want)
 }

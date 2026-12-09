@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
-	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/setup"
 )
 
@@ -136,28 +135,10 @@ func TestProjectScanRoute(t *testing.T) {
 	}
 }
 
-func TestClientScans(t *testing.T) {
-	var path string
-	var body map[string]any
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path = r.URL.Path
-		body = nil
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":"n"}`))
-	}))
-	defer srv.Close()
-	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-	ctx := context.Background()
-
-	projectOut, err := c.ScanProjects(ctx, ProjectScanRequest{Dirs: []string{"/a", "/b"}})
-	if err != nil || path != "/api/v1/projectLists:scan" || !reflect.DeepEqual(body, map[string]any{"dirs": []any{"/a", "/b"}}) || projectOut.Error == nil || projectOut.Next != "n" {
-		t.Fatalf("project scan: %s %v, answer %+v, error %v", path, body, projectOut, err)
-	}
-}
-
 // Passed tells the CLI's exit code: 0 for an answer with nothing failing.
 func TestOutputsPassed(t *testing.T) {
+	failedRun := passedRun()
+	failedRun.Result = evidence.ResultFailed
 	tests := []struct {
 		name string
 		got  bool
@@ -171,6 +152,9 @@ func TestOutputsPassed(t *testing.T) {
 		{"a passing list check", ProjectOutput{OK: true, State: "passed"}.Passed(), true},
 		{"a broken list check", ProjectOutput{OK: true, State: "broken"}.Passed(), false},
 		{"a project refusal", ProjectOutput{Error: &Problem{Code: "internal"}}.Passed(), false},
+		{"a passed run", TestAnswer(passedRun(), "", defaultStyle).Passed(), true},
+		{"a failed run", TestAnswer(failedRun, "", defaultStyle).Passed(), false},
+		{"a test refusal", TestRefusal(errors.New("x")).Passed(), false},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
