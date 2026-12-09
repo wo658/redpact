@@ -210,7 +210,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/checkouts/{id}/setup-questions", h.askSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/check", h.checkSetup)
 	api.HandleFunc("POST /api/checkouts/{id}/setup/apply", h.applySetup)
-	api.HandleFunc("POST /api/setup/scan", h.scanSetupIn)
 	api.HandleFunc("POST /api/setup/check", h.checkSetupIn)
 	api.HandleFunc("POST /api/setup/apply", h.applySetupIn)
 	api.HandleFunc("POST /api/project-lists/scan", h.scanLists)

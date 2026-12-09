@@ -47,7 +47,7 @@ func readFake(path string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
 }
 
-// The runtime writes the scan's answer; the CLI asks for its folder,
+// The scanner writes the scan's answer; the CLI asks for its folder,
 // prints the answer as it is and exits by it.
 func TestSetupScan(t *testing.T) {
 	tests := []struct {
@@ -75,17 +75,17 @@ func TestSetupScan(t *testing.T) {
 			want:     `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
 		},
 		{
-			name:     "no runtime",
-			fake:     fakeSetup{err: errors.New("no data folder")},
+			name:     "a failing scanner",
+			fake:     fakeSetup{err: errors.New("disk")},
 			wantCode: ExitEnv,
-			want:     `{"ok":false,"error":{"code":"internal","message":"no data folder"}}`,
+			want:     `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := tt.fake
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), []string{"setup", "scan"}, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Setup: &fake})
+			code := Run(context.Background(), []string{"setup", "scan"}, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Scanner: &fake})
 			if code != tt.wantCode || fake.called != "scan" || fake.scanDir != "/repo/sub" {
 				t.Fatalf("exit code = %d, want %d; %s %q (stderr %q)", code, tt.wantCode, fake.called, fake.scanDir, stderr.String())
 			}

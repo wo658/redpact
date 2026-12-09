@@ -72,6 +72,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			Files:    store.FS{},
 			Skill:    setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		},
+		// A scan only reads the worktree, so it runs here: a setup agent's
+		// sandbox reaches no runtime.
+		Scanner:  api.LocalScanner{Setup: setup.Service{Worktree: git.CLI{}, Files: store.FS{}, Scanner: setup.FileScanner{}}},
 		ReadFile: os.ReadFile,
 		Environ:  os.Environ(),
 		Doctor:   checkup(docker.NewFinder("")),

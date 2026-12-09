@@ -11,28 +11,25 @@ import (
 	"github.com/wo658/redpact/internal/api"
 )
 
-// Setup guesses, checks and writes settings and answers with what
-// `redpact setup` prints.
-type Setup interface {
+// Scanner guesses test commands from a worktree's build files and answers
+// with what `redpact setup scan` prints. It runs in this process: a setup
+// agent's sandbox reaches no runtime.
+type Scanner interface {
 	Scan(ctx context.Context, dir string) (api.SetupOutput, error)
+}
+
+// Setup checks and writes settings and answers with what `redpact setup`
+// prints.
+type Setup interface {
 	Check(ctx context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error)
 	Apply(ctx context.Context, req api.SetupApplyRequest) (api.SetupOutput, error)
 }
 
 // RuntimeSetup asks the runtime: a check runs tests with its services and
-// build locks, both a check and a write keep the check in the data folder,
-// which only the runtime changes, and the runtime writes every answer, a
-// scan's included.
+// build locks, and both a check and a write keep the check in the data
+// folder, which only the runtime changes.
 type RuntimeSetup struct {
 	Connect Connect
-}
-
-func (r RuntimeSetup) Scan(ctx context.Context, dir string) (api.SetupOutput, error) {
-	client, err := r.Connect(ctx)
-	if err != nil {
-		return api.SetupOutput{}, err
-	}
-	return client.ScanSetup(ctx, dir)
 }
 
 func (r RuntimeSetup) Check(ctx context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error) {
@@ -51,7 +48,10 @@ func (r RuntimeSetup) Apply(ctx context.Context, req api.SetupApplyRequest) (api
 	return client.ApplySetup(ctx, req)
 }
 
-var errNoSetup = errors.New("checking settings needs Redpact's data folder, which this machine does not have")
+var (
+	errNoSetup   = errors.New("checking settings needs Redpact's data folder, which this machine does not have")
+	errNoScanner = errors.New("this build cannot scan a worktree")
+)
 
 func setupCommand(ctx context.Context, args []string, env Env) int {
 	if len(args) == 0 {
@@ -122,10 +122,10 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 }
 
 func setupScan(ctx context.Context, env Env) int {
-	if env.Setup == nil {
-		return setupAnswer(env, api.SetupOutput{}, errNoSetup)
+	if env.Scanner == nil {
+		return setupAnswer(env, api.SetupOutput{}, errNoScanner)
 	}
-	out, err := env.Setup.Scan(ctx, env.Dir)
+	out, err := env.Scanner.Scan(ctx, env.Dir)
 	return setupAnswer(env, out, err)
 }
 

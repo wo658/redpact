@@ -15,67 +15,56 @@ import (
 
 const scanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
 
-func TestSetupScanRoute(t *testing.T) {
+// A scan runs in the CLI's process and writes the same answer the other
+// setup steps do.
+func TestLocalScanner(t *testing.T) {
 	const settings = "/repo/.redpact/settings.json"
 	tests := []struct {
-		name       string
-		body       string
-		fake       fakeSetup
-		wantStatus int
-		wantCall   string
-		want       string
+		name string
+		fake fakeSetup
+		want string
 	}{
 		{
-			name: "guesses", body: `{"dir":"/repo/sub"}`,
+			name: "guesses",
 			fake: fakeSetup{scanned: setup.ScanResult{Root: "/repo", SettingsPath: settings, Candidates: []setup.Test{
 				{Name: "go", Command: "go test ./..."}, {Name: "web", Dir: "web", Command: "npm test"},
 			}}},
-			wantStatus: 200, wantCall: "scan /repo/sub",
 			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":false},
 				"candidates":[{"name":"go","command":"go test ./..."},{"name":"web","dir":"web","command":"npm test"}],
 				"next":"New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. ` + scanNext + `"}`,
 		},
 		{
-			name: "finds nothing in a repository with settings", body: `{"dir":"/repo"}`,
-			fake:       fakeSetup{scanned: setup.ScanResult{Root: "/repo", SettingsPath: settings, SettingsFound: true}},
-			wantStatus: 200, wantCall: "scan /repo",
+			name: "finds nothing in a repository with settings",
+			fake: fakeSetup{scanned: setup.ScanResult{Root: "/repo", SettingsPath: settings, SettingsFound: true}},
 			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[],"next":"` + scanNext + `"}`,
 		},
 		{
-			name: "outside a worktree", body: `{"dir":"/tmp"}`,
-			fake:       fakeSetup{err: &setup.Error{Code: setup.NoWorktree, Err: errors.New("not a git repository")}},
-			wantStatus: 404, wantCall: "scan /tmp",
+			name: "outside a worktree",
+			fake: fakeSetup{err: &setup.Error{Code: setup.NoWorktree, Err: errors.New("not a git repository")}},
 			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside the git repository you are setting up."}`,
 		},
 		{
-			name: "a broken disk", body: `{"dir":"/repo"}`,
-			fake:       fakeSetup{err: errors.New("disk")},
-			wantStatus: 500, wantCall: "scan /repo",
+			name: "a broken disk",
+			fake: fakeSetup{err: errors.New("disk")},
 			want: `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
 		},
-		{name: "a relative dir", body: `{"dir":"repo"}`, wantStatus: 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := newServer(t, nil)
-			*s.setup = tt.fake
-			resp := s.do(t, http.MethodPost, "/api/setup/scan", tt.body, nil)
-			body := readBody(t, resp)
-			if resp.StatusCode != tt.wantStatus {
-				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
+			fake := tt.fake
+			out, err := LocalScanner{Setup: &fake}.Scan(context.Background(), "/repo/sub")
+			if err != nil {
+				t.Fatal(err)
 			}
-			var wantCalls []string
-			if tt.wantCall != "" {
-				wantCalls = []string{tt.wantCall}
+			if !reflect.DeepEqual(fake.calls, []string{"scan /repo/sub"}) {
+				t.Fatalf("calls %q, want one scan of /repo/sub", fake.calls)
 			}
-			if !reflect.DeepEqual(s.setup.calls, wantCalls) {
-				t.Fatalf("calls %q, want %q", s.setup.calls, wantCalls)
-			}
-			if tt.want == "" {
-				return
+			data, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
 			}
 			var got any
-			if err := json.Unmarshal([]byte(body), &got); err != nil {
+			if err := json.Unmarshal(data, &got); err != nil {
 				t.Fatal(err)
 			}
 			sameJSON(t, got, tt.want)
@@ -148,7 +137,7 @@ func TestProjectScanRoute(t *testing.T) {
 }
 
 func TestScanOutputsFollowTheirSchemas(t *testing.T) {
-	_, setupOut := setupScanAnswer(setup.ScanResult{Root: "/r", SettingsPath: "/p", Candidates: []setup.Test{{Name: "n", Dir: "d", Command: "c"}}}, nil)
+	setupOut := setupScanAnswer(setup.ScanResult{Root: "/r", SettingsPath: "/p", Candidates: []setup.Test{{Name: "n", Dir: "d", Command: "c"}}}, nil)
 	s, got := schemaAndOutput(t, "setup-output.schema.json", setupOut)
 	declared(t, "setup scan", s, got)
 	_, projectOut := projectScanAnswer(setup.ProjectScanResult{Repos: []setup.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
@@ -174,10 +163,6 @@ func TestClientScans(t *testing.T) {
 	c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
 	ctx := context.Background()
 
-	setupOut, err := c.ScanSetup(ctx, "/wt/a")
-	if err != nil || path != "/api/setup/scan" || !reflect.DeepEqual(body, map[string]any{"dir": "/wt/a"}) || setupOut.Error == nil || setupOut.Error.Code != "no_worktree" {
-		t.Fatalf("setup scan: %s %v, answer %+v, error %v", path, body, setupOut, err)
-	}
 	projectOut, err := c.ScanProjects(ctx, ProjectScanRequest{Dirs: []string{"/a", "/b"}})
 	if err != nil || path != "/api/project-lists/scan" || !reflect.DeepEqual(body, map[string]any{"dirs": []any{"/a", "/b"}}) || projectOut.Error == nil || projectOut.Next != "n" {
 		t.Fatalf("project scan: %s %v, answer %+v, error %v", path, body, projectOut, err)

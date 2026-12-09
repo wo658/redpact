@@ -63,9 +63,10 @@ tier and the tiers below it:
    arguments, asks `api` and prints the answer the runtime wrote. Only
    what must work without a runtime or from the agent's own sandbox runs
    in its process: the machine setup commands (`connect`, `doctor`,
-   `skills`, `update`), explore's request, `guide`, `serve`, `open`,
-   `version` and the no-runtime test path, which `cmd/redpact` wires to
-   `api.LocalTester`.
+   `skills`, `update`), explore's request, `setup scan` (a setup agent's
+   sandbox reaches no runtime; `api.LocalScanner`), `guide`, `serve`,
+   `open`, `version` and the no-runtime test path, which `cmd/redpact`
+   wires to `api.LocalTester`.
 
 Rules:
 

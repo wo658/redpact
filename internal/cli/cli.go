@@ -47,7 +47,9 @@ type Env struct {
 	Skills    fs.FS
 	Installer Installer
 	Connector Connector
-	// Setup guesses, checks and writes settings.
+	// Scanner guesses test commands in this process.
+	Scanner Scanner
+	// Setup checks and writes settings.
 	Setup Setup
 	// Projects drafts, checks, keeps and saves projects' service lists.
 	Projects Projects
