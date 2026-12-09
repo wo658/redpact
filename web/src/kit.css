@@ -2073,9 +2073,6 @@
     align-items: center;
     gap: 8px;
   }
-  .work-head .crumb::after {
-    content: "/";
-  }
   .work-head .ph-actions,
   .report-tools {
     margin-left: auto;
@@ -2288,4 +2285,127 @@
   background: color-mix(in srgb, currentColor 14%, transparent);
   font-weight: 600;
   line-height: 1;
+}
+
+/* Work header, two rows in the way Linear heads a pull request: the first
+   says where the work is (repo, branch, state, More actions) over a hairline;
+   the second holds the tabs and their tools, then the one decision and Ask.
+   Every control there is a 28px pill so the row reads as one set. */
+@layer app {
+  .work-head .ph {
+    min-height: 44px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .work-head .ph-text {
+    gap: 4px;
+  }
+  .work-head .crumb {
+    gap: 4px;
+    font-size: 0.8125rem;
+  }
+  .work-head .ph-title {
+    gap: 4px;
+  }
+  .work-head .ph-title > .icon {
+    width: 15px;
+    height: 15px;
+  }
+  .work-head .t-title {
+    font: 500 0.8125rem/1.25rem var(--sans);
+  }
+  .ph-state {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    margin-left: 2px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .work-views {
+    min-height: 44px;
+  }
+  .work-views .ph-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+  .work-views .tabs {
+    gap: 8px;
+  }
+  .work-views .tab {
+    height: 26px;
+    padding: 0 12px;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+    font: 500 0.78125rem/1 var(--sans);
+  }
+  .work-views .tab.is-on {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    font-weight: 500;
+  }
+  .work-views .tab-count {
+    background: none;
+    padding: 0;
+    font-weight: 500;
+  }
+  .work-views .report-tools {
+    margin-left: 0;
+  }
+  .work-views .ph-actions .Button,
+  .work-views .report-tools .Button,
+  .work-views .report-tools [class*="SelectControl"] {
+    min-height: 28px;
+    height: 28px;
+    font-size: 0.78125rem;
+  }
+  .work-views .split-btn {
+    gap: 0;
+  }
+  .work-views .split-btn > .Button:nth-child(2) {
+    margin-left: -1px;
+  }
+}
+
+/* Under the work header the tabs' content shares the header's surface: no
+   grey bar or rule starts a second band, the way Linear's diff sits under
+   its tabs. Only the file list keeps a faint line beside the diff. */
+@layer app {
+  .work-content .viewer-bar {
+    border-bottom: 0;
+    background: transparent;
+  }
+  .work-content .files-side {
+    border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .work-content .files-side > .tree {
+    padding-top: 4px;
+  }
+  .work-views .tab-count .add,
+  .work-views .tab-count .del {
+    font-size: 0.75rem;
+  }
+}
+
+/* On the Report tab its own tools follow the tabs after a short rule: the
+   version and Copy belong to the report, not to the work. */
+@layer app {
+  .work-views .report-tools:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .work-views .report-tools:not(:empty)::before {
+    content: "";
+    width: 1px;
+    height: 16px;
+    margin-inline: 4px;
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+  }
+  .report-version {
+    padding: 0 4px;
+    font: 500 0.78125rem/1 var(--sans);
+    color: var(--muted);
+  }
 }

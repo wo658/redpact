@@ -40,7 +40,8 @@ Select one to see:
 
 - **Report:** the agent's page, shown in a sandboxed frame. It follows the
   dashboard's light or dark theme, and its links can open a changed file.
-- **Changes:** the diff, file by file.
+- **Diff:** the changes, file by file, with the lines added and removed on
+  the tab.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
 ### Ask about the work
@@ -52,14 +53,20 @@ report comes in, the next question starts a new conversation on it.
 
 ### Ask for changes
 
-"Fix" opens a change request: write what should change. The agent reads it
-through `redpact status`, makes the changes, runs `redpact test --full`
-again and submits a new summary, which you review again.
+**Request changes…** in the ⋯ menu beside the branch opens a change request:
+write what should change. For blocked work the menu offers **Request a
+fix…**, with the failed cases picked, and **Rerun tests**. The agent reads
+the request through `redpact status`, makes the changes, runs
+`redpact test --full` again and submits a new summary, which you review
+again. Redpact does not wake the agent: tell it to check if its session has
+ended.
 
 ## Request the merge
 
-When the report is ready, press **Merge**. Its menu offers the two ways to
-deliver the work:
+When the report is ready, press **Merge** at the end of the tab row. It is
+the header's only decision. Blocked work shows the same button, outlined:
+merging it is still your call. Its menu offers the two ways to deliver the
+work:
 
 - **Merge into `<base>` here:** Redpact merges the branch locally, in a
   worktree of its own, and moves the base branch. If the base branch moved

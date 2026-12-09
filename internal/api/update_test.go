@@ -14,6 +14,7 @@ type fakeUpdates struct {
 	view    setup.View
 	err     error
 	applied int
+	checked int
 }
 
 func (f *fakeUpdates) View() setup.View { return f.view }
@@ -25,6 +26,52 @@ func (f *fakeUpdates) Apply(context.Context) (setup.View, error) {
 	}
 	f.view.Updating = f.view.Available
 	return f.view, nil
+}
+
+func (f *fakeUpdates) Check(context.Context) (setup.View, error) {
+	f.checked++
+	return f.view, f.err
+}
+
+func TestUpdateCheck(t *testing.T) {
+	newer := setup.View{Current: "v0.1.0", Latest: "v0.1.1", Available: true}
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{name: "asks now", wantStatus: http.StatusOK},
+		{name: "a source build is not checked", err: setup.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source"},
+		{name: "the check fails", err: errors.New("download: 503"), wantStatus: http.StatusBadGateway, wantCode: "update_check_failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			s.updates.view, s.updates.err = newer, tt.err
+			resp := s.do(t, "POST", "/api/v1/runtime/update:check", "", nil)
+			defer resp.Body.Close()
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
+			if s.updates.checked != 1 || s.updates.applied != 0 {
+				t.Fatalf("checked %d, applied %d; want one check and no install", s.updates.checked, s.updates.applied)
+			}
+			if tt.wantCode != "" {
+				var body struct {
+					Error struct{ Code string } `json:"error"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Error.Code != tt.wantCode {
+					t.Fatalf("error %+v (%v), want code %q", body, err, tt.wantCode)
+				}
+				return
+			}
+			var got setup.View
+			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil || got != newer {
+				t.Fatalf("view %+v (%v), want %+v", got, err, newer)
+			}
+		})
+	}
 }
 
 func TestUpdates(t *testing.T) {

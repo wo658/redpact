@@ -487,7 +487,7 @@ describe("mock reports", () => {
     for (const c of (await api.listCheckouts()).filter((x) => x.repoId === SHOP)) {
       const r = await api.getReport(c.id);
       expect(r.summary?.text.length, c.branch).toBeGreaterThan(400);
-      // Reports leave code diffs to the Changes tab.
+      // Reports leave code diffs to the Diff tab.
       expect(r.summary?.text, c.branch).not.toContain("<rp-diff");
     }
     const id = await idOf(api, "feat/search-index");

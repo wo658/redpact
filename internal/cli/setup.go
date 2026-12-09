@@ -59,33 +59,30 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 		return ExitInput
 	}
 	sub, rest := args[0], args[1:]
-	allowed := map[string]bool{}
+	var allowed []string
 	wantFile := true
 	switch sub {
 	case "scan":
 		wantFile = false
 	case "check":
 	case "apply":
-		allowed["--accept-failed"], allowed["--replace"] = true, true
+		allowed = []string{"--accept-failed", "--replace"}
 	default:
-		fmt.Fprintf(env.Stderr, "redpact setup: unknown subcommand %q\n%s\n", sub, usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact setup", "unknown subcommand", sub, "scan", "check", "apply")
 	}
 	var file string
 	flags := map[string]bool{}
 	for _, arg := range rest {
 		switch {
 		case strings.HasPrefix(arg, "-"):
-			if !allowed[arg] {
-				fmt.Fprintf(env.Stderr, "redpact setup %s: unknown flag %q\n%s\n", sub, arg, usage)
-				return ExitInput
+			if !slices.Contains(allowed, arg) {
+				return argumentError(env.Stderr, "redpact setup "+sub, "unknown flag", arg, allowed...)
 			}
 			flags[arg] = true
 		case wantFile && file == "":
 			file = arg
 		default:
-			fmt.Fprintf(env.Stderr, "redpact setup %s: unexpected argument %q\n%s\n", sub, arg, usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact setup "+sub, "unexpected argument", arg)
 		}
 	}
 	if wantFile && file == "" {

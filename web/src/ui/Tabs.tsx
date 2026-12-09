@@ -2,7 +2,8 @@ export interface TabLink {
   label: string;
   href: string;
   current?: boolean;
-  count?: number;
+  // The lines a tab's changes add and remove, as a pull request's tab shows them.
+  lines?: { added: number; deleted: number };
 }
 
 // Tabs are links to the pages of one thing (a piece of work, the agents),
@@ -20,7 +21,11 @@ export function Tabs({ label, panel, tabs }: { label: string; panel: string; tab
           href={t.href}
         >
           {t.label}
-          {t.count !== undefined && <span className="tab-count">{t.count}</span>}
+          {t.lines && (
+            <span className="tab-count">
+              <span className="add">+{t.lines.added}</span> <span className="del">−{t.lines.deleted}</span>
+            </span>
+          )}
         </a>
       ))}
     </div>

@@ -73,7 +73,7 @@ describe("installBridge", () => {
     expect(posted).toEqual([]);
   });
 
-  it("opens a changed file in the Changes tab from a link or a call", () => {
+  it("opens a changed file in the Diff tab from a link or a call", () => {
     const { doc, win, posted } = page("<a data-file='src/refund.ts'>refund</a><a href='redpact:changes/src/b.ts'>b</a>");
     const [a, b] = doc.querySelectorAll("a");
     expect(click(a).defaultPrevented).toBe(true);

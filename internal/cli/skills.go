@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/skills"
@@ -43,12 +44,19 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 	target := flags.String("target", string(setup.TargetClaude), "")
 	scope := flags.String("scope", string(setup.ScopeUser), "")
 	if err := flags.Parse(args[1:]); err != nil {
+		// FlagSet does not expose a typed error for an unregistered flag.
+		if name, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -"); ok {
+			var names []string
+			flags.VisitAll(func(option *flag.Flag) {
+				names = append(names, "--"+option.Name)
+			})
+			return argumentError(env.Stderr, "redpact skills install", "unknown flag", "--"+name, names...)
+		}
 		fmt.Fprintf(env.Stderr, "redpact skills install: %v\n%s\n", err, usage)
 		return ExitInput
 	}
 	if flags.NArg() > 0 {
-		fmt.Fprintf(env.Stderr, "redpact skills install: unexpected argument %q\n%s\n", flags.Arg(0), usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact skills install", "unexpected argument", flags.Arg(0))
 	}
 	if *target != string(setup.TargetClaude) && *target != string(setup.TargetCodex) {
 		fmt.Fprintf(env.Stderr, "redpact skills install: --target must be claude or codex, not %q\n", *target)

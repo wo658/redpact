@@ -134,7 +134,7 @@ export function CommitInfo({
   );
 }
 
-// ChangedFiles lists the commit's files as a tree; a file opens the Changes tab.
+// ChangedFiles lists the commit's files as a tree; a file opens the Diff tab.
 function ChangedFiles({ repo, sha }: { repo: string; sha: string }) {
   const { data, loading, error } = useCommitChanges(repo, sha);
   const entries = useMemo(() => (data ?? []).map((f) => ({ path: f.path, status: statusLetter[f.status] })), [data]);

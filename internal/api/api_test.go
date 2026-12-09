@@ -638,6 +638,7 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/shutdown", ""},
 		{"GET", "/api/update", ""},
 		{"POST", "/api/update", ""},
+		{"POST", "/api/update/check", ""},
 		{"POST", "/api/sign-in-codes", ""},
 		{"GET", "/api/machine", ""},
 		{"GET", "/api/environment", ""},

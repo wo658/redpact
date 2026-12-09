@@ -44,7 +44,7 @@ describe("routes", () => {
     ["#/infra", { page: "infra", tab: "services" }],
     ["#/settings", { page: "settings", tab: "repository" }],
     ["#/work/a%2Fb/tests", { page: "work", checkout: "a/b", tab: "tests" }],
-    // Only the Changes tab opens on a file.
+    // Only the Diff tab opens on a file.
     ["#/work/co-1/tests/a.ts", { page: "work", checkout: "co-1", tab: "tests" }],
   ])("reads %j with defaults", (hash, route) => {
     expect(parseRoute(hash)).toEqual(route);

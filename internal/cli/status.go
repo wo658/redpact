@@ -32,8 +32,7 @@ func (r RuntimeStatus) Status(ctx context.Context, dir string) (api.StatusAnswer
 // and what a person asked of its report, as the runtime answers.
 func status(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
-		fmt.Fprintf(env.Stderr, "redpact status: unexpected argument %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact status", "unexpected argument", args[0])
 	}
 	if env.Status == nil {
 		printJSON(env, api.StatusOutput{Error: &api.Problem{Code: "internal", Message: "status is not available in this build"}})

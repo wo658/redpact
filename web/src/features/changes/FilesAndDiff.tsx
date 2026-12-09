@@ -41,8 +41,6 @@ export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file
       </section>
     );
   }
-  const added = entries.reduce((n, e) => n + (e.additions ?? 0), 0);
-  const deleted = entries.reduce((n, e) => n + (e.deletions ?? 0), 0);
   const name = file.path.split("/").at(-1)!;
   const toggleTree = (
     <Button
@@ -61,22 +59,17 @@ export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file
     <div className="card files" style={{ ...split.style, flex: "1 1 0", minHeight: 360, overflow: "hidden" }}>
       {tree && (
         <section className="files-side" aria-labelledby="files-title">
-          <div className="card-head">
-            <h2 className="sr-only" id="files-title">
-              Files
-            </h2>
-            <span className="t-meta mono" aria-label={`+${added} −${deleted} lines`}>
-              <span className="add">+{added}</span> <span className="del">−{deleted}</span>
-            </span>
-            {toggleTree}
-          </div>
+          {/* The totals are on the Diff tab, so the list starts with the files. */}
+          <h2 className="sr-only" id="files-title">
+            Files
+          </h2>
           <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll />
         </section>
       )}
       {tree && <SideSplitter label="Resize files" {...split} />}
       <section className="viewer" aria-labelledby="file-title">
         <div className="viewer-bar has-lead">
-          {!tree && toggleTree}
+          {toggleTree}
           <span className="file-label" style={{ minWidth: 0 }}>
             <FileIcon path={file.path} />
             <h2 className="t-section ell" id="file-title" title={file.path}>

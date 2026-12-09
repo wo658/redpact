@@ -766,6 +766,19 @@ function VersionRow() {
   } else if (u) {
     note = u.checkedAt ? uiCopy.settingsPage.updateChecked(new Date(u.checkedAt).toLocaleString()) : uiCopy.settingsPage.updateNotChecked;
   }
+  const [checking, setChecking] = useState(false);
+  async function check() {
+    setFailed(undefined);
+    setChecking(true);
+    try {
+      await client.checkUpdate();
+      await update.refresh();
+    } catch (err) {
+      setFailed(String(err));
+    } finally {
+      setChecking(false);
+    }
+  }
   async function install() {
     setFailed(undefined);
     try {
@@ -797,6 +810,11 @@ function VersionRow() {
           <span className={health.error && !restartingOn ? "mono tone-fail" : "mono"}>
             {health.error && !restartingOn ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
           </span>
+          {u && !u.fromSource && !restartingOn && (
+            <Button color="secondary" variant="soft" size="sm" pill disabled={checking} onClick={() => void check()}>
+              {checking ? "Checking…" : "Check now"}
+            </Button>
+          )}
           {u?.available && u.latest && !restartingOn && (
             <Button color="primary" size="sm" pill onClick={() => void install()}>
               Update to {u.latest}

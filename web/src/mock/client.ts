@@ -1327,6 +1327,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     }),
     getHealth: async () => ({ version: running }),
     getUpdate: async () => updateView(),
+    checkUpdate: async () => updateView(),
     applyUpdate: async () => {
       // Nothing newer is published to the sample.
       return updateView();

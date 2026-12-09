@@ -211,8 +211,7 @@ func Run(ctx context.Context, args []string, env Env) int {
 		fmt.Fprintln(env.Stdout, usage)
 		return ExitPassed
 	default:
-		fmt.Fprintf(env.Stderr, "redpact: unknown command %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact", "unknown command", args[0], commandNames...)
 	}
 }
 
@@ -224,8 +223,7 @@ func test(ctx context.Context, args []string, env Env) int {
 		case arg == "--full":
 			sc = config.ScopeFull
 		case strings.HasPrefix(arg, "-"):
-			fmt.Fprintf(env.Stderr, "redpact test: unknown flag %q\n%s\n", arg, usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact test", "unknown flag", arg, "--full")
 		default:
 			names = append(names, arg)
 		}
@@ -256,8 +254,7 @@ func test(ctx context.Context, args []string, env Env) int {
 
 func service(ctx context.Context, args []string, env Env) int {
 	if len(args) > 1 {
-		fmt.Fprintf(env.Stderr, "redpact %s: unexpected argument %q\n%s\n", args[0], args[1], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact "+args[0], "unexpected argument", args[1])
 	}
 	run := env.Serve
 	if args[0] == "open" {

@@ -177,6 +177,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/v1/runtime:shutdown", h.shutdown)
 	api.HandleFunc("GET /api/v1/runtime/update", h.updateView)
 	api.HandleFunc("POST /api/v1/runtime:update", h.applyUpdate)
+	api.HandleFunc("POST /api/v1/runtime/update:check", h.checkUpdate)
 	api.HandleFunc("POST /api/v1/signInCodes", h.signInCode)
 	api.HandleFunc("GET /api/v1/machineSettings", h.machineSettings)
 	api.HandleFunc("GET /api/v1/environment", h.environment)
