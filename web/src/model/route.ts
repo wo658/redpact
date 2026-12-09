@@ -15,7 +15,7 @@ export type InfraTab = (typeof infraTabs)[number];
 export type SettingsTab = (typeof settingsTabs)[number];
 
 export type Route =
-  // file: on the Changes tab, the changed file to open, as a report links it.
+  // file: on the Diff tab, the changed file to open, as a report links it.
   | { page: "work"; checkout: string; tab: WorkTab; file?: string; run?: string }
   | { page: "history"; tab: HistoryTab; repo?: string; sha?: string; checkout?: string }
   | { page: "agents"; tab: AgentsTab }

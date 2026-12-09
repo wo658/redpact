@@ -112,7 +112,8 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
       {switchable ? (
         <Select
           size="sm"
-          variant="ghost"
+          variant="outline"
+          pill
           block={false}
           align="start"
           listMinWidth={200}
@@ -122,7 +123,7 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
           TriggerView={VersionTrigger}
         />
       ) : (
-        <span className="t-meta">v{r.version}</span>
+        <span className="report-version">v{r.version}</span>
       )}
       {current && summary.stale && (
         <span className="t-meta tone-warn" title={uiCopy.reportPage.theWorktreeChangedAfterThisReportWas}>
@@ -169,8 +170,8 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
 function versionOptions(r: Report) {
   return r.versions.toReversed().map((v) => ({
     value: String(v.version),
-    label: v.version === r.version ? `v${v.version} · latest` : `v${v.version}`,
-    description: when(v.submittedAt),
+    label: `v${v.version}`,
+    description: v.version === r.version ? `Latest · ${when(v.submittedAt)}` : when(v.submittedAt),
   }));
 }
 

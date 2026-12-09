@@ -59,15 +59,78 @@ export const REPORT_CSP = [
 // (meta) or where links lead (base). link stays for stylesheets and fonts.
 const DROPPED = "iframe, frame, frameset, object, embed, applet, portal, form, meta, base";
 
-// Colours the page can use (var(--rp-fg)) in the app's light or dark theme,
-// <rp-diff>'s look, and a quiet start the page builds on. Markdown, which
-// brings no styles of its own, also gets a readable column (rp-prose).
+// ReportPalette is what the page may build on: the app's colours in each
+// theme and its fonts, read from the app as it runs (ui/reportPalette.ts), so
+// a page that uses var(--rp-bg) sits on the app's own surface.
+export interface ThemeColours {
+  bg: string;
+  fg: string;
+  muted: string;
+  line: string;
+  soft: string;
+  accent: string;
+  add: string;
+  addBg: string;
+  del: string;
+  delBg: string;
+  warn: string;
+  warnBg: string;
+}
+export interface ReportPalette {
+  light: ThemeColours;
+  dark: ThemeColours;
+  sans: string;
+  mono: string;
+}
+
+// The colours the page gets when the app's cannot be read, as in tests.
+export const FALLBACK_PALETTE: ReportPalette = {
+  light: {
+    bg: "#ffffff",
+    fg: "#1f2328",
+    muted: "#59636e",
+    line: "#d1d9e0",
+    soft: "#f6f8fa",
+    accent: "#0969da",
+    add: "#1a7f37",
+    addBg: "#dafbe1",
+    del: "#cf222e",
+    delBg: "#ffebe9",
+    warn: "#9a6700",
+    warnBg: "#fff8c5",
+  },
+  dark: {
+    bg: "#0d1117",
+    fg: "#e6edf3",
+    muted: "#9198a1",
+    line: "#3d444d",
+    soft: "#151b23",
+    accent: "#4493f8",
+    add: "#3fb950",
+    addBg: "rgba(46,160,67,.15)",
+    del: "#f85149",
+    delBg: "rgba(248,81,73,.15)",
+    warn: "#d29922",
+    warnBg: "rgba(187,128,9,.15)",
+  },
+  sans: 'system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+};
+
+const themeVars = (c: ThemeColours) =>
+  `--rp-bg: ${c.bg}; --rp-fg: ${c.fg}; --rp-muted: ${c.muted}; --rp-line: ${c.line}; --rp-soft: ${c.soft}; --rp-accent: ${c.accent}; ` +
+  `--rp-add: ${c.add}; --rp-add-bg: ${c.addBg}; --rp-del: ${c.del}; --rp-del-bg: ${c.delBg}; --rp-warn: ${c.warn}; --rp-warn-bg: ${c.warnBg};`;
+
+// The variables in both themes; the bridge switches data-theme without a reload.
+const paletteStyle = (p: ReportPalette) => `
+:root { color-scheme: light; ${themeVars(p.light)} --rp-sans: ${p.sans}; --rp-mono: ${p.mono}; }
+:root[data-theme="dark"] { color-scheme: dark; ${themeVars(p.dark)} }
+`;
+
+// <rp-diff>'s look and a quiet start the page builds on, in the colours
+// above. Markdown, which brings no styles of its own, also gets a readable
+// column (rp-prose).
 const BASE_STYLE = `
-:root { color-scheme: light; --rp-bg: #ffffff; --rp-fg: #1f2328; --rp-muted: #59636e; --rp-line: #d1d9e0; --rp-soft: #f6f8fa; --rp-accent: #0969da;
-  --rp-add: #1a7f37; --rp-add-bg: #dafbe1; --rp-del: #cf222e; --rp-del-bg: #ffebe9; --rp-warn: #9a6700; --rp-warn-bg: #fff8c5;
-  --rp-sans: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; --rp-mono: ui-monospace, "SF Mono", Menlo, monospace; }
-:root[data-theme="dark"] { color-scheme: dark; --rp-bg: #0d1117; --rp-fg: #e6edf3; --rp-muted: #9198a1; --rp-line: #3d444d; --rp-soft: #151b23; --rp-accent: #4493f8;
-  --rp-add: #3fb950; --rp-add-bg: rgba(46,160,67,.15); --rp-del: #f85149; --rp-del-bg: rgba(248,81,73,.15); --rp-warn: #d29922; --rp-warn-bg: rgba(187,128,9,.15); }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--rp-bg); }
@@ -130,7 +193,13 @@ function pageLanguage(page: Document, text: string): string {
   return /[\uAC00-\uD7A3]/.test(text) ? "ko" : "";
 }
 
-export function reportDocument(text: string, format: ReportFormat, theme: string, data: ReportData): string {
+export function reportDocument(
+  text: string,
+  format: ReportFormat,
+  theme: string,
+  data: ReportData,
+  palette: ReportPalette = FALLBACK_PALETTE,
+): string {
   const body = format === "markdown" ? marked.parse(text, { async: false, gfm: true }) : text;
   const agent = new DOMParser().parseFromString(body, "text/html");
   for (const el of agent.querySelectorAll(DROPPED)) {
@@ -159,7 +228,7 @@ export function reportDocument(text: string, format: ReportFormat, theme: string
   head.append(charset);
   const style = out.createElement("style");
   style.dataset.redpact = "";
-  style.textContent = BASE_STYLE + "\n:root { --scroll-thumb-ink: var(--rp-fg); }\n" + scrollbars;
+  style.textContent = paletteStyle(palette) + BASE_STYLE + "\n:root { --scroll-thumb-ink: var(--rp-fg); }\n" + scrollbars;
   head.append(style);
   // The bridge runs before any of the page's scripts, so window.redpact is
   // there when they start. < is escaped so the data cannot end the script.

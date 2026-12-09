@@ -1,20 +1,21 @@
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
+import { ChevronRight, Ellipsis, GitPullRequestArrow } from "lucide-react";
 import { Fragment, useId, type ReactNode } from "react";
 import type { StateTone } from "../model/inbox";
 import { copyText } from "./clipboard";
-import { StateBadge } from "./StateBadge";
 
 export interface MenuAction {
   label: string;
   onSelect: () => void;
 }
 
-// WorkHeader heads a piece of work: a breadcrumb, the branch as the h1 beside
-// its state, an optional line under it, and the actions. A screen passes one solid primary and one
-// ghost secondary as `actions`; the More actions menu holds its other
-// actions, then copying the branch name and the worktree path.
+// WorkHeader heads a piece of work in two rows. The first says where it is:
+// the breadcrumb, the branch as the h1, its state, and the More actions menu,
+// which holds the screen's other actions, then copying the branch name and
+// the worktree path. The second says how it is seen and what to decide: the
+// screen's `views` (its tabs and their tools), then its `actions` at the end.
 export function WorkHeader({
   branch,
   path,
@@ -22,6 +23,7 @@ export function WorkHeader({
   crumb = [],
   sub,
   subId,
+  views,
   actions,
   menu = [],
   onCopied,
@@ -36,6 +38,7 @@ export function WorkHeader({
   // lets an action point to it with aria-describedby.
   sub?: ReactNode;
   subId?: string;
+  views?: ReactNode;
   actions?: ReactNode;
   menu?: MenuAction[];
   // Told what was copied, for a toast; a failed copy tells nothing.
@@ -48,48 +51,61 @@ export function WorkHeader({
       () => {},
     );
   };
+  const more = (
+    <Menu>
+      <Menu.Trigger>
+        <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
+          <Ellipsis className="icon" aria-hidden="true" />
+        </Button>
+      </Menu.Trigger>
+      <Menu.Content align="start" minWidth={220}>
+        {menu.map((m) => (
+          <Menu.Item key={m.label} onSelect={m.onSelect}>
+            {m.label}
+          </Menu.Item>
+        ))}
+        <Menu.Item onSelect={copy(branch)}>Copy branch name</Menu.Item>
+        <Menu.Item onSelect={copy(path)}>Copy worktree path</Menu.Item>
+      </Menu.Content>
+    </Menu>
+  );
   return (
-    <div className="ph">
-      <div className="ph-text">
-        {crumb.length > 0 && (
-          <nav className="crumb" aria-label="Breadcrumb">
-            {crumb.map((c, i) => (
-              <Fragment key={c.label}>
-                {i > 0 && <ChevronRight className="icon icon-sm" aria-hidden="true" />}
-                {c.href ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}
-              </Fragment>
-            ))}
-          </nav>
-        )}
-        <div className="ph-title">
-          <h1 className="t-title">{branch}</h1>
-          {state && <StateBadge {...state} />}
+    <>
+      <div className="ph">
+        <div className="ph-text">
+          {crumb.length > 0 && (
+            <nav className="crumb" aria-label="Breadcrumb">
+              {crumb.map((c) => (
+                <Fragment key={c.label}>
+                  {c.href ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}
+                  <ChevronRight className="icon icon-sm" aria-hidden="true" />
+                </Fragment>
+              ))}
+            </nav>
+          )}
+          <div className="ph-title">
+            {/* The state shows twice, as the icon's colour and as a quiet word, the way Linear marks a pull request. */}
+            <GitPullRequestArrow className={state ? `icon tone-${state.tone}` : "icon"} aria-hidden="true" />
+            <h1 className="t-title">{branch}</h1>
+            {state && (
+              <span className="ph-state">
+                {state.tone === "run" && <LoadingIndicator aria-hidden="true" />}
+                {state.label}
+              </span>
+            )}
+            {more}
+          </div>
+          {sub && (
+            <p className="t-meta" id={subId ?? ownId}>
+              {sub}
+            </p>
+          )}
         </div>
-        {sub && (
-          <p className="t-meta" id={subId ?? ownId}>
-            {sub}
-          </p>
-        )}
       </div>
-      <div className="ph-actions">
-        {actions}
-        <Menu>
-          <Menu.Trigger>
-            <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
-              <Ellipsis className="icon" aria-hidden="true" />
-            </Button>
-          </Menu.Trigger>
-          <Menu.Content align="end" minWidth={220}>
-            {menu.map((m) => (
-              <Menu.Item key={m.label} onSelect={m.onSelect}>
-                {m.label}
-              </Menu.Item>
-            ))}
-            <Menu.Item onSelect={copy(branch)}>Copy branch name</Menu.Item>
-            <Menu.Item onSelect={copy(path)}>Copy worktree path</Menu.Item>
-          </Menu.Content>
-        </Menu>
+      <div className="work-views">
+        {views}
+        <div className="ph-actions">{actions}</div>
       </div>
-    </div>
+    </>
   );
 }

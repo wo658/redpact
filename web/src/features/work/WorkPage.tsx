@@ -4,7 +4,7 @@ import { SideSplitter, useSideSplit } from "../../ui/split";
 import { Toast } from "../../ui/Toast";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
-import { ChevronDown, MessageSquare } from "lucide-react";
+import { ChevronDown, GitMerge, MessageSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useClient } from "../../api/context";
 import { useCheckout, useDeliveryOptions, useInbox, useReport, useRun } from "../../api/queries";
@@ -21,12 +21,17 @@ import { ChangeRequestDialog } from "./ChangeRequestDialog";
 import { PushDialog } from "./PushDialog";
 import { consentToPush, pushConsented } from "../../ui/pushConsent";
 
-const tabLabels: Record<WorkTab, string> = { report: "Report", tests: "Tests", changes: "Changes" };
+const tabLabels: Record<WorkTab, string> = { report: "Report", tests: "Tests", changes: "Diff" };
+
+const lineTotals = (files: { insertions: number; deletions: number }[]) => ({
+  added: files.reduce((n, f) => n + f.insertions, 0),
+  deleted: files.reduce((n, f) => n + f.deletions, 0),
+});
 
 type Dialog = { kind: "changes"; text: string } | { kind: "fix" } | { kind: "push"; remote: string; go: () => void };
 
 // WorkPage frames one piece of work: the header (branch, state, actions) and
-// the Report, Tests and Changes tabs; the shell puts the tab's page inside.
+// the Report, Tests and Diff tabs; the shell puts the tab's page inside.
 // The header's actions follow the work's state (model/review.ts); they are
 // built here, once for every tab, and so is the change request dialog.
 export function WorkPage({
@@ -138,18 +143,21 @@ export function WorkPage({
   };
   const deliver = (how: DeliveryMode) => withConsent(how, () => act(() => deliverAs(how), deliveryRefusalText, deliveryRefusalIsPause));
 
-  // deliveryButton is the primary action and, in its menu, the choices it
-  // acts on. Built only for kinds that come from a loaded report.
-  const deliveryButton = () => {
+  // deliveryButton is the header's one decision and, in its menu, how to
+  // deliver. Work that is not ready keeps it, outlined: merging it is still
+  // the person's call. Built only for kinds that come from a loaded report.
+  const deliveryButton = (ready: boolean) => {
     const title = deliveryTitle(mode, r!.version, c.base);
+    const look = ready ? ({ color: "primary" } as const) : ({ color: "secondary", variant: "outline" } as const);
     return (
       <span className="split-btn">
-        <Button color="primary" size="xs" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
+        <Button {...look} size="sm" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
+          <GitMerge className="icon" aria-hidden="true" />
           {deliveryModeLabels[mode]}
         </Button>
         <Menu>
           <Menu.Trigger>
-            <Button color="primary" size="xs" pill uniform disabled={busy} aria-label="Delivery options">
+            <Button {...look} size="sm" pill uniform disabled={busy} aria-label="Delivery options">
               <ChevronDown className="icon" aria-hidden="true" />
             </Button>
           </Menu.Trigger>
@@ -176,65 +184,35 @@ export function WorkPage({
       </span>
     );
   };
-  const requestChanges = (
-    <Button color="secondary" variant="ghost" size="xs" pill disabled={busy} onClick={() => openChanges()}>
-      Fix
-    </Button>
-  );
-  const rerun = (primary: boolean) => (
-    <Button
-      color={primary ? "primary" : "secondary"}
-      variant={primary ? "solid" : "ghost"}
-      size="xs"
-      pill
-      disabled={busy}
-      onClick={() => act(() => client.retest(checkoutId))}
-    >
-      Rerun
-    </Button>
-  );
+  // Review decides one thing, merging, so the header shows only that; the
+  // other ways to move the work on wait in More actions.
+  const openFix = () => {
+    setDialogError(undefined);
+    setDialog({ kind: "fix" });
+  };
+  const rerun: MenuAction = { label: "Rerun tests", onSelect: () => act(() => client.retest(checkoutId)) };
 
   let actions: ReactNode = null;
   const menu: MenuAction[] = [];
   switch (kind) {
     case "ready":
     case "merge_failed":
-      actions = (
-        <>
-          {requestChanges}
-          {deliveryButton()}
-        </>
-      );
+      actions = deliveryButton(true);
+      menu.push({ label: "Request changes…", onSelect: () => openChanges() });
       break;
     case "blocked":
-      actions = (
-        <>
-          {rerun(false)}
-          <Button
-            color="primary"
-            size="xs"
-            pill
-            disabled={busy}
-            onClick={() => {
-              setDialogError(undefined);
-              setDialog({ kind: "fix" });
-            }}
-          >
-            Fix
-          </Button>
-        </>
-      );
       if (r && reportActions(r).merge) {
-        menu.push({ label: "Merge anyway", onSelect: () => deliver("merge") });
+        actions = deliveryButton(false);
       }
+      menu.push({ label: "Request a fix…", onSelect: openFix }, rerun);
       break;
     case "broken":
-      actions = rerun(true);
+      menu.push(rerun);
       break;
     case "none":
       if (r?.state === "merging" && r.delivery?.how !== "pr") {
         actions = (
-          <Button color="secondary" size="xs" pill disabled>
+          <Button color="secondary" variant="outline" size="sm" pill disabled>
             Merging…
           </Button>
         );
@@ -251,36 +229,44 @@ export function WorkPage({
             path={c.path}
             state={row ? workState(row) : undefined}
             crumb={[{ label: row?.repo ?? c.repo }]}
-            actions={actions}
             menu={menu}
             onCopied={onCopied}
+            views={
+              <>
+                <Tabs
+                  label="Work"
+                  panel="work-panel"
+                  tabs={(Object.keys(tabLabels) as WorkTab[]).map((t) => ({
+                    label: tabLabels[t],
+                    href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
+                    current: t === tab,
+                    lines: t === "changes" && row ? lineTotals(row.files) : undefined,
+                  }))}
+                />
+                {/* The report's own tools (its version) sit right after the tabs, as the Report tab's. */}
+                <div className="report-tools" ref={setToolbar} />
+              </>
+            }
+            actions={
+              <>
+                {actions}
+                <Button
+                  color="secondary"
+                  variant="outline"
+                  size="sm"
+                  pill
+                  uniform
+                  aria-label="Ask"
+                  aria-pressed={ask && !!r?.summary}
+                  disabled={!r?.summary}
+                  title={r?.summary ? uiCopy.workPage.askAboutThisWork : uiCopy.workPage.askNeedsAReport}
+                  onClick={() => setAsk(!ask)}
+                >
+                  <MessageSquare className="icon" />
+                </Button>
+              </>
+            }
           />
-          <div className="work-views">
-            <Tabs
-              label="Work"
-              panel="work-panel"
-              tabs={(Object.keys(tabLabels) as WorkTab[]).map((t) => ({
-                label: tabLabels[t],
-                href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
-                current: t === tab,
-                count: t === "changes" && row ? row.files.length : undefined,
-              }))}
-            />
-            <div className="report-tools" ref={setToolbar} />
-            <Button
-              color="secondary"
-              variant="ghost"
-              size="sm"
-              uniform
-              aria-label="Ask"
-              aria-pressed={ask && !!r?.summary}
-              disabled={!r?.summary}
-              title={r?.summary ? uiCopy.workPage.askAboutThisWork : uiCopy.workPage.askNeedsAReport}
-              onClick={() => setAsk(!ask)}
-            >
-              <MessageSquare className="icon" />
-            </Button>
-          </div>
         </header>
         <div
           id="work-panel"

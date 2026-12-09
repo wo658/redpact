@@ -165,7 +165,7 @@ describe("App", () => {
     expect(link.getAttribute("href")).toBe("#/settings/app");
   });
 
-  it("opens work from History: the branch, its state, and Report, Tests and Changes tabs", async () => {
+  it("opens work from History: the branch, its state, and Report, Tests and Diff tabs", async () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
     await go("#/history/commit/a1c4e9f02b7d/worktree/co-1");
@@ -174,13 +174,17 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
     expect(screen.getByText("Ready")).toBeTruthy();
     const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Changes5"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Diff+312 −10"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
-    // The More actions menu copies the branch and the worktree path.
+    // The More actions menu holds the other ways on, then copies the branch and the worktree path.
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
+      "Request changes…",
+      "Copy branch name",
+      "Copy worktree path",
+    ]);
   });
 
   it("shows the last run's new failures in the Tests tab", async () => {

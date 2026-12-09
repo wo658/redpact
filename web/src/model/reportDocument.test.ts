@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPORT_CSP, type ReportData, reportDocument } from "./reportDocument";
+import { REPORT_CSP, type ReportData, type ReportPalette, reportDocument } from "./reportDocument";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 
@@ -14,6 +14,37 @@ describe("reportDocument", () => {
   it.each(["html", "markdown"] as const)("softens scrollbars inside %s reports", (format) => {
     const doc = parse(reportDocument("Scrollable content", format, "dark", data));
     expect(doc.head.querySelector("style[data-redpact]")?.textContent).toContain("::-webkit-scrollbar-thumb:hover");
+  });
+
+  it("hands the page the app's own colours and fonts for both themes, so --rp-bg is the app's surface", () => {
+    const tone = (n: number) => `rgb(${n}, ${n}, ${n})`;
+    const theme = (n: number) => ({
+      bg: tone(n),
+      fg: tone(n + 1),
+      muted: tone(n + 2),
+      line: tone(n + 3),
+      soft: tone(n + 4),
+      accent: tone(n + 5),
+      add: tone(n + 6),
+      addBg: tone(n + 7),
+      del: tone(n + 8),
+      delBg: tone(n + 9),
+      warn: tone(n + 10),
+      warnBg: tone(n + 11),
+    });
+    const palette: ReportPalette = { light: theme(200), dark: theme(20), sans: "Inter, sans-serif", mono: "JetBrains Mono, monospace" };
+    const css =
+      parse(reportDocument("<p>x</p>", "html", "dark", data, palette)).head.querySelector("style[data-redpact]")?.textContent ?? "";
+    expect(css).toMatch(/:root \{ color-scheme: light; --rp-bg: rgb\(200, 200, 200\); --rp-fg: rgb\(201, 201, 201\);/);
+    expect(css).toMatch(/:root\[data-theme="dark"\] \{ color-scheme: dark; --rp-bg: rgb\(20, 20, 20\);/);
+    expect(css).toContain("--rp-sans: Inter, sans-serif;");
+    expect(css).toContain("--rp-mono: JetBrains Mono, monospace;");
+    expect(css).not.toContain("#0d1117");
+  });
+
+  it("keeps its own colours when the app's could not be read", () => {
+    const css = parse(reportDocument("<p>x</p>", "html", "light", data)).head.querySelector("style[data-redpact]")?.textContent ?? "";
+    expect(css).toContain("--rp-bg: #ffffff");
   });
 
   it("keeps an HTML report's content, styles and scripts", () => {
