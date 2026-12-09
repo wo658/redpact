@@ -14,7 +14,7 @@ import type * as setup from "./setup";
 /**
  * SetupOutput is the answer to scanning a worktree or checking or writing
  * its proposed settings. The runtime sends it and `redpact setup` prints
- * it as it is (schema/setup-output.schema.json).
+ * it as it is.
  */
 export interface SetupOutput {
   ok: boolean;

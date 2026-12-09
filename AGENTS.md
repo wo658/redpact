@@ -25,7 +25,9 @@ Rules not to undo (change the line here in the same commit if you must):
 - HTML an agent writes is shown only in a sandboxed iframe under a CSP.
 - Keep no design documents or copies of the current spec. Code, `schema/`
   descriptions, tests and `skills/` are the source of truth; write the why in
-  comments, commit messages and pull requests.
+  comments, commit messages and pull requests. `schema/` describes only what
+  people and agents write; every answer is the Go struct in `internal/api`
+  that the CLI prints as it is, and the web's types are generated from it.
 
 ## Layout
 
@@ -35,7 +37,7 @@ internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 skills/        agent skills, embedded in the binary
-schema/        JSON Schema: single source for settings and output
+schema/        JSON Schema of the files people and agents write: settings, config, stack
 ```
 
 Packages in `internal/` fall in five tiers. A package imports only its own

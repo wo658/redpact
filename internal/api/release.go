@@ -17,8 +17,7 @@ type Releaser interface {
 }
 
 // ReleaseOutput is the answer to releasing a worktree's workspace volume.
-// The runtime sends it and `redpact release` prints it as it is
-// (schema/release-output.schema.json).
+// The runtime sends it and `redpact release` prints it as it is.
 type ReleaseOutput struct {
 	OK         bool             `json:"ok"`
 	Worktree   string           `json:"worktree,omitempty"`

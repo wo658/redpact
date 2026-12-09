@@ -25,7 +25,7 @@ type Setup interface {
 
 // SetupOutput is the answer to scanning a worktree or checking or writing
 // its proposed settings. The runtime sends it and `redpact setup` prints
-// it as it is (schema/setup-output.schema.json).
+// it as it is.
 type SetupOutput struct {
 	OK         bool                `json:"ok"`
 	Repo       string              `json:"repo,omitempty"`

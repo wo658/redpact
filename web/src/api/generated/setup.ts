@@ -230,7 +230,7 @@ export const KindDocker = "docker";
 export const KindAgent = "agent";
 export type Kind = typeof KindGit | typeof KindTool | typeof KindDocker | typeof KindAgent;
 /**
- * Check is one line of the report (schema/doctor-output.schema.json).
+ * Check is one line of the report.
  */
 export interface Check {
   name: string;

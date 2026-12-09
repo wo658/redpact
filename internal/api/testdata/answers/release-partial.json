@@ -1,0 +1,18 @@
+{
+  "ok": false,
+  "worktree": "/wt",
+  "checkoutId": "c1",
+  "containers": [],
+  "volumes": [],
+  "failed": [
+    {
+      "name": "v",
+      "message": "in use"
+    }
+  ],
+  "error": {
+    "code": "partial",
+    "message": "could not remove 1"
+  },
+  "next": "Some of the worktree's containers or volumes could not be removed (see failed). Run `redpact release` again; if it keeps failing, tell the user."
+}

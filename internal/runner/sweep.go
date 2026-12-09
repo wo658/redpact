@@ -363,7 +363,7 @@ func (s *Sweeper) logf(format string, args ...any) {
 // ReleaseCode names why a release could not be done, or not all of it.
 type ReleaseCode string
 
-// Codes of release-output.schema.json.
+// Codes a release answers with.
 const (
 	ReleaseNoWorktree ReleaseCode = "no_worktree"
 	ReleaseBusy       ReleaseCode = "busy"

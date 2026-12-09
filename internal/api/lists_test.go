@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -152,46 +151,6 @@ func TestProjectListSaveNeedsAnAbsoluteFolder(t *testing.T) {
 	}
 	if len(s.lists.calls) != 0 {
 		t.Fatalf("calls %q", s.lists.calls)
-	}
-}
-
-func TestProjectOutputFollowsItsSchema(t *testing.T) {
-	outputs := map[string]ProjectOutput{}
-	_, outputs["check"] = projectCheckAnswer(setup.ProjectCheckResult{Name: "p", State: setup.ListBroken,
-		Repos:    []setup.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
-		Services: []setup.CheckedService{{Name: "db", Kind: config.ServiceKindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
-		Tests:    []setup.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}},
-	}, nil, "list.json")
-	_, outputs["apply"] = projectApplyAnswer(setup.WriteResult{Path: "/p", Action: setup.ProjectCreated}, nil, []byte(`{"name":"p"}`))
-	_, outputs["save"] = projectSaveAnswer(setup.WriteResult{Path: "/p", Action: setup.ProjectReplaced}, nil, "p")
-	_, outputs["error"] = projectSaveAnswer(setup.WriteResult{}, &setup.ProjectError{Code: setup.NoList, Err: errors.New("x")}, "p")
-	for name, out := range outputs {
-		s, got := schemaAndOutput(t, "project-output.schema.json", out)
-		props := s["properties"].(map[string]any)
-		for key := range got {
-			if _, ok := props[key]; !ok {
-				t.Errorf("%s: the output has %q, which the schema does not declare", name, key)
-			}
-		}
-		for _, key := range []string{"repos", "services", "tests"} {
-			items, _ := got[key].([]any)
-			if len(items) == 0 {
-				continue
-			}
-			declared := props[key].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
-			for field := range items[0].(map[string]any) {
-				if _, ok := declared[field]; !ok {
-					t.Errorf("%s: an item of %s has %q, which the schema does not declare", name, key, field)
-				}
-			}
-		}
-	}
-	s, _ := schemaAndOutput(t, "project-output.schema.json", nil)
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range ProjectCodes {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("error code %q is not in the schema", code)
-		}
 	}
 }
 

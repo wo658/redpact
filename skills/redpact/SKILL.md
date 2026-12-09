@@ -342,6 +342,7 @@ For `redpact test`; the other commands use 0, 2 and 3 the same way.
 | `settings_invalid` | the settings file cannot be used; `message` says where | report it to the user, or fix it only if setting Redpact up is your task |
 | `no_tests_matched` | a name you passed is not in `tests` | use a name from `redpact status`, or pass no names |
 | `not_tested` | `redpact result` in a worktree with no run yet | run `redpact test` first |
+| `uncommitted` | `redpact result` in a worktree with changes that are not committed | commit the tested changes as they are and submit again |
 | `invalid_request` | `redpact result` got an empty summary, a file it cannot read, or a format the settings do not ask for | write the report as `next` says and submit it again |
 | `not_supported` | this Redpact version cannot do what was asked | tell the user; do not work around it |
 | `docker_unavailable` | Docker is not running or not reachable | ask the user to start Docker |

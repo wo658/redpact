@@ -136,19 +136,6 @@ func TestProjectScanRoute(t *testing.T) {
 	}
 }
 
-func TestScanOutputsFollowTheirSchemas(t *testing.T) {
-	setupOut := setupScanAnswer(setup.ScanResult{Root: "/r", SettingsPath: "/p", Candidates: []setup.Test{{Name: "n", Dir: "d", Command: "c"}}}, nil)
-	s, got := schemaAndOutput(t, "setup-output.schema.json", setupOut)
-	declared(t, "setup scan", s, got)
-	_, projectOut := projectScanAnswer(setup.ProjectScanResult{Repos: []setup.ScannedRepo{{Name: "a", Root: "/a", Compose: []string{"compose.yml"}}},
-		Candidates: []setup.Candidate{{Name: "db", From: "a/compose.yml", Image: "x", Problem: "p"}}, Draft: []byte(`{}`), Warnings: []string{"w"}}, nil)
-	s, got = schemaAndOutput(t, "project-output.schema.json", projectOut)
-	declared(t, "project scan", s, got)
-	if !strings.Contains(s["description"].(string), "scan") {
-		t.Errorf("the schema's description does not name `redpact project scan`")
-	}
-}
-
 func TestClientScans(t *testing.T) {
 	var path string
 	var body map[string]any

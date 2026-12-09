@@ -168,56 +168,6 @@ func TestStoredStatus(t *testing.T) {
 	}
 }
 
-// The answer status prints is the one schema/status-output.schema.json
-// declares, report and delivery and all.
-func TestStatusOutputFollowsItsSchema(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored := report.Report{
-		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery: &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: evidence.HowPR, Into: "main", Head: "c1", Version: 1, At: at, URL: "https://example.com/pr/1"},
-	}
-	known := storedStatus(stored, code)
-	known.Services = map[string]map[int]string{"db": {5432: "127.0.0.1:1"}}
-	loaded := runner.Loaded{Root: "/repo", Settings: config.Settings{Tests: map[string]config.Def{"unit": {}}}}
-	s, got := schemaAndOutput(t, "status-output.schema.json", statusOf(loaded, nil, known, defaultStyle))
-	declares(t, "status", s, got)
-	props := s["properties"].(map[string]any)
-	declares(t, "status settings", props["settings"].(map[string]any), got["settings"].(map[string]any))
-	declares(t, "status report", props["report"].(map[string]any), got["report"].(map[string]any))
-	declares(t, "status delivery", s["$defs"].(map[string]any)["delivery"].(map[string]any), got["report"].(map[string]any)["delivery"].(map[string]any))
-
-	// Every error code status answers with is one the schema lists.
-	codes := props["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range []runner.Code{runner.NoWorktree, runner.GitMissing, runner.NotSetup, runner.SettingsInvalid} {
-		out := statusOf(runner.Loaded{}, &runner.Error{Code: code, Err: errors.New("x")}, statusKnown{}, defaultStyle)
-		if !slices.Contains(codes, any(out.Error.Code)) {
-			t.Errorf("status: error code %q is not in the schema", out.Error.Code)
-		}
-	}
-	if out := statusOf(runner.Loaded{}, errors.New("x"), statusKnown{}, defaultStyle); !slices.Contains(codes, any(out.Error.Code)) {
-		t.Errorf("status: error code %q is not in the schema", out.Error.Code)
-	}
-}
-
-// declares checks that a schema declares every key of an output object and
-// that the output has every key the schema requires.
-func declares(t *testing.T, where string, schema, output map[string]any) {
-	t.Helper()
-	props := schema["properties"].(map[string]any)
-	for key := range output {
-		if _, ok := props[key]; !ok {
-			t.Errorf("%s: the output has %q, which the schema does not declare", where, key)
-		}
-	}
-	required, _ := schema["required"].([]any)
-	for _, key := range required {
-		if _, ok := output[key.(string)]; !ok {
-			t.Errorf("%s: the schema requires %q, which the output lacks", where, key)
-		}
-	}
-}
-
 func TestClientStatus(t *testing.T) {
 	asked := []string{"POST /api/v1/checkouts", "GET /api/v1/checkouts/abc/status"}
 	tests := []struct {

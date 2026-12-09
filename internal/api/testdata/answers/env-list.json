@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "repo": "/repo",
+  "names": [
+    "DATABASE_URL"
+  ],
+  "next": "next"
+}

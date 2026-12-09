@@ -136,53 +136,6 @@ func TestReleaseOfAnUnknownCheckout(t *testing.T) {
 	}
 }
 
-func TestReleaseOutputFollowsItsSchema(t *testing.T) {
-	cases := map[string]fakeReleaser{
-		"released": {released: runner.Released{Worktree: "/wt", Checkout: "c1", Volumes: []string{"v"}}},
-		"error":    {err: errors.New("x")},
-		"partial": {
-			released: runner.Released{Worktree: "/wt", Checkout: "c1", Failed: []runner.Failure{{Name: "v", Err: errors.New("in use")}}},
-			err:      &runner.ReleaseError{Code: runner.ReleasePartial, Err: errors.New("could not remove 1")},
-		},
-	}
-	for name, f := range cases {
-		_, out := releaseAnswer(f.released, f.err)
-		s, got := schemaAndOutput(t, "release-output.schema.json", out)
-		props := s["properties"].(map[string]any)
-		for key := range got {
-			if _, ok := props[key]; !ok {
-				t.Errorf("%s: the output has %q, which the schema does not declare", name, key)
-			}
-		}
-		if name == "released" {
-			then, _ := s["then"].(map[string]any)
-			for _, key := range then["required"].([]any) {
-				if _, present := got[key.(string)]; !present {
-					t.Errorf("released: the schema requires %q, which the output lacks", key)
-				}
-			}
-		}
-		if name == "partial" {
-			item := props["failed"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
-			for key := range got["failed"].([]any)[0].(map[string]any) {
-				if _, ok := item[key]; !ok {
-					t.Errorf("partial: a failed item has %q, which the schema does not declare", key)
-				}
-			}
-		}
-	}
-	s, _ := schemaAndOutput(t, "release-output.schema.json", nil)
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range ReleaseCodes {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("error code %q is not in the schema", code)
-		}
-	}
-	if len(codes) != len(ReleaseCodes) {
-		t.Errorf("the schema lists %d error codes, the API knows %d", len(codes), len(ReleaseCodes))
-	}
-}
-
 // The CLI releases through the checkout holding its folder, as the web
 // does through a checkout it shows.
 func TestClientRelease(t *testing.T) {

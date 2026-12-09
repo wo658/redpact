@@ -28,9 +28,6 @@ func (r RuntimeStatus) Status(ctx context.Context, dir string) (api.StatusAnswer
 	return client.Status(ctx, dir)
 }
 
-// statusCodes are the error codes of schema/status-output.schema.json.
-var statusCodes = []string{"no_worktree", "git_missing", "not_setup", "settings_invalid", "internal"}
-
 // status tells an agent whether the worktree is ready for `redpact test`
 // and what a person asked of its report, as the runtime answers.
 func status(ctx context.Context, args []string, env Env) int {
@@ -44,7 +41,7 @@ func status(ctx context.Context, args []string, env Env) int {
 	}
 	answer, err := env.Status.Status(ctx, env.Dir)
 	if err != nil {
-		answer = api.StatusAnswer{StatusOutput: api.StatusOutput{Error: unreached(err, statusCodes)}}
+		answer = api.StatusAnswer{StatusOutput: api.StatusOutput{Error: unreached(err, api.StatusCodes)}}
 	}
 	if answer.Warning != "" {
 		fmt.Fprintf(env.Stderr, "redpact: %s\n", answer.Warning)

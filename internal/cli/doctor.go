@@ -14,8 +14,8 @@ type Doctor interface {
 	Check(ctx context.Context, dir string) setup.Report
 }
 
-// doctor prints its checks, as a table or with --json as
-// schema/doctor-output.schema.json. A failed check exits with 3.
+// doctor prints its checks, as a table or with --json as setup.Report. A
+// failed check exits with 3.
 func doctor(ctx context.Context, args []string, env Env) int {
 	asJSON := false
 	for _, arg := range args {

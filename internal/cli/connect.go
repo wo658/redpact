@@ -15,7 +15,7 @@ type Connector interface {
 	Connect(ctx context.Context, req setup.Request) (setup.Result, error)
 }
 
-// connectOutput follows schema/connect-output.schema.json.
+// connectOutput is what `redpact connect` prints.
 type connectOutput struct {
 	OK       bool             `json:"ok"`
 	Repo     string           `json:"repo,omitempty"`

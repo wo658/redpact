@@ -79,8 +79,8 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 - `next`: 다음에 할 일
 - `link`: 대시보드의 실행 페이지
 
-전체 구조는 [`schema/test-output.schema.json`](../schema/test-output.schema.json)과
-[`schema/run.schema.json`](../schema/run.schema.json)에 있습니다.
+전체 구조는 [`internal/api/testrun.go`](../internal/api/testrun.go)의
+`TestOutput` 타입입니다.
 
 ## 종료 코드
 

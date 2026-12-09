@@ -474,8 +474,7 @@ export interface ReportRef {
 // source: evidence.go
 /*
 Package evidence is the run model as it appears in CLI
-output, the runtime API, events and stored records
-(schema/run.schema.json), with the rules that judge it: the run and
+output, the runtime API, events and stored records, with the rules that judge it: the run and
 checkout IDs, each test's state next to the base branch and the
 rule-based merge verdict. It also holds what Redpact records about the
 agents it starts (AgentRecord, AgentItem), which events carry; which

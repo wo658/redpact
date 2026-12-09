@@ -283,32 +283,6 @@ func TestResultRoute(t *testing.T) {
 	}
 }
 
-func TestResultOutputFollowsItsSchema(t *testing.T) {
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored, err := report.Submit(report.Report{}, "s", report.FormatMarkdown, code, "", time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	view := report.NewView("816fc349d3fa", stored, code, report.Facts{Commits: []report.Commit{{SHA: "c1"}}})
-	s, ok := schemaAndOutput(t, "result-output.schema.json", ResultOf(view, "http://127.0.0.1:1/#/reports/816fc349d3fa", defaultStyle))
-	declares(t, "result", map[string]any{"properties": s["properties"], "required": s["then"].(map[string]any)["required"]}, ok)
-	facts := s["$defs"].(map[string]any)["facts"].(map[string]any)
-	declares(t, "result facts", facts, ok["facts"].(map[string]any))
-
-	// Every error code the command prints is one the schema lists.
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range append(slices.Clone(ResultCodes), "interrupted") {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("result: error code %q is not in the schema", code)
-		}
-	}
-	if len(codes) != len(ResultCodes)+1 {
-		t.Errorf("the schema lists %d error codes, the command knows %d", len(codes), len(ResultCodes)+1)
-	}
-	_, failed := schemaAndOutput(t, "result-output.schema.json", resultFailure("not_tested", "no run", defaultStyle))
-	declares(t, "result error", map[string]any{"properties": s["properties"], "required": []any{"ok", "error"}}, failed)
-}
-
 // The client finds the checkout holding its folder and hands the runtime's
 // answer over as it came, refusals too.
 func TestClientResult(t *testing.T) {

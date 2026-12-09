@@ -1,0 +1,6 @@
+{
+  "ok": true,
+  "path": "/r/.redpact/settings.json",
+  "action": "replaced",
+  "next": "Commit .redpact/settings.json. From now on run `redpact test`."
+}

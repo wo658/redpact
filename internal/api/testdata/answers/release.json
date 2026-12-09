@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "worktree": "/wt",
+  "checkoutId": "c1",
+  "containers": [],
+  "volumes": [
+    "v"
+  ],
+  "next": "Released this worktree's workspace volume. A later `redpact test` here starts from a fresh copy."
+}

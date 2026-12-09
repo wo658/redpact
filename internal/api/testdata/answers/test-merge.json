@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "id": "20261201-153045-a1b2c3",
+  "checkoutId": "816fc349d3fa",
+  "worktree": "/repo",
+  "status": "finished",
+  "purpose": "merge",
+  "result": "passed",
+  "verdict": {
+    "state": "ready",
+    "reasons": []
+  },
+  "startedAt": "2026-12-01T15:30:45Z",
+  "finishedAt": "2026-12-01T15:31:00Z",
+  "source": {
+    "start": {
+      "commit": "abc",
+      "changes": ""
+    },
+    "end": {
+      "commit": "abc",
+      "changes": ""
+    }
+  },
+  "base": {
+    "branch": "",
+    "commit": ""
+  },
+  "conflicts": [
+    "a.txt"
+  ],
+  "tests": [
+    {
+      "name": "unit",
+      "mode": "in-process",
+      "command": "go test",
+      "status": "finished",
+      "result": "passed",
+      "exitCode": 0,
+      "durationMs": 20
+    }
+  ],
+  "next": "Merging this branch into  conflicts in a.txt. Merge  into this branch, resolve the conflicts, commit and run `redpact test` again.",
+  "link": "LINK"
+}

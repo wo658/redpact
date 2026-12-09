@@ -23,8 +23,7 @@ type Lists interface {
 
 // ProjectOutput is the answer to drafting, checking, keeping or saving a
 // project's service list, or to keeping its diagram. The runtime sends it
-// and `redpact project` prints it as it is
-// (schema/project-output.schema.json).
+// and `redpact project` prints it as it is.
 type ProjectOutput struct {
 	OK         bool               `json:"ok"`
 	Project    string             `json:"project,omitempty"`

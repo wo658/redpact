@@ -196,7 +196,7 @@ func TestTestRefusal(t *testing.T) {
 			want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"}}`,
 		},
 		{
-			name: "an API code outside the schema",
+			name: "an API code test does not list",
 			err:  &Error{Code: "shutting_down", Message: "closing"},
 			want: `{"ok":false,"error":{"code":"internal","message":"closing"}}`,
 		},
@@ -260,58 +260,6 @@ func TestTestOutputPassed(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestTestOutputFollowsItsSchema(t *testing.T) {
-	s, out := schemaAndOutput(t, "test-output.schema.json", TestRefusal(&runner.Error{Code: runner.NotSetup, Err: errors.New("x")}))
-	declared(t, "refusal", s, out)
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	var listed []string
-	for _, c := range codes {
-		listed = append(listed, c.(string))
-	}
-	if !reflect.DeepEqual(listed, TestCodes) {
-		t.Fatalf("schema codes %v, TestCodes %v", listed, TestCodes)
-	}
-	run, _ := schemaAndOutput(t, "run.schema.json", nil)
-	runDef := run["$defs"].(map[string]any)["run"].(map[string]any)
-	answer := TestAnswer(passedRun(), "LINK", defaultStyle)
-	answer.Conflicts, answer.Base, answer.Purpose = []string{"a.txt"}, &evidence.BaseRef{}, evidence.PurposeMerge
-	_, got := schemaAndOutput(t, "run.schema.json", answer.Info)
-	for _, key := range []string{"conflicts", "purpose"} {
-		if _, ok := got[key]; !ok {
-			t.Errorf("a run with %s does not print it", key)
-		}
-	}
-	declared(t, "run", runDef, got)
-	if _, ok := asObject(t, evidence.Info{ID: "x"})["purpose"]; ok {
-		t.Fatal("an ordinary run prints a purpose")
-	}
-}
-
-// declared checks that the schema declares every key of an output object,
-// so a field added to the output is added to the schema too.
-func declared(t *testing.T, where string, schema, output map[string]any) {
-	t.Helper()
-	props, _ := schema["properties"].(map[string]any)
-	for key := range output {
-		if _, ok := props[key]; !ok {
-			t.Errorf("%s: the output has %q, which the schema does not declare", where, key)
-		}
-	}
-}
-
-func asObject(t *testing.T, v any) map[string]any {
-	t.Helper()
-	data, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]any
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // The runtime checks the settings and names only the variables the

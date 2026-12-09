@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": {
+    "code": "invalid_name",
+    "message": "bad name"
+  },
+  "next": "Use a name such as DATABASE_URL: letters, digits and _, not starting with a digit."
+}

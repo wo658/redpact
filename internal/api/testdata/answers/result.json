@@ -1,0 +1,72 @@
+{
+  "ok": true,
+  "id": "816fc349d3fa",
+  "checkoutId": "816fc349d3fa",
+  "version": 1,
+  "state": "merge_failed",
+  "summary": {
+    "text": "s",
+    "format": "text",
+    "at": "2026-12-01T10:00:00Z",
+    "stale": false
+  },
+  "facts": {
+    "branch": "feature",
+    "base": "main",
+    "head": "c1",
+    "ahead": 1,
+    "behind": 0,
+    "commits": [
+      {
+        "sha": "c1",
+        "message": "",
+        "author": "",
+        "at": "0001-01-01T00:00:00Z",
+        "verdict": null
+      }
+    ],
+    "files": {
+      "changed": 0,
+      "insertions": 0,
+      "deletions": 0
+    },
+    "uncommitted": false,
+    "verdict": null,
+    "runId": null,
+    "newFailures": [],
+    "conflicts": []
+  },
+  "changeRequests": [
+    {
+      "id": 1,
+      "body": "merge main in",
+      "at": "2026-12-01T10:00:00Z",
+      "open": true,
+      "by": "redpact",
+      "version": 0,
+      "answeredBy": null
+    }
+  ],
+  "versions": [],
+  "delivery": {
+    "state": "conflict",
+    "how": "merge",
+    "into": "main",
+    "head": "c1",
+    "commit": "",
+    "runId": "",
+    "reason": "conflict",
+    "detail": "",
+    "conflicts": [
+      "a.txt"
+    ],
+    "agentId": "",
+    "url": "",
+    "version": 1,
+    "at": "2026-12-01T10:00:00Z"
+  },
+  "submittedAt": "2026-12-01T10:00:00Z",
+  "updatedAt": "2026-12-01T10:00:00Z",
+  "next": "The merge into main stopped on a conflict; nothing was merged. merge main in Never merge into main yourself.",
+  "link": "LINK"
+}

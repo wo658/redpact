@@ -28,7 +28,7 @@ const (
 	KindAgent  Kind = "agent"
 )
 
-// Check is one line of the report (schema/doctor-output.schema.json).
+// Check is one line of the report.
 type Check struct {
 	Name    string   `json:"name"`
 	Kind    Kind     `json:"kind"`

@@ -240,41 +240,6 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 	}
 }
 
-func TestSetupOutputFollowsItsSchema(t *testing.T) {
-	outputs := map[string]SetupOutput{}
-	_, outputs["check"] = setupCheckAnswer(setup.CheckResult{Root: "/r", State: setup.StateFailing, Warnings: []string{"w"}, Tests: []setup.Checked{
-		{Name: "t", Dir: "d", Command: "c", Status: runner.RunnerFailed, ExitCode: 127, Detail: "x", LogTail: "y"},
-	}}, nil, "p.json")
-	_, outputs["apply"] = setupApplyAnswer(setup.ApplyResult{Path: "/p", Action: setup.Replaced}, nil)
-	_, outputs["error"] = setupApplyAnswer(setup.ApplyResult{}, &setup.Error{Code: setup.NotChecked, Err: errors.New("x")})
-	outputs["scan"] = SetupOutput{OK: true, Repo: "/r", Settings: &SetupSettings{Path: "/p"}, Candidates: list([]SetupTest{{Name: "n", Dir: "d", Command: "c"}}), Next: "n"}
-	for name, out := range outputs {
-		s, got := schemaAndOutput(t, "setup-output.schema.json", out)
-		props := s["properties"].(map[string]any)
-		for key := range got {
-			if _, ok := props[key]; !ok {
-				t.Errorf("%s: the output has %q, which the schema does not declare", name, key)
-			}
-		}
-	}
-	s, got := schemaAndOutput(t, "setup-output.schema.json", outputs["check"])
-	item := s["properties"].(map[string]any)["tests"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
-	test := s["$defs"].(map[string]any)["test"].(map[string]any)["properties"].(map[string]any)
-	for key := range got["tests"].([]any)[0].(map[string]any) {
-		_, inItem := item[key]
-		_, inTest := test[key]
-		if !inItem && !inTest {
-			t.Errorf("check: a test has %q, which the schema does not declare", key)
-		}
-	}
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range SetupCodes {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("error code %q is not in the schema", code)
-		}
-	}
-}
-
 // setupRuntime answers the routes a client's settings request calls: it
 // registers /wt as checkout abc, refuses any other folder as no
 // repository, and answers the setup route with status and body.

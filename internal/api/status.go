@@ -18,8 +18,7 @@ type SessionServices interface {
 	List(ctx context.Context, root string) (map[string]map[int]string, error)
 }
 
-// StatusOutput is what `redpact status` prints, as it is
-// (schema/status-output.schema.json).
+// StatusOutput is what `redpact status` prints, as it is.
 type StatusOutput struct {
 	OK       bool                      `json:"ok"`
 	Worktree string                    `json:"worktree,omitempty"`
@@ -69,6 +68,9 @@ type statusKnown struct {
 	// ServicesError says why the services could not be listed.
 	ServicesError string
 }
+
+// StatusCodes are the error codes a status answers with.
+var StatusCodes = []string{string(runner.NoWorktree), string(runner.GitMissing), string(runner.NotSetup), string(runner.SettingsInvalid), "internal"}
 
 var statusNext = map[runner.Code]string{
 	runner.NoWorktree:      "Run redpact inside a git worktree.",

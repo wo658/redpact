@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "worktree": "/repo",
+  "settings": {
+    "found": true,
+    "valid": true,
+    "tests": [
+      "unit"
+    ],
+    "warnings": []
+  },
+  "services": {
+    "db": {
+      "5432": "127.0.0.1:1"
+    }
+  },
+  "report": {
+    "state": "merge_failed",
+    "version": 1,
+    "changeRequests": [
+      "merge main in"
+    ],
+    "delivery": {
+      "state": "conflict",
+      "how": "merge",
+      "into": "main",
+      "head": "c1",
+      "commit": "",
+      "runId": "",
+      "reason": "conflict",
+      "detail": "",
+      "conflicts": [
+        "a.txt"
+      ],
+      "agentId": "",
+      "url": "",
+      "version": 1,
+      "at": "2026-12-01T10:00:00Z"
+    }
+  },
+  "next": "The merge into main stopped on a conflict; nothing was merged. merge main in Never merge into main yourself."
+}

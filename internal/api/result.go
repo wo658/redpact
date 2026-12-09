@@ -37,8 +37,8 @@ type ResultRequest struct {
 }
 
 // ResultOutput is the answer to a ResultRequest. The runtime sends it and
-// `redpact result` prints it as it is (schema/result-output.schema.json):
-// the report plus ok, next, link or error.
+// `redpact result` prints it as it is: the report plus ok, next, link or
+// error.
 type ResultOutput struct {
 	OK bool `json:"ok"`
 	*report.View

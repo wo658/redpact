@@ -1,7 +1,6 @@
 package api
 
 import (
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -209,47 +208,4 @@ func TestDeliveryNextOnceTheCodeMoved(t *testing.T) {
 	sameJSON(t, statusOf(valid, nil, storedStatus(stored, moved), defaultStyle), `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
 		"report":{"state":"draft","version":1,"changeRequests":["rename it","`+body+`"]},
 		"next":"A person asked for changes: \"rename it\". `+body+` Make them, then run `+"`redpact test --full`"+` and submit a new summary with `+SummaryHint+`.`+howToWrite+`"}`)
-}
-
-// A delivery is declared wherever an output carries it,
-// with every state and reason the merge manager can store.
-func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored := report.Report{
-		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery:       &evidence.Delivery{State: evidence.DeliveryStateConflict, Reason: evidence.DeliveryReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, At: at, Conflicts: []string{"a.txt"}},
-		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "merge main in", At: at, Open: true, By: report.ByRedpact}},
-	}
-	states := []any{"none", "queued", "merging", "resolving", "pushing", "merged", "pr_open", "conflict", "failed"}
-	reasons := []any{"", "stale", "uncommitted", "conflict", "tests_failed", "target_moved", "target_dirty", "agent_failed", "agent_overreach", "base_not_merged", "remote_diverged", "push_failed", "gh_failed", "pr_closed", "canceled", "internal"}
-
-	result, out := schemaAndOutput(t, "result-output.schema.json", ResultOf(report.NewView("816fc349d3fa", stored, code, report.Facts{}), "LINK", defaultStyle))
-	request := result["properties"].(map[string]any)["changeRequests"].(map[string]any)["items"].(map[string]any)
-	declares(t, "result change request", request, out["changeRequests"].([]any)[0].(map[string]any))
-
-	status, statusOut := schemaAndOutput(t, "status-output.schema.json", statusOf(runner.Loaded{Root: "/repo"}, nil, storedStatus(stored, code), defaultStyle))
-	statusReport := statusOut["report"].(map[string]any)
-
-	for name, c := range map[string]struct {
-		schema map[string]any
-		got    any
-	}{
-		"result": {result, out["delivery"]},
-		"status": {status, statusReport["delivery"]},
-	} {
-		def, _ := c.schema["$defs"].(map[string]any)["delivery"].(map[string]any)
-		got, _ := c.got.(map[string]any)
-		if def == nil || got == nil {
-			t.Fatalf("%s: delivery schema %v, output %v", name, def != nil, c.got)
-		}
-		declares(t, name+" delivery", def, got)
-		props := def["properties"].(map[string]any)
-		if list := props["state"].(map[string]any)["enum"].([]any); !slices.Equal(list, states) {
-			t.Errorf("%s: delivery states = %v, want %v", name, list, states)
-		}
-		if list := props["reason"].(map[string]any)["enum"].([]any); !slices.Equal(list, reasons) {
-			t.Errorf("%s: delivery reasons = %v, want %v", name, list, reasons)
-		}
-	}
 }

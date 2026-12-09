@@ -92,7 +92,7 @@ func result(ctx context.Context, args []string, env Env) int {
 }
 
 // unreached is the error of a runtime that could not be reached or
-// started, keeping a code the command's schema lists.
+// started, keeping a code the command lists.
 func unreached(err error, codes []string) *api.Problem {
 	code := "internal"
 	var coded interface{ ErrorCode() string }

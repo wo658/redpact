@@ -85,7 +85,7 @@ func TestStatus(t *testing.T) {
 			want:     `{"ok":false,"error":{"code":"internal","message":"cannot reach the runtime: connection refused"}}`,
 		},
 		{
-			name:     "a code outside the schema",
+			name:     "a code status does not list",
 			err:      codedError{code: "runtime_mismatch", message: "old runtime"},
 			wantCode: ExitEnv,
 			want:     `{"ok":false,"error":{"code":"internal","message":"old runtime"}}`,

@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "worktree": "/repo",
+  "settings": {
+    "found": true,
+    "valid": false,
+    "tests": [],
+    "warnings": []
+  },
+  "error": {
+    "code": "settings_invalid",
+    "message": "tests: empty"
+  },
+  "next": "Fix .redpact/settings.json as error.message says, then run `redpact status` again."
+}

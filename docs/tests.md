@@ -79,8 +79,8 @@ stderr. The main fields:
 - `next`: what to do next.
 - `link`: the run's page in the dashboard.
 
-The full shape is in [`schema/test-output.schema.json`](../schema/test-output.schema.json)
-and [`schema/run.schema.json`](../schema/run.schema.json).
+The full shape is the `TestOutput` type in
+[`internal/api/testrun.go`](../internal/api/testrun.go).
 
 ## Exit codes
 

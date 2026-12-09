@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": {
+    "code": "not_tested",
+    "message": "no run"
+  },
+  "next": "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again."
+}

@@ -230,41 +230,6 @@ func TestEnvRefusalHidesTheValue(t *testing.T) {
 	}
 }
 
-func TestEnvOutputFollowsItsSchema(t *testing.T) {
-	names := []string{"A"}
-	cases := map[string]EnvOutput{
-		"listed": envDone("/repo", names, "next"),
-		"error":  func() EnvOutput { _, out := envRefusal(errors.New("x"), ""); return out }(),
-	}
-	for name, out := range cases {
-		s, got := schemaAndOutput(t, "env-output.schema.json", out)
-		props := s["properties"].(map[string]any)
-		for key := range got {
-			if _, ok := props[key]; !ok {
-				t.Errorf("%s: the output has %q, which the schema does not declare", name, key)
-			}
-		}
-		if name == "listed" {
-			then := s["then"].(map[string]any)
-			for _, key := range then["required"].([]any) {
-				if _, present := got[key.(string)]; !present {
-					t.Errorf("listed: the schema requires %q, which the output lacks", key)
-				}
-			}
-		}
-	}
-	s, _ := schemaAndOutput(t, "env-output.schema.json", nil)
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range EnvCodes {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("error code %q is not in the schema", code)
-		}
-	}
-	if len(codes) != len(EnvCodes) {
-		t.Errorf("the schema lists %d error codes, the API knows %d", len(codes), len(EnvCodes))
-	}
-}
-
 // localValuesRuntime registers /wt as a checkout of repository r1 and
 // answers the local-value routes with status and body.
 type localValuesRuntime struct {

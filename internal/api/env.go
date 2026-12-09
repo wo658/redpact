@@ -23,8 +23,8 @@ type LocalValues interface {
 }
 
 // EnvOutput is the answer to listing, setting or removing local values.
-// The runtime sends it and `redpact env` prints it as it is
-// (schema/env-output.schema.json). It names values but never holds one.
+// The runtime sends it and `redpact env` prints it as it is. It names
+// values but never holds one.
 type EnvOutput struct {
 	OK    bool      `json:"ok"`
 	Repo  string    `json:"repo,omitempty"`

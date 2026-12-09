@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -293,20 +292,4 @@ func TestDiagramUnreadable(t *testing.T) {
 	want := `{"ok":false,"error":{"code":"page_unreadable","message":"open /x: no such file"},
 		"next":"Write the diagram to a file, one self-contained HTML file of at most 1024 KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere, and pass its path."}`
 	sameJSON(t, out, want)
-}
-
-func TestDiagramOutputFollowsItsSchema(t *testing.T) {
-	s, _ := schemaAndOutput(t, "project-output.schema.json", nil)
-	codes := s["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any)
-	for _, code := range DiagramCodes {
-		if !slices.Contains(codes, any(code)) {
-			t.Errorf("project diagram: error code %q is not in the schema", code)
-		}
-	}
-	if !strings.Contains(s["description"].(string), "diagram") {
-		t.Errorf("the schema's description does not name `redpact project diagram`")
-	}
-	_, out := diagramKept(diagram.Diagram{ProjectID: "p", UpdatedAt: diagramAt, Bytes: 1}, "http://h/x")
-	_, got := schemaAndOutput(t, "project-output.schema.json", out)
-	declared(t, "project diagram", s, got)
 }

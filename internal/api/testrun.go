@@ -29,8 +29,8 @@ type TestRequest struct {
 }
 
 // TestOutput is the answer to a TestRequest. The runtime writes it and
-// `redpact test` prints it as it is (schema/test-output.schema.json): the
-// run plus ok, next, link or error.
+// `redpact test` prints it as it is: the run plus ok, next, link or
+// error.
 type TestOutput struct {
 	OK bool `json:"ok"`
 	*evidence.Info
@@ -63,7 +63,8 @@ var testNext = map[string]string{
 	string(runner.NotSupported):    "Run only in-process tests for now.",
 }
 
-// TestCodes are the error codes of schema/test-output.schema.json.
+// TestCodes are the error codes `redpact test` prints; the guide's table
+// explains each to agents.
 var TestCodes = []string{
 	string(runner.NoWorktree), string(runner.GitMissing), string(runner.NotSetup), string(runner.SettingsInvalid),
 	string(runner.NoTestsMatched), string(runner.NotSupported), "docker_unavailable", "runtime_mismatch", "internal", "interrupted",

@@ -57,6 +57,19 @@ Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 			wantCode: ExitEnv,
 			wantJSON: `{"ok":false,"checks":[{"name":"git","kind":"git","level":"error","detail":"not found on PATH","install":"brew install git"}],"next":"n"}`,
 		},
+		{
+			// The whole answer agents read, every field of a check set.
+			name:     "json of every field",
+			args:     []string{"--json"},
+			report:   failedReport,
+			wantCode: ExitEnv,
+			wantJSON: `{"ok":false,"checks":[
+				{"name":"git","kind":"git","level":"ok","version":"2.43.0","path":"/usr/bin/git"},
+				{"name":"npm","kind":"tool","level":"error","detail":"not found on PATH","usedBy":["web"],"install":"brew install node"},
+				{"name":"docker","kind":"docker","level":"warning","detail":"no Docker host answered:\n  default (unix:///var/run/docker.sock): refused","install":"Start a Docker engine."},
+				{"name":"agent","kind":"agent","level":"ok","detail":"claude"}
+			],"next":"Install what is marked error, then run ` + "`redpact doctor`" + ` again."}`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

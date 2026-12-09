@@ -1,0 +1,28 @@
+{
+  "ok": false,
+  "checkedAt": "2026-12-01T10:00:00Z",
+  "runtime": {
+    "version": "1.2.3",
+    "os": "darwin",
+    "arch": "arm64",
+    "pid": 7,
+    "startedAt": "2026-12-01T10:00:00Z"
+  },
+  "docker": {
+    "reachable": false,
+    "addr": "",
+    "reason": "no Docker host answered",
+    "fix": "Start Docker."
+  },
+  "checks": [
+    {
+      "name": "docker",
+      "kind": "docker",
+      "level": "warning",
+      "detail": "no Docker host answered",
+      "install": "Start Docker."
+    }
+  ],
+  "next": "",
+  "unset": []
+}

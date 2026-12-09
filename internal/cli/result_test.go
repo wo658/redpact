@@ -144,7 +144,7 @@ func TestResultWithoutARuntime(t *testing.T) {
 		want     string
 	}{
 		{name: "the runtime could not be replaced", err: codedError{code: "runtime_mismatch", message: "old runtime"}, wantCode: ExitEnv, want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"}}`},
-		{name: "a code outside the schema", err: codedError{code: "shutting_down", message: "the runtime is shutting down"}, wantCode: ExitEnv, want: `{"ok":false,"error":{"code":"internal","message":"the runtime is shutting down"}}`},
+		{name: "a code result does not list", err: codedError{code: "shutting_down", message: "the runtime is shutting down"}, wantCode: ExitEnv, want: `{"ok":false,"error":{"code":"internal","message":"the runtime is shutting down"}}`},
 		{name: "no data folder", err: errors.New("no data folder"), wantCode: ExitEnv, want: `{"ok":false,"error":{"code":"internal","message":"no data folder"}}`},
 	}
 	for _, tt := range tests {

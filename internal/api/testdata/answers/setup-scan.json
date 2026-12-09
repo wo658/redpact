@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "repo": "/r",
+  "settings": {
+    "path": "/r/.redpact/settings.json",
+    "found": false
+  },
+  "candidates": [
+    {
+      "name": "unit",
+      "dir": ".",
+      "command": "go test ./..."
+    }
+  ],
+  "next": "New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
+}
