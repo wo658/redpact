@@ -33,13 +33,23 @@ async function openReport(branch: string) {
   return screen.findByRole("tabpanel");
 }
 
-// The header's buttons in order, by name; More actions is always last.
-async function headerButtons(primary: string) {
-  await screen.findByRole("button", { name: primary });
-  const actions = screen.getByRole("button", { name: "More actions" }).closest(".ph-actions") as HTMLElement;
+// The buttons at the end of the tab row, by name: the decision, then Ask.
+function rowButtons() {
+  const actions = screen.getByRole("button", { name: "Ask" }).closest(".ph-actions") as HTMLElement;
   return within(actions)
     .getAllByRole("button")
     .map((b) => b.getAttribute("aria-label") ?? b.textContent);
+}
+
+async function headerButtons(primary: string) {
+  await screen.findByRole("button", { name: primary });
+  return rowButtons();
+}
+
+// pick opens More actions and chooses one of its items.
+async function pick(item: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "More actions" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }
 
 // stopOnConflicts unticks the delivery menu's auto-resolve option, then
@@ -66,10 +76,11 @@ describe("work header and report", () => {
     window.location.hash = "";
   });
 
-  it("shows a ready report: Merge, Fix, the summary as a page and the Ask panel", async () => {
+  it("shows a ready report: Merge as the one decision, the summary as a page and the Ask panel", async () => {
     mount();
     const panel = await openReport("feat/order-refund");
-    expect(await headerButtons("Merge")).toEqual(["Fix", "Merge", "Delivery options", "More actions"]);
+    expect(await headerButtons("Merge")).toEqual(["Merge", "Delivery options", "Ask"]);
+    expect(screen.getByRole("button", { name: "Merge" }).getAttribute("data-color")).toBe("primary");
     const report = within(panel).getByRole("region", { name: "Report, version 1" });
     // An HTML summary is its own page: it runs its scripts in a frame with an
     // origin of its own, and gets the work's changed files.
@@ -77,14 +88,14 @@ describe("work header and report", () => {
     expect(page.getAttribute("sandbox")).toBe("allow-scripts");
     expect(page.srcdoc).toContain("Support can refund part of an order");
     expect(page.srcdoc).toContain("src/orders/RefundService.kt");
-    expect(screen.getByText("v1")).toBeTruthy();
-    // One version: nothing to switch between, and no dates in the bar.
+    // One version: nothing to switch between, so no version and no dates in the bar.
+    expect(screen.queryByText("v1")).toBeNull();
     expect(within(report).queryByRole("button", { name: /Report version/ })).toBeNull();
     expect(within(report).queryByText(/Submitted/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     const ask = within(panel).getByRole("region", { name: "Ask" });
     expect(within(ask).getByRole("textbox", { name: "Question" })).toBeTruthy();
-    expect(await moreActions()).toEqual(["Copy branch name", "Copy worktree path"]);
+    expect(await moreActions()).toEqual(["Request changes…", "Copy branch name", "Copy worktree path"]);
   });
 
   it("keeps Ask open when switching from the report to changes and tests", async () => {
@@ -158,7 +169,7 @@ describe("work header and report", () => {
   it("asks for changes in a dialog, and sends nothing while it is empty", async () => {
     mount();
     await openReport("feat/order-refund");
-    fireEvent.click(await screen.findByRole("button", { name: "Fix" }));
+    await pick("Request changes…");
     const dialog = await screen.findByRole("dialog", { name: "Request changes" });
     const send = within(dialog).getByRole("button", { name: "Send" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
@@ -180,10 +191,10 @@ describe("work header and report", () => {
   it("closes the dialog on Escape and on Cancel", async () => {
     mount();
     await openReport("feat/order-refund");
-    fireEvent.click(await screen.findByRole("button", { name: "Fix" }));
+    await pick("Request changes…");
     fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Fix" }));
+    await pick("Request changes…");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -211,16 +222,15 @@ describe("work header and report", () => {
     expect(await screen.findByRole("button", { name: "Merge" })).toBeTruthy();
   });
 
-  it("offers a fix for blocked work, built from its failed cases, and Merge anyway in the menu", async () => {
+  it("offers blocked work's Merge outlined, and a fix built from its failed cases in the menu", async () => {
     const client = createMockClient();
     const requestChanges = vi.spyOn(client, "requestChanges");
     mount(client);
     await openReport("fix/payment-timeout");
-    expect(await headerButtons("Fix")).toEqual(["Rerun", "Fix", "More actions"]);
-    expect(await moreActions()).toEqual(["Merge anyway", "Copy branch name", "Copy worktree path"]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Fix" }));
+    expect(await headerButtons("Merge")).toEqual(["Merge", "Delivery options", "Ask"]);
+    expect(screen.getByRole("button", { name: "Merge" }).getAttribute("data-color")).toBe("secondary");
+    expect(await moreActions()).toEqual(["Request a fix…", "Rerun tests", "Copy branch name", "Copy worktree path"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Request a fix…" }));
     const dialog = await screen.findByRole("dialog", { name: "Request a fix" });
     const cases = within(dialog).getAllByRole("checkbox");
     expect(cases.map((c) => c.getAttribute("aria-checked") ?? String((c as HTMLInputElement).checked))).toEqual(["true", "true"]);
@@ -233,14 +243,13 @@ describe("work header and report", () => {
     expect(requestChanges).toHaveBeenCalledWith(expect.any(String), "", { run: runId, test: "api", cases: [1] });
   });
 
-  it("merges blocked work anyway from the menu, with the merge agent resolving conflicts", async () => {
+  it("merges blocked work from its outlined Merge, with the merge agent resolving conflicts", async () => {
     const client = createMockClient({ stepMs: 50 });
     const deliver = vi.spyOn(client, "deliver");
     mount(client);
     await openReport("chore/upgrade-spring");
-    expect(await moreActions()).toEqual(["Merge anyway", "Copy branch name", "Copy worktree path"]);
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Merge anyway" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Merge" }));
     });
     expect(deliver).toHaveBeenCalledWith(expect.any(String), 1, "merge", "main", true);
   });
@@ -314,11 +323,11 @@ describe("work header and report", () => {
   it("offers Merge on work in review whose base moved, naming the version in its tooltip", async () => {
     mount();
     await openReport("refactor/user-repository");
-    expect(await headerButtons("Merge")).toEqual(["Fix", "Merge", "Delivery options", "More actions"]);
+    expect(await headerButtons("Merge")).toEqual(["Merge", "Delivery options", "Ask"]);
     expect(screen.getByRole("button", { name: "Merge" }).title).toBe("Merge v1 into main");
   });
 
-  it("shows no report yet, with only More actions, while the agent has not reported", async () => {
+  it("shows no report yet, with no decision, while the agent has not reported", async () => {
     // Every sample worktree has reported, so this one is made not to have.
     const client = createMockClient({ stepMs: 50 });
     const getReport = client.getReport;
@@ -329,15 +338,10 @@ describe("work header and report", () => {
     const panel = await openReport("feat/search-index");
     expect(await within(panel).findByText("No report yet")).toBeTruthy();
     expect(within(panel).queryByRole("region", { name: "Ask" })).toBeNull();
-    const actions = screen.getByRole("button", { name: "More actions" }).closest(".ph-actions") as HTMLElement;
-    expect(
-      within(actions)
-        .getAllByRole("button")
-        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
-    ).toEqual(["More actions"]);
+    expect(rowButtons()).toEqual(["Ask"]);
   });
 
-  it("says when the report did not load and tries again, with only More actions", async () => {
+  it("says when the report did not load and tries again, with no decision", async () => {
     const client = createMockClient();
     let fail = true;
     const getReport = client.getReport;
@@ -345,8 +349,7 @@ describe("work header and report", () => {
     const panel = await openReport("feat/order-refund");
     expect(await within(panel).findByText("The report didn't load")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask" }).hasAttribute("disabled")).toBe(true);
-    const actions = screen.getByRole("button", { name: "More actions" }).closest(".ph-actions") as HTMLElement;
-    expect(within(actions).getAllByRole("button")).toHaveLength(1);
+    expect(rowButtons()).toEqual(["Ask"]);
     fail = false;
     await act(async () => {
       fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));

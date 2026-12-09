@@ -112,7 +112,8 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
       {switchable ? (
         <Select
           size="sm"
-          variant="ghost"
+          variant="outline"
+          pill
           block={false}
           align="start"
           listMinWidth={200}
@@ -121,9 +122,7 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
           onChange={(o) => setPicked(Number(o.value))}
           TriggerView={VersionTrigger}
         />
-      ) : (
-        <span className="t-meta">v{r.version}</span>
-      )}
+      ) : null}
       {current && summary.stale && (
         <span className="t-meta tone-warn" title={uiCopy.reportPage.theWorktreeChangedAfterThisReportWas}>
           {uiCopy.reportPage.writtenOnOlderCode}
