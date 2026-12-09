@@ -11,9 +11,9 @@ import (
 // mergeRun is the merge manager's run for a checkout: it carries the
 // checkout's ID but ran in the merge worktree, on merged code.
 func mergeRun(id, checkout string) evidence.Run {
-	r := run(id, checkout, "/home/state/merge/r1", evidence.Finished, t0.Add(2*time.Hour))
+	r := run(id, checkout, "/home/state/merge/r1", evidence.StatusFinished, t0.Add(2*time.Hour))
 	r.Purpose = evidence.PurposeMerge
-	r.Verdict = evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}
+	r.Verdict = evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}}
 	return r
 }
 
@@ -21,14 +21,14 @@ func mergeRun(id, checkout string) evidence.Run {
 // or verdict.
 func TestMergeRunsAreNotTheCheckoutsRuns(t *testing.T) {
 	ctx := context.Background()
-	own := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0)
+	own := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0)
 	check := func(t *testing.T, r *Registry) {
 		t.Helper()
 		got, ok := r.Get("aaaaaaaaaaaa")
 		if !ok {
 			t.Fatal("checkout unknown")
 		}
-		if got.Path != "/wt/a" || *got.LastRunID != "r1" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
+		if got.Path != "/wt/a" || *got.LastRunID != "r1" || got.Verdict == nil || got.Verdict.State != evidence.StateReady {
 			t.Fatalf("checkout = %+v (last run %s), want its own run r1, path and ready verdict", got, *got.LastRunID)
 		}
 		if n := len(r.List()); n != 1 {
@@ -60,16 +60,16 @@ func TestMergeRunsAreNotTheCheckoutsRuns(t *testing.T) {
 // A checkout carries the delivery that stands for its code now.
 func TestCheckoutCarriesItsDelivery(t *testing.T) {
 	r := New(&fakeGit{branches: map[string]string{"/wt/a": "feature"}}, &fakeStore{}, fakeClock{})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0))
 	if got, _ := r.Get("aaaaaaaaaaaa"); got.Delivery != nil {
 		t.Fatalf("delivery without reports = %+v, want none", got.Delivery)
 	}
 	r.UseReports(fakeReports{"aaaaaaaaaaaa": true})
 	got, _ := r.Get("aaaaaaaaaaaa")
-	if got.Delivery == nil || got.Delivery.State != evidence.DeliveryMerged || got.Delivery.Into != "main" {
+	if got.Delivery == nil || got.Delivery.State != evidence.DeliveryStateMerged || got.Delivery.Into != "main" {
 		t.Fatalf("delivery = %+v, want the report's", got.Delivery)
 	}
-	if list := r.List(); list[0].Delivery == nil || list[0].Delivery.State != evidence.DeliveryMerged {
+	if list := r.List(); list[0].Delivery == nil || list[0].Delivery.State != evidence.DeliveryStateMerged {
 		t.Fatalf("listed delivery = %+v", list[0].Delivery)
 	}
 }

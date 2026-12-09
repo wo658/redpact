@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/wo658/redpact/internal/checkout"
+	"github.com/wo658/redpact/internal/runner"
 )
 
 // addCheckout adds the worktree that holds a folder, so a repository shows
@@ -23,6 +24,11 @@ func (h *handler) addCheckout(w http.ResponseWriter, r *http.Request) {
 		dir = filepath.Join(h.Home, rest)
 	}
 	c, err := h.Adder.Add(r.Context(), dir)
+	var coded interface{ ErrorCode() string }
+	if errors.As(err, &coded) && coded.ErrorCode() == string(runner.GitMissing) {
+		writeError(w, http.StatusServiceUnavailable, string(runner.GitMissing), err.Error())
+		return
+	}
 	if errors.Is(err, checkout.ErrNotRepository) {
 		writeError(w, http.StatusBadRequest, "not_repository", "no git repository at "+dir+"; give the absolute path of a folder in one")
 		return

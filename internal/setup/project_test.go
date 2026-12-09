@@ -30,7 +30,7 @@ type fakeSkill struct{ got *ConnectorRequest }
 
 func (s fakeSkill) Install(_ context.Context, req ConnectorRequest) (ConnectorResult, error) {
 	*s.got = req
-	return ConnectorResult{Path: "/repo/.claude/skills/redpact/SKILL.md", Action: ConnectorCreated}, nil
+	return ConnectorResult{Path: "/repo/.claude/skills/redpact/SKILL.md", Action: ConnectorActionCreated}, nil
 }
 
 const projectSettingsPath = "/repo/.redpact/settings.json"
@@ -55,10 +55,10 @@ func TestConnect(t *testing.T) {
 			if res.Root != "/repo" || res.SettingsPath != projectSettingsPath || res.SettingsFound != tt.wantFound {
 				t.Errorf("result = %+v", res)
 			}
-			if skillReq.Scope != Repo || skillReq.Target != Claude || skillReq.Dir != "/repo" || string(skillReq.Content) != "skill" {
+			if skillReq.Scope != ScopeRepo || skillReq.Target != TargetClaude || skillReq.Dir != "/repo" || string(skillReq.Content) != "skill" {
 				t.Errorf("skill request = %+v", skillReq)
 			}
-			if res.Skill.Action != ConnectorCreated {
+			if res.Skill.Action != ConnectorActionCreated {
 				t.Errorf("skill result = %+v", res.Skill)
 			}
 		})

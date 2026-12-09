@@ -13,7 +13,7 @@ import (
 // submit submits version 1 of the harness's checkout on headA.
 func submit(t *testing.T, h *harness) {
 	t.Helper()
-	if _, err := h.Submit(context.Background(), root, "done", Markdown); err != nil {
+	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	h.events.list = nil
@@ -23,7 +23,7 @@ func TestChangeStoresADelivery(t *testing.T) {
 	h := newHarness()
 	submit(t, h)
 	ctx := context.Background()
-	ask := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: "main"}
+	ask := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main"}
 	queue := func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		return RequestDelivery(r, 1, now, ask, at)
 	}
@@ -32,17 +32,17 @@ func TestChangeStoresADelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: "main", Head: headA.Commit, Conflicts: []string{}, Version: 1, At: t0}
-	if v.State != StateMerging || !reflect.DeepEqual(v.Delivery, want) {
+	want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main", Head: headA.Commit, Conflicts: []string{}, Version: 1, At: t0}
+	if v.State != evidence.ReportStateMerging || !reflect.DeepEqual(v.Delivery, want) {
 		t.Fatalf("view: state %q, delivery %+v; want merging and %+v", v.State, v.Delivery, want)
 	}
-	if got := h.store.reports[id].Delivery; got == nil || got.State != evidence.DeliveryQueued {
+	if got := h.store.reports[id].Delivery; got == nil || got.State != evidence.DeliveryStateQueued {
 		t.Fatalf("stored delivery = %+v", got)
 	}
 	if wantEvents := []evidence.Event{{Type: evidence.ReportUpdated, At: t0, ReportID: id, CheckoutID: id}}; !reflect.DeepEqual(h.events.list, wantEvents) {
 		t.Fatalf("events = %+v, want %+v", h.events.list, wantEvents)
 	}
-	if stored, now, err := h.Stored(ctx, id); err != nil || stored.Delivery == nil || stored.Delivery.State != evidence.DeliveryQueued || now != headA {
+	if stored, now, err := h.Stored(ctx, id); err != nil || stored.Delivery == nil || stored.Delivery.State != evidence.DeliveryStateQueued || now != headA {
 		t.Fatalf("Stored = %+v, %+v, %v", stored, now, err)
 	}
 
@@ -61,14 +61,14 @@ func TestChangeStoresADelivery(t *testing.T) {
 	// A view shows the delivery only while it stands for the code.
 	failed := func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 		d := *r.Delivery
-		d.State, d.Reason = evidence.DeliveryFailed, evidence.ReasonTestsFailed
+		d.State, d.Reason = evidence.DeliveryStateFailed, evidence.DeliveryReasonTestsFailed
 		return SetDelivery(r, d, at), nil
 	}
-	if v, err := h.Change(ctx, id, failed); err != nil || v.State != StateMergeFailed || v.Delivery.Reason != evidence.ReasonTestsFailed {
+	if v, err := h.Change(ctx, id, failed); err != nil || v.State != evidence.ReportStateMergeFailed || v.Delivery.Reason != evidence.DeliveryReasonTestsFailed {
 		t.Fatalf("failed: %+v, %v", v, err)
 	}
 	h.git.source = headB
-	if v, _ := h.Get(ctx, id); v.State != Review || v.Delivery.State != evidence.NotDelivered {
+	if v, _ := h.Get(ctx, id); v.State != evidence.ReportStateReview || v.Delivery.State != evidence.DeliveryStateNone {
 		t.Fatalf("on other code: state %q, delivery %+v; want review and none", v.State, v.Delivery)
 	}
 }
@@ -76,22 +76,22 @@ func TestChangeStoresADelivery(t *testing.T) {
 func TestRefCarriesTheStandingDelivery(t *testing.T) {
 	h := newHarness()
 	now := func() evidence.SourceState { return headA }
-	if ref, d := h.Ref(id, now); ref != nil || d.State != evidence.NotDelivered || d.Conflicts == nil {
+	if ref, d := h.Ref(id, now); ref != nil || d.State != evidence.DeliveryStateNone || d.Conflicts == nil {
 		t.Fatalf("Ref without a report = %+v, %+v", ref, d)
 	}
 	submit(t, h)
 	_, err := h.Change(context.Background(), id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
-		return SetDelivery(r, evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonTargetDirty, Into: "main", Head: headA.Commit, Version: 1}, at), nil
+		return SetDelivery(r, evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonTargetDirty, Into: "main", Head: headA.Commit, Version: 1}, at), nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ref, d := h.Ref(id, now)
-	if ref == nil || ref.State != "merge_failed" || d.State != evidence.DeliveryFailed || d.Reason != evidence.ReasonTargetDirty {
+	if ref == nil || ref.State != "merge_failed" || d.State != evidence.DeliveryStateFailed || d.Reason != evidence.DeliveryReasonTargetDirty {
 		t.Fatalf("Ref = %+v, %+v", ref, d)
 	}
 	ref, d = h.Ref(id, func() evidence.SourceState { return headB })
-	if ref == nil || ref.State != "review" || d.State != evidence.NotDelivered {
+	if ref == nil || ref.State != "review" || d.State != evidence.DeliveryStateNone {
 		t.Fatalf("Ref on other code = %+v, %+v", ref, d)
 	}
 }
@@ -100,8 +100,8 @@ func TestRefCarriesTheStandingDelivery(t *testing.T) {
 // about the checkout's own code.
 func TestFactsLeaveOutMergeRuns(t *testing.T) {
 	h := newHarness()
-	merge := evidence.Run{Info: evidence.Info{ID: "merge-run", Status: evidence.Finished, Purpose: evidence.PurposeMerge, Conflicts: []string{"x"}}}
-	own := evidence.Run{Info: evidence.Info{ID: "own-run", Status: evidence.Finished}}
+	merge := evidence.Run{Info: evidence.Info{ID: "merge-run", Status: evidence.StatusFinished, Purpose: evidence.PurposeMerge, Conflicts: []string{"x"}}}
+	own := evidence.Run{Info: evidence.Info{ID: "own-run", Status: evidence.StatusFinished}}
 	*h.runs = fakeRuns{merge, own}
 	v, err := h.Get(context.Background(), id)
 	if err != nil {
@@ -115,8 +115,8 @@ func TestFactsLeaveOutMergeRuns(t *testing.T) {
 func TestDelivering(t *testing.T) {
 	h := newHarness()
 	other := evidence.CheckoutID("/wt/other")
-	h.store.reports[id] = Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryResolving}}
-	h.store.reports[other] = Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryMerged}}
+	h.store.reports[id] = Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryStateResolving}}
+	h.store.reports[other] = Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryStateMerged}}
 	h.store.reports[evidence.CheckoutID("/wt/plain")] = Report{Version: 1}
 	got, err := h.Delivering()
 	if err != nil || !reflect.DeepEqual(got, []string{id}) {

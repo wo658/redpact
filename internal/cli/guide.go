@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 
+	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/skills"
 )
 
@@ -54,4 +55,12 @@ func stripFrontmatter(data []byte) []byte {
 		return data
 	}
 	return bytes.TrimLeft(body, "\n")
+}
+
+// reportStyle is how work reports are written here, defaults filled in.
+func (env Env) reportStyle(ctx context.Context) config.Report {
+	if env.ReportStyle == nil {
+		return config.Report{}.Over(config.Report{})
+	}
+	return env.ReportStyle(ctx, env.Dir).Over(config.Report{})
 }

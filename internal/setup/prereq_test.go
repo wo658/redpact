@@ -93,10 +93,10 @@ func TestDiagnose(t *testing.T) {
 			Agents:   agents,
 		})
 		want := Report{OK: true, Checks: []Check{
-			{Name: "git", Kind: KindGit, Level: OK, Version: "2.43.0", Path: "/usr/bin/git"},
-			{Name: "go", Kind: KindTool, Level: OK, Path: "/bin/go", UsedBy: []string{"unit"}},
-			{Name: "docker", Kind: KindDocker, Level: OK, Detail: "unix:///var/run/docker.sock"},
-			{Name: "agent", Kind: KindAgent, Level: OK, Detail: "claude"},
+			{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.0", Path: "/usr/bin/git"},
+			{Name: "go", Kind: KindTool, Level: LevelOK, Path: "/bin/go", UsedBy: []string{"unit"}},
+			{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///var/run/docker.sock"},
+			{Name: "agent", Kind: KindAgent, Level: LevelOK, Detail: "claude"},
 		}}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("Diagnose =\n%+v\nwant\n%+v", got, want)
@@ -112,26 +112,26 @@ func TestDiagnose(t *testing.T) {
 		{
 			name:  "missing",
 			git:   Probe{},
-			level: PrereqError,
-			check: Check{Name: "git", Kind: KindGit, Level: PrereqError, Detail: "not found on PATH", Install: "brew install git"},
+			level: LevelError,
+			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Detail: "not found on PATH", Install: "brew install git"},
 		},
 		{
 			name:  "placeholder that cannot run",
 			git:   Probe{Path: "/usr/bin/git", Err: "xcrun: error: invalid active developer path"},
-			level: PrereqError,
-			check: Check{Name: "git", Kind: KindGit, Level: PrereqError, Path: "/usr/bin/git", Detail: "cannot run: xcrun: error: invalid active developer path", Install: "brew install git"},
+			level: LevelError,
+			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Detail: "cannot run: xcrun: error: invalid active developer path", Install: "brew install git"},
 		},
 		{
 			name:  "too old",
 			git:   Probe{Path: "/usr/bin/git", Output: "git version 2.25.1"},
-			level: PrereqError,
-			check: Check{Name: "git", Kind: KindGit, Level: PrereqError, Path: "/usr/bin/git", Version: "2.25.1", Detail: "2.31 or later is needed", Install: "brew install git"},
+			level: LevelError,
+			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Version: "2.25.1", Detail: "2.31 or later is needed", Install: "brew install git"},
 		},
 		{
 			name:  "unreadable version",
 			git:   Probe{Path: "/usr/bin/git", Output: "something else"},
-			level: Warning,
-			check: Check{Name: "git", Kind: KindGit, Level: Warning, Path: "/usr/bin/git", Detail: `cannot read the version from "something else"`},
+			level: LevelWarning,
+			check: Check{Name: "git", Kind: KindGit, Level: LevelWarning, Path: "/usr/bin/git", Detail: `cannot read the version from "something else"`},
 		},
 	}
 	for _, tt := range gitCases {
@@ -140,7 +140,7 @@ func TestDiagnose(t *testing.T) {
 			if !reflect.DeepEqual(got.Checks[0], tt.check) {
 				t.Fatalf("git check =\n%+v\nwant\n%+v", got.Checks[0], tt.check)
 			}
-			if got.OK != (tt.level != PrereqError) {
+			if got.OK != (tt.level != LevelError) {
 				t.Fatalf("OK = %v with a git %s", got.OK, tt.level)
 			}
 		})
@@ -154,7 +154,7 @@ func TestDiagnose(t *testing.T) {
 			Docker:   docker,
 			Agents:   agents,
 		})
-		want := Check{Name: "cargo", Kind: KindTool, Level: PrereqError, Detail: "not found on PATH", UsedBy: []string{"rust"}, Install: "See https://rustup.rs"}
+		want := Check{Name: "cargo", Kind: KindTool, Level: LevelError, Detail: "not found on PATH", UsedBy: []string{"rust"}, Install: "See https://rustup.rs"}
 		if got.OK || !reflect.DeepEqual(got.Checks[1], want) {
 			t.Fatalf("Diagnose = %+v, want not OK with %+v", got, want)
 		}
@@ -168,8 +168,8 @@ func TestDiagnose(t *testing.T) {
 		if !got.OK {
 			t.Fatalf("OK = false, want true: %+v", got)
 		}
-		wantDocker := Check{Name: "docker", Kind: KindDocker, Level: Warning, Detail: "no Docker host answered", Install: dockerLinux}
-		wantAgent := Check{Name: "agent", Kind: KindAgent, Level: Warning, Detail: "neither claude nor codex is on PATH", Install: agentInstall}
+		wantDocker := Check{Name: "docker", Kind: KindDocker, Level: LevelWarning, Detail: "no Docker host answered", Install: dockerLinux}
+		wantAgent := Check{Name: "agent", Kind: KindAgent, Level: LevelWarning, Detail: "neither claude nor codex is on PATH", Install: agentInstall}
 		if !reflect.DeepEqual(got.Checks[1:], []Check{wantDocker, wantAgent}) {
 			t.Fatalf("checks = %+v", got.Checks[1:])
 		}

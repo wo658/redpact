@@ -36,9 +36,9 @@ func run(id, checkout string, status evidence.Status) evidence.Run {
 func TestIndexLatest(t *testing.T) {
 	s := New(t.TempDir())
 	saveAll(t, s,
-		run("20261201-000000-aaaaaa", "a", evidence.Finished),
-		run("20261203-000000-cccccc", "b", evidence.Finished),
-		run("20261202-000000-bbbbbb", "a", evidence.Finished),
+		run("20261201-000000-aaaaaa", "a", evidence.StatusFinished),
+		run("20261203-000000-cccccc", "b", evidence.StatusFinished),
+		run("20261202-000000-bbbbbb", "a", evidence.StatusFinished),
 	)
 	x := NewIndex(s)
 	if _, err := x.Load(); err != nil {
@@ -77,19 +77,19 @@ func TestIndexSaveRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	saveAll(t, x,
-		run("20261202-000000-bbbbbb", "a", evidence.Queued),
-		run("20261201-000000-aaaaaa", "a", evidence.Finished),
-		run("20261203-000000-cccccc", "a", evidence.Queued),
-		run("20261202-000000-bbbbbb", "a", evidence.Finished),
+		run("20261202-000000-bbbbbb", "a", evidence.StatusQueued),
+		run("20261201-000000-aaaaaa", "a", evidence.StatusFinished),
+		run("20261203-000000-cccccc", "a", evidence.StatusQueued),
+		run("20261202-000000-bbbbbb", "a", evidence.StatusFinished),
 	)
 	got := x.Latest("", 0)
 	if ids := runIDs(got); !reflect.DeepEqual(ids, []string{"20261203-000000-cccccc", "20261202-000000-bbbbbb", "20261201-000000-aaaaaa"}) {
 		t.Fatalf("ids = %v, want each run once, newest first", ids)
 	}
-	if got[1].Status != evidence.Finished {
+	if got[1].Status != evidence.StatusFinished {
 		t.Fatalf("status of the saved-again run = %q, want finished", got[1].Status)
 	}
-	if err := x.SaveRun(run("bad", "a", evidence.Queued)); err == nil {
+	if err := x.SaveRun(run("bad", "a", evidence.StatusQueued)); err == nil {
 		t.Fatal("SaveRun accepted an invalid id")
 	}
 	if n := len(x.Latest("", 0)); n != 3 {
@@ -108,11 +108,11 @@ func TestIndexRebuildsFromRecords(t *testing.T) {
 	if _, err := old.Load(); err != nil {
 		t.Fatal(err)
 	}
-	saveAll(t, old, run("20261201-000000-aaaaaa", "a", evidence.Running))
+	saveAll(t, old, run("20261201-000000-aaaaaa", "a", evidence.StatusRunning))
 	// Written without the index, as by another runtime that then crashed.
 	saveAll(t, New(dir),
-		run("20261201-000000-aaaaaa", "a", evidence.Canceled),
-		run("20261202-000000-bbbbbb", "b", evidence.Running),
+		run("20261201-000000-aaaaaa", "a", evidence.StatusCanceled),
+		run("20261202-000000-bbbbbb", "b", evidence.StatusRunning),
 	)
 	if ids := runIDs(old.Latest("", 0)); len(ids) != 1 {
 		t.Fatalf("the old index changed by itself: %v", ids)
@@ -127,7 +127,7 @@ func TestIndexRebuildsFromRecords(t *testing.T) {
 		t.Fatalf("Load returned %+v, want both records with their tests, newest first", runs)
 	}
 	got := x.Latest("", 0)
-	want := []evidence.Status{evidence.Running, evidence.Canceled}
+	want := []evidence.Status{evidence.StatusRunning, evidence.StatusCanceled}
 	if ids := runIDs(got); len(got) != 2 || got[0].Status != want[0] || got[1].Status != want[1] {
 		t.Fatalf("rebuilt index = %v %+v, want the records' current status %v", ids, got, want)
 	}

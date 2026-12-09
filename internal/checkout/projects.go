@@ -17,9 +17,6 @@ type Lists interface {
 	LoadList(name string) ([]byte, error)
 }
 
-// instanceStarting is the state of an instance not ready yet.
-const instanceStarting = "starting"
-
 // Engine tells whether the Docker engine answers.
 type Engine interface {
 	Reachable(ctx context.Context) bool
@@ -229,11 +226,11 @@ func (s *Service) Stack(ctx context.Context, projectID string) (Stack, error) {
 
 func describeService(svc config.Service, running []Instance, engineUp bool) StackService {
 	out := StackService{
-		Name: svc.Name, Kind: string(svc.Kind), Provider: svc.Provider, Repo: svc.Repo, Image: svc.Image,
+		Name: svc.Name, Kind: svc.Kind, Provider: svc.Provider, Repo: svc.Repo, Image: svc.Image,
 		Path: svc.Path, ComposeService: svc.ComposeService,
 		Variants: []string{}, Uses: []string{}, Instances: []Instance{},
 	}
-	if svc.Kind == config.KindApp {
+	if svc.Kind == config.ServiceKindApp {
 		out.Source = string(svc.Source.Kind)
 		if svc.Source.Kind == config.SourcePin {
 			out.Source += ":" + svc.Source.Rev
@@ -249,11 +246,11 @@ func describeService(svc config.Service, running []Instance, engineUp bool) Stac
 			continue
 		}
 		out.Instances = append(out.Instances, in)
-		if in.State == instanceStarting {
+		if in.State == InstanceStateStarting {
 			starting++
 		}
 	}
 	h := config.HealthOf(svc, engineUp, starting)
-	out.State, out.Detail = string(h.State), h.Detail
+	out.State, out.Detail = h.State, h.Detail
 	return out
 }

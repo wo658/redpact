@@ -25,37 +25,37 @@ func TestConnectorInstall(t *testing.T) {
 	}{
 		{
 			name:       "user scope creates the file",
-			req:        ConnectorRequest{Target: Claude, Scope: User},
+			req:        ConnectorRequest{Target: TargetClaude, Scope: ScopeUser},
 			wantPath:   userPath,
-			wantAction: ConnectorCreated,
+			wantAction: ConnectorActionCreated,
 			wantFile:   content,
 		},
 		{
 			name:       "repo scope writes under the worktree root",
-			req:        ConnectorRequest{Target: Claude, Scope: Repo},
+			req:        ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo},
 			wantPath:   repoPath,
-			wantAction: ConnectorCreated,
+			wantAction: ConnectorActionCreated,
 			wantFile:   content,
 		},
 		{
 			name:       "replaces a file Redpact wrote",
-			req:        ConnectorRequest{Target: Claude, Scope: User},
+			req:        ConnectorRequest{Target: TargetClaude, Scope: ScopeUser},
 			existing:   map[string]string{userPath: "old\n" + Marker + " -->\n"},
 			wantPath:   userPath,
-			wantAction: Updated,
+			wantAction: ConnectorActionUpdated,
 			wantFile:   content,
 		},
 		{
 			name:       "leaves an identical file alone",
-			req:        ConnectorRequest{Target: Claude, Scope: User},
+			req:        ConnectorRequest{Target: TargetClaude, Scope: ScopeUser},
 			existing:   map[string]string{userPath: content},
 			wantPath:   userPath,
-			wantAction: Unchanged,
+			wantAction: ConnectorActionUnchanged,
 			wantFile:   content,
 		},
 		{
 			name:     "refuses to replace someone else's file",
-			req:      ConnectorRequest{Target: Claude, Scope: User},
+			req:      ConnectorRequest{Target: TargetClaude, Scope: ScopeUser},
 			existing: map[string]string{userPath: "my own skill\n"},
 			wantPath: userPath,
 			wantCode: Conflict,
@@ -63,20 +63,20 @@ func TestConnectorInstall(t *testing.T) {
 		},
 		{
 			name:     "repo scope outside a worktree",
-			req:      ConnectorRequest{Target: Claude, Scope: Repo},
+			req:      ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo},
 			worktree: errors.New("not a git repository"),
 			wantCode: ConnectorNoWorktree,
 		},
 		{
 			name:       "codex user skill",
-			req:        ConnectorRequest{Target: Codex, Scope: User},
+			req:        ConnectorRequest{Target: TargetCodex, Scope: ScopeUser},
 			wantPath:   "/home/me/.agents/skills/redpact/SKILL.md",
-			wantAction: ConnectorCreated,
+			wantAction: ConnectorActionCreated,
 			wantFile:   content,
 		},
 		{
 			name:    "content without the marker",
-			req:     ConnectorRequest{Target: Claude, Scope: User, Content: []byte("no marker\n")},
+			req:     ConnectorRequest{Target: TargetClaude, Scope: ScopeUser, Content: []byte("no marker\n")},
 			wantErr: true,
 		},
 	}
@@ -134,12 +134,12 @@ func TestStatus(t *testing.T) {
 		wantState ConnectorState
 		wantCode  ConnectorCode
 	}{
-		{name: "nothing there", req: ConnectorRequest{Target: Claude, Scope: User}, wantPath: userPath, wantState: NotInstalled},
-		{name: "same file", req: ConnectorRequest{Target: Claude, Scope: User}, existing: map[string]string{userPath: content}, wantPath: userPath, wantState: Installed},
-		{name: "older file Redpact wrote", req: ConnectorRequest{Target: Claude, Scope: Repo}, existing: map[string]string{repoPath: "old\n" + Marker + " -->\n"}, wantPath: repoPath, wantState: UpdateAvailable},
-		{name: "someone else's file", req: ConnectorRequest{Target: Claude, Scope: Repo}, existing: map[string]string{repoPath: "mine\n"}, wantPath: repoPath, wantState: Foreign},
-		{name: "codex", req: ConnectorRequest{Target: Codex, Scope: Repo}, wantPath: "/repo/.agents/skills/redpact/SKILL.md", wantState: NotInstalled},
-		{name: "repo outside a worktree", req: ConnectorRequest{Target: Claude, Scope: Repo}, worktree: errors.New("gone"), wantCode: ConnectorNoWorktree},
+		{name: "nothing there", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, wantPath: userPath, wantState: ConnectorStateNotInstalled},
+		{name: "same file", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userPath: content}, wantPath: userPath, wantState: ConnectorStateInstalled},
+		{name: "older file Redpact wrote", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoPath: "old\n" + Marker + " -->\n"}, wantPath: repoPath, wantState: ConnectorStateUpdateAvailable},
+		{name: "someone else's file", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoPath: "mine\n"}, wantPath: repoPath, wantState: ConnectorStateConflict},
+		{name: "codex", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeRepo}, wantPath: "/repo/.agents/skills/redpact/SKILL.md", wantState: ConnectorStateNotInstalled},
+		{name: "repo outside a worktree", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, worktree: errors.New("gone"), wantCode: ConnectorNoWorktree},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

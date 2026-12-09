@@ -17,9 +17,9 @@ var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 func run(id, checkout, path string, status evidence.Status, started time.Time) evidence.Run {
 	r := evidence.Run{Info: evidence.Info{ID: id, CheckoutID: checkout, Worktree: path, Status: status, StartedAt: started}}
-	if status == evidence.Finished {
+	if status == evidence.StatusFinished {
 		r.FinishedAt = started.Add(time.Minute)
-		r.Verdict = evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+		r.Verdict = evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
 	}
 	return r
 }
@@ -30,7 +30,7 @@ func TestNote(t *testing.T) {
 	r := New(fg, store, fakeClock{})
 	ctx := context.Background()
 
-	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusQueued, time.Time{}))
 	got, ok := r.Get("aaaaaaaaaaaa")
 	if !ok {
 		t.Fatal("checkout unknown after a queued run")
@@ -47,9 +47,9 @@ func TestNote(t *testing.T) {
 		t.Fatalf("base, ahead, behind = %v, %v, %v; want main, 2, 1", got.Base, got.Ahead, got.Behind)
 	}
 
-	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0.Add(time.Hour)))
+	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0.Add(time.Hour)))
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if got.Verdict == nil || got.Verdict.State != evidence.Ready || !got.UpdatedAt.Equal(t0.Add(time.Hour+time.Minute)) {
+	if got.Verdict == nil || got.Verdict.State != evidence.StateReady || !got.UpdatedAt.Equal(t0.Add(time.Hour+time.Minute)) {
 		t.Fatalf("checkout = %+v, want the finished run's verdict and time", got)
 	}
 	if len(store.saved) != 2 {
@@ -57,7 +57,7 @@ func TestNote(t *testing.T) {
 	}
 
 	// A newer queued run keeps the last verdict.
-	r.Note(ctx, run("r2", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r2", "aaaaaaaaaaaa", "/wt/a", evidence.StatusQueued, time.Time{}))
 	got, _ = r.Get("aaaaaaaaaaaa")
 	if *got.LastRunID != "r2" || got.Verdict == nil {
 		t.Fatalf("checkout = %+v, want last run r2 and the earlier verdict", got)
@@ -77,7 +77,7 @@ func TestDiscoversWorktrees(t *testing.T) {
 		t.Fatalf("list = %+v, want nothing before any repository is known", got)
 	}
 	a := evidence.CheckoutID("/wt/a")
-	r.Note(ctx, run("r1", a, "/wt/a", evidence.Finished, t0.Add(time.Hour)))
+	r.Note(ctx, run("r1", a, "/wt/a", evidence.StatusFinished, t0.Add(time.Hour)))
 
 	list := r.List()
 	var ids []string
@@ -111,7 +111,7 @@ func TestDiscoversWorktrees(t *testing.T) {
 	}
 
 	// Its first run makes it an ordinary checkout, listed once.
-	r.Note(ctx, run("r2", fresh, "/wt/new", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r2", fresh, "/wt/new", evidence.StatusQueued, time.Time{}))
 	if list := r.List(); len(list) != 3 {
 		t.Fatalf("list has %d checkouts, want 3", len(list))
 	}
@@ -136,9 +136,9 @@ func TestLoadAndList(t *testing.T) {
 	r := New(fg, store, fakeClock{})
 	// Newest first, as the store lists them.
 	runs := []evidence.Run{
-		run("r3", "bbbbbbbbbbbb", "/wt/b", evidence.Finished, t0.Add(2*time.Hour)),
-		run("r2", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0.Add(time.Hour)),
-		run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0),
+		run("r3", "bbbbbbbbbbbb", "/wt/b", evidence.StatusFinished, t0.Add(2*time.Hour)),
+		run("r2", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0.Add(time.Hour)),
+		run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0),
 	}
 	r.Load(context.Background(), runs)
 	list := r.List()
@@ -158,7 +158,7 @@ func TestLoadAndList(t *testing.T) {
 
 func TestNoteSurvivesGitErrors(t *testing.T) {
 	r := New(&fakeGit{err: errors.New("gone")}, &fakeStore{}, fakeClock{})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/gone", evidence.Queued, time.Time{}))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/gone", evidence.StatusQueued, time.Time{}))
 	got, ok := r.Get("aaaaaaaaaaaa")
 	if !ok || got.Path != "/wt/gone" || got.Repo != "" || got.Base != nil || got.Ahead != nil {
 		t.Fatalf("checkout = %+v, %v; want it known with an empty repo and no base", got, ok)
@@ -167,7 +167,7 @@ func TestNoteSurvivesGitErrors(t *testing.T) {
 
 func TestNoBase(t *testing.T) {
 	r := New(&fakeGit{branches: map[string]string{}, noBase: true}, &fakeStore{}, fakeClock{})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, time.Time{}))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusQueued, time.Time{}))
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if got.Repo != "/repo" || got.Base != nil || got.Ahead != nil || got.Behind != nil {
 		t.Fatalf("checkout = %+v, want a repo without base, ahead or behind", got)
@@ -178,8 +178,8 @@ func TestQueuePosition(t *testing.T) {
 	store := &fakeStore{}
 	r := New(&fakeGit{branches: map[string]string{}}, store, fakeClock{})
 	ctx := context.Background()
-	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, time.Time{}))
-	r.Note(ctx, run("r2", "bbbbbbbbbbbb", "/wt/b", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusQueued, time.Time{}))
+	r.Note(ctx, run("r2", "bbbbbbbbbbbb", "/wt/b", evidence.StatusQueued, time.Time{}))
 
 	position := func(c evidence.Checkout) any {
 		if c.QueuePosition == nil {
@@ -230,9 +230,11 @@ func (q fakeQueue) QueuePositions() map[string]int { return q }
 
 type fakeGit struct {
 	branches map[string]string
-	err      error
-	noBase   bool
-	calls    int
+	// rootErr, when set, is what Root answers for every folder.
+	rootErr error
+	err     error
+	noBase  bool
+	calls   int
 	// source is what worktrees hold now; baseCommit is where main is now.
 	source     map[string]evidence.SourceState
 	sourceErr  error
@@ -245,6 +247,9 @@ type fakeGit struct {
 }
 
 func (g *fakeGit) Root(_ context.Context, dir string) (string, error) {
+	if g.rootErr != nil {
+		return "", g.rootErr
+	}
 	if g.roots == nil {
 		return dir, nil
 	}
@@ -301,34 +306,34 @@ func (fakeClock) Now() time.Time { return t0 }
 // listed but never make it ready.
 func TestVerdictComesFromFullRuns(t *testing.T) {
 	scoped := func(id string, sc config.Scope, at time.Time) evidence.Run {
-		r := run(id, "aaaaaaaaaaaa", "/wt/a", evidence.Finished, at)
+		r := run(id, "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, at)
 		r.Scope = sc
-		if sc != config.Full && sc != "" {
-			r.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
+		if sc != config.ScopeFull && sc != "" {
+			r.Verdict = evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonPartial}}
 		}
 		return r
 	}
 	ctx := context.Background()
 
 	r := New(&fakeGit{branches: map[string]string{}}, &fakeStore{}, fakeClock{})
-	r.Note(ctx, scoped("r1", config.Change, t0))
+	r.Note(ctx, scoped("r1", config.ScopeChange, t0))
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if *got.LastRunID != "r1" || got.LastFullRunID != nil || got.Verdict != nil {
 		t.Fatalf("after a change run: %+v, want last run r1 and no verdict", got)
 	}
-	r.Note(ctx, scoped("r2", config.Full, t0.Add(time.Hour)))
-	r.Note(ctx, scoped("r3", config.Named, t0.Add(2*time.Hour)))
+	r.Note(ctx, scoped("r2", config.ScopeFull, t0.Add(time.Hour)))
+	r.Note(ctx, scoped("r3", config.ScopeNamed, t0.Add(2*time.Hour)))
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
+	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.StateReady {
 		t.Fatalf("after full then named: %+v, want last run r3 and r2's ready verdict", got)
 	}
 
 	// Load reads the same from runs listed newest first; a run from before
 	// scopes counts as full.
 	r = New(&fakeGit{branches: map[string]string{}}, &fakeStore{}, fakeClock{})
-	r.Load(ctx, []evidence.Run{scoped("r3", config.Change, t0.Add(2*time.Hour)), scoped("r2", "", t0.Add(time.Hour)), scoped("r1", config.Full, t0)})
+	r.Load(ctx, []evidence.Run{scoped("r3", config.ScopeChange, t0.Add(2*time.Hour)), scoped("r2", "", t0.Add(time.Hour)), scoped("r1", config.ScopeFull, t0)})
 	got, _ = r.Get("aaaaaaaaaaaa")
-	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.Ready {
+	if *got.LastRunID != "r3" || got.LastFullRunID == nil || *got.LastFullRunID != "r2" || got.Verdict == nil || got.Verdict.State != evidence.StateReady {
 		t.Fatalf("after load: %+v, want last run r3 and r2's verdict", got)
 	}
 }
@@ -337,7 +342,7 @@ func TestVerdictComesFromFullRuns(t *testing.T) {
 // still holds the code that run tested and the base branch has not moved.
 func TestVerdictFollowsTheWorktree(t *testing.T) {
 	tested := evidence.SourceState{Commit: "c1", Changes: "h", Tree: "t1"}
-	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+	ready := evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
 	tests := []struct {
 		name       string
 		branch     string
@@ -348,9 +353,9 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 	}{
 		{name: "nothing moved", branch: "feature", now: tested, baseCommit: "b1", want: ready},
 		{name: "the tested changes were committed as they were", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t1"}, baseCommit: "b1", want: ready},
-		{name: "the code changed", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b1", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged}}},
-		{name: "the base branch moved", branch: "feature", now: tested, baseCommit: "b2", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.BaseMoved}}},
-		{name: "both moved", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b2", want: evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.BaseMoved}}},
+		{name: "the code changed", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b1", want: evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonSourceChanged}}},
+		{name: "the base branch moved", branch: "feature", now: tested, baseCommit: "b2", want: evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonBaseMoved}}},
+		{name: "both moved", branch: "feature", now: evidence.SourceState{Commit: "c2", Tree: "t2"}, baseCommit: "b2", want: evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonSourceChanged, evidence.ReasonBaseMoved}}},
 		{name: "the base branch's own checkout moves with its commits", branch: "main", now: evidence.SourceState{Commit: "b2", Tree: "t1"}, baseCommit: "b2", want: ready},
 		{name: "a worktree that cannot be read keeps its verdict", branch: "feature", sourceErr: errors.New("gone"), baseCommit: "b1", want: ready},
 	}
@@ -363,7 +368,7 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 				baseCommit: tt.baseCommit,
 			}
 			store := &fakeStore{}
-			finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0)
+			finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0)
 			finished.Source = &evidence.Source{Start: &tested, End: &tested}
 			finished.Base = &evidence.BaseRef{Branch: "main", Commit: "b1"}
 
@@ -393,7 +398,7 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 func TestDivergenceIsReadFresh(t *testing.T) {
 	fg := &countingGit{fakeGit: &fakeGit{branches: map[string]string{"/wt/a": "feature"}}, ahead: 1}
 	r := New(fg, &fakeStore{}, fakeClock{})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0))
 	fg.ahead = 3
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if got.Ahead == nil || *got.Ahead != 3 {

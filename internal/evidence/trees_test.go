@@ -20,25 +20,25 @@ func TestTreeVerdicts(t *testing.T) {
 		{name: "no runs", want: map[string]State{}},
 		{
 			name: "the newest run on a tree wins",
-			runs: []Run{run(Finished, Blocked, on("t1", "t1")), run(Finished, Ready, on("t1", "t1")), run(Finished, Ready, on("t2", "t2"))},
-			want: map[string]State{"t1": Blocked, "t2": Ready},
+			runs: []Run{run(StatusFinished, StateBlocked, on("t1", "t1")), run(StatusFinished, StateReady, on("t1", "t1")), run(StatusFinished, StateReady, on("t2", "t2"))},
+			want: map[string]State{"t1": StateBlocked, "t2": StateReady},
 		},
 		{
 			name: "a run whose code changed under it does not count",
-			runs: []Run{run(Finished, Unverified, on("t1", "t2")), run(Finished, Ready, on("t2", "t2"))},
-			want: map[string]State{"t2": Ready},
+			runs: []Run{run(StatusFinished, StateUnverified, on("t1", "t2")), run(StatusFinished, StateReady, on("t2", "t2"))},
+			want: map[string]State{"t2": StateReady},
 		},
 		{
 			name: "unfinished runs do not count",
-			runs: []Run{run(Canceled, Unverified, on("t1", "t1")), run(Running, Unverified, on("t1", "t1")), run(Queued, Unverified, nil)},
+			runs: []Run{run(StatusCanceled, StateUnverified, on("t1", "t1")), run(StatusRunning, StateUnverified, on("t1", "t1")), run(StatusQueued, StateUnverified, nil)},
 			want: map[string]State{},
 		},
 		{
 			name: "records without a tree or a source do not count",
 			runs: []Run{
-				run(Finished, Ready, on("", "")),
-				run(Finished, Ready, nil),
-				run(Finished, Ready, &Source{Start: &SourceState{Tree: "t1"}}),
+				run(StatusFinished, StateReady, on("", "")),
+				run(StatusFinished, StateReady, nil),
+				run(StatusFinished, StateReady, &Source{Start: &SourceState{Tree: "t1"}}),
 			},
 			want: map[string]State{},
 		},

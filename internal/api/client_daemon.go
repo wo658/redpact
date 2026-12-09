@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/store"
 )
@@ -136,7 +135,7 @@ func (c Client) OpenURL(ctx context.Context) (string, error) {
 	var out struct {
 		Code string `json:"code"`
 	}
-	if err := c.call(ctx, http.MethodPost, "/api/sign-in-codes", nil, &out); err != nil {
+	if err := c.call(ctx, http.MethodPost, "/api/v1/signInCodes", nil, &out); err != nil {
 		return "", err
 	}
 	return "http://" + c.Addr + "/?code=" + url.QueryEscape(out.Code), nil
@@ -199,88 +198,29 @@ func (c Client) Health(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	var out struct{ Version string }
-	err := c.call(ctx, http.MethodGet, "/api/health", nil, &out)
+	err := c.call(ctx, http.MethodGet, "/api/v1/runtime", nil, &out)
 	return out.Version, err
 }
 
 // Shutdown asks the runtime to stop after its current runs.
 func (c Client) Shutdown(ctx context.Context) error {
-	return c.call(ctx, http.MethodPost, "/api/shutdown", nil, nil)
+	return c.call(ctx, http.MethodPost, "/api/v1/runtime:shutdown", nil, nil)
 }
 
 // Run returns one run.
 func (c Client) Run(ctx context.Context, id string) (evidence.Run, error) {
 	var run evidence.Run
-	err := c.call(ctx, http.MethodGet, "/api/runs/"+url.PathEscape(id), nil, &run)
+	err := c.call(ctx, http.MethodGet, "/api/v1/runs/"+url.PathEscape(id), nil, &run)
 	return run, err
 }
 
-// Test starts a run, passes its events to progress until it finishes and
-// returns the finished run. Canceling ctx stops waiting; the run goes on in
-// the runtime.
-func (c Client) Test(ctx context.Context, dir string, names []string, sc config.Scope, env []string, progress func(evidence.Event)) (evidence.Run, error) {
-	if progress == nil {
-		progress = func(evidence.Event) {}
-	}
-	var run evidence.Run
-	body := map[string]any{"dir": dir, "names": names, "env": env}
-	if sc != "" {
-		body["scope"] = sc
-	}
-	if err := c.call(ctx, http.MethodPost, "/api/runs", body, &run); err != nil {
-		return run, err
-	}
-
-	wctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	watched := make(chan error, 1)
-	go func() { watched <- c.watch(wctx, run.ID, progress) }()
-
-	poll := c.Poll
-	if poll <= 0 {
-		poll = 2 * time.Second
-	}
-	ticker := time.NewTicker(poll)
-	defer ticker.Stop()
-	doneOnce := false
-	for {
-		select {
-		case err := <-watched:
-			got, gerr := c.Run(ctx, run.ID)
-			if gerr != nil {
-				return run, gerr
-			}
-			if err != nil && !ended(got) {
-				return got, &Error{Code: "internal", Message: err.Error()}
-			}
-			return got, nil
-		case <-ticker.C:
-			got, err := c.Run(ctx, run.ID)
-			if err != nil || !ended(got) {
-				continue
-			}
-			// Give the stream one more period to deliver the last logs.
-			if doneOnce {
-				cancel()
-				<-watched //nolint:errcheck // cancelled above; the error is expected
-				return got, nil
-			}
-			doneOnce = true
-		case <-ctx.Done():
-			cancel()
-			<-watched //nolint:errcheck // cancelled above; the error is expected
-			return run, ctx.Err()
-		}
-	}
-}
-
 func ended(run evidence.Run) bool {
-	return run.Status == evidence.Finished || run.Status == evidence.Canceled
+	return run.Status == evidence.StatusFinished || run.Status == evidence.StatusCanceled
 }
 
 // watch streams a run's events from the first one kept until run.finished.
 func (c Client) watch(ctx context.Context, runID string, progress func(evidence.Event)) error {
-	req, err := c.request(ctx, http.MethodGet, "/api/events?run="+url.QueryEscape(runID), nil)
+	req, err := c.request(ctx, http.MethodGet, "/api/v1/events?run="+url.QueryEscape(runID), nil)
 	if err != nil {
 		return err
 	}

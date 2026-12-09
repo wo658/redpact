@@ -15,7 +15,6 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,7 +92,7 @@ type Config struct {
 	Skills Skills
 	// SignIns keeps the agents' Claude setup token.
 	SignIns *agent.SignInService
-	// Setup checks and writes a worktree's proposed settings.
+	// Setup guesses, checks and writes a worktree's settings.
 	Setup Setup
 	// Environ is the environment a settings check runs its tests with.
 	Environ []string
@@ -113,31 +112,36 @@ type Config struct {
 	Reveal func(ctx context.Context, dir string) error
 	// Now is the clock for sign-in codes; nil means time.Now.
 	Now func() time.Time
-	// Settings reads config.json and the local values, which the API
-	// lists by name only.
+	// Settings reads config.json, which the API lists naming its secrets
+	// only.
 	Settings Settings
 	// Updates checks for and installs newer published builds.
 	Updates Updates
+	// Releaser removes worktrees' workspace volumes on request.
+	Releaser Releaser
+	// Lists drafts, checks, keeps and saves projects' service lists.
+	Lists Lists
+	// LocalValues lists, sets and removes repositories' local values for
+	// `redpact env` and the web UI, which see their names only.
+	LocalValues LocalValues
+	// Explorer keeps `redpact explore` sessions.
+	Explorer Explorer
+	// Services lists worktrees' running session services for
+	// `redpact status`.
+	Services SessionServices
+	// Worktrees reads worktrees' settings and roots for `redpact status`,
+	// `redpact result`, `redpact test` and `redpact project diagram`.
+	Worktrees Worktrees
 }
 
-// Settings is the data folder's machine settings and local values;
-// store.Store is one.
+// Settings is the data folder's machine settings; store.Store is one.
 type Settings interface {
 	Local() (config.Local, error)
-	LoadEnv(repoID string) (map[string]string, error)
 }
 
 // DockerFinder finds the Docker engine; *docker.Finder is one.
 type DockerFinder interface {
 	Host(ctx context.Context) (docker.Host, error)
-}
-
-// DockerHost is the Docker engine the runtime uses and where published
-// container ports are reached.
-type DockerHost struct {
-	Source   string `json:"source"`
-	Addr     string `json:"addr"`
-	PortHost string `json:"portHost"`
 }
 
 type handler struct {
@@ -169,70 +173,103 @@ func New(cfg Config, port int) http.Handler {
 		codes:          map[string]time.Time{},
 	}
 
+	// Routes follow Google's API design guide. Every path starts with
+	// /api/v1. Collections are plural lowerCamelCase and use the standard
+	// methods: List GET coll, Get GET coll/{id}, Create POST coll, Update
+	// PATCH coll/{id}, Delete DELETE coll/{id}. Anything else is a custom
+	// method, POST resource:verb (GET for one that only reads); resource
+	// serves those on a wildcard segment, which ServeMux cannot match with a
+	// suffix. /api/v1/agent/ only labels what the agent working in a
+	// worktree asks; it grants nothing of its own. Old paths have no
+	// aliases and fall through to the catch-all's 404.
 	api := http.NewServeMux()
-	api.HandleFunc("GET /api/health", h.health)
-	api.HandleFunc("POST /api/shutdown", h.shutdown)
-	api.HandleFunc("GET /api/update", h.updateView)
-	api.HandleFunc("POST /api/update", h.applyUpdate)
-	api.HandleFunc("POST /api/update/check", h.checkUpdate)
-	api.HandleFunc("POST /api/sign-in-codes", h.signInCode)
-	api.HandleFunc("POST /api/runs", h.createRun)
-	api.HandleFunc("GET /api/runs/{id}", h.getRun)
-	api.HandleFunc("GET /api/runs/{id}/logs/{test}", h.getLog)
-	api.HandleFunc("GET /api/checkouts", h.listCheckouts)
-	api.HandleFunc("POST /api/checkouts", h.addCheckout)
-	api.HandleFunc("GET /api/checkouts/{id}", h.getCheckout)
-	api.HandleFunc("DELETE /api/checkouts/{id}", h.removeCheckout)
-	api.HandleFunc("POST /api/checkouts/{id}/runs", h.retest)
-	api.HandleFunc("GET /api/checkouts/{id}/changes", h.checkoutChanges)
-	api.HandleFunc("GET /api/checkouts/{id}/tree", h.checkoutTree)
-	api.HandleFunc("GET /api/checkouts/{id}/files", h.checkoutFile)
-	api.HandleFunc("POST /api/checkouts/{id}/reveal", h.reveal)
-	api.HandleFunc("GET /api/repos", h.listRepos)
-	api.HandleFunc("GET /api/repos/{repo}/graph", h.repoGraph)
-	api.HandleFunc("GET /api/repos/{repo}/work", h.work)
-	api.HandleFunc("GET /api/repos/{repo}/tests", h.repoTests)
-	api.HandleFunc("GET /api/repos/{repo}/local-values", h.localValues)
-	api.HandleFunc("GET /api/machine", h.machineSettings)
-	api.HandleFunc("GET /api/repos/{repo}/commits/{sha}/changes", h.commitChanges)
-	api.HandleFunc("GET /api/repos/{repo}/commits/{sha}/tree", h.commitTree)
-	api.HandleFunc("GET /api/repos/{repo}/commits/{sha}/files", h.commitFile)
-	api.HandleFunc("POST /api/checkouts/{id}/delivery", h.requestDelivery)
-	api.HandleFunc("GET /api/checkouts/{id}/delivery/options", h.deliveryOptions)
-	api.HandleFunc("POST /api/checkouts/{id}/fix", h.fixDelivery)
-	api.HandleFunc("POST /api/checkouts/{id}/questions", h.askQuestion)
-	api.HandleFunc("POST /api/checkouts/{id}/setup-questions", h.askSetup)
-	api.HandleFunc("POST /api/checkouts/{id}/setup/check", h.checkSetup)
-	api.HandleFunc("POST /api/checkouts/{id}/setup/apply", h.applySetup)
-	api.HandleFunc("GET /api/agents", h.listAgents)
-	api.HandleFunc("GET /api/agents/limits", h.agentLimits)
-	api.HandleFunc("GET /api/agents/sign-in", h.signInState)
-	api.HandleFunc("PUT /api/agents/sign-in/token", h.storeToken)
-	api.HandleFunc("DELETE /api/agents/sign-in/token", h.clearToken)
-	api.HandleFunc("GET /api/agents/sign-in/check", h.signInCheck)
-	api.HandleFunc("GET /api/agents/sign-in/login", h.loginState)
-	api.HandleFunc("POST /api/agents/sign-in/login", h.startLogin)
-	api.HandleFunc("DELETE /api/agents/sign-in/login", h.cancelLogin)
-	api.HandleFunc("POST /api/agents/sign-in/login/code", h.submitCode)
-	api.HandleFunc("GET /api/agents/{id}/output", h.agentOutput)
-	api.HandleFunc("POST /api/agents/{id}/stop", h.stopAgent)
-	api.HandleFunc("POST /api/reports", h.submitReport)
-	api.HandleFunc("GET /api/reports/{id}", h.getReport)
-	api.HandleFunc("POST /api/reports/{id}/change-requests", h.requestChanges)
-	api.HandleFunc("GET /api/projects", h.listProjects)
-	api.HandleFunc("GET /api/projects/{project}/stack", h.projectStack)
-	api.HandleFunc("GET /api/projects/{project}/inbox", h.projectInbox)
-	api.HandleFunc("GET /api/projects/{project}/diagram", h.getDiagram)
-	api.HandleFunc("GET /api/projects/{project}/diagram/page", h.diagramPage)
-	api.HandleFunc("POST /api/diagrams", h.submitDiagram)
-	api.HandleFunc("GET /api/docker", h.docker)
-	api.HandleFunc("GET /api/environment", h.environment)
-	api.HandleFunc("GET /api/skills", h.listSkills)
-	api.HandleFunc("POST /api/skills/install", h.installSkill)
-	api.HandleFunc("GET /api/events", h.events)
-	api.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
+	api.HandleFunc("GET /api/v1/runtime", h.health)
+	api.HandleFunc("POST /api/v1/runtime:shutdown", h.shutdown)
+	api.HandleFunc("GET /api/v1/runtime/update", h.updateView)
+	api.HandleFunc("POST /api/v1/runtime:update", h.applyUpdate)
+	api.HandleFunc("POST /api/v1/runtime/update:check", h.checkUpdate)
+	api.HandleFunc("POST /api/v1/signInCodes", h.signInCode)
+	api.HandleFunc("GET /api/v1/machineSettings", h.machineSettings)
+	api.HandleFunc("GET /api/v1/environment", h.environment)
+	api.HandleFunc("GET /api/v1/schemas", h.listSchemas)
+	api.HandleFunc("GET /api/v1/schemas/{name}", h.getSchema)
+	api.HandleFunc("GET /api/v1/events", h.events)
+
+	api.HandleFunc("GET /api/v1/checkouts", h.listCheckouts)
+	api.HandleFunc("POST /api/v1/checkouts", h.addCheckout)
+	resource(api, "/api/v1/checkouts/{id}", map[string]http.HandlerFunc{
+		"GET":                 h.getCheckout,
+		"DELETE":              h.removeCheckout,
+		"POST :retest":        h.retest,
+		"POST :planTests":     h.planTests,
+		"POST :reveal":        h.reveal,
+		"POST :deliver":       h.requestDelivery,
+		"POST :fix":           h.fixDelivery,
+		"POST :checkSettings": h.checkSetup,
+		"POST :applySettings": h.applySetup,
+		"POST :release":       h.release,
 	})
+	api.HandleFunc("POST /api/v1/checkouts/{id}/runs", h.createRun)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/status", h.status)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/changes", h.checkoutChanges)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/tree", h.checkoutTree)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/files/{path...}", h.checkoutFile)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/deliveryOptions", h.deliveryOptions)
+	api.HandleFunc("POST /api/v1/checkouts/{id}/questions", h.askQuestion)
+	api.HandleFunc("POST /api/v1/checkouts/{id}/setupQuestions", h.askSetup)
+
+	api.HandleFunc("GET /api/v1/repos", h.listRepos)
+	api.HandleFunc("GET /api/v1/repos/{repo}/graph", h.repoGraph)
+	api.HandleFunc("GET /api/v1/repos/{repo}/work", h.work)
+	api.HandleFunc("GET /api/v1/repos/{repo}/tests", h.repoTests)
+	api.HandleFunc("GET /api/v1/repos/{repo}/localValues", h.listLocalValues)
+	// PATCH creates a value that is missing, so a name is set in one call.
+	api.HandleFunc("PATCH /api/v1/repos/{repo}/localValues/{name}", h.setLocalValue)
+	api.HandleFunc("DELETE /api/v1/repos/{repo}/localValues/{name}", h.unsetLocalValue)
+	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/changes", h.commitChanges)
+	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/tree", h.commitTree)
+	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/files/{path...}", h.commitFile)
+
+	api.HandleFunc("GET /api/v1/runs/{id}", h.getRun)
+	api.HandleFunc("GET /api/v1/runs/{id}/testOutput", h.runAnswer)
+	api.HandleFunc("GET /api/v1/runs/{id}/logs/{test}", h.getLog)
+	api.HandleFunc("GET /api/v1/reports/{id}", h.getReport)
+	api.HandleFunc("POST /api/v1/reports/{id}/changeRequests", h.requestChanges)
+
+	api.HandleFunc("GET /api/v1/projects", h.listProjects)
+	api.HandleFunc("GET /api/v1/projects/{project}/stack", h.projectStack)
+	api.HandleFunc("GET /api/v1/projects/{project}/inbox", h.projectInbox)
+	api.HandleFunc("GET /api/v1/projects/{project}/diagram", h.getDiagram)
+	api.HandleFunc("GET /api/v1/projects/{project}/diagram:render", h.diagramPage)
+	api.HandleFunc("POST /api/v1/projectLists:scan", h.scanLists)
+	api.HandleFunc("POST /api/v1/projectLists:check", h.checkList)
+	api.HandleFunc("POST /api/v1/projectLists:apply", h.applyList)
+	api.HandleFunc("POST /api/v1/projectLists:save", h.saveList)
+
+	api.HandleFunc("GET /api/v1/agents", h.listAgents)
+	api.HandleFunc("GET /api/v1/agents/{id}/output", h.agentOutput)
+	resource(api, "/api/v1/agents/{id}", map[string]http.HandlerFunc{"POST :stop": h.stopAgent})
+	api.HandleFunc("GET /api/v1/agentLimits", h.agentLimits)
+	api.HandleFunc("GET /api/v1/agentSignIn", h.signInState)
+	api.HandleFunc("GET /api/v1/agentSignIn:check", h.signInCheck)
+	api.HandleFunc("PUT /api/v1/agentSignIn/token", h.storeToken)
+	api.HandleFunc("DELETE /api/v1/agentSignIn/token", h.clearToken)
+	api.HandleFunc("GET /api/v1/agentSignIn/login", h.loginState)
+	api.HandleFunc("POST /api/v1/agentSignIn/login", h.startLogin)
+	api.HandleFunc("DELETE /api/v1/agentSignIn/login", h.cancelLogin)
+	api.HandleFunc("POST /api/v1/agentSignIn/login:submitCode", h.submitCode)
+	api.HandleFunc("GET /api/v1/skills", h.listSkills)
+	api.HandleFunc("POST /api/v1/skills:install", h.installSkill)
+
+	resource(api, "/api/v1/agent/checkouts/{id}", map[string]http.HandlerFunc{
+		"POST :submitReport":  h.result,
+		"POST :uploadDiagram": h.submitDiagram,
+	})
+	api.HandleFunc("GET /api/v1/agent/checkouts/{id}/exploration", h.explorationState)
+	api.HandleFunc("POST /api/v1/agent/checkouts/{id}/exploration:start", h.startExploration)
+	api.HandleFunc("POST /api/v1/agent/checkouts/{id}/exploration:addRequest", h.addExploredRequest)
+	api.HandleFunc("POST /api/v1/agent/checkouts/{id}/exploration:finish", h.finishExploration)
+	api.HandleFunc("/api/", noSuchEndpoint)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", h.authorized(api))
@@ -250,6 +287,63 @@ func browserSession(token string) string {
 	mac := hmac.New(sha256.New, []byte(token))
 	mac.Write([]byte("redpact browser session"))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// noSuchEndpoint is the router's own answer for a path or method it does
+// not serve.
+func noSuchEndpoint(w http.ResponseWriter, _ *http.Request) {
+	writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
+}
+
+// resource serves the methods of one resource on a pattern that ends in a
+// wildcard. Keys are a standard method ("GET", "DELETE") or a custom one
+// ("POST :verb"), whose verb follows the segment's last colon; the handler
+// reads the wildcard without it. Every other method or verb answers as the
+// catch-all does, so a custom method never reaches Get by accident.
+func resource(mux *http.ServeMux, pattern string, methods map[string]http.HandlerFunc) {
+	name := strings.TrimSuffix(pattern[strings.LastIndex(pattern, "{")+1:], "}")
+	mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		key := r.Method
+		if id, verb, ok := cutVerb(r.PathValue(name)); ok {
+			key += " :" + verb
+			r.SetPathValue(name, id)
+		}
+		handle, ok := methods[key]
+		if !ok {
+			noSuchEndpoint(w, r)
+			return
+		}
+		handle(w, r)
+	})
+}
+
+// cutVerb splits a segment at its last colon; ids may hold colons, verbs
+// never do.
+func cutVerb(segment string) (id, verb string, ok bool) {
+	i := strings.LastIndex(segment, ":")
+	if i < 0 {
+		return segment, "", false
+	}
+	return segment[:i], segment[i+1:], true
+}
+
+// checkoutAt is the checkout the path names, or false once the answer
+// says it is unknown.
+func (h *handler) checkoutAt(w http.ResponseWriter, r *http.Request) (evidence.Checkout, bool) {
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
+	}
+	return c, ok
+}
+
+// decodeAt reads the request body into v and finds the checkout the path
+// names, answering when either fails.
+func (h *handler) decodeAt(w http.ResponseWriter, r *http.Request, v any) (evidence.Checkout, bool) {
+	if !decode(w, r, v) {
+		return evidence.Checkout{}, false
+	}
+	return h.checkoutAt(w, r)
 }
 
 // localOnly rejects requests addressed to another host name, so a web page
@@ -349,16 +443,7 @@ func (h *handler) validToken(t string) bool {
 }
 
 func (h *handler) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"version": h.Version})
-}
-
-func (h *handler) docker(w http.ResponseWriter, r *http.Request) {
-	host, err := h.Docker.Host(r.Context())
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "docker_unavailable", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, DockerHost{Source: host.Source, Addr: host.Addr, PortHost: host.PortHost()})
+	writeJSON(w, http.StatusOK, Health{Version: h.Version})
 }
 
 // Environment checks the machine the way `redpact doctor` does, at most
@@ -375,42 +460,6 @@ func (h *handler) environment(w http.ResponseWriter, r *http.Request) {
 func (h *handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	h.Shutdown()
 	writeJSON(w, http.StatusAccepted, struct{}{})
-}
-
-type createRunRequest struct {
-	Dir   string   `json:"dir"`
-	Names []string `json:"names"`
-	// Scope is change or full; names, when given, win.
-	Scope config.Scope `json:"scope"`
-	Env   []string     `json:"env"`
-}
-
-func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
-	var req createRunRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
-		return
-	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return
-	}
-	switch req.Scope {
-	case "":
-		// Clients from before scopes asked for the whole default list.
-		req.Scope = config.Full
-	case config.Change, config.Full:
-	default:
-		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
-		return
-	}
-	// The run belongs to the runtime, not to this request.
-	run, err := h.Runs.Submit(context.WithoutCancel(r.Context()), runner.RecordRequest{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: req.Env})
-	if err != nil {
-		writeAppError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, run)
 }
 
 func (h *handler) getRun(w http.ResponseWriter, r *http.Request) {
@@ -431,9 +480,8 @@ func (h *handler) listCheckouts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	if h.Explorations != nil {
@@ -442,30 +490,17 @@ func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
 			writeAppError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, struct {
-			evidence.Checkout
-			Explorations []evidence.Exploration `json:"explorations,omitempty"`
-		}{c, sessions})
+		writeJSON(w, http.StatusOK, CheckoutView{Checkout: c, Explorations: sessions})
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
 }
 
-func (h *handler) retest(w http.ResponseWriter, r *http.Request) {
-	run, err := h.Runs.Retest(context.WithoutCancel(r.Context()), r.PathValue("id"))
-	if err != nil {
-		writeAppError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, run)
-}
-
 // reveal shows the checkout's worktree in the file manager of the machine
 // the runtime runs on, which is the user's own.
 func (h *handler) reveal(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	if h.Reveal == nil {
@@ -643,7 +678,7 @@ func writeAppError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+	writeJSON(w, status, ErrorBody{Error: Problem{Code: code, Message: message}})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

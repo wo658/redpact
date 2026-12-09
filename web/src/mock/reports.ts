@@ -43,7 +43,7 @@ export function seedReport(
   r.submittedAt = at;
   r.updatedAt = at;
   if (sentBack) {
-    r.changeRequests = [{ id: 1, body: sentBack, at, open: false }];
+    r.changeRequests = [{ id: 1, body: sentBack, at, open: false, version: 1, answeredBy: 2 }];
     // Only the latest version's format is on record, so the earlier one is
     // plain text: the first draft without its Markdown.
     const plain = firstDraft(text)
@@ -54,7 +54,7 @@ export function seedReport(
   }
   r.versions.push({ version: r.version, head: "", submittedAt: at, summary: text });
   if (asking) {
-    r.changeRequests.push({ id: r.changeRequests.length + 1, body: asking, at, open: true });
+    r.changeRequests.push({ id: r.changeRequests.length + 1, body: asking, at, open: true, version: r.version, answeredBy: null });
   }
   if (state === "merging" || state === "merged" || state === "merge_failed") {
     r.merge = state;
@@ -114,7 +114,7 @@ export function requestChanges(r: StoredReport, body: string, at: string): void 
   if (body.trim() === "") {
     throw new ApiError("invalid_request", 400);
   }
-  r.changeRequests.push({ id: r.changeRequests.length + 1, body: body.trim(), at, open: true });
+  r.changeRequests.push({ id: r.changeRequests.length + 1, body: body.trim(), at, open: true, version: r.version, answeredBy: null });
   if (r.merge === "merge_failed") {
     r.merge = null;
   }
@@ -125,6 +125,6 @@ export function requestChanges(r: StoredReport, body: string, at: string): void 
 // conflict. Unlike a person's it keeps the failed merge
 // standing.
 export function conflictRequest(r: StoredReport, body: string, at: string): void {
-  r.changeRequests.push({ id: r.changeRequests.length + 1, body, at, open: true, by: "redpact" });
+  r.changeRequests.push({ id: r.changeRequests.length + 1, body, at, open: true, by: "redpact", version: r.version, answeredBy: null });
   r.updatedAt = at;
 }

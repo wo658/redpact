@@ -34,7 +34,7 @@ var (
 
 // Spec describes one agent start. Paths are absolute.
 type Spec struct {
-	Role    evidence.AgentRole
+	Role    evidence.Role
 	Harness evidence.Harness
 	// Worktree is the agent's own linked worktree; it is the only place the
 	// agent may write.
@@ -48,9 +48,6 @@ type Spec struct {
 	// DataDir is Redpact's data folder, which holds local values;
 	// the agent may not read it. Empty skips the rule.
 	DataDir string
-	// Socket is the Redpact daemon socket an infra agent asks to check a
-	// stack through; a merge agent has none.
-	Socket string
 	// Model is passed to the CLI when set.
 	Model string
 	// Session is the CLI session the agent starts (a lowercase UUID), so a
@@ -85,19 +82,19 @@ func Build(s Spec) (Command, error) {
 		return Command{}, err
 	}
 	switch s.Harness {
-	case evidence.Claude:
+	case evidence.HarnessClaude:
 		return claude(s)
-	case evidence.Codex:
+	case evidence.HarnessCodex:
 		return codex(s), nil
 	}
 	return Command{}, fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 }
 
 func check(s Spec) error {
-	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleInfra && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
+	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
 		return fmt.Errorf("%w: role %q", ErrUnsupported, s.Role)
 	}
-	if s.Harness != evidence.Claude && s.Harness != evidence.Codex {
+	if s.Harness != evidence.HarnessClaude && s.Harness != evidence.HarnessCodex {
 		return fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 	}
 	if !filepath.IsAbs(s.Worktree) || !filepath.IsAbs(s.GitDir) {
@@ -108,25 +105,18 @@ func check(s Spec) error {
 	if within(s.Worktree, s.GitDir) && LimitsOf(s.Role).Writes != WritesNothing {
 		return fmt.Errorf("%w: git dir %q is inside worktree %q; use a linked worktree", ErrInvalid, s.GitDir, s.Worktree)
 	}
-	if s.Harness == evidence.Claude && !filepath.IsAbs(s.Home) {
+	if s.Harness == evidence.HarnessClaude && !filepath.IsAbs(s.Home) {
 		return fmt.Errorf("%w: home %q must be absolute", ErrInvalid, s.Home)
 	}
 	if s.DataDir != "" && !filepath.IsAbs(s.DataDir) {
 		return fmt.Errorf("%w: data folder %q must be absolute", ErrInvalid, s.DataDir)
 	}
 	switch {
-	case s.Role != evidence.RoleInfra && s.Socket != "":
-		return fmt.Errorf("%w: a %s agent reaches no socket", ErrInvalid, s.Role)
-	case s.Role == evidence.RoleInfra && !filepath.IsAbs(s.Socket):
-		return fmt.Errorf("%w: an infra agent needs the absolute daemon socket path", ErrInvalid)
-	case s.Role == evidence.RoleInfra && s.Harness == evidence.Codex:
-		// Codex has no setting that opens one socket while the network is off.
-		return fmt.Errorf("%w: infra agent on codex", ErrUnsupported)
-	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.Codex:
+	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.HarnessCodex:
 		// codex exec resume takes none of the sandbox options, so a
 		// follow-up could not be held to the first start's limits.
 		return fmt.Errorf("%w: %s agent on codex", ErrUnsupported, s.Role)
-	case s.Harness == evidence.Codex && s.Session != "":
+	case s.Harness == evidence.HarnessCodex && s.Session != "":
 		return fmt.Errorf("%w: sessions on codex", ErrUnsupported)
 	case s.Resume && s.Session == "":
 		return fmt.Errorf("%w: resume needs a session", ErrInvalid)
@@ -160,8 +150,7 @@ type claudeSandbox struct {
 }
 
 type claudeNetwork struct {
-	AllowedDomains   []string `json:"allowedDomains"`
-	AllowUnixSockets []string `json:"allowUnixSockets,omitempty"`
+	AllowedDomains []string `json:"allowedDomains"`
 }
 
 type claudeFilesystem struct {
@@ -198,9 +187,6 @@ func claude(s Spec) (Command, error) {
 	if limits.Writes == WritesNothing {
 		settings.Sandbox.Filesystem.DenyWrite = append(settings.Sandbox.Filesystem.DenyWrite, s.Worktree)
 	}
-	if limits.Network == NetworkSocket {
-		settings.Sandbox.Network.AllowUnixSockets = []string{s.Socket}
-	}
 	data, err := json.Marshal(settings)
 	if err != nil {
 		return Command{}, err
@@ -228,7 +214,7 @@ func claude(s Spec) (Command, error) {
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}
-	return Command{Name: string(evidence.Claude), Args: args, Dir: s.Worktree}, nil
+	return Command{Name: string(evidence.HarnessClaude), Args: args, Dir: s.Worktree}, nil
 }
 
 func codex(s Spec) Command {
@@ -245,7 +231,7 @@ func codex(s Spec) Command {
 	if s.Model != "" {
 		args = append(args, "--model", s.Model)
 	}
-	return Command{Name: string(evidence.Codex), Args: append(args, "-"), Dir: s.Worktree}
+	return Command{Name: string(evidence.HarnessCodex), Args: append(args, "-"), Dir: s.Worktree}
 }
 
 // loginDirs locate the CLIs' own sign-in; they are kept so the user's
@@ -274,7 +260,7 @@ const TokenVar = "CLAUDE_CODE_OAUTH_TOKEN"
 
 // SignInOf returns how an agent on h signs in when token is stored.
 func SignInOf(h evidence.Harness, token string) evidence.SignIn {
-	if h == evidence.Claude && token != "" {
+	if h == evidence.HarnessClaude && token != "" {
 		return evidence.SignInToken
 	}
 	return evidence.SignInLogin
@@ -299,18 +285,18 @@ var loginAsks = []string{"Please run /login", "Not logged in", "Invalid API key"
 func Judge(e Exit) evidence.AgentState {
 	switch {
 	case !e.Started:
-		return evidence.AgentCLIMissing
+		return evidence.AgentStateCLIMissing
 	case e.Stopped:
-		return evidence.AgentFailed
+		return evidence.AgentStateFailed
 	case e.Code == 0:
-		return evidence.AgentExited
+		return evidence.AgentStateExited
 	}
 	for _, ask := range loginAsks {
 		if bytes.Contains(e.Tail, []byte(ask)) {
-			return evidence.AgentNotSignedIn
+			return evidence.AgentStateNotSignedIn
 		}
 	}
-	return evidence.AgentFailed
+	return evidence.AgentStateFailed
 }
 
 // NewSession returns a version 4 UUID made from 16 random bytes, the form

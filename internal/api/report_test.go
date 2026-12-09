@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"reflect"
 	"testing"
 	"time"
@@ -20,6 +19,18 @@ const reportID = "aaaaaaaaaaaa"
 type fakeReports struct {
 	calls []string
 	err   error
+	// stored are the reports status reads, by checkout ID.
+	stored    map[string]report.Report
+	storedErr error
+	// all answers for every checkout, not only reportID.
+	all bool
+}
+
+func (f *fakeReports) Stored(_ context.Context, id string) (report.Report, evidence.SourceState, error) {
+	if f.storedErr != nil {
+		return report.Report{}, evidence.SourceState{}, f.storedErr
+	}
+	return f.stored[id], evidence.SourceState{Commit: "c1", Tree: "t1"}, nil
 }
 
 func (f *fakeReports) answer(call string, id string) (report.View, error) {
@@ -27,7 +38,7 @@ func (f *fakeReports) answer(call string, id string) (report.View, error) {
 	if f.err != nil {
 		return report.View{}, f.err
 	}
-	if id != reportID {
+	if id != reportID && !f.all {
 		return report.View{}, report.ErrNotFound
 	}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -38,7 +49,7 @@ func (f *fakeReports) Get(_ context.Context, id string) (report.View, error) {
 	return f.answer("get "+id, id)
 }
 
-func (f *fakeReports) Submit(_ context.Context, dir, summary, format string) (report.View, error) {
+func (f *fakeReports) Submit(_ context.Context, dir, summary string, format report.Format) (report.View, error) {
 	return f.answer(fmt.Sprintf("submit %s %q %s", dir, summary, format), reportID)
 }
 
@@ -57,20 +68,11 @@ func TestReportRoutes(t *testing.T) {
 		wantCode string
 		wantCall string
 	}{
-		{name: "read", method: "GET", path: "/api/reports/" + reportID, want: 200, wantCall: "get " + reportID},
-		{name: "read an unknown checkout", method: "GET", path: "/api/reports/bbbbbbbbbbbb", want: 404, wantCode: "not_found", wantCall: "get bbbbbbbbbbbb"},
-		{name: "submit", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": "what and why"}`, want: 200, wantCall: `submit /wt/a "what and why" markdown`},
-		{name: "submit html", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": "<h1>Done</h1>", "format": "html"}`, want: 200, wantCall: `submit /wt/a "<h1>Done</h1>" html`},
-		{name: "submit html without a format", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": "<h1>Done</h1>"}`, want: 200, wantCall: `submit /wt/a "<h1>Done</h1>" html`},
-		{name: "submit with a relative dir", method: "POST", path: "/api/reports", body: `{"dir": "wt", "summary": "s"}`, want: 400, wantCode: "invalid_request"},
-		{name: "submit without JSON", method: "POST", path: "/api/reports", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "submit an empty summary", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": ""}`, err: fmt.Errorf("%w: empty", report.ErrInvalid), want: 400, wantCode: "invalid_request", wantCall: `submit /wt/a "" markdown`},
-		{name: "submit for a worktree without a run", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": "s"}`, err: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCode: "not_tested", wantCall: `submit /wt/a "s" markdown`},
-		{name: "submit outside a worktree", method: "POST", path: "/api/reports", body: `{"dir": "/tmp", "summary": "s"}`, err: fmt.Errorf("%w: /tmp", report.ErrNoWorktree), want: 422, wantCode: "no_worktree", wantCall: `submit /tmp "s" markdown`},
-		{name: "submit on changes not committed", method: "POST", path: "/api/reports", body: `{"dir": "/wt/a", "summary": "s"}`, err: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCode: "uncommitted", wantCall: `submit /wt/a "s" markdown`},
-		{name: "ask for changes", method: "POST", path: "/api/reports/" + reportID + "/change-requests", body: `{"body": "rename it"}`, want: 200, wantCall: "request " + reportID + ` "rename it"`},
-		{name: "ask for changes without a body", method: "POST", path: "/api/reports/" + reportID + "/change-requests", body: `{"body": ""}`, err: fmt.Errorf("%w: empty", report.ErrInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + reportID + ` ""`},
-		{name: "a broken store", method: "GET", path: "/api/reports/" + reportID, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get " + reportID},
+		{name: "read", method: "GET", path: "/api/v1/reports/" + reportID, want: 200, wantCall: "get " + reportID},
+		{name: "read an unknown checkout", method: "GET", path: "/api/v1/reports/bbbbbbbbbbbb", want: 404, wantCode: "not_found", wantCall: "get bbbbbbbbbbbb"},
+		{name: "ask for changes", method: "POST", path: "/api/v1/reports/" + reportID + "/changeRequests", body: `{"body": "rename it"}`, want: 200, wantCall: "request " + reportID + ` "rename it"`},
+		{name: "ask for changes without a body", method: "POST", path: "/api/v1/reports/" + reportID + "/changeRequests", body: `{"body": ""}`, err: fmt.Errorf("%w: empty", report.ErrInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + reportID + ` ""`},
+		{name: "a broken store", method: "GET", path: "/api/v1/reports/" + reportID, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "get " + reportID},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -123,13 +125,5 @@ func TestReportRoutes(t *testing.T) {
 				t.Fatalf("facts = %v\nwant %v", facts, wantFacts)
 			}
 		})
-	}
-}
-
-func TestReportRoutesNeedToken(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/reports/"+reportID, "", map[string]string{"Authorization": ""})
-	if resp.StatusCode != http.StatusUnauthorized || len(s.reports.calls) != 0 {
-		t.Fatalf("status = %d after %d service calls, want 401 and none", resp.StatusCode, len(s.reports.calls))
 	}
 }

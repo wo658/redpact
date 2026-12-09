@@ -59,19 +59,19 @@ func TestSignInRoutes(t *testing.T) {
 		wantCode   string
 		wantStored string
 	}{
-		{name: "login", method: "GET", path: "/api/agents/sign-in", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
-		{name: "token stored", stored: setupToken, method: "GET", path: "/api/agents/sign-in", want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
-		{name: "broken config.json", storeErr: errors.New("config.json: invalid character"), method: "GET", path: "/api/agents/sign-in", want: 500, wantCode: "config_error"},
-		{name: "store", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
-		{name: "replace", stored: "sk-ant-old", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
-		{name: "store empty", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": ""}`, want: 400, wantCode: "invalid_token"},
-		{name: "store with a newline", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": "` + setupToken + `\n"}`, want: 400, wantCode: "invalid_token"},
-		{name: "store with a space", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": "sk-ant ` + setupToken + `"}`, want: 400, wantCode: "invalid_token"},
-		{name: "store without JSON", method: "PUT", path: "/api/agents/sign-in/token", body: setupToken, want: 400, wantCode: "invalid_request"},
-		{name: "store a number", method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": 12}`, want: 400, wantCode: "invalid_request"},
-		{name: "store into a broken config.json", storeErr: errors.New("config.json: invalid character"), method: "PUT", path: "/api/agents/sign-in/token", body: `{"token": "` + setupToken + `"}`, want: 500, wantCode: "config_error"},
-		{name: "remove", stored: setupToken, method: "DELETE", path: "/api/agents/sign-in/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
-		{name: "remove when none", method: "DELETE", path: "/api/agents/sign-in/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
+		{name: "login", method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
+		{name: "token stored", stored: setupToken, method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "broken config.json", storeErr: errors.New("config.json: invalid character"), method: "GET", path: "/api/v1/agentSignIn", want: 500, wantCode: "config_error"},
+		{name: "store", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "replace", stored: "sk-ant-old", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "store empty", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": ""}`, want: 400, wantCode: "invalid_token"},
+		{name: "store with a newline", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `\n"}`, want: 400, wantCode: "invalid_token"},
+		{name: "store with a space", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "sk-ant ` + setupToken + `"}`, want: 400, wantCode: "invalid_token"},
+		{name: "store without JSON", method: "PUT", path: "/api/v1/agentSignIn/token", body: setupToken, want: 400, wantCode: "invalid_request"},
+		{name: "store a number", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": 12}`, want: 400, wantCode: "invalid_request"},
+		{name: "store into a broken config.json", storeErr: errors.New("config.json: invalid character"), method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 500, wantCode: "config_error"},
+		{name: "remove", stored: setupToken, method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
+		{name: "remove when none", method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,18 +113,18 @@ func TestSignInNeverShowsTheToken(t *testing.T) {
 
 	s := newServer(t, nil)
 	requests := []struct{ method, path, body string }{
-		{"PUT", "/api/agents/sign-in/token", `{"token": "` + setupToken + `"}`},
-		{"GET", "/api/agents/sign-in", ""},
-		{"PUT", "/api/agents/sign-in/token", `{"token": "` + setupToken + `\n"}`},
-		{"PUT", "/api/agents/sign-in/token", `{"token": " ` + setupToken + `"}`},
-		{"PUT", "/api/agents/sign-in/token", `{"token": "` + setupToken + `"`},
-		{"PUT", "/api/agents/sign-in/token", `{"token": ["` + setupToken + `"]}`},
-		{"PUT", "/api/agents/sign-in/token", setupToken},
-		{"PUT", "/api/agents/sign-in/token", `{"token": "` + setupToken + `", "token2": 1}`},
-		{"GET", "/api/agents/limits", ""},
-		{"GET", "/api/agents/sign-in/token", ""},
-		{"DELETE", "/api/agents/sign-in/token", ""},
-		{"GET", "/api/agents/sign-in", ""},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": "` + setupToken + `"}`},
+		{"GET", "/api/v1/agentSignIn", ""},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": "` + setupToken + `\n"}`},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": " ` + setupToken + `"}`},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": "` + setupToken + `"`},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": ["` + setupToken + `"]}`},
+		{"PUT", "/api/v1/agentSignIn/token", setupToken},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": "` + setupToken + `", "token2": 1}`},
+		{"GET", "/api/v1/agentLimits", ""},
+		{"GET", "/api/v1/agentSignIn/token", ""},
+		{"DELETE", "/api/v1/agentSignIn/token", ""},
+		{"GET", "/api/v1/agentSignIn", ""},
 	}
 	var seen strings.Builder
 	for _, r := range requests {
@@ -138,7 +138,7 @@ func TestSignInNeverShowsTheToken(t *testing.T) {
 	s.secrets.values["CLAUDE_CODE_OAUTH_TOKEN"] = setupToken
 	s.secrets.err = errors.New("config.json: invalid character")
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
-		path := "/api/agents/sign-in"
+		path := "/api/v1/agentSignIn"
 		body := ""
 		if method != "GET" {
 			path += "/token"
@@ -163,10 +163,10 @@ func TestSignInNeverShowsTheToken(t *testing.T) {
 func TestSignInNeedsAuthorization(t *testing.T) {
 	s := newServer(t, nil)
 	routes := []struct{ method, path, body string }{
-		{"GET", "/api/agents/sign-in", ""},
-		{"PUT", "/api/agents/sign-in/token", `{"token": "` + setupToken + `"}`},
-		{"DELETE", "/api/agents/sign-in/token", ""},
-		{"GET", "/api/agents/limits", ""},
+		{"GET", "/api/v1/agentSignIn", ""},
+		{"PUT", "/api/v1/agentSignIn/token", `{"token": "` + setupToken + `"}`},
+		{"DELETE", "/api/v1/agentSignIn/token", ""},
+		{"GET", "/api/v1/agentLimits", ""},
 	}
 	callers := []struct {
 		name   string
@@ -193,10 +193,9 @@ func TestSignInNeedsAuthorization(t *testing.T) {
 
 func TestAgentLimits(t *testing.T) {
 	s := newServer(t, nil)
-	body := readBody(t, s.do(t, "GET", "/api/agents/limits", "", nil))
+	body := readBody(t, s.do(t, "GET", "/api/v1/agentLimits", "", nil))
 	want := `{"harness":"claude","timeoutMinutes":30,"unreadable":["~/.ssh","~/.aws","~/.config/gh","~/.gnupg","~/.docker"],"dataFolderUnreadable":true,"roles":[` +
 		`{"role":"merge","writes":"worktree","tools":["Read","Grep","Glob","Edit","Write","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)"],"denied":["WebFetch","WebSearch"],"network":"none"},` +
-		`{"role":"infra","writes":"worktree","tools":["Read","Grep","Glob","Edit","Write","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)","Bash(redpact stack check:*)"],"denied":["WebFetch","WebSearch"],"network":"socket"},` +
 		`{"role":"ask","writes":"nothing","tools":["Read","Grep","Glob","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)"],"denied":["WebFetch","WebSearch","Edit","Write","NotebookEdit"],"network":"none"},` +
 		`{"role":"setup","writes":"nothing","tools":["Read","Grep","Glob","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)","Bash(redpact guide:*)","Bash(redpact setup scan:*)"],"denied":["WebFetch","WebSearch","Edit","Write","NotebookEdit"],"network":"none"}]}`
 	if body != want+"\n" {
@@ -212,10 +211,10 @@ func TestLoginRoutes(t *testing.T) {
 		want                     int
 		wantBody, wantCode       string
 	}{
-		{name: "none yet", method: "GET", path: "/api/agents/sign-in/login", want: 200, wantBody: `{"status":"none","wantsCode":false}`},
-		{name: "cancel none", method: "DELETE", path: "/api/agents/sign-in/login", want: 200, wantBody: `{"status":"none","wantsCode":false}`},
-		{name: "code without a login", method: "POST", path: "/api/agents/sign-in/login/code", body: `{"code": "Ab3#x9"}`, want: 409, wantCode: "no_login"},
-		{name: "code without JSON", method: "POST", path: "/api/agents/sign-in/login/code", body: `Ab3`, want: 400, wantCode: "invalid_request"},
+		{name: "none yet", method: "GET", path: "/api/v1/agentSignIn/login", want: 200, wantBody: `{"status":"none","wantsCode":false}`},
+		{name: "cancel none", method: "DELETE", path: "/api/v1/agentSignIn/login", want: 200, wantBody: `{"status":"none","wantsCode":false}`},
+		{name: "code without a login", method: "POST", path: "/api/v1/agentSignIn/login:submitCode", body: `{"code": "Ab3#x9"}`, want: 409, wantCode: "no_login"},
+		{name: "code without JSON", method: "POST", path: "/api/v1/agentSignIn/login:submitCode", body: `Ab3`, want: 400, wantCode: "invalid_request"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -304,7 +303,7 @@ func TestLoginRoutesStoreTheToken(t *testing.T) {
 		t.Helper()
 		deadline := time.Now().Add(2 * time.Second)
 		for {
-			l := call("GET", "/api/agents/sign-in/login", "", 200)
+			l := call("GET", "/api/v1/agentSignIn/login", "", 200)
 			if l["status"] == status {
 				return l
 			}
@@ -315,17 +314,17 @@ func TestLoginRoutesStoreTheToken(t *testing.T) {
 		}
 	}
 
-	if l := call("POST", "/api/agents/sign-in/login", "", 202); l["status"] != "starting" {
+	if l := call("POST", "/api/v1/agentSignIn/login", "", 202); l["status"] != "starting" {
 		t.Fatalf("start = %v", l)
 	}
 	if l := poll("open"); l["url"] != loginPage || l["wantsCode"] != true {
 		t.Fatalf("open login = %v", l)
 	}
-	call("POST", "/api/agents/sign-in/login/code", `{"code": "`+code+`"}`, 200)
+	call("POST", "/api/v1/agentSignIn/login:submitCode", `{"code": "`+code+`"}`, 200)
 	if l := poll("done"); l["url"] != nil || l["error"] != nil {
 		t.Fatalf("done login = %v", l)
 	}
-	if l := call("GET", "/api/agents/sign-in", "", 200); l["way"] != "token" || l["tokenStored"] != true {
+	if l := call("GET", "/api/v1/agentSignIn", "", 200); l["way"] != "token" || l["tokenStored"] != true {
 		t.Fatalf("sign-in state = %v", l)
 	}
 	if got := s.secrets.values["CLAUDE_CODE_OAUTH_TOKEN"]; got != setupToken {

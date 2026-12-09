@@ -2,87 +2,61 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
-	"time"
 
-	"github.com/wo658/redpact/internal/setup"
+	"github.com/wo658/redpact/internal/api"
 )
 
-// Projects lets an agent propose a project's service list that Redpact
-// checks before keeping it.
+// Projects drafts, checks, keeps and saves projects' service lists and
+// answers with what `redpact project` prints.
 type Projects interface {
-	Scan(ctx context.Context, dirs []string) (setup.ProjectScanResult, error)
-	Check(ctx context.Context, content []byte) (setup.ProjectCheckResult, error)
-	Apply(ctx context.Context, content []byte, replace bool) (setup.WriteResult, error)
-	Save(ctx context.Context, name, dir string, replace bool) (setup.WriteResult, error)
+	Scan(ctx context.Context, req api.ProjectScanRequest) (api.ProjectOutput, error)
+	Check(ctx context.Context, req api.ProjectCheckRequest) (api.ProjectOutput, error)
+	Apply(ctx context.Context, req api.ProjectApplyRequest) (api.ProjectOutput, error)
+	Save(ctx context.Context, req api.ProjectSaveRequest) (api.ProjectOutput, error)
 }
 
-type projectRepo struct {
-	Name     string   `json:"name"`
-	Root     string   `json:"root,omitempty"`
-	Location string   `json:"location,omitempty"`
-	Compose  []string `json:"compose,omitempty"`
-	Problems []string `json:"problems,omitempty"`
+// RuntimeProjects asks the runtime, which alone keeps the data folder's
+// project lists and their checks and writes every answer, a scan's
+// included.
+type RuntimeProjects struct {
+	Connect Connect
 }
 
-type projectCandidate struct {
-	Name    string `json:"name"`
-	From    string `json:"from"`
-	Image   string `json:"image,omitempty"`
-	Problem string `json:"problem,omitempty"`
+func (r RuntimeProjects) Scan(ctx context.Context, req api.ProjectScanRequest) (api.ProjectOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ProjectOutput{}, err
+	}
+	return client.ScanProjects(ctx, req)
 }
 
-type projectService struct {
-	Name     string   `json:"name"`
-	Kind     string   `json:"kind"`
-	Repo     string   `json:"repo,omitempty"`
-	Detail   string   `json:"detail"`
-	Problems []string `json:"problems"`
+func (r RuntimeProjects) Check(ctx context.Context, req api.ProjectCheckRequest) (api.ProjectOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ProjectOutput{}, err
+	}
+	return client.CheckProjectList(ctx, req)
 }
 
-type projectTest struct {
-	Repo     string   `json:"repo"`
-	Test     string   `json:"test"`
-	Services []string `json:"services"`
-	Problem  string   `json:"problem,omitempty"`
+func (r RuntimeProjects) Apply(ctx context.Context, req api.ProjectApplyRequest) (api.ProjectOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ProjectOutput{}, err
+	}
+	return client.ApplyProjectList(ctx, req)
 }
 
-type projectOutput struct {
-	OK         bool               `json:"ok"`
-	Project    string             `json:"project,omitempty"`
-	Repos      []projectRepo      `json:"repos,omitempty"`
-	Candidates []projectCandidate `json:"candidates,omitempty"`
-	Draft      json.RawMessage    `json:"draft,omitempty"`
-	State      string             `json:"state,omitempty"`
-	Services   []projectService   `json:"services,omitempty"`
-	Tests      []projectTest      `json:"tests,omitempty"`
-	// Started is always false: a check starts nothing, runs do.
-	Started *bool  `json:"started,omitempty"`
-	Path    string `json:"path,omitempty"`
-	Action  string `json:"action,omitempty"`
-	// UpdatedAt, Bytes and Link describe a diagram just kept.
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Bytes     int        `json:"bytes,omitempty"`
-	Link      string     `json:"link,omitempty"`
-	Warnings  []string   `json:"warnings,omitempty"`
-	Error     *errorOut  `json:"error,omitempty"`
-	Next      string     `json:"next,omitempty"`
-}
-
-var projectErrorNext = map[setup.ProjectCode]string{
-	setup.ProjectNoWorktree:  "Pass folders inside the git repositories of the project, or run redpact inside one.",
-	setup.ListInvalid:        "Fix the list as error.message says, then check it again.",
-	setup.ProjectNotChecked:  "Run `redpact project check` on exactly this file first.",
-	setup.ProjectCheckFailed: "Read the last `redpact project check` result, fix the list and check it again.",
-	setup.ListExists:         "This machine already has a project of that name. Pass --replace only if the user asked to replace it.",
-	setup.NoList:             "Set the project up first: `redpact guide setup` says how.",
-	setup.NotMember:          "Run redpact inside one of the project's repositories.",
-	setup.NoRemote:           "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL.",
-	setup.StackExists:        "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it.",
+func (r RuntimeProjects) Save(ctx context.Context, req api.ProjectSaveRequest) (api.ProjectOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.ProjectOutput{}, err
+	}
+	return client.SaveProjectList(ctx, req)
 }
 
 func projectCommand(ctx context.Context, args []string, env Env) int {
@@ -134,112 +108,66 @@ func projectCommand(ctx context.Context, args []string, env Env) int {
 	}
 	content, err := env.ReadFile(path)
 	if err != nil {
-		printJSON(env, projectOutput{
-			Error: &errorOut{Code: "proposal_unreadable", Message: err.Error()},
+		printJSON(env, api.ProjectOutput{
+			Error: &api.Problem{Code: "proposal_unreadable", Message: err.Error()},
 			Next:  "Write the proposed list to a file and pass its path.",
 		})
 		return ExitInput
 	}
-	if sub == "check" {
-		return projectCheck(ctx, env, positional[0], content)
+	if env.Projects == nil {
+		return projectAnswer(env, api.ProjectOutput{}, errNoLists)
 	}
-	return projectApply(ctx, env, content, replace)
+	if sub == "check" {
+		out, err := env.Projects.Check(ctx, api.ProjectCheckRequest{List: string(content), File: positional[0]})
+		return projectAnswer(env, out, err)
+	}
+	out, err := env.Projects.Apply(ctx, api.ProjectApplyRequest{List: string(content), Replace: replace})
+	return projectAnswer(env, out, err)
 }
+
+var errNoLists = errors.New("project lists need Redpact's data folder, which this machine does not have")
 
 func projectScan(ctx context.Context, env Env, dirs []string) int {
 	if len(dirs) == 0 {
 		dirs = []string{env.Dir}
 	}
+	// The runtime runs in its own folder, so it gets absolute paths.
 	for i, d := range dirs {
 		if !filepath.IsAbs(d) {
 			dirs[i] = filepath.Join(env.Dir, d)
 		}
 	}
-	res, err := env.Projects.Scan(ctx, dirs)
-	if err != nil {
-		return projectError(env, err)
+	if env.Projects == nil {
+		return projectAnswer(env, api.ProjectOutput{}, errNoLists)
 	}
-	out := projectOutput{OK: true, Repos: []projectRepo{}, Candidates: []projectCandidate{}, Draft: res.Draft, Warnings: nonNil(res.Warnings)}
-	for _, r := range res.Repos {
-		out.Repos = append(out.Repos, projectRepo{Name: r.Name, Root: r.Root, Compose: r.Compose})
-	}
-	for _, c := range res.Candidates {
-		out.Candidates = append(out.Candidates, projectCandidate(c))
-	}
-	out.Next = "The draft lists the Compose services found. Add the repositories' apps and the services no Compose file defines, drop what the tests do not need, write it to a file outside .redpact/ and run `redpact project check <file>`."
-	printJSON(env, out)
-	return ExitPassed
-}
-
-func projectCheck(ctx context.Context, env Env, file string, content []byte) int {
-	res, err := env.Projects.Check(ctx, content)
-	if err != nil {
-		return projectError(env, err)
-	}
-	started := false
-	out := projectOutput{OK: true, Project: res.Name, State: string(res.State), Repos: []projectRepo{}, Services: []projectService{}, Tests: []projectTest{}, Started: &started}
-	for _, r := range res.Repos {
-		out.Repos = append(out.Repos, projectRepo{Name: r.Name, Location: r.Location, Problems: r.Problems})
-	}
-	for _, s := range res.Services {
-		out.Services = append(out.Services, projectService{Name: s.Name, Kind: string(s.Kind), Repo: s.Repo, Detail: s.Detail, Problems: nonNil(s.Problems)})
-	}
-	for _, t := range res.Tests {
-		out.Tests = append(out.Tests, projectTest(t))
-	}
-	if res.State == setup.ListPassed {
-		out.Next = fmt.Sprintf("Show the user the list and this result, and ask whether to keep it. Only after they agree, run `redpact project apply %s`. The check starts nothing; `redpact test` starts the services each test uses.", file)
-		printJSON(env, out)
-		return ExitPassed
-	}
-	out.Next = "Fix every problem listed under repos, services and tests, then check again. Ask the user when a problem needs something only they can do, such as setting a variable or adding a remote."
-	printJSON(env, out)
-	return ExitFailed
-}
-
-func projectApply(ctx context.Context, env Env, content []byte, replace bool) int {
-	res, err := env.Projects.Apply(ctx, content, replace)
-	if err != nil {
-		return projectError(env, err)
-	}
-	var head struct {
-		Name string `json:"name"`
-	}
-	_ = json.Unmarshal(content, &head)
-	printJSON(env, projectOutput{
-		OK:      true,
-		Project: head.Name,
-		Path:    res.Path,
-		Action:  string(res.Action),
-		Next:    fmt.Sprintf("The project is kept on this machine. To share it, ask the user which repository should hold it, then run `redpact project save %s` inside that repository.", head.Name),
-	})
-	return ExitPassed
+	out, err := env.Projects.Scan(ctx, api.ProjectScanRequest{Dirs: dirs})
+	return projectAnswer(env, out, err)
 }
 
 func projectSave(ctx context.Context, env Env, name string, replace bool) int {
-	res, err := env.Projects.Save(ctx, name, env.Dir, replace)
-	if err != nil {
-		return projectError(env, err)
+	if env.Projects == nil {
+		return projectAnswer(env, api.ProjectOutput{}, errNoLists)
 	}
-	printJSON(env, projectOutput{
-		OK:      true,
-		Project: name,
-		Path:    res.Path,
-		Action:  string(res.Action),
-		Next:    "Tell the user to commit .redpact/stack.json.",
-	})
-	return ExitPassed
+	out, err := env.Projects.Save(ctx, api.ProjectSaveRequest{Name: name, Dir: env.Dir, Replace: replace})
+	return projectAnswer(env, out, err)
 }
 
-func projectError(env Env, err error) int {
-	var perr *setup.ProjectError
-	if errors.As(err, &perr) {
-		printJSON(env, projectOutput{
-			Error: &errorOut{Code: string(perr.Code), Message: perr.Err.Error()},
-			Next:  projectErrorNext[perr.Code],
-		})
-		return ExitInput
+// projectAnswer prints an answer, or err as an internal one, and picks the
+// exit code: a check that found problems exits 1, a request that could
+// not be done 2, and a problem of this machine 3.
+func projectAnswer(env Env, out api.ProjectOutput, err error) int {
+	if err != nil {
+		out = api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: err.Error()}}
 	}
-	printJSON(env, projectOutput{Error: &errorOut{Code: "internal", Message: err.Error()}})
-	return ExitEnv
+	printJSON(env, out)
+	switch {
+	case out.Passed():
+		return ExitPassed
+	case out.Error == nil:
+		return ExitFailed
+	case out.Error.Code != "internal" && slices.Contains(api.ProjectCodes, out.Error.Code):
+		return ExitInput
+	default:
+		return ExitEnv
+	}
 }

@@ -9,81 +9,116 @@ describe("http client", () => {
   });
 
   const cases: { name: string; call: (c: Client) => Promise<unknown>; method: string; path: string; body?: unknown }[] = [
-    { name: "repo graph", call: (c) => c.getRepoGraph("r1"), method: "GET", path: "/api/repos/r1/graph" },
-    { name: "work board", call: (c) => c.getWork("r1"), method: "GET", path: "/api/repos/r1/work" },
-    { name: "commit changes", call: (c) => c.getCommitChanges("r1", "abc"), method: "GET", path: "/api/repos/r1/commits/abc/changes" },
-    { name: "commit tree", call: (c) => c.getTree("r1", "abc"), method: "GET", path: "/api/repos/r1/commits/abc/tree" },
+    { name: "repo graph", call: (c) => c.getRepoGraph("r1"), method: "GET", path: "/api/v1/repos/r1/graph" },
+    { name: "work board", call: (c) => c.getWork("r1"), method: "GET", path: "/api/v1/repos/r1/work" },
+    { name: "commit changes", call: (c) => c.getCommitChanges("r1", "abc"), method: "GET", path: "/api/v1/repos/r1/commits/abc/changes" },
+    { name: "commit tree", call: (c) => c.getTree("r1", "abc"), method: "GET", path: "/api/v1/repos/r1/commits/abc/tree" },
     {
       name: "file at a commit",
       call: (c) => c.getFile("r1", "abc", "src/a b.ts"),
       method: "GET",
-      path: "/api/repos/r1/commits/abc/files?path=src%2Fa%20b.ts",
+      path: "/api/v1/repos/r1/commits/abc/files/src/a%20b.ts",
     },
-    { name: "worktree changes", call: (c) => c.getCommitChanges("r1", "wip:co-1"), method: "GET", path: "/api/checkouts/co-1/changes" },
-    { name: "worktree tree", call: (c) => c.getTree("r1", "wip:co-1"), method: "GET", path: "/api/checkouts/co-1/tree" },
+    { name: "worktree changes", call: (c) => c.getCommitChanges("r1", "wip:co-1"), method: "GET", path: "/api/v1/checkouts/co-1/changes" },
+    { name: "worktree tree", call: (c) => c.getTree("r1", "wip:co-1"), method: "GET", path: "/api/v1/checkouts/co-1/tree" },
     {
       name: "file in a worktree",
       call: (c) => c.getFile("r1", "wip:co-1", "src/a b.ts"),
       method: "GET",
-      path: "/api/checkouts/co-1/files?path=src%2Fa%20b.ts",
+      path: "/api/v1/checkouts/co-1/files/src/a%20b.ts",
     },
-    { name: "declared tests", call: (c) => c.getTests("r1"), method: "GET", path: "/api/repos/r1/tests" },
-    { name: "reveal", call: (c) => c.reveal("co-1"), method: "POST", path: "/api/checkouts/co-1/reveal" },
-    { name: "checkout", call: (c) => c.getCheckout("co-1"), method: "GET", path: "/api/checkouts/co-1" },
-    { name: "run", call: (c) => c.getRun("run-1"), method: "GET", path: "/api/runs/run-1" },
-    { name: "retest", call: (c) => c.retest("co-1"), method: "POST", path: "/api/checkouts/co-1/runs" },
-    { name: "report", call: (c) => c.getReport("co-1"), method: "GET", path: "/api/reports/co-1" },
+    { name: "declared tests", call: (c) => c.getTests("r1"), method: "GET", path: "/api/v1/repos/r1/tests" },
+    { name: "reveal", call: (c) => c.reveal("co-1"), method: "POST", path: "/api/v1/checkouts/co-1:reveal" },
+    { name: "checkout", call: (c) => c.getCheckout("co-1"), method: "GET", path: "/api/v1/checkouts/co-1" },
+    { name: "run", call: (c) => c.getRun("run-1"), method: "GET", path: "/api/v1/runs/run-1" },
+    { name: "retest", call: (c) => c.retest("co-1"), method: "POST", path: "/api/v1/checkouts/co-1:retest" },
+    { name: "report", call: (c) => c.getReport("co-1"), method: "GET", path: "/api/v1/reports/co-1" },
     {
       name: "change request",
       call: (c) => c.requestChanges("co-1", "Add a test."),
       method: "POST",
-      path: "/api/reports/co-1/change-requests",
+      path: "/api/v1/reports/co-1/changeRequests",
       body: { body: "Add a test." },
     },
     {
       name: "change request built from failed cases",
       call: (c) => c.requestChanges("co-1", "", { run: "run-1", test: "api", cases: [0, 2] }),
       method: "POST",
-      path: "/api/reports/co-1/change-requests",
+      path: "/api/v1/reports/co-1/changeRequests",
       body: { body: "", failures: { run: "run-1", test: "api", cases: [0, 2] } },
     },
     {
       name: "delivery",
       call: (c) => c.deliver("co-1", 2, "merge", "main"),
       method: "POST",
-      path: "/api/checkouts/co-1/delivery",
+      path: "/api/v1/checkouts/co-1:deliver",
       body: { version: 2, how: "merge", into: "main", autoResolve: true },
     },
     {
       name: "delivery that stops on a conflict",
       call: (c) => c.deliver("co-1", 1, "merge", "release", false),
       method: "POST",
-      path: "/api/checkouts/co-1/delivery",
+      path: "/api/v1/checkouts/co-1:deliver",
       body: { version: 1, how: "merge", into: "release", autoResolve: false },
     },
-    { name: "merge agent", call: (c) => c.spawnFix("co-1"), method: "POST", path: "/api/checkouts/co-1/fix" },
-    { name: "health", call: (c) => c.getHealth(), method: "GET", path: "/api/health" },
-    { name: "inbox", call: (c) => c.getInbox("p1"), method: "GET", path: "/api/projects/p1/inbox" },
-    { name: "skills", call: (c) => c.listSkills("p 1"), method: "GET", path: "/api/skills?project=p%201" },
-    { name: "skills without a project", call: (c) => c.listSkills(), method: "GET", path: "/api/skills" },
+    { name: "merge agent", call: (c) => c.spawnFix("co-1"), method: "POST", path: "/api/v1/checkouts/co-1:fix" },
+    { name: "health", call: (c) => c.getHealth(), method: "GET", path: "/api/v1/runtime" },
+    { name: "inbox", call: (c) => c.getInbox("p1"), method: "GET", path: "/api/v1/projects/p1/inbox" },
+    { name: "skills", call: (c) => c.listSkills("p 1"), method: "GET", path: "/api/v1/skills?project=p%201" },
+    { name: "skills without a project", call: (c) => c.listSkills(), method: "GET", path: "/api/v1/skills" },
     {
       name: "skill install",
       call: (c) => c.installSkill({ target: "claude", scope: "repo", repo: "r1" }),
       method: "POST",
-      path: "/api/skills/install",
+      path: "/api/v1/skills:install",
       body: { target: "claude", scope: "repo", repo: "r1" },
     },
-    { name: "agent sign-in", call: (c) => c.getAgentSignIn(), method: "GET", path: "/api/agents/sign-in" },
+    { name: "agent sign-in", call: (c) => c.getAgentSignIn(), method: "GET", path: "/api/v1/agentSignIn" },
     {
       name: "setup token",
       call: (c) => c.storeAgentToken("sk-ant-oat01-t"),
       method: "PUT",
-      path: "/api/agents/sign-in/token",
+      path: "/api/v1/agentSignIn/token",
       body: { token: "sk-ant-oat01-t" },
     },
-    { name: "token removal", call: (c) => c.clearAgentToken(), method: "DELETE", path: "/api/agents/sign-in/token" },
-    { name: "agent limits", call: (c) => c.getAgentLimits(), method: "GET", path: "/api/agents/limits" },
-    { name: "architecture diagram", call: (c) => c.getDiagram("my project"), method: "GET", path: "/api/projects/my%20project/diagram" },
+    { name: "token removal", call: (c) => c.clearAgentToken(), method: "DELETE", path: "/api/v1/agentSignIn/token" },
+    { name: "agent limits", call: (c) => c.getAgentLimits(), method: "GET", path: "/api/v1/agentLimits" },
+    { name: "sign-in check", call: (c) => c.checkAgentSignIn(), method: "GET", path: "/api/v1/agentSignIn:check" },
+    {
+      name: "login code",
+      call: (c) => c.submitAgentLoginCode("123"),
+      method: "POST",
+      path: "/api/v1/agentSignIn/login:submitCode",
+      body: { code: "123" },
+    },
+    { name: "agent stop", call: (c) => c.stopAgent("a 1"), method: "POST", path: "/api/v1/agents/a%201:stop" },
+    { name: "update state", call: (c) => c.getUpdate(), method: "GET", path: "/api/v1/runtime/update" },
+    { name: "update install", call: (c) => c.applyUpdate(), method: "POST", path: "/api/v1/runtime:update" },
+    { name: "machine settings", call: (c) => c.getMachine(), method: "GET", path: "/api/v1/machineSettings" },
+    { name: "local values", call: (c) => c.getLocalValues("r1"), method: "GET", path: "/api/v1/repos/r1/localValues" },
+    { name: "delivery options", call: (c) => c.getDeliveryOptions("co-1"), method: "GET", path: "/api/v1/checkouts/co-1/deliveryOptions" },
+    {
+      name: "settings check",
+      call: (c) => c.checkSetup("co-1", "{}"),
+      method: "POST",
+      path: "/api/v1/checkouts/co-1:checkSettings",
+      body: { settings: "{}" },
+    },
+    {
+      name: "settings write",
+      call: (c) => c.applySetup("co-1", "{}", false, true),
+      method: "POST",
+      path: "/api/v1/checkouts/co-1:applySettings",
+      body: { settings: "{}", acceptFailed: false, replace: true },
+    },
+    {
+      name: "setup question",
+      call: (c) => c.askSetup("co-1", "why?"),
+      method: "POST",
+      path: "/api/v1/checkouts/co-1/setupQuestions",
+      body: { message: "why?" },
+    },
+    { name: "architecture diagram", call: (c) => c.getDiagram("my project"), method: "GET", path: "/api/v1/projects/my%20project/diagram" },
   ];
 
   for (const tc of cases) {
@@ -213,7 +248,7 @@ describe("http client answers", () => {
   });
 
   it("gives a project's diagram, and null for a project without one", async () => {
-    const diagram = { projectId: "p1", updatedAt: "2026-12-04T09:00:00Z", bytes: 9, url: "/api/projects/p1/diagram/page?v=1" };
+    const diagram = { projectId: "p1", updatedAt: "2026-12-04T09:00:00Z", bytes: 9, url: "/api/v1/projects/p1/diagram:render?v=1" };
     answer(200, diagram);
     expect(await createHttpClient().getDiagram("p1")).toEqual(diagram);
     answer(404, { error: { code: "not_found", message: "this project has no diagram" } });
@@ -257,7 +292,7 @@ describe("http client events", () => {
     const stops = got.map((list) => c.subscribe((e) => list.push(e.type)));
 
     expect(FakeSource.opened).toHaveLength(1);
-    expect(FakeSource.opened[0].url).toBe("/api/events");
+    expect(FakeSource.opened[0].url).toBe("/api/v1/events");
 
     FakeSource.opened[0].emit({ type: "run.started", runId: "r1", checkoutId: "c1" });
     expect(got).toEqual([["run.started"], ["run.started"], ["run.started"]]);

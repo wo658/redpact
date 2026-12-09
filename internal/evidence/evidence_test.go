@@ -15,15 +15,15 @@ func TestRunJSON(t *testing.T) {
 			ID:         "20261201-153045-a1b2c3",
 			CheckoutID: "816fc349d3fa",
 			Worktree:   "/repo",
-			Status:     Finished,
-			Result:     Failed,
-			Verdict:    Verdict{State: Unverified, Reasons: []Reason{NotCompared}},
+			Status:     StatusFinished,
+			Result:     ResultFailed,
+			Verdict:    Verdict{State: StateUnverified, Reasons: []Reason{ReasonNotCompared}},
 			StartedAt:  time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC),
 			FinishedAt: time.Date(2026, 12, 1, 15, 31, 0, 0, time.UTC),
 			Source:     &Source{Start: &SourceState{Commit: "abc"}, End: &SourceState{Commit: "abc"}},
 		},
 		Tests: []Test{{
-			Name: "unit", Mode: "in-process", Command: "go test", Status: Finished, Result: "failed",
+			Name: "unit", Mode: "in-process", Command: "go test", Status: StatusFinished, Result: "failed",
 			ExitCode: &code, DurationMs: &dur,
 		}},
 	}
@@ -90,7 +90,7 @@ func TestVerdictReasonsAreNeverNull(t *testing.T) {
 	}{
 		{"decided ready", Decide(Facts{}), `{"state":"ready","reasons":[]}`},
 		{"decided blocked", Decide(Facts{NewFailures: 1}), `{"state":"blocked","reasons":["new_failures"]}`},
-		{"stored without reasons, nothing moved", Current(Verdict{State: Ready}, Moved{}), `{"state":"ready","reasons":[]}`},
+		{"stored without reasons, nothing moved", Current(Verdict{State: StateReady}, Moved{}), `{"state":"ready","reasons":[]}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -22,6 +22,14 @@ Run `redpact test` from the worktree during development and
 workflow, submit the passing result with `redpact result --summary "…"`.
 The equivalent standalone checks are in `scripts/check.sh`.
 
+The web UI's API types in `web/src/api/generated/` are generated from the Go
+types the runtime sends. After changing one of those types, regenerate them
+from the repository root; `go test` fails until you do:
+
+```sh
+go tool -modfile=tools/go.mod tygo generate
+```
+
 ## Commit messages
 
 The release number is read from commit messages, so every commit subject

@@ -9,14 +9,14 @@ import (
 // request, then v2 that answers it.
 func twoVersions(t *testing.T) Report {
 	t.Helper()
-	r, err := Submit(Report{}, "first", Markdown, codeA, "b1", t1)
+	r, err := Submit(Report{}, "first", FormatMarkdown, codeA, "b1", t1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r, err = RequestChanges(r, "rename it", t2); err != nil {
 		t.Fatal(err)
 	}
-	if r, err = Submit(r, "renamed", Markdown, codeB, "b2", t3); err != nil {
+	if r, err = Submit(r, "renamed", FormatMarkdown, codeB, "b2", t3); err != nil {
 		t.Fatal(err)
 	}
 	return r
@@ -40,7 +40,7 @@ func TestVersionHistoryIsKept(t *testing.T) {
 
 func TestAClosedRequestKeepsItsAnswer(t *testing.T) {
 	r := twoVersions(t)
-	r, _ = Submit(r, "third", Markdown, codeA, "b2", t3)
+	r, _ = Submit(r, "third", FormatMarkdown, codeA, "b2", t3)
 	if got := r.ChangeRequests[0].AnsweredBy; got == nil || *got != 2 {
 		t.Fatalf("answeredBy = %v, want 2: a later version does not answer it again", got)
 	}

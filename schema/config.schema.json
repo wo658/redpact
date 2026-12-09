@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://redpact.dev/schema/config.schema.json",
   "title": "Redpact machine settings",
   "description": "Settings of this machine in config.json in the data folder ($REDPACT_HOME or ~/.redpact). The runtime reads it when it starts. Unknown keys are rejected.",
   "type": "object",
@@ -8,7 +7,7 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "Location of this schema, for editors. Redpact ignores it."
+      "description": "Location of this schema, for editors (`redpact schema` prints it). Redpact ignores it."
     },
     "docker": {
       "type": "object",

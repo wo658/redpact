@@ -95,20 +95,6 @@ type ScanResult struct {
 	Candidates []Test
 }
 
-// State sums up a check.
-type State string
-
-const (
-	// Passed means every test exited 0.
-	Passed State = "passed"
-	// Failing means every command ran but some exited non-zero, which may be
-	// a real failure on this branch. Applying it needs the user's consent.
-	Failing State = "failing"
-	// Broken means a command could not run: not found, not executable,
-	// timed out or canceled. Such settings are never applied.
-	Broken State = "broken"
-)
-
 // Checked is one test of a check.
 type Checked struct {
 	Name     string
@@ -244,7 +230,7 @@ func (s Service) Check(ctx context.Context, req CheckRequest) (CheckResult, erro
 	defs := make([]config.Def, 0, len(names))
 	for _, name := range names {
 		def := settings.Tests[name]
-		if def.Mode == config.OutOfProcess {
+		if def.Mode == config.ModeOutOfProcess {
 			return CheckResult{}, &Error{Code: NotSupported, Err: fmt.Errorf("test %q is out-of-process; starting the app is not supported yet", name)}
 		}
 		defs = append(defs, def)
@@ -261,7 +247,7 @@ func (s Service) Check(ctx context.Context, req CheckRequest) (CheckResult, erro
 
 	tails := &tailObserver{next: req.Observer, tails: map[string][]byte{}}
 	runs := s.Runner.RunIn(ctx, root, defs, settings.Workspace, req.Env, nil, tails)
-	res := CheckResult{Root: root, State: Passed, Warnings: warnings}
+	res := CheckResult{Root: root, State: StatePassed, Warnings: warnings}
 	rec := record{DefaultImage: image, Digest: digest(req.Content), CheckedAt: s.Clock.Now().UTC()}
 	for i, run := range runs {
 		res.Tests = append(res.Tests, Checked{
@@ -305,9 +291,9 @@ func (s Service) Apply(ctx context.Context, req ApplyRequest) (ApplyResult, erro
 		return ApplyResult{}, &Error{Code: NotChecked, Err: errors.New("these settings differ from the last ones `redpact setup check` ran")}
 	}
 	switch {
-	case rec.State == Broken:
+	case rec.State == StateBroken:
 		return ApplyResult{}, &Error{Code: CheckFailed, Err: fmt.Errorf("these commands could not run: %s", failedNames(rec, true))}
-	case rec.State == Failing && !req.AcceptFailed:
+	case rec.State == StateFailing && !req.AcceptFailed:
 		return ApplyResult{}, &Error{Code: CheckFailed, Err: fmt.Errorf("these tests failed in the check: %s", failedNames(rec, false))}
 	}
 
@@ -409,16 +395,16 @@ func (s Service) lastCheck(root string) (record, error) {
 func stateOf(run runner.TestRun) State {
 	switch run.Status {
 	case runner.RunnerFailed:
-		return Broken
+		return StateBroken
 	case runner.Failed:
-		return Failing
+		return StateFailing
 	default:
-		return Passed
+		return StatePassed
 	}
 }
 
 func worse(a, b State) State {
-	rank := map[State]int{Passed: 0, Failing: 1, Broken: 2}
+	rank := map[State]int{StatePassed: 0, StateFailing: 1, StateBroken: 2}
 	if rank[b] > rank[a] {
 		return b
 	}
@@ -429,7 +415,7 @@ func failedNames(rec record, broken bool) string {
 	var names []string
 	for _, t := range rec.Tests {
 		st := stateOf(runner.TestRun{Status: t.Status, ExitCode: t.ExitCode})
-		if st == Broken || (!broken && st == Failing) {
+		if st == StateBroken || (!broken && st == StateFailing) {
 			names = append(names, t.Name)
 		}
 	}

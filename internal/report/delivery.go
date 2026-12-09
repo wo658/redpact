@@ -48,9 +48,9 @@ func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 	switch {
 	case d.InProgress():
 		return d
-	case (d.State == evidence.DeliveryMerged || d.State == evidence.DeliveryPROpen) && d.Version == r.Version:
+	case (d.State == evidence.DeliveryStateMerged || d.State == evidence.DeliveryStatePROpen) && d.Version == r.Version:
 		return d
-	case (d.State == evidence.DeliveryConflict || d.State == evidence.DeliveryFailed) && Holds(r, d, now):
+	case (d.State == evidence.DeliveryStateConflict || d.State == evidence.DeliveryStateFailed) && Holds(r, d, now):
 		return d
 	}
 	return evidence.NoDelivery()
@@ -65,8 +65,8 @@ func RequestDelivery(r Report, version int, now evidence.SourceState, d evidence
 	switch {
 	case standing.InProgress():
 		return r, ErrDelivering
-	case standing.State == evidence.DeliveryConflict, standing.State == evidence.DeliveryFailed:
-	case StateOf(r, now) != Review:
+	case standing.State == evidence.DeliveryStateConflict, standing.State == evidence.DeliveryStateFailed:
+	case StateOf(r, now) != evidence.ReportStateReview:
 		// A merged delivery or an open pull request is not waiting for review.
 		return r, ErrNotReviewable
 	}
@@ -82,10 +82,10 @@ func RequestDelivery(r Report, version int, now evidence.SourceState, d evidence
 // merge broke, again, for the merge agent to fix.
 func RequestFix(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 	d := Standing(r, now)
-	if d.State != evidence.DeliveryConflict && d.Reason != evidence.ReasonTestsFailed {
+	if d.State != evidence.DeliveryStateConflict && d.Reason != evidence.DeliveryReasonTestsFailed {
 		return r, ErrNoConflict
 	}
-	d.State, d.Reason, d.Detail = evidence.DeliveryQueued, "", ""
+	d.State, d.Reason, d.Detail = evidence.DeliveryStateQueued, "", ""
 	return SetDelivery(r, d, at), nil
 }
 
@@ -133,7 +133,7 @@ func Interrupted(r Report, at time.Time) (Report, bool) {
 		return r, false
 	}
 	d := *r.Delivery
-	d.State, d.Reason = evidence.DeliveryFailed, evidence.ReasonCanceled
+	d.State, d.Reason = evidence.DeliveryStateFailed, evidence.DeliveryReasonCanceled
 	d.Detail = "the runtime stopped during the delivery"
 	return SetDelivery(r, d, at), true
 }
@@ -158,10 +158,10 @@ func Overreach(changed, conflicted []string) []string {
 func Broken(tests []evidence.Test) (broken, unverified []string) {
 	for _, t := range tests {
 		switch {
-		case t.Result == string(evidence.Passed):
-		case t.Result != string(evidence.Failed):
+		case t.Result == string(evidence.ResultPassed):
+		case t.Result != string(evidence.ResultFailed):
 			unverified = append(unverified, t.Name)
-		case t.State == evidence.BrokenOnBase || t.State == evidence.FlakyTest:
+		case t.State == evidence.TestStateBrokenOnBase || t.State == evidence.TestStateFlaky:
 		default:
 			broken = append(broken, t.Name)
 		}

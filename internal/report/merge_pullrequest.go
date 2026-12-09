@@ -16,7 +16,7 @@ import (
 // Options says which ways of delivering a checkout's work can be offered.
 type Options struct {
 	// How is the way the settings offer first: merge or pr.
-	How string
+	How evidence.How
 	PR  PROption
 }
 
@@ -38,7 +38,7 @@ func (s *Merger) Options(ctx context.Context, checkoutID string) (Options, error
 	}
 	how := evidence.HowMerge
 	if s.deps.DeliveryHow != nil {
-		how = s.deps.DeliveryHow(ctx, c.Path)
+		how = evidence.How(s.deps.DeliveryHow(ctx, c.Path))
 	}
 	remote, reason, err := s.prAvailable(ctx, c.Repo)
 	if err != nil {
@@ -92,7 +92,7 @@ func (s *Merger) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (e
 	j := job{checkout: c, how: evidence.HowPR, into: ask.Into}
 	version := ask.Version
 	return s.accept(ctx, j, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-		want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowPR, Into: ask.Into}
+		want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowPR, Into: ask.Into}
 		return RequestDelivery(r, version, now, want, at)
 	})
 }
@@ -120,42 +120,42 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	// 2. The head must hold origin's branch as it is now.
 	base, err := git.Fetch(ctx, c.Repo, into)
 	if err != nil {
-		return r.failed(evidence.ReasonPushFailed, "git fetch origin %s: %v", into, err)
+		return r.failed(evidence.DeliveryReasonPushFailed, "git fetch origin %s: %v", into, err)
 	}
 	if base == "" {
-		return r.failed(evidence.ReasonInternal, "origin has no branch %s any more", into)
+		return r.failed(evidence.DeliveryReasonInternal, "origin has no branch %s any more", into)
 	}
 	r.base = base
 	if has, err := git.IsAncestor(ctx, c.Repo, base, head); err != nil {
 		return r.internal(err)
 	} else if !has {
-		return r.failed(evidence.ReasonBaseNotMerged, "%s does not hold origin/%s at %s", shortSHA(head), into, shortSHA(base))
+		return r.failed(evidence.DeliveryReasonBaseNotMerged, "%s does not hold origin/%s at %s", shortSHA(head), into, shortSHA(base))
 	}
 
 	// 3. Push, never forced: a remote branch with commits the head lacks
 	// is for a person to sort out.
 	remote, err := git.Fetch(ctx, c.Repo, c.Branch)
 	if err != nil {
-		return r.failed(evidence.ReasonPushFailed, "git fetch origin %s: %v", c.Branch, err)
+		return r.failed(evidence.DeliveryReasonPushFailed, "git fetch origin %s: %v", c.Branch, err)
 	}
 	if remote != "" {
 		if has, err := git.IsAncestor(ctx, c.Repo, remote, head); err != nil {
 			return r.internal(err)
 		} else if !has {
-			return r.failed(evidence.ReasonRemoteDiverged, "origin/%s has commits that %s lacks", c.Branch, shortSHA(head))
+			return r.failed(evidence.DeliveryReasonRemoteDiverged, "origin/%s has commits that %s lacks", c.Branch, shortSHA(head))
 		}
 	}
 	if err := git.Push(ctx, c.Repo, head, c.Branch); err != nil {
-		return r.failed(evidence.ReasonPushFailed, "%v", err)
+		return r.failed(evidence.DeliveryReasonPushFailed, "%v", err)
 	}
 
 	// 4. Open the pull request, or tell the open one about this version.
 	url, err := r.openPR(ctx, base, head)
 	if err != nil {
-		return r.failed(evidence.ReasonGHFailed, "%v", err)
+		return r.failed(evidence.DeliveryReasonGHFailed, "%v", err)
 	}
 	done := r.d
-	done.State, done.URL, done.Commit = evidence.DeliveryPROpen, url, ""
+	done.State, done.URL, done.Commit = evidence.DeliveryStatePROpen, url, ""
 	return done
 }
 
@@ -215,7 +215,7 @@ func (s *Merger) Follow(ctx context.Context) {
 			continue
 		}
 		d := Standing(stored, evidence.SourceState{})
-		if d.State != evidence.DeliveryPROpen || d.URL == "" {
+		if d.State != evidence.DeliveryStatePROpen || d.URL == "" {
 			continue
 		}
 		status, err := s.deps.GitHub.View(ctx, c.Repo, d.URL)
@@ -225,15 +225,15 @@ func (s *Merger) Follow(ctx context.Context) {
 		// Best effort: one that cannot be changed is followed next time.
 		_, _ = s.store(ctx, c.ID, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 			// The pull request may have been replaced meanwhile.
-			if r.Delivery == nil || r.Delivery.State != evidence.DeliveryPROpen || r.Delivery.URL != d.URL {
+			if r.Delivery == nil || r.Delivery.State != evidence.DeliveryStatePROpen || r.Delivery.URL != d.URL {
 				return r, nil
 			}
 			next := *r.Delivery
 			if status.State == PRMerged {
-				next.State, next.Commit = evidence.DeliveryMerged, status.MergeCommit
+				next.State, next.Commit = evidence.DeliveryStateMerged, status.MergeCommit
 				return Landed(r, next, at), nil
 			}
-			next.State, next.Reason, next.Detail = evidence.DeliveryFailed, evidence.ReasonPRClosed, "the pull request was closed without merging"
+			next.State, next.Reason, next.Detail = evidence.DeliveryStateFailed, evidence.DeliveryReasonPRClosed, "the pull request was closed without merging"
 			return SetDelivery(r, next, at), nil
 		})
 	}

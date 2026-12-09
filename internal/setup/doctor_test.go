@@ -28,11 +28,11 @@ func TestCheckGathersFacts(t *testing.T) {
 
 	got := svc.Check(context.Background(), "/repo")
 	want := Report{Checks: []Check{
-		{Name: "git", Kind: KindGit, Level: OK, Version: "2.43.0", Path: "/usr/bin/git"},
-		{Name: "go", Kind: KindTool, Level: OK, Path: "/usr/local/go/bin/go", UsedBy: []string{"unit"}},
-		{Name: "npm", Kind: KindTool, Level: PrereqError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
-		{Name: "docker", Kind: KindDocker, Level: OK, Detail: "unix:///docker.sock"},
-		{Name: "agent", Kind: KindAgent, Level: OK, Detail: "codex"},
+		{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.0", Path: "/usr/bin/git"},
+		{Name: "go", Kind: KindTool, Level: LevelOK, Path: "/usr/local/go/bin/go", UsedBy: []string{"unit"}},
+		{Name: "npm", Kind: KindTool, Level: LevelError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
+		{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///docker.sock"},
+		{Name: "agent", Kind: KindAgent, Level: LevelOK, Detail: "codex"},
 	}, Next: "Install what is marked error, then run `redpact doctor` again."}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Check =\n%+v\nwant\n%+v", got, want)
@@ -60,7 +60,7 @@ func TestCheckReportsGitThatCannotRun(t *testing.T) {
 		OS:       "darwin",
 	}
 	got := svc.Check(context.Background(), "/repo")
-	want := Check{Name: "git", Kind: KindGit, Level: PrereqError, Path: "/usr/bin/git", Detail: "cannot run: xcrun: error: invalid active developer path", Install: "xcode-select --install"}
+	want := Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Detail: "cannot run: xcrun: error: invalid active developer path", Install: "xcode-select --install"}
 	if !reflect.DeepEqual(got.Checks[0], want) {
 		t.Fatalf("git check = %+v, want %+v", got.Checks[0], want)
 	}

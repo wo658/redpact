@@ -8,9 +8,9 @@ import (
 
 func TestSelectTests(t *testing.T) {
 	defs := map[string]Def{
-		"unit":        {Name: "unit", Mode: InProcess},
-		"integration": {Name: "integration", Mode: InProcess},
-		"api":         {Name: "api", Mode: OutOfProcess},
+		"unit":        {Name: "unit", Mode: ModeInProcess},
+		"integration": {Name: "integration", Mode: ModeInProcess},
+		"api":         {Name: "api", Mode: ModeOutOfProcess},
 	}
 	tests := []struct {
 		name     string
@@ -39,7 +39,7 @@ func TestSelectTests(t *testing.T) {
 }
 
 func TestSelectWithoutInProcessTests(t *testing.T) {
-	defs := map[string]Def{"api": {Name: "api", Mode: OutOfProcess}}
+	defs := map[string]Def{"api": {Name: "api", Mode: ModeOutOfProcess}}
 	if _, err := SelectTests(defs, nil, nil); !errors.Is(err, ErrNoMatch) {
 		t.Fatalf("err = %v, want %v", err, ErrNoMatch)
 	}

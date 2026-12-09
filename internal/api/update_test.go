@@ -49,7 +49,7 @@ func TestUpdateCheck(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.updates.view, s.updates.err = newer, tt.err
-			resp := s.do(t, "POST", "/api/update/check", "", nil)
+			resp := s.do(t, "POST", "/api/v1/runtime/update:check", "", nil)
 			defer resp.Body.Close()
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status %d, want %d", resp.StatusCode, tt.wantStatus)
@@ -79,6 +79,7 @@ func TestUpdates(t *testing.T) {
 	tests := []struct {
 		name       string
 		method     string
+		path       string
 		view       setup.View
 		err        error
 		wantStatus int
@@ -86,17 +87,17 @@ func TestUpdates(t *testing.T) {
 		wantView   setup.View
 		wantApply  int
 	}{
-		{name: "shows the last check", method: "GET", view: newer, wantStatus: http.StatusOK, wantView: newer},
-		{name: "installs the newer build", method: "POST", view: newer, wantStatus: http.StatusAccepted, wantView: setup.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true}, wantApply: 1},
-		{name: "a source build is not updated", method: "POST", view: setup.View{Current: "dev", FromSource: true}, err: setup.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source", wantApply: 1},
-		{name: "an update is already waiting", method: "POST", view: newer, err: setup.ErrUpdating, wantStatus: http.StatusConflict, wantCode: "updating", wantApply: 1},
-		{name: "the download fails", method: "POST", view: newer, err: errors.New("download: 404"), wantStatus: http.StatusBadGateway, wantCode: "update_failed", wantApply: 1},
+		{name: "shows the last check", method: "GET", path: "/api/v1/runtime/update", view: newer, wantStatus: http.StatusOK, wantView: newer},
+		{name: "installs the newer build", method: "POST", path: "/api/v1/runtime:update", view: newer, wantStatus: http.StatusAccepted, wantView: setup.View{Current: "main-aaa1111", Latest: "main-bbb2222", Available: true, Updating: true}, wantApply: 1},
+		{name: "a source build is not updated", method: "POST", path: "/api/v1/runtime:update", view: setup.View{Current: "dev", FromSource: true}, err: setup.ErrFromSource, wantStatus: http.StatusConflict, wantCode: "from_source", wantApply: 1},
+		{name: "an update is already waiting", method: "POST", path: "/api/v1/runtime:update", view: newer, err: setup.ErrUpdating, wantStatus: http.StatusConflict, wantCode: "updating", wantApply: 1},
+		{name: "the download fails", method: "POST", path: "/api/v1/runtime:update", view: newer, err: errors.New("download: 404"), wantStatus: http.StatusBadGateway, wantCode: "update_failed", wantApply: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.updates.view, s.updates.err = tt.view, tt.err
-			resp := s.do(t, tt.method, "/api/update", "", nil)
+			resp := s.do(t, tt.method, tt.path, "", nil)
 			defer resp.Body.Close()
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status %d, want %d", resp.StatusCode, tt.wantStatus)

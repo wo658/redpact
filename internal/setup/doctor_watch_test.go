@@ -32,8 +32,8 @@ func TestMachineLeavesOutTestPrograms(t *testing.T) {
 func TestWatch(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	machine := &fakeMachine{report: Report{OK: true, Checks: []Check{
-		{Name: "git", Kind: KindGit, Level: OK},
-		{Name: "docker", Kind: KindDocker, Level: OK, Detail: "unix:///docker.sock"},
+		{Name: "git", Kind: KindGit, Level: LevelOK},
+		{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///docker.sock"},
 	}}}
 	files := fakeDoctorFiles{
 		"/src/api":                          true,
@@ -107,8 +107,8 @@ func TestWatchReachable(t *testing.T) {
 		level Level
 		want  bool
 	}{
-		{name: "Docker answers", level: OK, want: true},
-		{name: "Docker does not answer", level: PrereqError, want: false},
+		{name: "Docker answers", level: LevelOK, want: true},
+		{name: "Docker does not answer", level: LevelError, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

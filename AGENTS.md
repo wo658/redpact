@@ -25,7 +25,9 @@ Rules not to undo (change the line here in the same commit if you must):
 - HTML an agent writes is shown only in a sandboxed iframe under a CSP.
 - Keep no design documents or copies of the current spec. Code, `schema/`
   descriptions, tests and `skills/` are the source of truth; write the why in
-  comments, commit messages and pull requests.
+  comments, commit messages and pull requests. `schema/` describes only what
+  people and agents write; every answer is the Go struct in `internal/api`
+  that the CLI prints as it is, and the web's types are generated from it.
 
 ## Layout
 
@@ -35,7 +37,7 @@ internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 skills/        agent skills, embedded in the binary
-schema/        JSON Schema: single source for settings and output
+schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
 ```
 
 Packages in `internal/` fall in five tiers. A package imports only its own
@@ -59,7 +61,15 @@ tier and the tiers below it:
    `cmd/redpact` that only copies fields. Every feature takes
    `evidence.Clock` and `evidence.Publisher` rather than declaring its own.
 5. Entry points: `api` (HTTP API, event stream, web UI and the runtime
-   client) and `cli`.
+   client) and `cli`. `cli` is a thin client of the runtime API: it parses
+   arguments, asks `api` and prints the answer the runtime wrote. Only
+   what must work without a runtime or from the agent's own sandbox runs
+   in its process: the machine setup commands (`connect`, `doctor`,
+   `skills`, `update`), explore's request, `setup scan` (a setup agent's
+   sandbox reaches no runtime; `api.LocalScanner`), `guide`, `schema`
+   (the embedded input schemas, which the runtime also serves at
+   `/api/v1/schemas`), `serve`, `open`, `version` and the no-runtime test
+   path, which `cmd/redpact` wires to `api.LocalTester`.
 
 Rules:
 
@@ -71,7 +81,9 @@ Rules:
   vocabulary package.
 - depguard in `.golangci.yml` lists the tiers below features and enforces
   the imports; `scripts/check.sh` runs it. A package in no list counts as a
-  feature.
+  feature. It also keeps `cli` to `api`, `config`, `evidence` and the
+  embedded skills and schemas, with `setup` and `proc` only in the files of
+  the exceptions above.
 
 ## Language
 

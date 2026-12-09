@@ -57,6 +57,48 @@ linters:
               desc: entry points call features, never the other way
             - pkg: github.com/wo658/redpact/internal/cli$
               desc: entry points call features, never the other way
+        # The command line is a thin client of the runtime (AGENTS.md): it
+        # parses arguments, asks internal/api and prints the answer, so the
+        # runtime alone decides what agents read. The embedded skills are
+        # text the guide prints and connect installs, the embedded schemas
+        # what `redpact schema` prints. Only the machine setup
+        # commands, which must work without a runtime, use internal/setup,
+        # and only explore, whose request leaves from the agent's own
+        # sandbox, uses internal/proc. Every file matches one rule alone,
+        # since depguard applies all that match.
+        cli:
+          list-mode: strict
+          files:
+            - "**/internal/cli/**"
+            - "!**/internal/cli/{connect,doctor,skills,update,explore}*.go"
+          allow:
+            - $gostd
+            - github.com/wo658/redpact/internal/api$
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/schema$
+            - github.com/wo658/redpact/skills$
+        cli-setup:
+          list-mode: strict
+          files:
+            - "**/internal/cli/{connect,doctor,skills,update}*.go"
+          allow:
+            - $gostd
+            - github.com/wo658/redpact/internal/api$
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/setup$
+            - github.com/wo658/redpact/skills$
+        cli-explore:
+          list-mode: strict
+          files:
+            - "**/internal/cli/explore*.go"
+          allow:
+            - $gostd
+            - github.com/wo658/redpact/internal/api$
+            - github.com/wo658/redpact/internal/config$
+            - github.com/wo658/redpact/internal/evidence$
+            - github.com/wo658/redpact/internal/proc$
   exclusions:
     # Unchecked Close, Flush, os.Remove and print calls are best effort.
     presets:

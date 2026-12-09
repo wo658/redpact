@@ -33,7 +33,7 @@ There are two things to set up:
    Prefer the repository's own wrappers (`./gradlew`, `npm run`).
 3. Write the proposal to a file outside `.redpact/`, for example
    `/tmp/redpact-settings.json`, in the format under Settings in
-   `redpact guide`. Every test is `in-process` for now. Add `paths` where a
+   `redpact guide`; `redpact schema settings` prints every key. Every test is `in-process` for now. Add `paths` where a
    test clearly covers one part of the repository, and `changeCommand` only
    where the repository's own tool can select cases by change; leave both out
    when unsure.
@@ -247,6 +247,8 @@ the app. The app's settings are read from the code it runs, so another
 repository's tests use them once they are on its base branch.
 
 ### Project list format
+
+`redpact schema stack` prints the list's JSON Schema.
 
 ```json
 {

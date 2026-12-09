@@ -26,8 +26,8 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   `redpact guide report` tells the agent how to make the page.
 - A summary does not change the verdict.
 - `redpact result` with no flag prints the report as JSON: its `state`,
-  `version`, `facts`, open `changeRequests` and `delivery`. The shape is in
-  [`schema/result-output.schema.json`](../schema/result-output.schema.json).
+  `version`, `facts`, open `changeRequests` and `delivery`. The shape is the
+  `ResultOutput` type in [`internal/api/result.go`](../internal/api/result.go).
 
 A report moves through these states: `draft` (no summary yet), `review`
 (waiting for you), `merging`, `merged`, `merge_failed` and `pr_open`.

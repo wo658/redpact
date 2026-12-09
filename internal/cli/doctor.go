@@ -14,11 +14,8 @@ type Doctor interface {
 	Check(ctx context.Context, dir string) setup.Report
 }
 
-// gitMissingNext is the next step wherever git cannot run.
-const gitMissingNext = "Git is missing or cannot run. Ask the user to run `redpact doctor` and install what it lists."
-
-// doctor prints its checks, as a table or with --json as
-// schema/doctor-output.schema.json. A failed check exits with 3.
+// doctor prints its checks, as a table or with --json as setup.Report. A
+// failed check exits with 3.
 func doctor(ctx context.Context, args []string, env Env) int {
 	asJSON := false
 	for _, arg := range args {
@@ -64,7 +61,7 @@ func printReport(w io.Writer, r setup.Report) {
 func summary(c setup.Check) string {
 	var parts []string
 	for _, p := range []string{c.Version, c.Detail, c.Path} {
-		if p != "" && (c.Level == setup.OK || p != c.Path) {
+		if p != "" && (c.Level == setup.LevelOK || p != c.Path) {
 			parts = append(parts, p)
 		}
 	}

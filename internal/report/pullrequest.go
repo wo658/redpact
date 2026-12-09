@@ -17,7 +17,7 @@ func PullRequestBody(r Report) string {
 			// Stored before formats were kept.
 			format = FormatOf("", text)
 		}
-		if format == HTML {
+		if format == FormatHTML {
 			text = htmlText(text)
 		}
 		b.WriteString(strings.TrimSpace(text))

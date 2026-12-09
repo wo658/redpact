@@ -392,7 +392,7 @@ function seedData() {
   const reports = new Map<string, StoredReport>();
   const repoCommits = baseGraph();
   const mainHead = hash(900 + mainHistory.length - 1);
-  const branches: GraphBranch[] = [{ name: "main", sha: mainHead, checkoutId: null }];
+  const branches: GraphBranch[] = [{ name: "main", sha: mainHead, checkoutId: null, remote: false }];
   const items: WorkItem[] = [];
 
   seeds.forEach((s, i) => {
@@ -412,7 +412,7 @@ function seedData() {
       parents: [j === 0 ? fork : hash(i * 10 + j - 1)],
     }));
     repoCommits.push(...chain);
-    branches.push({ name: s.branch, sha: chain[chain.length - 1].sha, checkoutId: id });
+    branches.push({ name: s.branch, sha: chain[chain.length - 1].sha, checkoutId: id, remote: false });
     const commits: Commit[] = chain.map(({ parents: _parents, ...c }) => c).toReversed();
     graphs.set(id, commits);
 
@@ -515,11 +515,19 @@ function seedData() {
     }
   }
   repoCommits.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const repo: RepoGraph = { repo: "shop-api", base: "main", fetchedAt: ago(5), commits: repoCommits, branches: [...branches, ...remotes] };
+  const repo: RepoGraph = {
+    repoId: "a1c4e9f02b7d",
+    repo: "shop-api",
+    base: "main",
+    commits: repoCommits,
+    branches: [...branches, ...remotes],
+    truncated: false,
+  };
   const board: WorkBoard = {
     repo: "shop-api",
     base: "main",
     items,
+    warnings: [],
   };
   // web has no settings yet; its own folder is the worktree it is set up in.
   const web = mockRepos.find((r) => r.name === "web")!;
@@ -695,10 +703,10 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       delivery: stored.merge ? w.delivery : noDelivery(),
       facts: {
         branch: c.branch,
-        base: c.base,
+        base: c.base ?? "",
         head: commits[0]?.sha ?? "",
-        ahead: c.ahead,
-        behind: c.behind,
+        ahead: c.ahead ?? 0,
+        behind: c.behind ?? 0,
         commits,
         files: {
           changed: w.files.length,
@@ -822,7 +830,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     for (const other of db.checkouts.filter((o) => o.repoId === mockRepos[0].id && o.base === target.name)) {
       const merged = other.id === job.checkoutId;
       other.ahead = merged ? 0 : other.ahead;
-      other.behind += 1;
+      other.behind = (other.behind ?? 0) + 1;
       const board = itemOf(other.id)!;
       board.ahead = other.ahead;
       board.behind = other.behind;
@@ -906,7 +914,9 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     // Only shop-api has history; the other repositories are empty.
     getRepoGraph: async (repoId) => {
       const r = repo(repoId);
-      return r.name === db.repo.repo ? clone(db.repo) : { repo: r.name, base: r.base, commits: [], branches: [] };
+      return r.name === db.repo.repo
+        ? clone(db.repo)
+        : { repoId: r.id, repo: r.name, base: r.base, commits: [], branches: [], truncated: false };
     },
     // A task's files are spread over its commits, oldest commit first; base
     // commits and working changes get small generated changes.
@@ -1102,7 +1112,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       });
       const state: SetupCheck["state"] = tests.every((t) => t.result === "passed") ? "passed" : "failing";
       checked.set(checkoutId, { settings, state });
-      return { state, tests, warnings: [] };
+      return { ok: true, state, tests, warnings: [] };
     },
     async applySetup(checkoutId, settings, acceptFailed, replace) {
       const c = checkout(checkoutId);

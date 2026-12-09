@@ -12,15 +12,16 @@ the result.
 
 This page explains the concepts. The complete list of keys, their types and
 defaults is in the JSON Schema:
-[`schema/settings.schema.json`](../schema/settings.schema.json). Unknown keys
-are rejected, and `redpact guide` from the installed binary describes exactly
-what that version supports.
+[`schema/settings.schema.json`](../schema/settings.schema.json), which
+`redpact schema settings` prints for the installed version; point your editor
+at a saved copy if you want completion. Unknown keys are rejected, and
+`redpact guide` from the installed binary describes exactly what that version
+supports.
 
 ## A small example
 
 ```json
 {
-  "$schema": "https://redpact.dev/schema/settings.schema.json",
   "tests": {
     "unit": {"mode": "in-process", "command": "go test ./..."},
     "lint": {"mode": "in-process", "command": "golangci-lint run ./..."},
@@ -108,7 +109,8 @@ Redpact does not start, or from one of the repositories' apps. Your agent
 sets it up through `redpact project scan`, `check` and `apply`, and
 `redpact project save <name>` writes it to `.redpact/stack.json` to commit.
 The list's format is in
-[`schema/stack.schema.json`](../schema/stack.schema.json).
+[`schema/stack.schema.json`](../schema/stack.schema.json)
+(`redpact schema stack`).
 
 A repository whose app another test needs describes how to build and start
 it under `app` in its settings. A container service can start from seeded
@@ -142,7 +144,8 @@ Two more sections shape the review:
   on GitHub with the signed-in `gh` CLI.
 
 Both can also be set for every repository on this machine in
-`~/.redpact/config.json` ([`schema/config.schema.json`](../schema/config.schema.json));
+`~/.redpact/config.json` ([`schema/config.schema.json`](../schema/config.schema.json),
+`redpact schema config`);
 keys in a repository's settings win. Leave `report` out of a shared
 repository to let each reader choose.
 

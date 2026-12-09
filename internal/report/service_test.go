@@ -38,7 +38,7 @@ type harness struct {
 // main, whose last finished run was ready.
 func newHarness() *harness {
 	base, ahead, behind, run := "main", 2, 1, "r1"
-	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+	ready := evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
 	h := &harness{
 		git:    &fakeGit{source: headA},
 		store:  &fakeStore{reports: map[string]Report{}},
@@ -57,7 +57,7 @@ func TestGetWithoutAReportIsADraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.ID != id || v.CheckoutID != id || v.State != Draft || v.Version != 0 || v.Summary != nil || v.SubmittedAt != nil {
+	if v.ID != id || v.CheckoutID != id || v.State != evidence.ReportStateDraft || v.Version != 0 || v.Summary != nil || v.SubmittedAt != nil {
 		t.Fatalf("view = %+v, want a draft at version 0", v)
 	}
 	if len(h.store.saved) != 0 {
@@ -70,7 +70,7 @@ func TestGetWithoutAReportIsADraft(t *testing.T) {
 
 func TestFacts(t *testing.T) {
 	h := newHarness()
-	ready := evidence.Ready
+	ready := evidence.StateReady
 	at := t0.Add(-time.Hour)
 	h.git.commits = []git.Commit{
 		{SHA: "k2", Parents: []string{"k1"}, Message: "second", Author: "sora", At: at},
@@ -78,16 +78,16 @@ func TestFacts(t *testing.T) {
 	}
 	h.git.files = git.DiffStat{Changed: 3, Insertions: 10, Deletions: 2}
 	*h.runs = fakeRuns{
-		{Info: evidence.Info{ID: "r3", CheckoutID: id, Status: evidence.Running}},
+		{Info: evidence.Info{ID: "r3", CheckoutID: id, Status: evidence.StatusRunning}},
 		{
-			Info: evidence.Info{ID: "r2", CheckoutID: id, Status: evidence.Finished, Conflicts: []string{"a.txt"}},
+			Info: evidence.Info{ID: "r2", CheckoutID: id, Status: evidence.StatusFinished, Conflicts: []string{"a.txt"}},
 			Tests: []evidence.Test{
-				{Name: "unit", State: evidence.NewFailure},
-				{Name: "lint", State: evidence.Healthy},
-				{Name: "api", State: evidence.NewFailure},
+				{Name: "unit", State: evidence.TestStateNewFailure},
+				{Name: "lint", State: evidence.TestStateHealthy},
+				{Name: "api", State: evidence.TestStateNewFailure},
 			},
 		},
-		{Info: evidence.Info{ID: "r1", CheckoutID: id, Status: evidence.Finished}, Tests: []evidence.Test{{Name: "old", State: evidence.NewFailure}}},
+		{Info: evidence.Info{ID: "r1", CheckoutID: id, Status: evidence.StatusFinished}, Tests: []evidence.Test{{Name: "old", State: evidence.TestStateNewFailure}}},
 	}
 	h.git.source = evidence.SourceState{Commit: "c1", Changes: "h", Tree: "td"}
 	v, err := h.Get(context.Background(), id)
@@ -103,7 +103,7 @@ func TestFacts(t *testing.T) {
 		},
 		Files:       git.DiffStat{Changed: 3, Insertions: 10, Deletions: 2},
 		Uncommitted: true,
-		Verdict:     &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+		Verdict:     &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
 		RunID:       &run,
 		NewFailures: []string{"unit", "api"},
 		Conflicts:   []string{"a.txt"},
@@ -119,7 +119,7 @@ func TestFacts(t *testing.T) {
 // A worktree that is gone still shows its report, with what is known.
 func TestFactsOfAWorktreeThatIsGone(t *testing.T) {
 	h := newHarness()
-	if _, err := h.Submit(context.Background(), root, "done", Markdown); err != nil {
+	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	h.git.err = errors.New("no such folder")
@@ -135,11 +135,11 @@ func TestFactsOfAWorktreeThatIsGone(t *testing.T) {
 func TestServiceSubmit(t *testing.T) {
 	h := newHarness()
 	ctx := context.Background()
-	v, err := h.Submit(ctx, root+"/sub", "what and why", Markdown)
+	v, err := h.Submit(ctx, root+"/sub", "what and why", FormatMarkdown)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.State != Review || v.Version != 1 || v.Summary == nil || v.Summary.Text != "what and why" || v.Summary.Stale || !v.SubmittedAt.Equal(t0) {
+	if v.State != evidence.ReportStateReview || v.Version != 1 || v.Summary == nil || v.Summary.Text != "what and why" || v.Summary.Stale || !v.SubmittedAt.Equal(t0) {
 		t.Fatalf("view = %+v", v)
 	}
 	stored := h.store.reports[id]
@@ -153,10 +153,10 @@ func TestServiceSubmit(t *testing.T) {
 
 	// The code moves on: the summary is stale, and a new one is version 2.
 	h.git.source = headB
-	if v, _ := h.Get(ctx, id); !v.Summary.Stale || v.State != Review {
+	if v, _ := h.Get(ctx, id); !v.Summary.Stale || v.State != evidence.ReportStateReview {
 		t.Fatalf("after an edit: %+v, want a stale summary still in review", v)
 	}
-	if v, err := h.Submit(ctx, root, "again", Markdown); err != nil || v.Version != 2 || v.Summary.Stale {
+	if v, err := h.Submit(ctx, root, "again", FormatMarkdown); err != nil || v.Version != 2 || v.Summary.Stale {
 		t.Fatalf("second submit = %+v, %v", v, err)
 	}
 }
@@ -166,7 +166,7 @@ func TestSubmitRefusals(t *testing.T) {
 		name    string
 		dir     string
 		text    string
-		format  string
+		format  Format
 		break_  func(h *harness)
 		wantErr error
 	}{
@@ -191,7 +191,7 @@ func TestSubmitRefusals(t *testing.T) {
 			}
 			format := tt.format
 			if format == "" {
-				format = Markdown
+				format = FormatMarkdown
 			}
 			if _, err := h.Submit(context.Background(), tt.dir, tt.text, format); !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
@@ -211,13 +211,13 @@ func TestSubmitRefusals(t *testing.T) {
 func TestServiceRequestChanges(t *testing.T) {
 	h := newHarness()
 	ctx := context.Background()
-	if _, err := h.Submit(ctx, root, "done", Markdown); err != nil {
+	if _, err := h.Submit(ctx, root, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	// A change request binds to no code, so it needs no readable worktree.
 	h.git.err = errBroken
 	v, err := h.RequestChanges(ctx, id, "rename it")
-	if err != nil || v.State != Draft || len(v.ChangeRequests) != 1 || !v.ChangeRequests[0].Open || v.ChangeRequests[0].ID != 1 {
+	if err != nil || v.State != evidence.ReportStateDraft || len(v.ChangeRequests) != 1 || !v.ChangeRequests[0].Open || v.ChangeRequests[0].ID != 1 {
 		t.Fatalf("RequestChanges = %+v, %v", v, err)
 	}
 	if n := len(h.events.list); n != 2 || h.events.list[1].Type != evidence.ReportUpdated {
@@ -231,7 +231,7 @@ func TestServiceRequestChanges(t *testing.T) {
 		t.Fatalf("a change request for an unknown checkout: error = %v, want ErrNotFound", err)
 	}
 	// The next summary closes the request.
-	if v, err := h.Submit(ctx, root, "renamed", Markdown); err != nil || v.State != Review || v.ChangeRequests[0].Open || v.Version != 2 {
+	if v, err := h.Submit(ctx, root, "renamed", FormatMarkdown); err != nil || v.State != evidence.ReportStateReview || v.ChangeRequests[0].Open || v.Version != 2 {
 		t.Fatalf("resubmit = %+v, %v", v, err)
 	}
 }
@@ -246,7 +246,7 @@ func TestServiceRef(t *testing.T) {
 	if ref, _ := h.Ref(id, now); ref != nil || asked != 0 {
 		t.Fatalf("Ref without a report = %+v after reading the worktree %d times; want nil and no read", ref, asked)
 	}
-	if _, err := h.Submit(context.Background(), root, "done", Markdown); err != nil {
+	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	ref, _ := h.Ref(id, now)
@@ -263,7 +263,7 @@ func TestStoredReportIsRead(t *testing.T) {
 	h := newHarness()
 	h.store.reports[id] = Report{Version: 3, Summary: &Summary{Text: "s", At: t0, Source: headA}, SubmittedAt: t0, UpdatedAt: t0}
 	v, err := h.Get(context.Background(), id)
-	if err != nil || v.Version != 3 || v.State != Review {
+	if err != nil || v.Version != 3 || v.State != evidence.ReportStateReview {
 		t.Fatalf("Get = %+v, %v", v, err)
 	}
 	other := newHarness()
@@ -336,7 +336,7 @@ type fakeVerdicts struct{}
 
 func (fakeVerdicts) Fill(_ context.Context, _ string, commits []git.Commit) {
 	if len(commits) > 0 {
-		ready := evidence.Ready
+		ready := evidence.StateReady
 		commits[0].Verdict = &ready
 	}
 }

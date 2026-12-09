@@ -146,8 +146,12 @@ func TestProjectScan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the draft does not parse: %v\n%s", err, res.Draft)
 	}
-	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != config.KindCompose {
+	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != config.ServiceKindCompose {
 		t.Fatalf("draft = %+v", draft)
+	}
+	// Schemas have no public address; `redpact schema stack` prints it.
+	if strings.Contains(string(res.Draft), "$schema") {
+		t.Fatalf("the draft names a schema:\n%s", res.Draft)
 	}
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], `"api"`) {
 		t.Fatalf("warnings = %q, want one about api", res.Warnings)
@@ -316,7 +320,8 @@ func TestSave(t *testing.T) {
 	if _, err := l.Save(ctx, "community", "/src/web", false); codeOf(err) != NoList {
 		t.Fatalf("save without a list: %v", err)
 	}
-	store.lists["community"] = []byte(goodList)
+	// A list kept from an older draft carries the address it named.
+	store.lists["community"] = []byte(strings.Replace(goodList, "{", `{"$schema": "https://example.com/stack.schema.json",`, 1))
 	if _, err := l.Save(ctx, "community", "/src/elsewhere", false); codeOf(err) != ProjectNoWorktree {
 		t.Fatalf("save outside a repository: %v", err)
 	}
@@ -333,13 +338,13 @@ func TestSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saved list does not parse: %v\n%s", err, files[res.Path])
 	}
-	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != config.KindApp {
+	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != config.ServiceKindApp {
 		t.Fatalf("saved = %+v", saved)
 	}
 	var raw map[string]any
 	_ = json.Unmarshal(files[res.Path], &raw)
-	if raw["$schema"] == nil {
-		t.Error("the saved list has no $schema")
+	if _, ok := raw["$schema"]; ok {
+		t.Errorf("the saved list names a schema: %s", files[res.Path])
 	}
 	if _, err := l.Save(ctx, "community", "/src/web", false); codeOf(err) != StackExists {
 		t.Fatalf("second save: %v", err)

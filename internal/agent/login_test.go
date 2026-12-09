@@ -106,17 +106,17 @@ func TestLoginStoresTheToken(t *testing.T) {
 	cli := newFakeCLI(success)
 	s := &SignInService{Secrets: secrets, Terminal: &fakeTerminal{cli: cli}}
 
-	if l, err := s.StartLogin(); err != nil || l.Status != LoginStarting {
+	if l, err := s.StartLogin(); err != nil || l.Status != LoginStatusStarting {
 		t.Fatalf("StartLogin = %+v, %v", l, err)
 	}
-	open := waitFor(t, s, LoginOpen)
+	open := waitFor(t, s, LoginStatusOpen)
 	if open.URL != loginURL || !open.WantsCode {
 		t.Fatalf("open login = %+v", open)
 	}
 	if _, err := s.SubmitCode("Ab3_x-Y9#Rk3m9Pq2"); err != nil {
 		t.Fatal(err)
 	}
-	done := waitFor(t, s, LoginDone)
+	done := waitFor(t, s, LoginStatusDone)
 	if done.URL != "" {
 		t.Errorf("a finished login still shows its URL: %+v", done)
 	}
@@ -142,11 +142,11 @@ func TestLoginRefusals(t *testing.T) {
 	if _, err := s.StartLogin(); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, s, LoginOpen)
+	waitFor(t, s, LoginStatusOpen)
 	if _, err := s.SubmitCode("has space"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad code: %v, want ErrInvalid", err)
 	}
-	if l := s.CancelLogin(); l.Status != LoginCanceled {
+	if l := s.CancelLogin(); l.Status != LoginStatusCanceled {
 		t.Errorf("cancel = %+v", l)
 	}
 	if secrets.values[TokenVar] != "" {
@@ -163,11 +163,11 @@ func TestLoginFailsWithoutAToken(t *testing.T) {
 	if _, err := s.StartLogin(); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, s, LoginOpen)
+	waitFor(t, s, LoginStatusOpen)
 	if _, err := s.SubmitCode("wrong"); err != nil {
 		t.Fatal(err)
 	}
-	failed := waitFor(t, s, LoginFailed)
+	failed := waitFor(t, s, LoginStatusFailed)
 	if strings.Contains(failed.Error, "Invalid code") {
 		t.Errorf("the error repeats the CLI's output: %q", failed.Error)
 	}
@@ -179,7 +179,7 @@ func TestLoginWithoutTheCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.Status != LoginFailed || !strings.Contains(l.Error, "claude") {
+	if l.Status != LoginStatusFailed || !strings.Contains(l.Error, "claude") {
 		t.Errorf("login = %+v", l)
 	}
 }

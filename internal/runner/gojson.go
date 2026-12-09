@@ -82,11 +82,11 @@ func GoJSON(data []byte) ([]evidence.Case, error) {
 		case "output":
 			t.output.WriteString(e.Output)
 		case "pass":
-			t.c.Status, t.c.DurationMs = evidence.CasePassed, millis(e.Elapsed)
+			t.c.Status, t.c.DurationMs = evidence.CaseStatusPassed, millis(e.Elapsed)
 		case "skip":
-			t.c.Status, t.c.DurationMs = evidence.CaseSkipped, millis(e.Elapsed)
+			t.c.Status, t.c.DurationMs = evidence.CaseStatusSkipped, millis(e.Elapsed)
 		case "fail":
-			t.c.Status, t.c.DurationMs = evidence.CaseFailed, millis(e.Elapsed)
+			t.c.Status, t.c.DurationMs = evidence.CaseStatusFailed, millis(e.Elapsed)
 			pkgFailedTests[e.Package] = true
 		}
 	}
@@ -96,7 +96,7 @@ func GoJSON(data []byte) ([]evidence.Case, error) {
 	for _, key := range order {
 		t := tests[key]
 		if t.c.Status == "" && t.c.Name != PackageCase && failedPkgs[t.c.Suite] && ownFailure(t.output.String()) {
-			t.c.Status = evidence.CaseFailed
+			t.c.Status = evidence.CaseStatusFailed
 			pkgFailedTests[t.c.Suite] = true
 		}
 	}
@@ -108,12 +108,12 @@ func GoJSON(data []byte) ([]evidence.Case, error) {
 			if !failedPkgs[pkg] || pkgFailedTests[pkg] {
 				continue
 			}
-			t.c.Status = evidence.CaseFailed
+			t.c.Status = evidence.CaseStatusFailed
 		}
 		if t.c.Status == "" {
 			continue
 		}
-		if t.c.Status == evidence.CaseFailed {
+		if t.c.Status == evidence.CaseStatusFailed {
 			t.c.Output = t.build + t.output.String()
 			t.c.Message = firstLine(t.c.Output, "=== ", "--- FAIL", "--- PASS", "--- SKIP", "# ", "FAIL", "ok ")
 		}

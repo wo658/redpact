@@ -2,27 +2,25 @@ package evidence
 
 import "time"
 
-// AgentRole is the job Redpact starts an agent for.
-type AgentRole string
+// Role is the job Redpact starts an agent for.
+type Role string
 
 const (
 	// RoleMerge fixes a merge worktree until the merged result passes.
-	RoleMerge AgentRole = "merge"
-	// RoleInfra fixes the shared dependency stack definition.
-	RoleInfra AgentRole = "infra"
+	RoleMerge Role = "merge"
 	// RoleAsk answers a person's question about a checkout and changes nothing.
-	RoleAsk AgentRole = "ask"
+	RoleAsk Role = "ask"
 	// RoleSetup helps a person set a worktree up: it reads and proposes settings
 	// and changes nothing.
-	RoleSetup AgentRole = "setup"
+	RoleSetup Role = "setup"
 )
 
 // Harness is the coding agent CLI.
 type Harness string
 
 const (
-	Claude Harness = "claude"
-	Codex  Harness = "codex"
+	HarnessClaude Harness = "claude"
+	HarnessCodex  Harness = "codex"
 )
 
 // SignIn is how an agent's CLI signs in to its model.
@@ -39,11 +37,11 @@ const (
 type AgentState string
 
 const (
-	AgentRunning     AgentState = "running"
-	AgentExited      AgentState = "exited"
-	AgentFailed      AgentState = "failed"
-	AgentCLIMissing  AgentState = "cli_missing"
-	AgentNotSignedIn AgentState = "not_signed_in"
+	AgentStateRunning     AgentState = "running"
+	AgentStateExited      AgentState = "exited"
+	AgentStateFailed      AgentState = "failed"
+	AgentStateCLIMissing  AgentState = "cli_missing"
+	AgentStateNotSignedIn AgentState = "not_signed_in"
 )
 
 // AgentRecord is what Redpact keeps about one agent start, in
@@ -51,14 +49,14 @@ const (
 type AgentRecord struct {
 	ID        string     `json:"id"`
 	Checkout  string     `json:"checkoutId"`
-	Role      AgentRole  `json:"role"`
+	Role      Role       `json:"role"`
 	Harness   Harness    `json:"cli"`
 	SignIn    SignIn     `json:"signIn"`
 	State     AgentState `json:"state"`
 	StartedAt time.Time  `json:"startedAt"`
-	EndedAt   *time.Time `json:"endedAt"`
+	EndedAt   *time.Time `json:"endedAt" tstype:"string | null,required"`
 	// ExitCode is nil while running and when the CLI never started.
-	ExitCode *int `json:"exitCode"`
+	ExitCode *int `json:"exitCode" tstype:"number | null,required"`
 	// Session is the CLI session an ask agent works in, Message the
 	// person's question and ReportVersion the work report version under
 	// review; all empty for other roles.
@@ -71,15 +69,15 @@ type AgentRecord struct {
 type ItemKind string
 
 const (
-	// KindText is the agent's own text.
-	KindText ItemKind = "text"
-	// KindTool is a tool the agent used.
-	KindTool ItemKind = "tool"
-	// KindError is a result that is an error, such as running out of turns.
-	KindError ItemKind = "error"
-	// KindNote is a line that is not the CLI's JSON, such as Redpact saying
+	// ItemKindText is the agent's own text.
+	ItemKindText ItemKind = "text"
+	// ItemKindTool is a tool the agent used.
+	ItemKindTool ItemKind = "tool"
+	// ItemKindError is a result that is an error, such as running out of turns.
+	ItemKindError ItemKind = "error"
+	// ItemKindNote is a line that is not the CLI's JSON, such as Redpact saying
 	// the CLI is missing.
-	KindNote ItemKind = "note"
+	ItemKindNote ItemKind = "note"
 )
 
 // AgentItem is one thing an agent said or did, read from its output.

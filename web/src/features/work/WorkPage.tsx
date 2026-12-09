@@ -127,12 +127,15 @@ export function WorkPage({
   const pr = options.data?.pr;
   const prAvailable = pr?.available ?? false;
   const mode: DeliveryMode = picked ?? (options.data?.how === "pr" && prAvailable ? "pr" : "merge");
+  // A repository without a base branch has nothing to deliver into; the
+  // runtime then refuses the request.
+  const into = c.base ?? "";
   // Delivering is the person's decision on the version they read: the
   // runtime refuses it when a newer summary came in meanwhile.
   const deliverAs = (how: DeliveryMode) =>
     how === "pr"
-      ? client.deliver(checkoutId, r!.version, how, c.base, false, pr?.remote)
-      : client.deliver(checkoutId, r!.version, how, c.base, autoResolve);
+      ? client.deliver(checkoutId, r!.version, how, into, false, pr?.remote)
+      : client.deliver(checkoutId, r!.version, how, into, autoResolve);
   // Pushing publishes the branch: the first push to a remote asks first.
   const withConsent = (how: DeliveryMode, go: () => void) => {
     if (how === "pr" && pr && !pushConsented(c.repo, pr.remote)) {
@@ -147,7 +150,7 @@ export function WorkPage({
   // deliver. Work that is not ready keeps it, outlined: merging it is still
   // the person's call. Built only for kinds that come from a loaded report.
   const deliveryButton = (ready: boolean) => {
-    const title = deliveryTitle(mode, r!.version, c.base);
+    const title = deliveryTitle(mode, r!.version, into);
     const look = ready ? ({ color: "primary" } as const) : ({ color: "secondary", variant: "outline" } as const);
     return (
       <span className="split-btn">
@@ -299,7 +302,7 @@ export function WorkPage({
           <PushDialog
             remote={dialog.remote}
             branch={c.branch}
-            into={c.base}
+            into={into}
             onPush={() => {
               consentToPush(c.repo, dialog.remote);
               setDialog(null);

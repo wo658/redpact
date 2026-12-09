@@ -1,5 +1,4 @@
 {
-  "$schema": "https://redpact.dev/schema/settings.schema.json",
   "workspace": {
     "image": "redpact-dev:go1.26.5-node24",
     "keep": "session",

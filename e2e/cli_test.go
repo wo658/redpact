@@ -46,6 +46,41 @@ func TestSkillsInstall(t *testing.T) {
 	}
 }
 
+// TestSetupScanWithoutRuntime runs `redpact setup scan` the way a setup
+// agent does: its sandbox cannot read the data folder or reach the runtime,
+// so the scan, which only reads the worktree, must run in its own process.
+func TestSetupScanWithoutRuntime(t *testing.T) {
+	dir := fixture(t, "go-basic")
+	// A file where the data folder should be stands in for one the sandbox
+	// hides: no runtime can be found or started there.
+	parent := t.TempDir()
+	writeFile(t, parent, "hidden", "")
+	r := redpact(t, dir, gitEnv("REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "setup", "scan")
+	var out struct {
+		OK         bool `json:"ok"`
+		Candidates []struct {
+			Command string `json:"command"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &out); err != nil || r.code != 0 || !out.OK || len(out.Candidates) == 0 {
+		t.Fatalf("setup scan = %d, %s (stderr %q); want 0 and guessed commands", r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestSchemaWithoutRuntime prints a schema the way an agent does from its
+// sandbox, where no runtime can be found or started.
+func TestSchemaWithoutRuntime(t *testing.T) {
+	parent := t.TempDir()
+	writeFile(t, parent, "hidden", "")
+	r := redpact(t, t.TempDir(), environ("REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "schema", "settings")
+	var out struct {
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &out); err != nil || r.code != 0 || out.Title != "Redpact settings" {
+		t.Fatalf("schema settings = %d, %s (stderr %q); want 0 and the settings schema", r.code, r.stdout, r.stderr)
+	}
+}
+
 // TestFixtureSettings keeps every fixture's settings valid, including those
 // whose end-to-end tests skip for a missing tool.
 func TestFixtureSettings(t *testing.T) {

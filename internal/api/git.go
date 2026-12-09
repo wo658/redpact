@@ -68,7 +68,7 @@ func (h *handler) commitTree(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) commitFile(w http.ResponseWriter, r *http.Request) {
-	v, err := h.Repos.File(r.Context(), r.PathValue("repo"), r.PathValue("sha"), r.URL.Query().Get("path"))
+	v, err := h.Repos.File(r.Context(), r.PathValue("repo"), r.PathValue("sha"), r.PathValue("path"))
 	writeGit(w, v, err)
 }
 
@@ -83,7 +83,7 @@ func (h *handler) checkoutTree(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) checkoutFile(w http.ResponseWriter, r *http.Request) {
-	v, err := h.Repos.CheckoutFile(r.Context(), r.PathValue("id"), r.URL.Query().Get("path"))
+	v, err := h.Repos.CheckoutFile(r.Context(), r.PathValue("id"), r.PathValue("path"))
 	writeGit(w, v, err)
 }
 

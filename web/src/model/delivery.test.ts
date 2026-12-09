@@ -152,13 +152,15 @@ describe("standingDelivery", () => {
 describe("mergeTargets", () => {
   it("lists the worktree's base first, then other local branches, never its own", () => {
     const graph: RepoGraph = {
+      repoId: "r1",
       repo: "shop",
+      truncated: false,
       base: "main",
       commits: [],
       branches: [
-        { name: "main", sha: "a", checkoutId: null },
-        { name: "release", sha: "b", checkoutId: null },
-        { name: "feature", sha: "c", checkoutId: "co-1" },
+        { name: "main", sha: "a", checkoutId: null, remote: false },
+        { name: "release", sha: "b", checkoutId: null, remote: false },
+        { name: "feature", sha: "c", checkoutId: "co-1", remote: false },
         { name: "origin/main", sha: "a", checkoutId: null, remote: true },
       ],
     };

@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -63,19 +64,19 @@ func TestRuntime(t *testing.T) {
 		ID    string
 		Tests []struct{ Name, Result string }
 	}
-	get(t, info, "/api/runs/"+out.ID, &got)
+	get(t, info, "/api/v1/runs/"+out.ID, &got)
 	if got.ID != out.ID || len(got.Tests) != 1 || got.Tests[0].Name != "unit" || got.Tests[0].Result != "passed" {
 		t.Fatalf("API run = %+v, want the run with its passed test", got)
 	}
 	var checkouts []struct{ ID, LastRunID string }
-	get(t, info, "/api/checkouts", &checkouts)
+	get(t, info, "/api/v1/checkouts", &checkouts)
 	if len(checkouts) != 1 || checkouts[0].LastRunID != out.ID {
 		t.Fatalf("checkouts = %+v, want one with the run", checkouts)
 	}
 
 	// The repository's history is readable through its repo ID.
 	var repos []struct{ ID, Base string }
-	get(t, info, "/api/repos", &repos)
+	get(t, info, "/api/v1/repos", &repos)
 	if len(repos) != 1 || repos[0].Base == "" {
 		t.Fatalf("repos = %+v, want one with a base", repos)
 	}
@@ -83,7 +84,7 @@ func TestRuntime(t *testing.T) {
 		Commits  []struct{ SHA, Message string }
 		Branches []struct{ Name, CheckoutID string }
 	}
-	get(t, info, "/api/repos/"+repos[0].ID+"/graph", &graph)
+	get(t, info, "/api/v1/repos/"+repos[0].ID+"/graph", &graph)
 	if len(graph.Commits) != 1 || graph.Commits[0].Message != "fixture" || len(graph.Branches) != 1 || graph.Branches[0].CheckoutID != checkouts[0].ID {
 		t.Fatalf("graph = %+v, want the fixture commit on the checkout's branch", graph)
 	}
@@ -92,7 +93,7 @@ func TestRuntime(t *testing.T) {
 		New          []string
 	}
 	var changes struct{ Files []change }
-	get(t, info, "/api/repos/"+repos[0].ID+"/commits/"+graph.Commits[0].SHA+"/changes", &changes)
+	get(t, info, "/api/v1/repos/"+repos[0].ID+"/commits/"+graph.Commits[0].SHA+"/changes", &changes)
 	if !slices.ContainsFunc(changes.Files, func(f change) bool {
 		return f.Path == "calc/env_test.go" && f.Status == "added" && len(f.New) > 0
 	}) {
@@ -174,17 +175,17 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 	var checkout struct {
 		Report *struct{ ID, State, SubmittedAt string }
 	}
-	get(t, info, "/api/checkouts/"+checkoutID, &checkout)
+	get(t, info, "/api/v1/checkouts/"+checkoutID, &checkout)
 	if checkout.Report == nil || checkout.Report.ID != checkoutID || checkout.Report.State != "review" || checkout.Report.SubmittedAt == "" {
 		t.Fatalf("checkout report = %+v, want the report in review", checkout.Report)
 	}
 	// The commit the run tested carries the run's verdict.
 	var repos []struct{ ID string }
-	get(t, info, "/api/repos", &repos)
+	get(t, info, "/api/v1/repos", &repos)
 	var graph struct {
 		Commits []struct{ Verdict *string }
 	}
-	get(t, info, "/api/repos/"+repos[0].ID+"/graph", &graph)
+	get(t, info, "/api/v1/repos/"+repos[0].ID+"/graph", &graph)
 	if len(graph.Commits) != 1 || graph.Commits[0].Verdict == nil || *graph.Commits[0].Verdict != "ready" {
 		t.Fatalf("graph commits = %+v, want the tested commit ready", graph.Commits)
 	}
@@ -206,11 +207,11 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 		t.Fatalf("after a commit: %+v, want review with a stale summary", after)
 	}
 	var got view
-	if status := call(t, info, "POST", "/api/reports/"+checkoutID+"/change-requests", `{"body": "Explain the env test."}`, &got); status != 200 || got.State != "draft" || len(got.ChangeRequests) != 1 || !got.ChangeRequests[0].Open {
+	if status := call(t, info, "POST", "/api/v1/reports/"+checkoutID+"/changeRequests", `{"body": "Explain the env test."}`, &got); status != 200 || got.State != "draft" || len(got.ChangeRequests) != 1 || !got.ChangeRequests[0].Open {
 		t.Fatalf("change request: status %d, %+v", status, got)
 	}
 
-	// The agent finds the request in status, without the runtime.
+	// The agent finds the request in status, which asks the runtime.
 	r := redpact(t, dir, env, "status")
 	if r.code != 0 {
 		t.Fatalf("status: exit code %d\n%s", r.code, r.stdout)
@@ -251,8 +252,8 @@ func TestRuntimeRecoversAbandonedRuns(t *testing.T) {
 	home := t.TempDir()
 	const id = "20261201-100000-abcdef"
 	stale := evidence.Run{
-		Info:  evidence.Info{ID: id, CheckoutID: "0123456789ab", Worktree: t.TempDir(), Status: evidence.Running},
-		Tests: []evidence.Test{{Name: "unit", Status: evidence.Running}},
+		Info:  evidence.Info{ID: id, CheckoutID: "0123456789ab", Worktree: t.TempDir(), Status: evidence.StatusRunning},
+		Tests: []evidence.Test{{Name: "unit", Status: evidence.StatusRunning}},
 	}
 	if err := store.New(home).SaveRun(stale); err != nil {
 		t.Fatal(err)
@@ -264,7 +265,7 @@ func TestRuntimeRecoversAbandonedRuns(t *testing.T) {
 		Warnings []string
 		Tests    []struct{ Status, Detail string }
 	}
-	get(t, info, "/api/runs/"+id, &got)
+	get(t, info, "/api/v1/runs/"+id, &got)
 	if got.Status != "canceled" || len(got.Tests) != 1 || got.Tests[0].Status != "canceled" || got.Tests[0].Detail != evidence.AbandonedDetail {
 		t.Fatalf("run = %+v, want it and its test canceled", got)
 	}
@@ -347,5 +348,36 @@ func TestSpawnedRuntime(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, `"link": "http://`+info.Addr) {
 		t.Fatalf("stdout = %s, want a link to the spawned runtime", r.stdout)
+	}
+}
+
+// TestSetupInANewRepository checks and writes settings through the runtime
+// in a repository with no commit yet, where setup usually starts: the CLI
+// finds the worktree's checkout first, so the runtime must take one that
+// has no history.
+func TestSetupInANewRepository(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test in a fixture project")
+	}
+	home := t.TempDir()
+	env := gitEnv("REDPACT_HOME="+home, "REDPACT_NO_RUNTIME=")
+	serve(t, home, env)
+	dir := fixture(t, "go-basic")
+	if err := os.Remove(filepath.Join(dir, ".redpact", "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	proposal := filepath.Join(t.TempDir(), "proposal.json")
+	writeFile(t, filepath.Dir(proposal), "proposal.json", `{"workspace": null, "tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)
+	for _, step := range []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"setup", "check", proposal}, want: `"state": "passed"`},
+		{args: []string{"setup", "apply", proposal}, want: `"action": "created"`},
+	} {
+		r := redpact(t, dir, env, step.args...)
+		if r.code != 0 || !strings.Contains(r.stdout, step.want) {
+			t.Fatalf("%v = %d, %s (stderr %q); want 0 and %s", step.args, r.code, r.stdout, r.stderr, step.want)
+		}
 	}
 }

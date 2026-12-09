@@ -5,42 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"path/filepath"
 
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/report"
 )
 
 // Reports reads and changes work reports.
 type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
-	Submit(ctx context.Context, dir, summary, format string) (report.View, error)
+	Submit(ctx context.Context, dir, summary string, format report.Format) (report.View, error)
 	RequestChanges(ctx context.Context, id, body string) (report.View, error)
+	// Stored returns a checkout's stored report, zero when there is none,
+	// and the code its worktree holds now.
+	Stored(ctx context.Context, id string) (report.Report, evidence.SourceState, error)
 }
 
 func (h *handler) getReport(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Reports.Get(r.Context(), r.PathValue("id"))
-	writeReport(w, v, err)
-}
-
-func (h *handler) submitReport(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir     string `json:"dir"`
-		Summary string `json:"summary"`
-		// Format is html or markdown; left out, it is told from the text.
-		Format string `json:"format"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return
-	}
-	// Once accepted, a change is stored whether or not the client waits.
-	if req.Format == "" {
-		req.Format = report.FormatOf("", req.Summary)
-	}
-	v, err := h.Reports.Submit(context.WithoutCancel(r.Context()), req.Dir, req.Summary, req.Format)
 	writeReport(w, v, err)
 }
 

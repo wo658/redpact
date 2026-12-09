@@ -50,8 +50,8 @@ type Event struct {
 	Verdict    *Verdict  `json:"verdict,omitempty"`
 	// State is the report state and Delivery the delivery of a merge.state
 	// event.
-	State    string    `json:"state,omitempty"`
-	Delivery *Delivery `json:"delivery,omitempty"`
+	State    ReportState `json:"state,omitempty"`
+	Delivery *Delivery   `json:"delivery,omitempty"`
 	// AgentID names the agent of an agent event; Agent is its record on
 	// start and finish, Items what it said or did.
 	AgentID string       `json:"agentId,omitempty"`
@@ -70,27 +70,40 @@ type Checkout struct {
 	Repo      string  `json:"repo"`
 	Path      string  `json:"path"`
 	Branch    string  `json:"branch"`
-	Base      *string `json:"base"`
-	Ahead     *int    `json:"ahead"`
-	Behind    *int    `json:"behind"`
-	LastRunID *string `json:"lastRunId"`
+	Base      *string `json:"base" tstype:"string | null,required"`
+	Ahead     *int    `json:"ahead" tstype:"number | null,required"`
+	Behind    *int    `json:"behind" tstype:"number | null,required"`
+	LastRunID *string `json:"lastRunId" tstype:"string | null,required"`
 	// LastFullRunID is the latest finished full run, the one Verdict comes
 	// from.
-	LastFullRunID *string    `json:"lastFullRunId"`
-	Verdict       *Verdict   `json:"verdict"`
-	Report        *ReportRef `json:"report"`
+	LastFullRunID *string    `json:"lastFullRunId" tstype:"string | null,required"`
+	Verdict       *Verdict   `json:"verdict" tstype:"Verdict | null,required"`
+	Report        *ReportRef `json:"report" tstype:"ReportRef | null,required"`
 	// Delivery is the delivery that still stands. It is
 	// worked out when the checkout is read and never cached.
 	Delivery      *Delivery `json:"delivery,omitempty"`
-	QueuePosition *int      `json:"queuePosition"`
+	QueuePosition *int      `json:"queuePosition" tstype:"number | null,required"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
+// ReportState is where a report is between the agent and the person.
+type ReportState string
+
+// Report states. The last four repeat a stored delivery that still stands.
+const (
+	ReportStateDraft       ReportState = "draft"
+	ReportStateReview      ReportState = "review"
+	ReportStateMerging     ReportState = "merging"
+	ReportStateMerged      ReportState = "merged"
+	ReportStateMergeFailed ReportState = "merge_failed"
+	ReportStatePROpen      ReportState = "pr_open"
+)
+
 // ReportRef points at a checkout's work report once a summary was submitted.
 type ReportRef struct {
-	ID          string    `json:"id"`
-	State       string    `json:"state"`
-	SubmittedAt time.Time `json:"submittedAt"`
+	ID          string      `json:"id"`
+	State       ReportState `json:"state"`
+	SubmittedAt time.Time   `json:"submittedAt"`
 	// OpenRequests counts change requests no summary answered yet; a
 	// draft with some waits on the agent, not on a first summary.
 	OpenRequests int `json:"openRequests,omitempty"`

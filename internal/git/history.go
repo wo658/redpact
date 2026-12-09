@@ -196,10 +196,10 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	files := make([]FileChange, 0, len(entries))
 	for _, e := range entries {
 		c := e.change
-		if c.Status != Added {
+		if c.Status != StatusAdded {
 			c.Old = blobLines(blobs, e.oldOID, e.oldMode)
 		}
-		if c.Status != Deleted {
+		if c.Status != StatusDeleted {
 			c.New = blobLines(blobs, e.newOID, e.newMode)
 		}
 		files = append(files, c)
@@ -413,7 +413,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 		var e entry
 		switch {
 		case strings.HasPrefix(tok, "? "):
-			e.change = FileChange{Path: tok[2:], Status: Added}
+			e.change = FileChange{Path: tok[2:], Status: StatusAdded}
 		case strings.HasPrefix(tok, "1 "), strings.HasPrefix(tok, "2 "):
 			// "1 XY sub mH mI mW hH hI path"; type 2 adds a score and
 			// the original path as the next token.
@@ -432,11 +432,11 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 			e.gone = xy[1] == 'D' || (xy[0] == 'D' && xy[1] == '.')
 			switch {
 			case e.gone:
-				e.change.Status = Deleted
+				e.change.Status = StatusDeleted
 			case e.oldMode == "000000":
-				e.change.Status = Added
+				e.change.Status = StatusAdded
 			default:
-				e.change.Status = Modified
+				e.change.Status = StatusModified
 			}
 		case strings.HasPrefix(tok, "u "):
 			// "u XY sub m1 m2 m3 mW h1 h2 h3 path": compare with ours.
@@ -444,7 +444,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 			if len(f) != 11 {
 				return Changes{}, fmt.Errorf("git status: unexpected record %q", tok)
 			}
-			e.change = FileChange{Path: f[10], Status: Modified}
+			e.change = FileChange{Path: f[10], Status: StatusModified}
 			e.oldMode, e.oldOID = f[4], f[8]
 		default:
 			continue
@@ -467,7 +467,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 	var changedAt time.Time
 	for _, e := range entries {
 		ch := e.change
-		if ch.Status != Added {
+		if ch.Status != StatusAdded {
 			ch.Old = blobLines(blobs, e.oldOID, e.oldMode)
 		}
 		if !e.gone {

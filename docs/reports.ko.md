@@ -26,9 +26,8 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
 - 요약은 판정을 바꾸지 않습니다.
 - 플래그 없이 `redpact result`를 실행하면 보고서를 JSON으로 출력합니다.
   `state`, `version`, `facts`, 열린 `changeRequests`, `delivery`가 들어
-  있으며, 구조는
-  [`schema/result-output.schema.json`](../schema/result-output.schema.json)에
-  있습니다.
+  있으며, 구조는 [`internal/api/result.go`](../internal/api/result.go)의
+  `ResultOutput` 타입입니다.
 
 보고서 상태는 `draft`(요약 없음), `review`(검토 대기), `merging`, `merged`,
 `merge_failed`, `pr_open`으로 바뀌어 갑니다.

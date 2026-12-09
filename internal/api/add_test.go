@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
 )
 
 type fakeAdder struct {
@@ -27,6 +29,9 @@ func (f *fakeAdder) Remove(id string) error {
 }
 
 func (f *fakeAdder) Add(_ context.Context, dir string) (evidence.Checkout, error) {
+	if dir == "/nogit" {
+		return evidence.Checkout{}, fmt.Errorf("%w: %w", checkout.ErrNotRepository, &git.MissingError{Err: errors.New("no git on PATH")})
+	}
 	if dir != "/wt/b" && dir != "/home/me/wt/b" {
 		return evidence.Checkout{}, fmt.Errorf("%w: %s", checkout.ErrNotRepository, dir)
 	}
@@ -45,12 +50,13 @@ func TestAddCheckout(t *testing.T) {
 		{name: "home", body: `{"dir": "~/wt/b"}`, want: 201, wantDir: "/home/me/wt/b"},
 		{name: "spaces trimmed", body: `{"dir": "  /wt/b  "}`, want: 201, wantDir: "/wt/b"},
 		{name: "not a repository", body: `{"dir": "/tmp"}`, want: 400, wantCode: "not_repository"},
+		{name: "git cannot run", body: `{"dir": "/nogit"}`, want: 503, wantCode: "git_missing"},
 		{name: "no JSON", body: `/wt/b`, want: 400, wantCode: "invalid_request"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
-			resp := s.do(t, "POST", "/api/checkouts", tt.body, nil)
+			resp := s.do(t, "POST", "/api/v1/checkouts", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -67,7 +73,7 @@ func TestAddCheckout(t *testing.T) {
 
 func TestSignInCheck(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/agents/sign-in/check", "", nil)
+	resp := s.do(t, "GET", "/api/v1/agentSignIn:check", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != 200 || !strings.Contains(body, `"ready":false`) || !strings.Contains(body, `"cli":`) {
 		t.Fatalf("check = %d %s, want a check that is not ready", resp.StatusCode, body)
@@ -87,7 +93,7 @@ func TestRemoveCheckout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			s := newServer(t, nil)
-			resp := s.do(t, "DELETE", "/api/checkouts/"+tt.id, "", nil)
+			resp := s.do(t, "DELETE", "/api/v1/checkouts/"+tt.id, "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)

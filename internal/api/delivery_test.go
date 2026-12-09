@@ -25,7 +25,7 @@ func (f *fakeDeliveries) answer(call, into string) (evidence.Delivery, error) {
 	if f.err != nil {
 		return evidence.Delivery{}, f.err
 	}
-	d := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: into, Head: "abc", Version: 2, At: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
+	d := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: into, Head: "abc", Version: 2, At: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
 	return d.Whole(), nil
 }
 
@@ -63,33 +63,33 @@ func TestDeliveryRoutes(t *testing.T) {
 		wantCode string
 		wantCall string
 	}{
-		{name: "deliver", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, want: 202, wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver and stop on a conflict", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": false}`, want: 202, wantCall: "request " + id + " 2 merge main false"},
-		{name: "deliver and resolve conflicts", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": true}`, want: 202, wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver without JSON", path: "/delivery", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "deliver into nothing", path: "/delivery", body: `{"version": 2, "how": "merge"}`, err: refused(report.MergeInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + id + " 2 merge  true"},
-		{name: "deliver as a pull request", path: "/delivery", body: `{"version": 2, "how": "pr", "into": "main", "remote": "git@github.com:acme/shop.git"}`, want: 202, wantCall: "request " + id + " 2 pr main true git@github.com:acme/shop.git"},
-		{name: "a pull request without gh", path: "/delivery", body: `{"version": 2, "how": "pr", "into": "main", "remote": "r"}`, err: refused(report.PRUnavailable), want: 409, wantCode: "pr_unavailable", wantCall: "request " + id + " 2 pr main true r"},
-		{name: "a pull request to a changed origin", path: "/delivery", body: `{"version": 2, "how": "pr", "into": "main", "remote": "r"}`, err: refused(report.RemoteChanged), want: 409, wantCode: "remote_changed", wantCall: "request " + id + " 2 pr main true r"},
-		{name: "deliver an unknown checkout", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.MergeNotFound), want: 404, wantCode: "not_found", wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver without a version", path: "/delivery", body: `{"how": "merge", "into": "main"}`, want: 400, wantCode: "invalid_request"},
-		{name: "deliver what is not in review", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.NotReviewable), want: 409, wantCode: "not_reviewable", wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver another version", path: "/delivery", body: `{"version": 1, "how": "merge", "into": "main"}`, err: refused(report.VersionMismatch), want: 409, wantCode: "version_mismatch", wantCall: "request " + id + " 1 merge main true"},
-		{name: "deliver twice", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.Delivering), want: 409, wantCode: "already_delivering", wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver while stopping", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.MergeClosed), want: 503, wantCode: "shutting_down", wantCall: "request " + id + " 2 merge main true"},
-		{name: "deliver with a broken store", path: "/delivery", body: `{"version": 2, "how": "merge", "into": "main"}`, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "request " + id + " 2 merge main true"},
-		{name: "fix", path: "/fix", body: `{}`, want: 202, wantCall: "fix " + id},
-		{name: "fix without a body", path: "/fix", body: ``, want: 202, wantCall: "fix " + id},
-		{name: "fix without a conflict", path: "/fix", body: `{}`, err: refused(report.NoConflict), want: 409, wantCode: "no_conflict", wantCall: "fix " + id},
+		{name: "deliver", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, want: 202, wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver and stop on a conflict", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": false}`, want: 202, wantCall: "request " + id + " 2 merge main false"},
+		{name: "deliver and resolve conflicts", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": true}`, want: 202, wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver without JSON", path: ":deliver", body: `nope`, want: 400, wantCode: "invalid_request"},
+		{name: "deliver into nothing", path: ":deliver", body: `{"version": 2, "how": "merge"}`, err: refused(report.MergeInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + id + " 2 merge  true"},
+		{name: "deliver as a pull request", path: ":deliver", body: `{"version": 2, "how": "pr", "into": "main", "remote": "git@github.com:acme/shop.git"}`, want: 202, wantCall: "request " + id + " 2 pr main true git@github.com:acme/shop.git"},
+		{name: "a pull request without gh", path: ":deliver", body: `{"version": 2, "how": "pr", "into": "main", "remote": "r"}`, err: refused(report.PRUnavailable), want: 409, wantCode: "pr_unavailable", wantCall: "request " + id + " 2 pr main true r"},
+		{name: "a pull request to a changed origin", path: ":deliver", body: `{"version": 2, "how": "pr", "into": "main", "remote": "r"}`, err: refused(report.RemoteChanged), want: 409, wantCode: "remote_changed", wantCall: "request " + id + " 2 pr main true r"},
+		{name: "deliver an unknown checkout", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.MergeNotFound), want: 404, wantCode: "not_found", wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver without a version", path: ":deliver", body: `{"how": "merge", "into": "main"}`, want: 400, wantCode: "invalid_request"},
+		{name: "deliver what is not in review", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.NotReviewable), want: 409, wantCode: "not_reviewable", wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver another version", path: ":deliver", body: `{"version": 1, "how": "merge", "into": "main"}`, err: refused(report.VersionMismatch), want: 409, wantCode: "version_mismatch", wantCall: "request " + id + " 1 merge main true"},
+		{name: "deliver twice", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.Delivering), want: 409, wantCode: "already_delivering", wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver while stopping", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, err: refused(report.MergeClosed), want: 503, wantCode: "shutting_down", wantCall: "request " + id + " 2 merge main true"},
+		{name: "deliver with a broken store", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main"}`, err: errors.New("disk on fire"), want: 500, wantCode: "internal", wantCall: "request " + id + " 2 merge main true"},
+		{name: "fix", path: ":fix", body: `{}`, want: 202, wantCall: "fix " + id},
+		{name: "fix without a body", path: ":fix", body: ``, want: 202, wantCall: "fix " + id},
+		{name: "fix without a conflict", path: ":fix", body: `{}`, err: refused(report.NoConflict), want: 409, wantCode: "no_conflict", wantCall: "fix " + id},
 		// A refused agent start keeps the launch code.
-		{name: "fix while an agent runs", path: "/fix", body: `{}`, err: refused("agent_running"), want: 409, wantCode: "agent_running", wantCall: "fix " + id},
-		{name: "fix with a CLI that cannot be sandboxed", path: "/fix", body: `{}`, err: refused(report.MergeCode(agent.NotSupported)), want: 501, wantCode: "not_supported", wantCall: "fix " + id},
+		{name: "fix while an agent runs", path: ":fix", body: `{}`, err: refused("agent_running"), want: 409, wantCode: "agent_running", wantCall: "fix " + id},
+		{name: "fix with a CLI that cannot be sandboxed", path: ":fix", body: `{}`, err: refused(report.MergeCode(agent.NotSupported)), want: 501, wantCode: "not_supported", wantCall: "fix " + id},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.deliveries.err = tt.err
-			resp := s.do(t, "POST", "/api/checkouts/"+id+tt.path, tt.body, nil)
+			resp := s.do(t, "POST", "/api/v1/checkouts/"+id+tt.path, tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status = %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -129,7 +129,7 @@ func TestDeliveryRoutes(t *testing.T) {
 func TestDeliveryOptions(t *testing.T) {
 	const id = "aaaaaaaaaaaa"
 	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/checkouts/"+id+"/delivery/options", "", nil)
+	resp := s.do(t, "GET", "/api/v1/checkouts/"+id+"/deliveryOptions", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != 200 {
 		t.Fatalf("status = %d: %s", resp.StatusCode, body)
@@ -145,7 +145,7 @@ func TestDeliveryOptions(t *testing.T) {
 
 	s = newServer(t, nil)
 	s.deliveries.err = &report.MergeError{Code: report.MergeNotFound, Err: errors.New("unknown checkout")}
-	if resp := s.do(t, "GET", "/api/checkouts/"+id+"/delivery/options", "", nil); resp.StatusCode != 404 {
+	if resp := s.do(t, "GET", "/api/v1/checkouts/"+id+"/deliveryOptions", "", nil); resp.StatusCode != 404 {
 		t.Fatalf("unknown checkout: status = %d, want 404", resp.StatusCode)
 	}
 }

@@ -21,30 +21,35 @@ func TestGitEndpoints(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/api/repos", 200, `[{"id":"r1","projectId":"r1","name":"r1","path":"/r1","base":"main"}]`},
-		{"/api/projects", 200, `[{"id":"r1","name":"r1","listed":false,"stackRepoId":"r1","repoIds":["r1"],"repos":[{"id":"r1","name":"r1","path":"/r1","known":true}]}]`},
-		{"/api/projects/r1/stack", 200, `{"projectId":"r1","services":[]}`},
-		{"/api/projects/nope/stack", 404, `"not_found"`},
-		{"/api/projects/r1/inbox", 200, `{"projectId":"r1","counts":{},"rows":[],"warnings":[]}`},
-		{"/api/projects/nope/inbox", 404, `"not_found"`},
-		{"/api/repos/r1/work", 200, `{"repo":"r1","base":"main","items":[],"warnings":[]}`},
-		{"/api/repos/nope/work", 404, `"not_found"`},
-		{"/api/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
-		{"/api/repos/r1/commits/" + sha + "/changes", 200, `{"files":[{"path":"bin","status":"added","old":null,"new":null}],"truncated":false}`},
-		{"/api/repos/r1/commits/abc/changes", 400, `"invalid_request"`},
-		{"/api/repos/r1/commits/" + sha + "/tree", 200, `{"paths":["a.txt"],"truncated":false}`},
-		{"/api/repos/r1/commits/" + sha + "/files?path=a.txt", 200, `{"path":"a.txt","lines":["x"]}`},
-		{"/api/repos/r1/commits/" + sha + "/files?path=..%2Fx", 400, `"invalid_request"`},
-		{"/api/repos/r1/commits/" + sha + "/files", 400, `"invalid_request"`},
-		{"/api/checkouts/aaaaaaaaaaaa/changes", 200, `{"files":[],"truncated":true}`},
-		{"/api/checkouts/bbbbbbbbbbbb/changes", 404, `"not_found"`},
-		{"/api/checkouts/aaaaaaaaaaaa/tree", 200, `{"paths":["w.txt"],"truncated":false}`},
-		{"/api/checkouts/bbbbbbbbbbbb/tree", 404, `"not_found"`},
-		{"/api/checkouts/aaaaaaaaaaaa/files?path=w.txt", 200, `{"path":"w.txt","lines":["now"]}`},
-		{"/api/checkouts/aaaaaaaaaaaa/files?path=..%2Fx", 400, `"invalid_request"`},
-		{"/api/checkouts/aaaaaaaaaaaa/files", 400, `"invalid_request"`},
-		{"/api/repos/r1/tests", 200, `{"found":true,"valid":true,"tests":[{"name":"unit","mode":"in-process","command":"go test ./...","timeout":"30m0s","default":true}],"warnings":[]}`},
-		{"/api/repos/nope/tests", 404, `"not_found"`},
+		{"/api/v1/repos", 200, `[{"id":"r1","projectId":"r1","name":"r1","path":"/r1","base":"main"}]`},
+		{"/api/v1/projects", 200, `[{"id":"r1","name":"r1","listed":false,"stackRepoId":"r1","repoIds":["r1"],"repos":[{"id":"r1","name":"r1","path":"/r1","known":true}]}]`},
+		{"/api/v1/projects/r1/stack", 200, `{"projectId":"r1","services":[]}`},
+		{"/api/v1/projects/nope/stack", 404, `"not_found"`},
+		{"/api/v1/projects/r1/inbox", 200, `{"projectId":"r1","counts":{},"rows":[],"warnings":[]}`},
+		{"/api/v1/projects/nope/inbox", 404, `"not_found"`},
+		{"/api/v1/repos/r1/work", 200, `{"repo":"r1","base":"main","items":[],"warnings":[]}`},
+		{"/api/v1/repos/nope/work", 404, `"not_found"`},
+		{"/api/v1/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
+		{"/api/v1/repos/r1/commits/" + sha + "/changes", 200, `{"files":[{"path":"bin","status":"added","old":null,"new":null}],"truncated":false}`},
+		{"/api/v1/repos/r1/commits/abc/changes", 400, `"invalid_request"`},
+		{"/api/v1/repos/r1/commits/" + sha + "/tree", 200, `{"paths":["a.txt"],"truncated":false}`},
+		{"/api/v1/repos/r1/commits/" + sha + "/files/a.txt", 200, `{"path":"a.txt","lines":["x"]}`},
+		{"/api/v1/repos/r1/commits/" + sha + "/files/..%2Fx", 400, `"invalid_request"`},
+		{"/api/v1/repos/r1/commits/" + sha + "/files/%2E%2E/x", 400, `"invalid_request"`},
+		{"/api/v1/repos/r1/commits/" + sha + "/files/src/a.txt", 200, `{"path":"src/a.txt","lines":["x"]}`},
+		{"/api/v1/repos/r1/commits/" + sha + "/files/", 400, `"invalid_request"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/changes", 200, `{"files":[],"truncated":true}`},
+		{"/api/v1/checkouts/bbbbbbbbbbbb/changes", 404, `"not_found"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/tree", 200, `{"paths":["w.txt"],"truncated":false}`},
+		{"/api/v1/checkouts/bbbbbbbbbbbb/tree", 404, `"not_found"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/w.txt", 200, `{"path":"w.txt","lines":["now"]}`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/..%2Fx", 400, `"invalid_request"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/%2E%2E/x", 400, `"invalid_request"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/src/..%2F..%2Fx", 400, `"invalid_request"`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/src/w.txt", 200, `{"path":"src/w.txt","lines":["now"]}`},
+		{"/api/v1/checkouts/aaaaaaaaaaaa/files/", 400, `"invalid_request"`},
+		{"/api/v1/repos/r1/tests", 200, `{"found":true,"valid":true,"tests":[{"name":"unit","mode":"in-process","command":"go test ./...","timeout":"30m0s","default":true}],"warnings":[]}`},
+		{"/api/v1/repos/nope/tests", 404, `"not_found"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
@@ -61,26 +66,18 @@ func TestGitEndpoints(t *testing.T) {
 // names.
 func TestReveal(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, "POST", "/api/checkouts/aaaaaaaaaaaa/reveal", `{"path":"/etc"}`, nil)
+	resp := s.do(t, "POST", "/api/v1/checkouts/aaaaaaaaaaaa:reveal", `{"path":"/etc"}`, nil)
 	if body := readBody(t, resp); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"path":"/wt/a"`) || s.revealed != "/wt/a" {
 		t.Fatalf("reveal = %d %s, revealed %q; want 200 and /wt/a", resp.StatusCode, body, s.revealed)
 	}
-	resp = s.do(t, "POST", "/api/checkouts/bbbbbbbbbbbb/reveal", `{}`, nil)
+	resp = s.do(t, "POST", "/api/v1/checkouts/bbbbbbbbbbbb:reveal", `{}`, nil)
 	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
 		t.Fatalf("reveal of an unknown checkout = %d %s, want 404", resp.StatusCode, body)
 	}
 	s.revealErr = errors.New("no file manager")
-	resp = s.do(t, "POST", "/api/checkouts/aaaaaaaaaaaa/reveal", `{}`, nil)
+	resp = s.do(t, "POST", "/api/v1/checkouts/aaaaaaaaaaaa:reveal", `{}`, nil)
 	if body := readBody(t, resp); resp.StatusCode != http.StatusInternalServerError || !strings.Contains(body, "no file manager") {
 		t.Fatalf("failed reveal = %d %s, want 500 with the reason", resp.StatusCode, body)
-	}
-}
-
-func TestGitEndpointsNeedToken(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/repos", "", map[string]string{"Authorization": ""})
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status %d, want 401", resp.StatusCode)
 	}
 }
 
@@ -134,7 +131,7 @@ func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (git.Changes, 
 	if err := checkSHA(sha); err != nil {
 		return git.Changes{}, err
 	}
-	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.Added}}}, nil
+	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.StatusAdded}}}, nil
 }
 
 func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {

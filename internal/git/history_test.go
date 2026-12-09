@@ -161,21 +161,21 @@ func TestCommitChanges(t *testing.T) {
 		truncated bool
 	}{
 		{"root commit", sha["first"], 10, []FileChange{
-			{Path: "a.txt", Status: Added, New: []string{"one", "two"}},
-			{Path: "b.txt", Status: Added, New: []string{"bee"}},
-			{Path: "dir/c.txt", Status: Added, New: []string{}},
+			{Path: "a.txt", Status: StatusAdded, New: []string{"one", "two"}},
+			{Path: "b.txt", Status: StatusAdded, New: []string{"bee"}},
+			{Path: "dir/c.txt", Status: StatusAdded, New: []string{}},
 		}, false},
 		{"edit and binary", sha["second"], 10, []FileChange{
-			{Path: "a.txt", Status: Modified, Old: []string{"one", "two"}, New: []string{"one", "2"}},
-			{Path: "bin.dat", Status: Added},
+			{Path: "a.txt", Status: StatusModified, Old: []string{"one", "two"}, New: []string{"one", "2"}},
+			{Path: "bin.dat", Status: StatusAdded},
 		}, false},
 		{"add and delete", sha["f1"], 10, []FileChange{
-			{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
-			{Path: "new.txt", Status: Added, New: []string{"fresh"}},
+			{Path: "b.txt", Status: StatusDeleted, Old: []string{"bee"}},
+			{Path: "new.txt", Status: StatusAdded, New: []string{"fresh"}},
 		}, false},
 		{"capped", sha["first"], 2, []FileChange{
-			{Path: "a.txt", Status: Added, New: []string{"one", "two"}},
-			{Path: "b.txt", Status: Added, New: []string{"bee"}},
+			{Path: "a.txt", Status: StatusAdded, New: []string{"one", "two"}},
+			{Path: "b.txt", Status: StatusAdded, New: []string{"bee"}},
 		}, true},
 	}
 	for _, tt := range tests {
@@ -201,12 +201,12 @@ func TestBranchChanges(t *testing.T) {
 		t.Fatalf("BranchChanges: %v", err)
 	}
 	assertChanges(t, got, []FileChange{
-		{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
-		{Path: "new.txt", Status: Added, New: []string{"fresh"}},
+		{Path: "b.txt", Status: StatusDeleted, Old: []string{"bee"}},
+		{Path: "new.txt", Status: StatusAdded, New: []string{"fresh"}},
 	}, false)
 	got, _ = CLI{}.BranchChanges(ctx, wt, "main", 1)
 	assertChanges(t, got, []FileChange{
-		{Path: "b.txt", Status: Deleted, Old: []string{"bee"}},
+		{Path: "b.txt", Status: StatusDeleted, Old: []string{"bee"}},
 	}, true)
 	// The base branch itself has nothing of its own.
 	got, err = CLI{}.BranchChanges(ctx, repo, "main", 10)
@@ -319,11 +319,11 @@ func TestWorkingChanges(t *testing.T) {
 		t.Fatalf("WorkingChanges: %v", err)
 	}
 	assertChanges(t, got, []FileChange{
-		{Path: ".gitignore", Status: Added, New: []string{"*.log"}},
-		{Path: "a.txt", Status: Modified, Old: []string{"one", "two"}, New: []string{"one", "three"}},
-		{Path: "new.txt", Status: Deleted, Old: []string{"fresh"}},
-		{Path: "staged.txt", Status: Added, New: []string{"s"}},
-		{Path: "untracked/u.txt", Status: Added, New: []string{"u"}},
+		{Path: ".gitignore", Status: StatusAdded, New: []string{"*.log"}},
+		{Path: "a.txt", Status: StatusModified, Old: []string{"one", "two"}, New: []string{"one", "three"}},
+		{Path: "new.txt", Status: StatusDeleted, Old: []string{"fresh"}},
+		{Path: "staged.txt", Status: StatusAdded, New: []string{"s"}},
+		{Path: "untracked/u.txt", Status: StatusAdded, New: []string{"u"}},
 	}, false)
 
 	got, _ = CLI{}.WorkingChanges(ctx, wt, 2)

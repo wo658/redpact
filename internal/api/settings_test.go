@@ -34,26 +34,11 @@ func TestMachineSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.machine, s.machineErr = tt.machine, tt.err
-			resp := s.do(t, "GET", "/api/machine", "", nil)
+			resp := s.do(t, "GET", "/api/v1/machineSettings", "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want || !strings.Contains(body, tt.wantBody) {
-				t.Fatalf("GET /api/machine = %d %s, want %d containing %s", resp.StatusCode, body, tt.want, tt.wantBody)
+				t.Fatalf("GET /api/v1/machineSettings = %d %s, want %d containing %s", resp.StatusCode, body, tt.want, tt.wantBody)
 			}
 		})
-	}
-}
-
-func TestLocalValueNames(t *testing.T) {
-	s := newServer(t, nil)
-	s.localValues = map[string]map[string]string{"r1": {"OPENAI_API_KEY": "k", "DATABASE_URL": "u"}}
-	tests := []struct{ repo, want string }{
-		{repo: "r1", want: `{"names":["DATABASE_URL","OPENAI_API_KEY"]}`},
-		{repo: "r2", want: `{"names":[]}`},
-	}
-	for _, tt := range tests {
-		body := readBody(t, s.do(t, "GET", "/api/repos/"+tt.repo+"/local-values", "", nil))
-		if strings.TrimSpace(body) != tt.want {
-			t.Fatalf("local values of %s = %s, want %s", tt.repo, body, tt.want)
-		}
 	}
 }

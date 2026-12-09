@@ -11,13 +11,13 @@ import (
 type AgentState string
 
 const (
-	Idle AgentState = "idle"
-	// Editing: files in the worktree changed within ActiveWindow, most
+	AgentStateIdle AgentState = "idle"
+	// AgentStateEditing: files in the worktree changed within ActiveWindow, most
 	// likely the user's own agent at work. Redpact cannot see that agent,
 	// so this is a guess from the files.
-	Editing AgentState = "editing"
-	// Working: an agent Redpact started runs in the checkout.
-	Working AgentState = "working"
+	AgentStateEditing AgentState = "editing"
+	// AgentStateWorking: an agent Redpact started runs in the checkout.
+	AgentStateWorking AgentState = "working"
 )
 
 // ActiveWindow is how recent a change must be for Editing.
@@ -51,16 +51,16 @@ type Item struct {
 	Delivery evidence.Delivery `json:"delivery"`
 	// ForkedFrom is the base commit the branch left from, when known.
 	ForkedFrom string `json:"forkedFrom"`
-	Ahead      *int   `json:"ahead"`
+	Ahead      *int   `json:"ahead" tstype:"number | null,required"`
 	// Landed: the branch's own commits are on its base (git.Landed),
 	// merged through Redpact or not.
 	Landed        bool                `json:"landed"`
-	Behind        *int                `json:"behind"`
-	Verdict       *evidence.Verdict   `json:"verdict"`
-	Report        *evidence.ReportRef `json:"report"`
-	QueuePosition *int                `json:"queuePosition"`
+	Behind        *int                `json:"behind" tstype:"number | null,required"`
+	Verdict       *evidence.Verdict   `json:"verdict" tstype:"evidence.Verdict | null,required"`
+	Report        *evidence.ReportRef `json:"report" tstype:"evidence.ReportRef | null,required"`
+	QueuePosition *int                `json:"queuePosition" tstype:"number | null,required"`
 	Files         []git.FileStat      `json:"files"`
-	Uncommitted   *Uncommitted        `json:"uncommitted"`
+	Uncommitted   *Uncommitted        `json:"uncommitted" tstype:"Uncommitted | null,required"`
 	UpdatedAt     time.Time           `json:"updatedAt"`
 }
 
@@ -81,7 +81,7 @@ func NewItem(c evidence.Checkout, base string, commits []git.Commit, working git
 		Branch:        c.Branch,
 		Base:          base,
 		Title:         c.Branch,
-		AgentState:    Idle,
+		AgentState:    AgentStateIdle,
 		Delivery:      evidence.NoDelivery(),
 		Ahead:         c.Ahead,
 		Behind:        c.Behind,
@@ -144,11 +144,11 @@ func WithAgent(it Item, now time.Time, agentID string) Item {
 	it.AgentID = agentID
 	switch {
 	case agentID != "":
-		it.AgentState = Working
+		it.AgentState = AgentStateWorking
 	case it.Uncommitted != nil && now.Sub(it.Uncommitted.At) <= ActiveWindow:
-		it.AgentState = Editing
+		it.AgentState = AgentStateEditing
 	default:
-		it.AgentState = Idle
+		it.AgentState = AgentStateIdle
 	}
 	return it
 }

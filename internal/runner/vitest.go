@@ -56,21 +56,21 @@ func Vitest(data []byte, dir string) ([]evidence.Case, error) {
 			}
 			switch a.Status {
 			case "passed":
-				c.Status = evidence.CasePassed
+				c.Status = evidence.CaseStatusPassed
 			case "failed":
-				c.Status = evidence.CaseFailed
+				c.Status = evidence.CaseStatusFailed
 				c.Output = strings.Join(a.FailureMessages, "\n")
 				c.Message = firstLine(c.Output)
 				failed = true
 			default:
 				// skipped, pending, todo and disabled did not run.
-				c.Status = evidence.CaseSkipped
+				c.Status = evidence.CaseStatusSkipped
 			}
 			out = append(out, c)
 		}
 		if f.Status == "failed" && !failed {
 			msg := strings.TrimSpace(f.Message)
-			out = append(out, evidence.Case{Suite: suite, Name: FileCase, Status: evidence.CaseFailed, Message: firstLine(msg), Output: msg})
+			out = append(out, evidence.Case{Suite: suite, Name: FileCase, Status: evidence.CaseStatusFailed, Message: firstLine(msg), Output: msg})
 		}
 	}
 	return out, nil

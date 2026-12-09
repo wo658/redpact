@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"time"
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
@@ -67,13 +66,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Version:   current,
 		Home:      userHome,
 		Skills:    skills.FS(),
-		Settings:  tests,
 		Installer: setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		Connector: setup.ProjectService{
 			Worktree: git.CLI{},
 			Files:    store.FS{},
 			Skill:    setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		},
+		// A scan only reads the worktree, so it runs here: a setup agent's
+		// sandbox reaches no runtime.
+		Scanner:  api.LocalScanner{Setup: setup.Service{Worktree: git.CLI{}, Files: store.FS{}, Scanner: setup.FileScanner{}}},
 		ReadFile: os.ReadFile,
 		Environ:  os.Environ(),
 		Doctor:   checkup(docker.NewFinder("")),
@@ -85,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Updater = updates
 	}
 	// Only the commands that record or reach the runtime need the data
-	// folder, so status, guide and skills still work without one.
+	// folder, so guide and skills still work without one.
 	home, err := store.Home()
 	machineHome := home
 	if err != nil {
@@ -100,32 +101,35 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
 	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForGuide
-	env.Setup = setupService(home, err, services)
-	env.Projects = projectLists(home, err)
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
-		env.Tester, env.Vault = missing, missing
+		env.Tester = missing
+		noRuntime := func(context.Context) (api.Client, error) { return api.Client{}, err }
+		env.Vault = cli.RuntimeVault{Connect: noRuntime}
+		env.Reporter = cli.RuntimeReporter{Connect: noRuntime}
+		env.Status = cli.RuntimeStatus{Connect: noRuntime}
+		env.Setup = cli.RuntimeSetup{Connect: noRuntime}
+		env.Projects = cli.RuntimeProjects{Connect: noRuntime}
+		env.Diagrams = cli.RuntimeDiagrams{Connect: noRuntime}
 		env.Serve, env.Open = missing.Run, missing.Run
 		return cli.Run(ctx, args, env)
 	}
 	if exeErr == nil {
 		env.Updater = cli.RuntimeUpdater{Updater: updates, Home: home, Spawn: api.Spawner(home), Log: stderr}
 	}
-	env.Explore = cli.Explorer{Store: store.New(home), Git: git.CLI{}, Now: time.Now}.Run
 	env.Doctor = checkup(dockerFinder(home))
 	connect := api.Connector{Home: home, Version: current, Spawn: api.Spawner(home)}.Connect
+	env.Explore = cli.Explorer{Records: cli.RuntimeExplorations{Connect: connect}}.Run
 	env.Reporter = cli.RuntimeReporter{Connect: connect}
 	env.Diagrams = cli.RuntimeDiagrams{Connect: connect}
-	portHost, _ := dockerEnv().Published()
-	env.SessionServices = runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: portHost}.List
-	env.Reports = cli.StoredReports{Files: report.Files{Dir: home}}
-	env.Vault = locals(home)
-	// Outside the runtime only the records say which runs are under way.
-	records := store.New(home)
-	env.Releaser = sweeper(home, runner.RecordedRuns{Runs: records.ListRuns, Load: records.LoadRun}, stderr)
-	env.Tester = cli.RuntimeTester{Connect: connect, Runner: testRunner("", nil), Env: os.Environ()}
+	env.Status = cli.RuntimeStatus{Connect: connect}
+	env.Vault = cli.RuntimeVault{Connect: connect}
+	env.Releaser = cli.RuntimeReleaser{Connect: connect}
+	env.Setup = cli.RuntimeSetup{Connect: connect}
+	env.Projects = cli.RuntimeProjects{Connect: connect}
+	env.Tester = cli.RuntimeTester{Connect: connect, Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
-		env.Tester = cli.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
+		env.Tester = api.LocalTester{Recorder: recorder(home, services), Env: os.Environ(), Style: env.ReportStyle}
 	}
 	// An agent's sandbox needs the data folder by an absolute path.
 	dataDir, absErr := filepath.Abs(home)
@@ -143,36 +147,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // setupService checks proposed settings and keeps the checks in the data
-// folder; without one, scan still works and check and apply report why not.
-func setupService(home string, homeErr error, services *runner.Services) setup.Service {
-	var checks setup.Checks = store.Unavailable{Err: homeErr}
-	tests := testRunner("", nil)
-	if homeErr == nil {
-		checks = store.New(home)
-		tests = testRunner(home, services)
-	}
+// folder.
+func setupService(home string, services *runner.Services) setup.Service {
 	return setup.Service{
 		Worktree: git.CLI{},
 		Files:    store.FS{},
 		Scanner:  setup.FileScanner{},
-		Runner:   tests,
-		Checks:   checks,
+		Runner:   testRunner(home, services),
+		Checks:   store.New(home),
 		Clock:    systemClock{},
 	}
 }
 
-// projectLists sets projects up and keeps their lists in the data folder;
-// without one, scan still works and the rest report why not.
-func projectLists(home string, homeErr error) setup.Lists {
-	var lists setup.ListStore = store.Unavailable{Err: homeErr}
-	if homeErr == nil {
-		lists = store.New(home)
-	}
+// projectLists sets projects up and keeps their lists in the data folder.
+func projectLists(home string) setup.Lists {
 	return setup.Lists{
 		Repos:   git.CLI{},
 		Files:   store.FS{},
 		Compose: docker.Reader{},
-		Store:   lists,
+		Store:   store.New(home),
 		Clock:   systemClock{},
 	}
 }
@@ -221,6 +214,12 @@ func checkup(finder *docker.Finder) setup.DoctorService {
 // where published ports are reached follows it.
 func dockerEnv() docker.Host {
 	return docker.Host{Addr: os.Getenv("DOCKER_HOST")}
+}
+
+// sessionServices lists the services worktrees' sessions keep running.
+func sessionServices(home string) runner.SessionServices {
+	host, _ := dockerEnv().Published()
+	return runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: host}
 }
 
 // newServices starts the services tests name with uses.

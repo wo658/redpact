@@ -44,7 +44,7 @@ func TestPullRequestRefusals(t *testing.T) {
 			name: "a pull request already open", ask: Ask{Version: 1, How: "pr", Into: "main", Remote: origin}, want: NotReviewable,
 			setup: func(h *mergeHarness) {
 				r := mergeReviewed(mergeCodeA)
-				r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", URL: "https://github.com/acme/shop/pull/1", Version: 1}
+				r.Delivery = &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", URL: "https://github.com/acme/shop/pull/1", Version: 1}
 				h.reports.reports[mergeID] = r
 			},
 		},
@@ -77,10 +77,10 @@ func TestPullRequestOpens(t *testing.T) {
 	h.git.held["om"] = true
 	d := h.pr(t, true)
 
-	if d.State != evidence.DeliveryPROpen || d.How != "pr" || d.Into != "main" || d.Head != "h1" || d.URL != "https://github.com/acme/shop/pull/1" {
+	if d.State != evidence.DeliveryStatePROpen || d.How != "pr" || d.Into != "main" || d.Head != "h1" || d.URL != "https://github.com/acme/shop/pull/1" {
 		t.Fatalf("delivery = %+v, want pr_open for h1 with the pull request's URL", d)
 	}
-	if got := h.state(mergeID); got != StatePROpen {
+	if got := h.state(mergeID); got != evidence.ReportStatePROpen {
 		t.Fatalf("report state = %q, want pr_open", got)
 	}
 	// The branch already holds origin's main, so it is pushed as it is:
@@ -111,7 +111,7 @@ func TestPullRequestCommentsOnAnOpenOne(t *testing.T) {
 	h.git.merged["h0"] = true
 	h.git.held["om"] = true
 	d := h.pr(t, true)
-	if d.State != evidence.DeliveryPROpen || d.URL != "https://github.com/acme/shop/pull/9" {
+	if d.State != evidence.DeliveryStatePROpen || d.URL != "https://github.com/acme/shop/pull/9" {
 		t.Fatalf("delivery = %+v, want the open pull request", d)
 	}
 	if len(h.github.created) != 0 || len(h.github.comments) != 1 || !strings.HasPrefix(h.github.comments[0], "https://github.com/acme/shop/pull/9 ") {
@@ -127,7 +127,7 @@ func TestPullRequestNeedsOriginsBaseMergedIn(t *testing.T) {
 		t.Run(fmt.Sprintf("autoResolve %v", autoResolve), func(t *testing.T) {
 			h := newMergeHarness(t)
 			d := h.pr(t, autoResolve)
-			if d.State != evidence.DeliveryFailed || d.Reason != evidence.ReasonBaseNotMerged || !strings.Contains(d.Detail, "origin/main") {
+			if d.State != evidence.DeliveryStateFailed || d.Reason != evidence.DeliveryReasonBaseNotMerged || !strings.Contains(d.Detail, "origin/main") {
 				t.Fatalf("delivery = %+v, want failed: base_not_merged naming origin/main", d)
 			}
 			for _, step := range []string{"push", "merge", "worktree", "commit"} {
@@ -158,9 +158,9 @@ func TestPullRequestFailures(t *testing.T) {
 		setup func(h *mergeHarness)
 		want  evidence.DeliveryReason
 	}{
-		{name: "the remote branch has commits the head lacks", setup: func(h *mergeHarness) { h.git.remote["feature"] = "r9" }, want: evidence.ReasonRemoteDiverged},
-		{name: "the push is refused", setup: func(h *mergeHarness) { h.git.pushErr = errors.New("permission denied") }, want: evidence.ReasonPushFailed},
-		{name: "gh fails", setup: func(h *mergeHarness) { h.github.ghErr = errors.New("HTTP 502") }, want: evidence.ReasonGHFailed},
+		{name: "the remote branch has commits the head lacks", setup: func(h *mergeHarness) { h.git.remote["feature"] = "r9" }, want: evidence.DeliveryReasonRemoteDiverged},
+		{name: "the push is refused", setup: func(h *mergeHarness) { h.git.pushErr = errors.New("permission denied") }, want: evidence.DeliveryReasonPushFailed},
+		{name: "gh fails", setup: func(h *mergeHarness) { h.github.ghErr = errors.New("HTTP 502") }, want: evidence.DeliveryReasonGHFailed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,10 +168,10 @@ func TestPullRequestFailures(t *testing.T) {
 			h.git.held["om"] = true
 			tt.setup(h)
 			d := h.pr(t, true)
-			if d.State != evidence.DeliveryFailed || d.Reason != tt.want || d.Detail == "" {
+			if d.State != evidence.DeliveryStateFailed || d.Reason != tt.want || d.Detail == "" {
 				t.Fatalf("delivery = %+v, want failed: %s with a detail", d, tt.want)
 			}
-			if got := h.state(mergeID); got != StateMergeFailed {
+			if got := h.state(mergeID); got != evidence.ReportStateMergeFailed {
 				t.Fatalf("report state = %q, want merge_failed", got)
 			}
 		})
@@ -182,7 +182,7 @@ func TestFollow(t *testing.T) {
 	const url = "https://github.com/acme/shop/pull/1"
 	open := func() Report {
 		r := mergeReviewed(mergeCodeA)
-		r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}
+		r.Delivery = &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}
 		return r
 	}
 	tests := []struct {
@@ -190,9 +190,9 @@ func TestFollow(t *testing.T) {
 		status PRStatus
 		want   evidence.Delivery
 	}{
-		{name: "still open", status: PRStatus{State: PROpen}, want: evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}},
-		{name: "merged on GitHub", status: PRStatus{State: PRMerged, MergeCommit: "gm1"}, want: evidence.Delivery{State: evidence.DeliveryMerged, How: "pr", Into: "main", Head: "h1", Commit: "gm1", URL: url, Version: 1, At: mergeT0}},
-		{name: "closed without merging", status: PRStatus{State: PRClosed}, want: evidence.Delivery{State: evidence.DeliveryFailed, How: "pr", Into: "main", Head: "h1", URL: url, Reason: evidence.ReasonPRClosed, Detail: "the pull request was closed without merging", Version: 1, At: mergeT0}},
+		{name: "still open", status: PRStatus{State: PROpen}, want: evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}},
+		{name: "merged on GitHub", status: PRStatus{State: PRMerged, MergeCommit: "gm1"}, want: evidence.Delivery{State: evidence.DeliveryStateMerged, How: "pr", Into: "main", Head: "h1", Commit: "gm1", URL: url, Version: 1, At: mergeT0}},
+		{name: "closed without merging", status: PRStatus{State: PRClosed}, want: evidence.Delivery{State: evidence.DeliveryStateFailed, How: "pr", Into: "main", Head: "h1", URL: url, Reason: evidence.DeliveryReasonPRClosed, Detail: "the pull request was closed without merging", Version: 1, At: mergeT0}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -210,11 +210,11 @@ func TestFollow(t *testing.T) {
 func TestSettleLeavesAnOpenPullRequest(t *testing.T) {
 	h := newMergeHarness(t)
 	r := mergeReviewed(mergeCodeA)
-	r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", URL: "https://github.com/acme/shop/pull/1", Version: 1}
+	r.Delivery = &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", URL: "https://github.com/acme/shop/pull/1", Version: 1}
 	h.reports.reports[mergeID] = r
 	h.git.merged["h1"] = true
 	h.Settle(context.Background())
-	if got := h.delivery(mergeID); got.State != evidence.DeliveryPROpen {
+	if got := h.delivery(mergeID); got.State != evidence.DeliveryStatePROpen {
 		t.Fatalf("delivery = %+v, want the pull request left to Follow", got)
 	}
 }
@@ -253,7 +253,7 @@ func TestFollowReadsNoWorktreeWithoutAnOpenPullRequest(t *testing.T) {
 			h := newMergeHarness(t)
 			if tt.open {
 				r := mergeReviewed(mergeCodeB)
-				r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h2", URL: url, Version: 1}
+				r.Delivery = &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", Head: "h2", URL: url, Version: 1}
 				h.reports.reports[secondID] = r
 				h.github.status[url] = PRStatus{State: PROpen}
 			}
@@ -269,7 +269,7 @@ func TestFollowEach(t *testing.T) {
 	const url = "https://github.com/acme/shop/pull/3"
 	h := newMergeHarness(t)
 	r := mergeReviewed(mergeCodeA)
-	r.Delivery = &evidence.Delivery{State: evidence.DeliveryPROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}
+	r.Delivery = &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: "pr", Into: "main", Head: "h1", URL: url, Version: 1}
 	h.reports.reports[mergeID] = r
 	h.github.status[url] = PRStatus{State: PRMerged, MergeCommit: "gm1"}
 
@@ -277,7 +277,7 @@ func TestFollowEach(t *testing.T) {
 	stopped, cancel := context.WithCancel(context.Background())
 	cancel()
 	h.FollowEach(stopped, nil)
-	if got := h.delivery(mergeID); got.State != evidence.DeliveryPROpen {
+	if got := h.delivery(mergeID); got.State != evidence.DeliveryStatePROpen {
 		t.Fatalf("delivery before a tick = %+v, want it still open", got)
 	}
 
@@ -293,7 +293,7 @@ func TestFollowEach(t *testing.T) {
 	tick <- time.Time{}
 	cancel()
 	<-done
-	if got := h.delivery(mergeID); got.State != evidence.DeliveryMerged {
+	if got := h.delivery(mergeID); got.State != evidence.DeliveryStateMerged {
 		t.Fatalf("delivery after a tick = %+v, want merged", got)
 	}
 }

@@ -27,18 +27,18 @@ const resultSettings = `{"tests": {
 func TestTestComparesCasesWithTheBase(t *testing.T) {
 	ref := Ref{Repo: "/main", Branch: "main", Commit: "b1b1b1b1b1", Tree: "base-tree"}
 	here := []evidence.Case{
-		{Suite: "p", Name: "TestOK", Status: evidence.CasePassed},
-		{Suite: "p", Name: "TestNew", Status: evidence.CaseFailed, Message: "new"},
-		{Suite: "p", Name: "TestOld", Status: evidence.CaseFailed, Message: "old"},
+		{Suite: "p", Name: "TestOK", Status: evidence.CaseStatusPassed},
+		{Suite: "p", Name: "TestNew", Status: evidence.CaseStatusFailed, Message: "new"},
+		{Suite: "p", Name: "TestOld", Status: evidence.CaseStatusFailed, Message: "old"},
 	}
 	baseCases := []evidence.Case{
-		{Suite: "p", Name: "TestNew", Status: evidence.CasePassed},
-		{Suite: "p", Name: "TestOld", Status: evidence.CaseFailed},
+		{Suite: "p", Name: "TestNew", Status: evidence.CaseStatusPassed},
+		{Suite: "p", Name: "TestOld", Status: evidence.CaseStatusFailed},
 	}
 	// More failed cases than a test keeps, the last one failing on the base.
 	var many, manyBase []evidence.Case
 	for i := range evidence.MaxCases + 2 {
-		many = append(many, evidence.Case{Suite: "p", Name: fmt.Sprintf("TestF%03d", i), Status: evidence.CaseFailed})
+		many = append(many, evidence.Case{Suite: "p", Name: fmt.Sprintf("TestF%03d", i), Status: evidence.CaseStatusFailed})
 	}
 	manyBase = append(manyBase, many[len(many)-1])
 	tests := []struct {
@@ -62,8 +62,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "cases split into new and failing on the base", tree: "t1",
 			baseStatus: Failed, baseCases: baseCases, baseRead: true,
-			wantState:    evidence.BrokenOnBase,
-			wantStates:   []evidence.TestState{evidence.NewFailure, evidence.BrokenOnBase},
+			wantState:    evidence.TestStateBrokenOnBase,
+			wantStates:   []evidence.TestState{evidence.TestStateNewFailure, evidence.TestStateBrokenOnBase},
 			wantCompared: true, wantNew: 1, wantOnBase: 1,
 			wantCounts:   &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{"unit fails on main too (b1b1b1b), so this worktree did not break it."},
@@ -72,7 +72,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			name: "the base results were not read", tree: "t1",
 			baseStatus: Failed, baseCases: nil, baseRead: false,
 			baseNote:   "cannot read the results: no go test -json events",
-			wantState:  evidence.BrokenOnBase,
+			wantState:  evidence.TestStateBrokenOnBase,
 			wantStates: []evidence.TestState{"", ""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{
@@ -83,7 +83,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "counts cover the failed cases a test does not keep", tree: "t1", here: many,
 			baseStatus: Failed, baseCases: manyBase, baseRead: true,
-			wantState:    evidence.BrokenOnBase,
+			wantState:    evidence.TestStateBrokenOnBase,
 			wantCompared: true, wantNew: evidence.MaxCases + 1, wantOnBase: 1,
 			wantCounts:    &evidence.CaseCounts{Failed: evidence.MaxCases + 2},
 			wantCaseCount: evidence.MaxCases,
@@ -91,8 +91,8 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		},
 		{
 			name: "the base ran the base's own code", tree: "base-tree",
-			wantState:    evidence.BrokenOnBase,
-			wantStates:   []evidence.TestState{evidence.BrokenOnBase, evidence.BrokenOnBase},
+			wantState:    evidence.TestStateBrokenOnBase,
+			wantStates:   []evidence.TestState{evidence.TestStateBrokenOnBase, evidence.TestStateBrokenOnBase},
 			wantCompared: true, wantOnBase: 2,
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{
@@ -102,7 +102,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		{
 			name: "results that cannot be read leave a note", tree: "t1",
 			baseStatus: Passed, readErr: errors.New("no go test -json events"),
-			wantState: evidence.NewFailure,
+			wantState: evidence.TestStateNewFailure,
 			wantWarnings: []string{
 				"unit: cannot read the results: no go test -json events",
 			},
@@ -112,7 +112,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			here:       here[:2],
 			baseStatus: Failed, baseCases: baseCases, baseRead: true,
 			readErr:    errors.New("b.xml: XML syntax error"),
-			wantState:  evidence.BrokenOnBase,
+			wantState:  evidence.TestStateBrokenOnBase,
 			wantStates: []evidence.TestState{""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 1},
 			wantWarnings: []string{
@@ -146,7 +146,7 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			var states []evidence.TestState
 			for _, c := range unit.Cases {
 				states = append(states, c.State)
-				if c.Status != evidence.CaseFailed {
+				if c.Status != evidence.CaseStatusFailed {
 					t.Fatalf("case %+v kept, want failed cases only", c)
 				}
 			}

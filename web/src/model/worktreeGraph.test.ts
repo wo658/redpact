@@ -6,7 +6,9 @@ const c = (sha: string, parents: string[], at: string) => ({ sha, parents, messa
 
 // m1 - m2 (main); a1 off m1 (feat/a, co-a); b1 off m2 (feat/b, co-b)
 const graph: RepoGraph = {
+  repoId: "r1",
   repo: "r",
+  truncated: false,
   base: "main",
   commits: [
     c("b1", ["m2"], "2026-12-01T11:30:00Z"),
@@ -15,9 +17,9 @@ const graph: RepoGraph = {
     c("m1", [], "2026-12-01T10:00:00Z"),
   ],
   branches: [
-    { name: "main", sha: "m2", checkoutId: null },
-    { name: "feat/a", sha: "a1", checkoutId: "co-a" },
-    { name: "feat/b", sha: "b1", checkoutId: "co-b" },
+    { name: "main", sha: "m2", checkoutId: null, remote: false },
+    { name: "feat/a", sha: "a1", checkoutId: "co-a", remote: false },
+    { name: "feat/b", sha: "b1", checkoutId: "co-b", remote: false },
   ],
 };
 

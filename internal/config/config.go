@@ -197,9 +197,9 @@ func parseTest(name string, t fileTest) (Def, string, error) {
 	mode := Mode(t.Mode)
 	switch mode {
 	case "":
-		mode = InProcess
+		mode = ModeInProcess
 		warning = fmt.Sprintf("tests.%q: mode is not set; assuming in-process. Write the mode explicitly.", name)
-	case InProcess, OutOfProcess:
+	case ModeInProcess, ModeOutOfProcess:
 	default:
 		add("unknown mode %q", t.Mode)
 	}

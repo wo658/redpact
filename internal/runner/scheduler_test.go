@@ -27,7 +27,7 @@ func TestSubmitRunsInTheBackground(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Submit: %v", err)
 	}
-	if run.Status != evidence.Queued || run.Worktree != "/wt/a" {
+	if run.Status != evidence.StatusQueued || run.Worktree != "/wt/a" {
 		t.Fatalf("run = %+v, want queued in /wt/a", run.Info)
 	}
 	rec.release(run.ID)
@@ -40,7 +40,7 @@ func TestSubmitRunsInTheBackground(t *testing.T) {
 	if !reflect.DeepEqual(got.env, []string{"PATH=/bin"}) {
 		t.Fatalf("env = %v, want the request env", got.env)
 	}
-	if want := []evidence.Status{evidence.Queued, evidence.Finished}; !reflect.DeepEqual(checkouts.statuses(), want) {
+	if want := []evidence.Status{evidence.StatusQueued, evidence.StatusFinished}; !reflect.DeepEqual(checkouts.statuses(), want) {
 		t.Fatalf("checkout notes = %v, want %v", checkouts.statuses(), want)
 	}
 }
@@ -98,7 +98,7 @@ func TestRetest(t *testing.T) {
 	}
 	rec.release(run.ID)
 	s.Close()
-	if rec.queued[0].Dir != "/wt/a" || rec.queued[0].Names != nil || rec.queued[0].Scope != config.Full || !reflect.DeepEqual(rec.executed[run.ID].env, []string{"HOME=/h"}) {
+	if rec.queued[0].Dir != "/wt/a" || rec.queued[0].Names != nil || rec.queued[0].Scope != config.ScopeFull || !reflect.DeepEqual(rec.executed[run.ID].env, []string{"HOME=/h"}) {
 		t.Fatalf("retest request = %+v, env %v; want the checkout's default tests with the runtime env", rec.queued[0], rec.executed[run.ID].env)
 	}
 }
@@ -300,7 +300,7 @@ func (f *fakeRecorder) Queue(_ context.Context, req RecordRequest) (evidence.Run
 	f.gates[id] = make(chan struct{})
 	worktree := strings.TrimSuffix(req.Dir, "/sub")
 	// Checkout IDs are hashes in practice; the worktree reads better here.
-	return evidence.Run{Info: evidence.Info{ID: id, CheckoutID: worktree, Worktree: worktree, Status: evidence.Queued}}, nil
+	return evidence.Run{Info: evidence.Info{ID: id, CheckoutID: worktree, Worktree: worktree, Status: evidence.StatusQueued}}, nil
 }
 
 func (f *fakeRecorder) Execute(ctx context.Context, run evidence.Run, env []string) (evidence.Run, error) {
@@ -313,7 +313,7 @@ func (f *fakeRecorder) Execute(ctx context.Context, run evidence.Run, env []stri
 	f.mu.Lock()
 	f.executed[run.ID] = executed{env: env, ctxErr: ctx.Err()}
 	f.mu.Unlock()
-	run.Status = evidence.Finished
+	run.Status = evidence.StatusFinished
 	return run, nil
 }
 

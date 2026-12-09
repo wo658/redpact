@@ -4,44 +4,44 @@ package evidence
 type State string
 
 const (
-	Ready      State = "ready"
-	Blocked    State = "blocked"
-	Stale      State = "stale"
-	Unverified State = "unverified"
+	StateReady      State = "ready"
+	StateBlocked    State = "blocked"
+	StateStale      State = "stale"
+	StateUnverified State = "unverified"
 )
 
 // Reason explains a verdict that is not ready.
 type Reason string
 
 const (
-	// NewFailures: a command fails here and passes on the base branch.
-	NewFailures Reason = "new_failures"
-	// Conflict: the branch does not merge into the base branch cleanly.
-	Conflict Reason = "conflict"
-	// BaseMoved: the base branch has new commits since the run.
-	BaseMoved Reason = "base_moved"
-	// SourceChanged: the code differs from the code the run tested.
-	SourceChanged Reason = "source_changed"
-	// NotRun: a command did not run to its end.
-	NotRun Reason = "not_run"
-	// NotCompared: a failure could not be compared with the base branch.
-	NotCompared Reason = "not_compared"
-	// Flaky: a command failed that has also passed on the same code.
-	Flaky Reason = "flaky"
-	// Partial: the run left default tests out or narrowed them, so it is
+	// ReasonNewFailures: a command fails here and passes on the base branch.
+	ReasonNewFailures Reason = "new_failures"
+	// ReasonConflict: the branch does not merge into the base branch cleanly.
+	ReasonConflict Reason = "conflict"
+	// ReasonBaseMoved: the base branch has new commits since the run.
+	ReasonBaseMoved Reason = "base_moved"
+	// ReasonSourceChanged: the code differs from the code the run tested.
+	ReasonSourceChanged Reason = "source_changed"
+	// ReasonNotRun: a command did not run to its end.
+	ReasonNotRun Reason = "not_run"
+	// ReasonNotCompared: a failure could not be compared with the base branch.
+	ReasonNotCompared Reason = "not_compared"
+	// ReasonFlaky: a command failed that has also passed on the same code.
+	ReasonFlaky Reason = "flaky"
+	// ReasonPartial: the run left default tests out or narrowed them, so it is
 	// not evidence for a merge.
-	Partial Reason = "partial"
+	ReasonPartial Reason = "partial"
 )
 
 // TestState says what one command's result means next to the base branch.
 type TestState string
 
 const (
-	Healthy      TestState = "healthy"
-	NewFailure   TestState = "new_failure"
-	BrokenOnBase TestState = "broken_on_base"
-	FlakyTest    TestState = "flaky"
-	Uncompared   TestState = "not_compared"
+	TestStateHealthy      TestState = "healthy"
+	TestStateNewFailure   TestState = "new_failure"
+	TestStateBrokenOnBase TestState = "broken_on_base"
+	TestStateFlaky        TestState = "flaky"
+	TestStateNotCompared  TestState = "not_compared"
 )
 
 // Classify gives a command that ran to its end here its state. base is its
@@ -52,15 +52,15 @@ const (
 func Classify(here, base Result, passes, fails int) TestState {
 	switch {
 	case passes > 0 && fails > 0:
-		return FlakyTest
-	case here == Passed:
-		return Healthy
-	case base == Failed:
-		return BrokenOnBase
-	case base == Passed:
-		return NewFailure
+		return TestStateFlaky
+	case here == ResultPassed:
+		return TestStateHealthy
+	case base == ResultFailed:
+		return TestStateBrokenOnBase
+	case base == ResultPassed:
+		return TestStateNewFailure
 	default:
-		return Uncompared
+		return TestStateNotCompared
 	}
 }
 
@@ -90,45 +90,45 @@ type Facts struct {
 // fails on the base branch too does not count against the worktree.
 func Decide(f Facts) Verdict {
 	if f.SourceChanged {
-		reasons := []Reason{SourceChanged}
+		reasons := []Reason{ReasonSourceChanged}
 		if f.NotRun {
-			reasons = append(reasons, NotRun)
+			reasons = append(reasons, ReasonNotRun)
 		}
 		if f.NewFailures+f.Uncompared > 0 {
-			reasons = append(reasons, NotCompared)
+			reasons = append(reasons, ReasonNotCompared)
 		}
 		if f.Partial {
-			reasons = append(reasons, Partial)
+			reasons = append(reasons, ReasonPartial)
 		}
-		return Verdict{State: Unverified, Reasons: reasons}
+		return Verdict{State: StateUnverified, Reasons: reasons}
 	}
 	var blocked []Reason
 	if f.NewFailures > 0 {
-		blocked = append(blocked, NewFailures)
+		blocked = append(blocked, ReasonNewFailures)
 	}
 	if f.Conflict {
-		blocked = append(blocked, Conflict)
+		blocked = append(blocked, ReasonConflict)
 	}
 	if len(blocked) > 0 {
-		return Verdict{State: Blocked, Reasons: blocked}
+		return Verdict{State: StateBlocked, Reasons: blocked}
 	}
 	var unknown []Reason
 	if f.NotRun {
-		unknown = append(unknown, NotRun)
+		unknown = append(unknown, ReasonNotRun)
 	}
 	if f.Uncompared > 0 {
-		unknown = append(unknown, NotCompared)
+		unknown = append(unknown, ReasonNotCompared)
 	}
 	if f.FlakyFailures > 0 {
-		unknown = append(unknown, Flaky)
+		unknown = append(unknown, ReasonFlaky)
 	}
 	if f.Partial {
-		unknown = append(unknown, Partial)
+		unknown = append(unknown, ReasonPartial)
 	}
 	if len(unknown) > 0 {
-		return Verdict{State: Unverified, Reasons: unknown}
+		return Verdict{State: StateUnverified, Reasons: unknown}
 	}
-	return Verdict{State: Ready, Reasons: []Reason{}}
+	return Verdict{State: StateReady, Reasons: []Reason{}}
 }
 
 // Moved says what changed since the run a verdict comes from.
@@ -144,14 +144,14 @@ type Moved struct {
 func Current(v Verdict, m Moved) Verdict {
 	var reasons []Reason
 	if m.Source {
-		reasons = append(reasons, SourceChanged)
+		reasons = append(reasons, ReasonSourceChanged)
 	}
 	if m.Base {
-		reasons = append(reasons, BaseMoved)
+		reasons = append(reasons, ReasonBaseMoved)
 	}
 	if len(reasons) == 0 {
 		// A stored verdict may have been read back without its reasons.
 		return Verdict{State: v.State, Reasons: append([]Reason{}, v.Reasons...)}
 	}
-	return Verdict{State: Stale, Reasons: reasons}
+	return Verdict{State: StateStale, Reasons: reasons}
 }

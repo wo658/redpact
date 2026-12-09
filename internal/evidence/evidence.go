@@ -1,6 +1,5 @@
 // Package evidence is the run model as it appears in CLI
-// output, the runtime API, events and stored records
-// (schema/run.schema.json), with the rules that judge it: the run and
+// output, the runtime API, events and stored records, with the rules that judge it: the run and
 // checkout IDs, each test's state next to the base branch and the
 // rule-based merge verdict. It also holds what Redpact records about the
 // agents it starts (AgentRecord, AgentItem), which events carry; which
@@ -20,18 +19,18 @@ import (
 type Status string
 
 const (
-	Queued   Status = "queued"
-	Running  Status = "running"
-	Finished Status = "finished"
-	Canceled Status = "canceled"
+	StatusQueued   Status = "queued"
+	StatusRunning  Status = "running"
+	StatusFinished Status = "finished"
+	StatusCanceled Status = "canceled"
 )
 
 // Result is a finished run's outcome.
 type Result string
 
 const (
-	Passed Result = "passed"
-	Failed Result = "failed"
+	ResultPassed Result = "passed"
+	ResultFailed Result = "failed"
 )
 
 // PurposeMerge marks a run the merge manager made in its merge worktree. It
@@ -73,16 +72,16 @@ type Info struct {
 
 // Run is one run with its tests, as stored, listed and printed.
 type Run struct {
-	Info
+	Info  `tstype:",extends"`
 	Tests []Test `json:"tests"`
 }
 
 // Test is one test command's run. Its exit code decides the result; the log
 // kept beside the run says why.
 type Test struct {
-	Name    string `json:"name"`
-	Mode    string `json:"mode"`
-	Command string `json:"command"`
+	Name    string      `json:"name"`
+	Mode    config.Mode `json:"mode"`
+	Command string      `json:"command"`
 	// Narrowed is true when Command is the test's change command.
 	Narrowed   bool   `json:"narrowed,omitempty"`
 	Status     Status `json:"status"`

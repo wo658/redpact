@@ -7,14 +7,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
+	"slices"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/store"
 )
 
 func TestHelpListsExplore(t *testing.T) {
@@ -25,93 +23,117 @@ func TestHelpListsExplore(t *testing.T) {
 	}
 }
 
-// exploreRepo is a repository with one commit, or none when empty.
-func exploreRepo(t *testing.T, commit bool) string {
-	t.Helper()
-	repo := t.TempDir()
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = repo
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	run("init", "-q")
-	if commit {
-		run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "first")
-	}
-	return repo
+// fakeRecords answers as the runtime would and remembers what it was
+// asked.
+type fakeRecords struct {
+	active bool
+	// refuse answers every call but the state with this error.
+	refuse *api.Problem
+	// state answers the state request instead, when set.
+	state *api.ExploreOutput
+	err   error
+	calls []string
+	added []evidence.Exchange
 }
 
-func TestExplorerRecordsASession(t *testing.T) {
+func (f *fakeRecords) State(_ context.Context, dir string) (api.ExploreOutput, error) {
+	f.calls = append(f.calls, "state "+dir)
+	if f.state != nil {
+		return *f.state, f.err
+	}
+	return api.ExploreOutput{OK: true, Active: &f.active}, f.err
+}
+
+func (f *fakeRecords) answer(call string) (api.ExploreOutput, error) {
+	f.calls = append(f.calls, call)
+	if f.refuse != nil {
+		return api.ExploreOutput{Error: f.refuse}, nil
+	}
+	return api.ExploreOutput{OK: true}, nil
+}
+
+func (f *fakeRecords) Start(_ context.Context, dir, title string) (api.ExploreOutput, error) {
+	return f.answer("start " + dir + " " + title)
+}
+
+func (f *fakeRecords) Add(_ context.Context, dir string, entry evidence.Exchange) (api.ExploreOutput, error) {
+	f.added = append(f.added, entry)
+	return f.answer("add " + dir)
+}
+
+func (f *fakeRecords) Finish(_ context.Context, dir, result, note string) (api.ExploreOutput, error) {
+	return f.answer("finish " + dir + " " + result + " " + note)
+}
+
+func TestExplorerSendsTheRequestAndHandsOverTheRecord(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusConflict)
 		_, _ = w.Write([]byte("already waiting"))
 	}))
 	defer server.Close()
-	repo := exploreRepo(t, true)
-	st := store.New(t.TempDir())
-	at := time.Date(2026, 12, 8, 1, 2, 3, 0, time.UTC)
-	e := Explorer{Store: st, Git: git.CLI{}, Now: func() time.Time { return at }}
 	ctx := context.Background()
 	var out bytes.Buffer
+	records := &fakeRecords{}
+	e := Explorer{Records: records}
+	if err := e.Run(ctx, "/wt", []string{"start", "waiting list"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	records.active = true
 	for _, args := range [][]string{
-		{"start", "waiting list"},
-		{"curl", "-X", "POST", server.URL + "/wait"},
+		{"curl", "-X", "POST", "-H", "Authorization: Bearer tok", server.URL + "/wait?token=s3cret"},
 		{"finish", "--result", "fail", "--note", "twice"},
 	} {
-		if err := e.Run(ctx, repo, args, &out); err != nil {
+		if err := e.Run(ctx, "/wt", args, &out); err != nil {
 			t.Fatalf("explore %v: %v", args, err)
 		}
 	}
-	root, err := git.CLI{}.Root(ctx, repo)
-	if err != nil {
-		t.Fatal(err)
+	want := []string{"state /wt", "start /wt waiting list", "state /wt", "add /wt", "state /wt", "finish /wt fail twice"}
+	if strings.Join(records.calls, "|") != strings.Join(want, "|") {
+		t.Fatalf("calls = %q, want %q", records.calls, want)
 	}
-	got, err := st.Explorations(evidence.CheckoutID(root))
-	if err != nil || len(got) != 1 {
-		t.Fatalf("explorations = %+v, %v; want one", got, err)
+	if out.String() != "already waiting" {
+		t.Fatalf("terminal %q, want the response body", out.String())
 	}
-	s := got[0]
-	head, _ := git.CLI{}.Head(ctx, repo)
-	if s.Title != "waiting list" || s.Commit != head || s.Started != at.Format(time.RFC3339Nano) || s.Result != "fail" || s.Note != "twice" {
-		t.Fatalf("session = %+v", s)
+	got := records.added[0]
+	if got.Method != "POST" || got.Status != "409" || got.Path != "/wait" {
+		t.Fatalf("request = %+v", got)
 	}
-	if len(s.Requests) != 1 || s.Requests[0].Status != "409" || s.Requests[0].Method != "POST" || out.String() != "already waiting" {
-		t.Fatalf("requests = %+v, terminal %q", s.Requests, out.String())
+	// Headers and query strings stay out of the record.
+	if all := got.Path + got.Request + got.Response + got.Error; strings.Contains(all, "s3cret") || strings.Contains(all, "tok") {
+		t.Fatalf("record holds a header or query: %+v", got)
+	}
+}
+
+func TestExplorerRecordsAFailedRequest(t *testing.T) {
+	records := &fakeRecords{active: true}
+	err := Explorer{Records: records}.Run(context.Background(), "/wt", []string{"curl", "http://127.0.0.1:1/"}, io.Discard)
+	if err == nil || errors.As(err, new(InputError)) {
+		t.Fatalf("err = %v, want the request's own failure", err)
+	}
+	if len(records.added) != 1 || records.added[0].Method != "GET" {
+		t.Fatalf("added = %+v, want the failed request kept", records.added)
 	}
 }
 
 func TestExplorerRefuses(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		// before run first, and must succeed.
-		before [][]string
+		name   string
+		active bool
 		args   []string
-		commit bool
 		want   string
 	}{
-		{name: "no subcommand", commit: true, want: "expected explore start, curl or finish"},
-		{name: "an unknown subcommand", args: []string{"stop"}, commit: true, want: "expected explore start, curl or finish"},
-		{name: "start without a title", args: []string{"start", " "}, commit: true, want: "expected explore start <title>"},
-		{name: "start twice", before: [][]string{{"start", "one"}}, args: []string{"start", "two"}, commit: true, want: "finish the active exploration first"},
-		{name: "curl before start", args: []string{"curl", "http://127.0.0.1:1/"}, commit: true, want: "start an exploration first"},
-		{name: "finish before start", args: []string{"finish"}, commit: true, want: "start an exploration first"},
-		{name: "a result that is not one", before: [][]string{{"start", "one"}}, args: []string{"finish", "--result", "maybe"}, commit: true, want: "result must be pass, fail or observed"},
-		{name: "an option without its value", before: [][]string{{"start", "one"}}, args: []string{"finish", "--note"}, commit: true, want: "expected a value after --note"},
-		{name: "an unknown option", before: [][]string{{"start", "one"}}, args: []string{"finish", "--why", "x"}, commit: true, want: "unknown option --why"},
-		{name: "a curl argument it does not take", before: [][]string{{"start", "one"}}, args: []string{"curl", "-o", "x", "http://127.0.0.1:1/"}, commit: true, want: `unexpected curl argument "-o"`},
+		{name: "no subcommand", want: "expected explore start, curl or finish"},
+		{name: "an unknown subcommand", args: []string{"stop"}, want: "expected explore start, curl or finish"},
+		{name: "start twice", active: true, args: []string{"start", "two"}, want: "finish the active exploration first"},
+		{name: "curl before start", args: []string{"curl", "http://127.0.0.1:1/"}, want: "start an exploration first"},
+		{name: "finish before start", args: []string{"finish"}, want: "start an exploration first"},
+		{name: "an option without its value", active: true, args: []string{"finish", "--note"}, want: "expected a value after --note"},
+		{name: "an unknown option", active: true, args: []string{"finish", "--why", "x"}, want: "unknown option --why"},
+		{name: "a curl argument it does not take", active: true, args: []string{"curl", "-o", "x", "http://127.0.0.1:1/"}, want: `unexpected curl argument "-o"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := exploreRepo(t, tc.commit)
-			e := Explorer{Store: store.New(t.TempDir()), Git: git.CLI{}, Now: time.Now}
-			for _, args := range tc.before {
-				if err := e.Run(context.Background(), repo, args, io.Discard); err != nil {
-					t.Fatalf("explore %v: %v", args, err)
-				}
-			}
-			err := e.Run(context.Background(), repo, tc.args, io.Discard)
+			records := &fakeRecords{active: tc.active}
+			err := Explorer{Records: records}.Run(context.Background(), "/wt", tc.args, io.Discard)
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("explore %v = %v, want %q", tc.args, err, tc.want)
 			}
@@ -119,28 +141,69 @@ func TestExplorerRefuses(t *testing.T) {
 			if !errors.As(err, new(InputError)) {
 				t.Fatalf("explore %v = %T, want an input error", tc.args, err)
 			}
+			for _, call := range records.calls {
+				if !strings.HasPrefix(call, "state ") {
+					t.Fatalf("changed the record: %q", records.calls)
+				}
+			}
 		})
 	}
 }
 
-func TestExplorerOutsideAWorktree(t *testing.T) {
-	e := Explorer{Store: store.New(t.TempDir()), Git: git.CLI{}, Now: time.Now}
-	err := e.Run(context.Background(), t.TempDir(), []string{"start", "one"}, io.Discard)
-	if !errors.As(err, new(InputError)) || !strings.Contains(err.Error(), "inside a git worktree") {
-		t.Fatalf("err = %v, want an input error naming the worktree", err)
-	}
-}
-
-func TestExplorerNeedsACommit(t *testing.T) {
-	repo := exploreRepo(t, false)
-	st := store.New(t.TempDir())
-	e := Explorer{Store: st, Git: git.CLI{}, Now: time.Now}
-	if err := e.Run(context.Background(), repo, []string{"start", "one"}, io.Discard); err == nil {
-		t.Fatal("start before the first commit succeeded")
-	}
-	root, _ := git.CLI{}.Root(context.Background(), repo)
-	if got, err := st.Explorations(evidence.CheckoutID(root)); err != nil || len(got) != 0 {
-		t.Fatalf("explorations = %+v, %v; want none kept", got, err)
+// The runtime's refusals keep their message; only mistakes in the call
+// exit 2.
+func TestExplorerRuntimeAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		records   fakeRecords
+		args      []string
+		want      string
+		wantInput bool
+		// wantAsked is the change the runtime was asked for, if any must be.
+		wantAsked string
+	}{
+		{
+			name:    "outside a worktree",
+			records: fakeRecords{state: &api.ExploreOutput{Error: &api.Problem{Code: "no_worktree", Message: "run redpact explore inside a git worktree: no"}}},
+			args:    []string{"start", "one"}, want: "run redpact explore inside a git worktree: no", wantInput: true,
+		},
+		{
+			name:    "start without a title",
+			records: fakeRecords{refuse: &api.Problem{Code: "invalid_request", Message: "expected explore start <title>"}},
+			args:    []string{"start", " "}, want: "expected explore start <title>", wantInput: true, wantAsked: "start /wt  ",
+		},
+		{
+			name:    "a result that is not one",
+			records: fakeRecords{active: true, refuse: &api.Problem{Code: "invalid_request", Message: "result must be pass, fail or observed"}},
+			args:    []string{"finish", "--result", "maybe"}, want: "result must be pass, fail or observed", wantInput: true, wantAsked: "finish /wt maybe ",
+		},
+		{
+			name:    "finished in between",
+			records: fakeRecords{active: true, refuse: &api.Problem{Code: "not_active", Message: "start an exploration first"}},
+			args:    []string{"finish"}, want: "start an exploration first", wantInput: true,
+		},
+		{
+			name:    "before the first commit",
+			records: fakeRecords{refuse: &api.Problem{Code: "internal", Message: "fatal: ambiguous argument 'HEAD'"}},
+			args:    []string{"start", "one"}, want: "fatal: ambiguous argument 'HEAD'",
+		},
+		{
+			name:    "no runtime",
+			records: fakeRecords{err: errors.New("cannot reach the runtime: refused")},
+			args:    []string{"start", "one"}, want: "cannot reach the runtime: refused",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := Explorer{Records: &tc.records}.Run(context.Background(), "/wt", tc.args, io.Discard)
+			if err == nil || err.Error() != tc.want || errors.As(err, new(InputError)) != tc.wantInput {
+				t.Fatalf("err = %v (%T), want %q (input %v)", err, err, tc.want, tc.wantInput)
+			}
+			// The runtime checks the title and result; the CLI does not
+			// repeat it.
+			if tc.wantAsked != "" && !slices.Contains(tc.records.calls, tc.wantAsked) {
+				t.Fatalf("calls = %q, want %q", tc.records.calls, tc.wantAsked)
+			}
+		})
 	}
 }
 

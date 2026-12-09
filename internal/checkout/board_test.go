@@ -47,15 +47,15 @@ func TestNewItem(t *testing.T) {
 		{
 			name: "uncommitted changes are counted",
 			working: []git.FileChange{
-				{Path: "a.go", Status: git.Modified, Old: []string{"x", "y"}, New: []string{"x", "z", "w"}},
-				{Path: "b.go", Status: git.Added, New: []string{"1"}},
+				{Path: "a.go", Status: git.StatusModified, Old: []string{"x", "y"}, New: []string{"x", "z", "w"}},
+				{Path: "b.go", Status: git.StatusAdded, New: []string{"1"}},
 			},
 			wantTitle:       "feature/search",
 			wantUncommitted: &Uncommitted{Files: 2, Insertions: 3, Deletions: 1, At: at},
 		},
 		{
 			name:            "uncommitted changes are dated by the files, not the last run",
-			working:         []git.FileChange{{Path: "b.go", Status: git.Added, New: []string{"1"}}},
+			working:         []git.FileChange{{Path: "b.go", Status: git.StatusAdded, New: []string{"1"}}},
 			changedAt:       at.Add(time.Hour),
 			wantTitle:       "feature/search",
 			wantUncommitted: &Uncommitted{Files: 1, Insertions: 1, At: at.Add(time.Hour)},
@@ -76,7 +76,7 @@ func TestNewItem(t *testing.T) {
 			if (it.Uncommitted == nil) != (tt.wantUncommitted == nil) || (it.Uncommitted != nil && *it.Uncommitted != *tt.wantUncommitted) {
 				t.Fatalf("uncommitted = %+v, want %+v", it.Uncommitted, tt.wantUncommitted)
 			}
-			if it.AgentState != Idle || it.Delivery.State != evidence.NotDelivered {
+			if it.AgentState != AgentStateIdle || it.Delivery.State != evidence.DeliveryStateNone {
 				t.Fatalf("defaults = %s %s", it.AgentState, it.Delivery.State)
 			}
 		})
@@ -85,9 +85,9 @@ func TestNewItem(t *testing.T) {
 
 func TestItemCarriesTheDelivery(t *testing.T) {
 	c := checkout()
-	c.Delivery = &evidence.Delivery{State: evidence.DeliveryMerged, How: evidence.HowMerge, Into: "main", Commit: "m1"}
+	c.Delivery = &evidence.Delivery{State: evidence.DeliveryStateMerged, How: evidence.HowMerge, Into: "main", Commit: "m1"}
 	it := NewItem(c, "main", nil, git.Changes{})
-	if it.Delivery.State != evidence.DeliveryMerged || it.Delivery.Commit != "m1" || it.Delivery.Conflicts == nil {
+	if it.Delivery.State != evidence.DeliveryStateMerged || it.Delivery.Commit != "m1" || it.Delivery.Conflicts == nil {
 		t.Fatalf("delivery = %+v, want the checkout's with a list of conflicts", it.Delivery)
 	}
 }
@@ -148,10 +148,10 @@ func TestWithAgent(t *testing.T) {
 		agentID string
 		state   AgentState
 	}{
-		{"nothing", Item{}, "", Idle},
-		{"files changed just now", Item{Uncommitted: &Uncommitted{At: now.Add(-30 * time.Second)}}, "", Editing},
-		{"files changed a while ago", Item{Uncommitted: &Uncommitted{At: now.Add(-ActiveWindow - time.Second)}}, "", Idle},
-		{"an agent Redpact started", Item{Uncommitted: &Uncommitted{At: now}}, "a1", Working},
+		{"nothing", Item{}, "", AgentStateIdle},
+		{"files changed just now", Item{Uncommitted: &Uncommitted{At: now.Add(-30 * time.Second)}}, "", AgentStateEditing},
+		{"files changed a while ago", Item{Uncommitted: &Uncommitted{At: now.Add(-ActiveWindow - time.Second)}}, "", AgentStateIdle},
+		{"an agent Redpact started", Item{Uncommitted: &Uncommitted{At: now}}, "a1", AgentStateWorking},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

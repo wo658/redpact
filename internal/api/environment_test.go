@@ -4,10 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -23,60 +20,8 @@ type fakeEnvironment struct {
 func (f *fakeEnvironment) State(_ context.Context, fresh bool) setup.Environment {
 	f.fresh = append(f.fresh, fresh)
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	report := setup.Report{OK: true, Checks: []setup.Check{{Name: "docker", Kind: setup.KindDocker, Level: setup.Warning, Detail: "no Docker host answered", Install: "Start Docker."}}}
+	report := setup.Report{OK: true, Checks: []setup.Check{{Name: "docker", Kind: setup.KindDocker, Level: setup.LevelWarning, Detail: "no Docker host answered", Install: "Start Docker."}}}
 	return setup.NewEnvironment(report, setup.Runtime{Version: "1.2.3", OS: "darwin", Arch: "arm64", PID: 7, StartedAt: at}, nil, at)
-}
-
-func TestEnvironmentFollowsItsSchema(t *testing.T) {
-	schema, output := schemaAndOutput(t, "environment-output.schema.json", (&fakeEnvironment{}).State(context.Background(), false))
-	sameKeys(t, "environment", schema, output)
-	props := schema["properties"].(map[string]any)
-	for _, key := range []string{"runtime", "docker"} {
-		sameKeys(t, key, props[key].(map[string]any), output[key].(map[string]any))
-	}
-}
-
-// schemaAndOutput reads a schema at the repository root and an output as
-// the API writes it.
-func schemaAndOutput(t *testing.T, name string, v any) (schema, output map[string]any) {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "schema", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(data, &schema); err != nil {
-		t.Fatal(err)
-	}
-	out, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(out, &output); err != nil {
-		t.Fatal(err)
-	}
-	return schema, output
-}
-
-// sameKeys checks that an output object has exactly the keys its schema
-// declares and requires, so a field added to one is added to the other.
-func sameKeys(t *testing.T, where string, schema, output map[string]any) {
-	t.Helper()
-	var props, required, keys []string
-	for key := range schema["properties"].(map[string]any) {
-		props = append(props, key)
-	}
-	for _, key := range schema["required"].([]any) {
-		required = append(required, key.(string))
-	}
-	for key := range output {
-		keys = append(keys, key)
-	}
-	slices.Sort(props)
-	slices.Sort(required)
-	slices.Sort(keys)
-	if !reflect.DeepEqual(keys, props) || !reflect.DeepEqual(keys, required) {
-		t.Errorf("%s: output keys %v, schema declares %v and requires %v", where, keys, props, required)
-	}
 }
 
 func TestEnvironment(t *testing.T) {
@@ -85,10 +30,10 @@ func TestEnvironment(t *testing.T) {
 		path      string
 		wantFresh []bool
 	}{
-		{name: "polled", path: "/api/environment", wantFresh: []bool{false}},
-		{name: "checked anew", path: "/api/environment?fresh=1", wantFresh: []bool{true}},
-		{name: "fresh=0 reads the cache", path: "/api/environment?fresh=0", wantFresh: []bool{false}},
-		{name: "fresh=true checks anew", path: "/api/environment?fresh=true", wantFresh: []bool{true}},
+		{name: "polled", path: "/api/v1/environment", wantFresh: []bool{false}},
+		{name: "checked anew", path: "/api/v1/environment?fresh=1", wantFresh: []bool{true}},
+		{name: "fresh=0 reads the cache", path: "/api/v1/environment?fresh=0", wantFresh: []bool{false}},
+		{name: "fresh=true checks anew", path: "/api/v1/environment?fresh=true", wantFresh: []bool{true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

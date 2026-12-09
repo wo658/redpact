@@ -31,8 +31,8 @@ function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
     return ["blocked", [{ kind: "delivery_failed", paths: d.conflicts, count: d.conflicts.length }]];
   }
   if (!w.verdict) {
-    if (!w.report && (w.ahead > 0 || (w.uncommitted?.files ?? 0) > 0)) {
-      return ["unsubmitted", [{ kind: "unsubmitted", count: w.ahead }]];
+    if (!w.report && ((w.ahead ?? 0) > 0 || (w.uncommitted?.files ?? 0) > 0)) {
+      return ["unsubmitted", [{ kind: "unsubmitted", count: w.ahead ?? 0 }]];
     }
     return ["idle", [{ kind: "not_tested" }]];
   }
@@ -41,7 +41,7 @@ function place(w: WorkItem, run: Run | undefined): [InboxGroup, InboxReason[]] {
       case "conflict":
         return { kind, paths: run?.conflicts ?? [], count: run?.conflicts?.length ?? 0 };
       case "base_moved":
-        return { kind, count: w.behind };
+        return { kind, count: w.behind ?? 0 };
       default:
         return { kind, count: 2 };
     }

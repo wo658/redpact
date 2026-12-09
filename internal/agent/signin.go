@@ -41,7 +41,7 @@ func (s *SignInService) State() (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return State{Way: SignInOf(evidence.Claude, token), TokenStored: token != ""}, nil
+	return State{Way: SignInOf(evidence.HarnessClaude, token), TokenStored: token != ""}, nil
 }
 
 // StoreToken stores token after checking only its shape; nothing calls an

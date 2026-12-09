@@ -58,7 +58,7 @@ export function seedAgentRuns(ago: (min: number) => string): { records: AgentRec
 const gitReads = ["Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)"];
 const fileTools = ["Read", "Grep", "Glob", "Edit", "Write", ...gitReads];
 
-// What GET /api/agents/limits answers: agent.LimitsOf for every role, fixed
+// What GET /api/v1/agentLimits answers: agent.LimitsOf for every role, fixed
 // by the build.
 export const mockAgentLimits: AgentLimits = {
   harness: "claude",
@@ -67,13 +67,6 @@ export const mockAgentLimits: AgentLimits = {
   dataFolderUnreadable: true,
   roles: [
     { role: "merge", writes: "worktree", tools: fileTools, denied: ["WebFetch", "WebSearch"], network: "none" },
-    {
-      role: "infra",
-      writes: "worktree",
-      tools: [...fileTools, "Bash(redpact stack check:*)"],
-      denied: ["WebFetch", "WebSearch"],
-      network: "socket",
-    },
     {
       role: "ask",
       writes: "nothing",

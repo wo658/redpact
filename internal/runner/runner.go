@@ -284,7 +284,7 @@ func (s Service) Check(ctx context.Context, req Request) (Plan, error) {
 	}
 	asked := req.Scope
 	if asked == "" {
-		asked = config.Full
+		asked = config.ScopeFull
 	}
 	sel, err := config.Select(settings.Tests, settings.Default, req.Names, asked, config.Changes{Base: plan.MergeBase, Files: plan.Changed})
 	if err != nil {
@@ -311,7 +311,7 @@ func (s Service) changes(ctx context.Context, root string) (string, []string, er
 
 func runnable(defs []config.Def) error {
 	for _, def := range defs {
-		if def.Mode == config.OutOfProcess {
+		if def.Mode == config.ModeOutOfProcess {
 			return &Error{Code: NotSupported, Err: fmt.Errorf("test %q is out-of-process; starting the app is not supported yet", def.Name)}
 		}
 	}
@@ -329,7 +329,7 @@ func (s Service) Test(ctx context.Context, req Request) (Outcome, error) {
 	out := Outcome{Root: root, Warnings: warnings}
 	out.Tests = s.Run(ctx, root, defs, req.Env, Vars(plan.Scope, plan.MergeBase, ""), req.Observer)
 	out.Facts = FactsOf(out.Tests)
-	out.Facts.Partial = plan.Scope != config.Full
+	out.Facts.Partial = plan.Scope != config.ScopeFull
 	out.Verdict = evidence.Decide(out.Facts)
 	return out, nil
 }
@@ -532,7 +532,7 @@ func (s Service) container(ctx context.Context, root string, ws *config.Workspac
 	c.open = func(out io.Writer) (Session, error) {
 		if !opened {
 			opened = true
-			o := OpenOptions{Fresh: vars["REDPACT_SCOPE"] == string(config.Full), Run: c.run}
+			o := OpenOptions{Fresh: vars["REDPACT_SCOPE"] == string(config.ScopeFull), Run: c.run}
 			session, err = s.Containers.Open(ctx, root, *ws, o, out)
 		}
 		return session, err
@@ -672,7 +672,7 @@ func (w *outputWriter) section(cases []evidence.Case) []evidence.Case {
 	}
 	failed := 0
 	for _, c := range cases {
-		if c.Status == evidence.CaseFailed {
+		if c.Status == evidence.CaseStatusFailed {
 			failed++
 		}
 	}
@@ -682,7 +682,7 @@ func (w *outputWriter) section(cases []evidence.Case) []evidence.Case {
 		c.Message = w.hide(c.Message)
 		c.Output = ""
 		out[i] = c
-		if c.Status != evidence.CaseFailed || n >= evidence.MaxCases {
+		if c.Status != evidence.CaseStatusFailed || n >= evidence.MaxCases {
 			continue
 		}
 		n++

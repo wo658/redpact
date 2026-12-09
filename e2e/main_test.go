@@ -242,7 +242,7 @@ func get(t *testing.T, info api.Info, path string, out any) {
 
 func shutdown(t *testing.T, info api.Info) {
 	t.Helper()
-	req, _ := http.NewRequest("POST", "http://"+info.Addr+"/api/shutdown", nil)
+	req, _ := http.NewRequest("POST", "http://"+info.Addr+"/api/v1/runtime:shutdown", nil)
 	req.Header.Set("Authorization", "Bearer "+info.Token)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

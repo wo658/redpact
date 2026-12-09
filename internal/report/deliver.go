@@ -22,9 +22,9 @@ func (s *Merger) deliver(j job) {
 	keep := context.WithoutCancel(s.ctx)
 	id, repo := j.checkout.ID, j.checkout.Repo
 
-	working := evidence.DeliveryMerging
+	working := evidence.DeliveryStateMerging
 	if j.how == evidence.HowPR {
-		working = evidence.DeliveryPushing
+		working = evidence.DeliveryStatePushing
 	}
 	d, err := s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 		if r.Delivery == nil {
@@ -47,34 +47,34 @@ func (s *Merger) deliver(j job) {
 	} else {
 		end = run.steps(s.ctx)
 	}
-	landed := end.State == evidence.DeliveryMerged || end.State == evidence.DeliveryPROpen
+	landed := end.State == evidence.DeliveryStateMerged || end.State == evidence.DeliveryStatePROpen
 	if s.ctx.Err() != nil && !landed {
 		if j.how == evidence.HowMerge {
 			return // Recovery checks the target before retrying this attempt.
 		}
-		end = run.failed(evidence.ReasonCanceled, "the runtime stopped during the delivery")
+		end = run.failed(evidence.DeliveryReasonCanceled, "the runtime stopped during the delivery")
 	}
-	if end.State != evidence.DeliveryMerged && run.prepared {
+	if end.State != evidence.DeliveryStateMerged && run.prepared {
 		// A failed attempt leaves nothing behind. Best effort: the next delivery resets the worktree anyway.
 		_ = s.deps.Git.CleanMerge(keep, repo, run.path)
 	}
 
 	_, _ = s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
 		switch end.State {
-		case evidence.DeliveryMerged, evidence.DeliveryPROpen:
+		case evidence.DeliveryStateMerged, evidence.DeliveryStatePROpen:
 			return Landed(r, end, at), nil
-		case evidence.DeliveryConflict:
+		case evidence.DeliveryStateConflict:
 			return Conflicted(r, end, conflictRequest(j.into, end.Conflicts), at), nil
 		}
 		switch end.Reason {
-		case evidence.ReasonTestsFailed:
+		case evidence.DeliveryReasonTestsFailed:
 			return Conflicted(r, end, testsRequest(j.into, run.broken), at), nil
-		case evidence.ReasonBaseNotMerged:
+		case evidence.DeliveryReasonBaseNotMerged:
 			return Conflicted(r, end, baseRequest(j.into, run.base), at), nil
 		}
 		return SetDelivery(r, end, at), nil
 	})
-	if end.State == evidence.DeliveryMerged {
+	if end.State == evidence.DeliveryStateMerged {
 		// The target moved: other work may now be on it.
 		s.Settle(keep)
 	}
@@ -112,12 +112,12 @@ type delivery struct {
 // failed is the delivery ended without landing anything.
 func (r *delivery) failed(reason evidence.DeliveryReason, format string, args ...any) evidence.Delivery {
 	d := r.d
-	d.State, d.Reason, d.Detail = evidence.DeliveryFailed, reason, fmt.Sprintf(format, args...)
+	d.State, d.Reason, d.Detail = evidence.DeliveryStateFailed, reason, fmt.Sprintf(format, args...)
 	return d
 }
 
 func (r *delivery) internal(err error) evidence.Delivery {
-	return r.failed(evidence.ReasonInternal, "%v", err)
+	return r.failed(evidence.DeliveryReasonInternal, "%v", err)
 }
 
 // progress stores the delivery as it stands, so whoever watches sees it.
@@ -138,7 +138,7 @@ func (r *delivery) steps(ctx context.Context) evidence.Delivery {
 			return end
 		}
 		if attempt == MaxAttempts {
-			return r.failed(evidence.ReasonTargetMoved, "%s moved while the merge was tested, %d times in a row", r.job.into, MaxAttempts)
+			return r.failed(evidence.DeliveryReasonTargetMoved, "%s moved while the merge was tested, %d times in a row", r.job.into, MaxAttempts)
 		}
 	}
 }
@@ -156,7 +156,7 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 		return r.internal(err), false
 	}
 	if tip == "" {
-		return r.failed(evidence.ReasonInternal, "%s is not a local branch any more", into), false
+		return r.failed(evidence.DeliveryReasonInternal, "%s is not a local branch any more", into), false
 	}
 	has, err := git.IsAncestor(ctx, repo, head, tip)
 	if err != nil {
@@ -174,7 +174,7 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 	}
 	if has {
 		done := r.d
-		done.State, done.Commit = evidence.DeliveryMerged, ""
+		done.State, done.Commit = evidence.DeliveryStateMerged, ""
 		return done, false
 	}
 	r.prepared = true
@@ -191,7 +191,7 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 		r.d.Conflicts = conflicts
 		if !r.job.autoResolve {
 			stopped := r.d
-			stopped.State, stopped.Reason = evidence.DeliveryConflict, evidence.ReasonConflict
+			stopped.State, stopped.Reason = evidence.DeliveryStateConflict, evidence.DeliveryReasonConflict
 			return stopped, false
 		}
 		if refused := r.resolve(ctx, conflicts); refused != nil {
@@ -243,12 +243,12 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 		}
 		if worktree != "" {
 			// A file Git does not track there is in the way.
-			return r.failed(evidence.ReasonTargetDirty, "%s is checked out at %s, which could not be fast-forwarded: %v", into, worktree, err), false
+			return r.failed(evidence.DeliveryReasonTargetDirty, "%s is checked out at %s, which could not be fast-forwarded: %v", into, worktree, err), false
 		}
 		return r.internal(err), false
 	}
 	done := r.d
-	done.State, done.Commit, done.Detail = evidence.DeliveryMerged, commit, strings.Join(r.notes, " ")
+	done.State, done.Commit, done.Detail = evidence.DeliveryStateMerged, commit, strings.Join(r.notes, " ")
 	return done, false
 }
 
@@ -285,7 +285,7 @@ func (r *delivery) test(ctx context.Context, tip string) *evidence.Delivery {
 func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evidence.Delivery) {
 	git, repo := r.deps.Git, r.job.checkout.Repo
 	fail := func(format string, args ...any) (evidence.Run, *evidence.Delivery) {
-		refused := r.failed(evidence.ReasonInternal, format, args...)
+		refused := r.failed(evidence.DeliveryReasonInternal, format, args...)
 		return evidence.Run{}, &refused
 	}
 	tree, err := git.Resolve(ctx, repo, tip+"^{tree}")
@@ -302,7 +302,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 	if err != nil {
 		return fail("%v", err)
 	}
-	if tested.Status != evidence.Finished {
+	if tested.Status != evidence.StatusFinished {
 		return fail("the run on the merged code ended as %s", tested.Status)
 	}
 	broken, unverified := Broken(tested.Tests)
@@ -315,7 +315,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 
 // testsFailed ends the delivery on the tests the merge broke.
 func (r *delivery) testsFailed() *evidence.Delivery {
-	refused := r.failed(evidence.ReasonTestsFailed, "the merged code fails tests that pass on %s: %s", r.job.into, strings.Join(r.broken, ", "))
+	refused := r.failed(evidence.DeliveryReasonTestsFailed, "the merged code fails tests that pass on %s: %s", r.job.into, strings.Join(r.broken, ", "))
 	return &refused
 }
 
@@ -330,7 +330,7 @@ func (r *delivery) repair(ctx context.Context, tested evidence.Run) ([]string, *
 	}
 	req, err := r.agentRequest(ctx, r.job, nil)
 	if err != nil {
-		return fail(evidence.ReasonInternal, "%v", err)
+		return fail(evidence.DeliveryReasonInternal, "%v", err)
 	}
 	req.Prompt = testsPrompt(r.job.checkout.Branch, r.job.into, tested.Tests, r.broken)
 	if refused := r.runAgent(ctx, req); refused != nil {
@@ -338,19 +338,19 @@ func (r *delivery) repair(ctx context.Context, tested evidence.Run) ([]string, *
 	}
 	changed, err := git.Touched(ctx, repo, r.path)
 	if err != nil {
-		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
 	marked, err := git.Markers(ctx, repo, r.path, changed)
 	if err != nil {
-		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
 	if len(marked) > 0 {
-		return fail(evidence.ReasonAgentFailed, "the merge agent left conflict markers in: %s", strings.Join(marked, ", "))
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge agent left conflict markers in: %s", strings.Join(marked, ", "))
 	}
 	if err := git.Stage(ctx, repo, r.path, changed); err != nil {
-		return fail(evidence.ReasonAgentFailed, "the changed files cannot be staged: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the changed files cannot be staged: %v", err)
 	}
-	r.d.State = evidence.DeliveryMerging
+	r.d.State = evidence.DeliveryStateMerging
 	r.progress()
 	return changed, nil
 }
@@ -365,7 +365,7 @@ func (r *delivery) holds(ctx context.Context) *evidence.Delivery {
 		return &refused
 	}
 	if !Holds(stored, r.d, now) {
-		refused := r.failed(evidence.ReasonStale, "the code, the summary or the change requests moved on after the merge was asked for; read the report and merge again")
+		refused := r.failed(evidence.DeliveryReasonStale, "the code, the summary or the change requests moved on after the merge was asked for; read the report and merge again")
 		return &refused
 	}
 	return nil
@@ -389,7 +389,7 @@ func (r *delivery) targetDirty(ctx context.Context) *evidence.Delivery {
 		return &refused
 	}
 	if dirty {
-		refused := r.failed(evidence.ReasonTargetDirty, "%s is checked out at %s, which has uncommitted changes", into, worktree)
+		refused := r.failed(evidence.DeliveryReasonTargetDirty, "%s is checked out at %s, which has uncommitted changes", into, worktree)
 		return &refused
 	}
 	return nil
@@ -407,7 +407,7 @@ func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.De
 	}
 	req, err := r.agentRequest(ctx, r.job, conflicts)
 	if err != nil {
-		return fail(evidence.ReasonInternal, "%v", err)
+		return fail(evidence.DeliveryReasonInternal, "%v", err)
 	}
 	// Merging or pushing, which the delivery goes back to afterwards.
 	working := r.d.State
@@ -418,27 +418,27 @@ func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.De
 	// The agent's word is not taken for anything: the worktree is read.
 	marked, err := git.Markers(ctx, repo, r.path, conflicts)
 	if err != nil {
-		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
 	if len(marked) > 0 {
-		return fail(evidence.ReasonAgentFailed, "the merge agent left conflict markers in: %s", strings.Join(marked, ", "))
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge agent left conflict markers in: %s", strings.Join(marked, ", "))
 	}
 	touched, err := git.Touched(ctx, repo, r.path)
 	if err != nil {
-		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
 	if extra := Overreach(touched, conflicts); len(extra) > 0 {
-		return fail(evidence.ReasonAgentOverreach, "the merge agent changed files that did not conflict: %s", strings.Join(extra, ", "))
+		return fail(evidence.DeliveryReasonAgentOverreach, "the merge agent changed files that did not conflict: %s", strings.Join(extra, ", "))
 	}
 	if err := git.Stage(ctx, repo, r.path, conflicts); err != nil {
-		return fail(evidence.ReasonAgentFailed, "the resolved files cannot be staged: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the resolved files cannot be staged: %v", err)
 	}
 	left, err := git.Unmerged(ctx, repo, r.path)
 	if err != nil {
-		return fail(evidence.ReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge worktree cannot be checked after the agent: %v", err)
 	}
 	if len(left) > 0 {
-		return fail(evidence.ReasonAgentFailed, "the merge agent left paths unmerged: %s", strings.Join(left, ", "))
+		return fail(evidence.DeliveryReasonAgentFailed, "the merge agent left paths unmerged: %s", strings.Join(left, ", "))
 	}
 	r.d.State = working
 	r.progress()
@@ -449,10 +449,10 @@ func (r *delivery) resolve(ctx context.Context, conflicts []string) *evidence.De
 // failed delivery when the agent did not finish.
 func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.Delivery {
 	fail := func(format string, args ...any) *evidence.Delivery {
-		refused := r.failed(evidence.ReasonAgentFailed, format, args...)
+		refused := r.failed(evidence.DeliveryReasonAgentFailed, format, args...)
 		return &refused
 	}
-	r.d.State = evidence.DeliveryResolving
+	r.d.State = evidence.DeliveryStateResolving
 	r.progress()
 	first, done, err := r.deps.Agents.Start(ctx, req)
 	if err != nil {
@@ -461,7 +461,7 @@ func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.De
 	r.d.AgentID = first.ID
 	r.progress()
 	last := <-done
-	if last.State != evidence.AgentExited {
+	if last.State != evidence.AgentStateExited {
 		return fail("the merge agent ended as %s; its log is agents/%s/agent.log in the data folder", last.State, first.ID)
 	}
 	return nil

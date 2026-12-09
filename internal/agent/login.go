@@ -20,13 +20,13 @@ type Terminal interface {
 type LoginStatus string
 
 const (
-	LoginNone      LoginStatus = "none"      // none was started
-	LoginStarting  LoginStatus = "starting"  // the CLI runs; no sign-in URL yet
-	LoginOpen      LoginStatus = "open"      // the sign-in page is open; waiting for its code
-	LoginFinishing LoginStatus = "finishing" // the code went to the CLI; waiting for the token
-	LoginDone      LoginStatus = "done"      // the token is stored
-	LoginFailed    LoginStatus = "failed"
-	LoginCanceled  LoginStatus = "canceled"
+	LoginStatusNone      LoginStatus = "none"      // none was started
+	LoginStatusStarting  LoginStatus = "starting"  // the CLI runs; no sign-in URL yet
+	LoginStatusOpen      LoginStatus = "open"      // the sign-in page is open; waiting for its code
+	LoginStatusFinishing LoginStatus = "finishing" // the code went to the CLI; waiting for the token
+	LoginStatusDone      LoginStatus = "done"      // the token is stored
+	LoginStatusFailed    LoginStatus = "failed"
+	LoginStatusCanceled  LoginStatus = "canceled"
 )
 
 // LoginFlow is a sign-in from the browser as the web UI sees it. It never holds
@@ -61,7 +61,7 @@ type loginRun struct {
 }
 
 func (r *loginRun) active() bool {
-	return r.Status == LoginStarting || r.Status == LoginOpen || r.Status == LoginFinishing
+	return r.Status == LoginStatusStarting || r.Status == LoginStatusOpen || r.Status == LoginStatusFinishing
 }
 
 // view is r as the web UI sees it.
@@ -83,17 +83,17 @@ func (s *SignInService) StartLogin() (LoginFlow, error) {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if s.run != nil && s.run.active() {
-		s.run.Status = LoginCanceled
+		s.run.Status = LoginStatusCanceled
 		s.run.cancel()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), loginTimeout)
 	sess, err := s.Terminal.Start(ctx)
 	if err != nil {
 		cancel()
-		s.run = &loginRun{LoginFlow: LoginFlow{Status: LoginFailed, Error: fmt.Sprintf("cannot start claude setup-token: %v", err)}, cancel: cancel}
+		s.run = &loginRun{LoginFlow: LoginFlow{Status: LoginStatusFailed, Error: fmt.Sprintf("cannot start claude setup-token: %v", err)}, cancel: cancel}
 		return s.run.view(), nil
 	}
-	r := &loginRun{LoginFlow: LoginFlow{Status: LoginStarting}, sess: sess, cancel: cancel}
+	r := &loginRun{LoginFlow: LoginFlow{Status: LoginStatusStarting}, sess: sess, cancel: cancel}
 	s.run = r
 	go func() {
 		<-ctx.Done()
@@ -119,8 +119,8 @@ func (s *SignInService) watch(ctx context.Context, r *loginRun) {
 		}
 		if login, ok := Prompt(string(out)); ok {
 			s.lmu.Lock()
-			if r.Status == LoginStarting || r.Status == LoginOpen {
-				r.Status, r.URL, r.WantsCode = LoginOpen, login.URL, login.WantsCode
+			if r.Status == LoginStatusStarting || r.Status == LoginStatusOpen {
+				r.Status, r.URL, r.WantsCode = LoginStatusOpen, login.URL, login.WantsCode
 			}
 			s.lmu.Unlock()
 		}
@@ -132,7 +132,7 @@ func (s *SignInService) watch(ctx context.Context, r *loginRun) {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if r.active() {
-		r.Status = LoginFailed
+		r.Status = LoginStatusFailed
 		r.Error = "claude setup-token ended without a token. Start again: each code from the sign-in page works once."
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.Error = "the sign-in took longer than 10 minutes. Start again."
@@ -154,9 +154,9 @@ func (s *SignInService) finish(r *loginRun, token string) {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if r.active() {
-		r.Status = LoginDone
+		r.Status = LoginStatusDone
 		if err != nil {
-			r.Status, r.Error = LoginFailed, "the token could not be stored: "+err.Error()
+			r.Status, r.Error = LoginStatusFailed, "the token could not be stored: "+err.Error()
 		}
 	}
 	r.cancel()
@@ -165,18 +165,18 @@ func (s *SignInService) finish(r *loginRun, token string) {
 // SubmitCode types the code from the sign-in page into the CLI.
 func (s *SignInService) SubmitCode(code string) (LoginFlow, error) {
 	if err := CheckCode(code); err != nil {
-		if s.Login().Status != LoginOpen {
+		if s.Login().Status != LoginStatusOpen {
 			return LoginFlow{}, ErrNoLogin
 		}
 		return LoginFlow{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	s.lmu.Lock()
 	r := s.run
-	if r == nil || r.Status != LoginOpen {
+	if r == nil || r.Status != LoginStatusOpen {
 		s.lmu.Unlock()
 		return LoginFlow{}, ErrNoLogin
 	}
-	r.Status = LoginFinishing
+	r.Status = LoginStatusFinishing
 	s.lmu.Unlock()
 
 	_, err := io.WriteString(r.sess, code)
@@ -187,7 +187,7 @@ func (s *SignInService) SubmitCode(code string) (LoginFlow, error) {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if err != nil && r.active() {
-		r.Status, r.Error = LoginFailed, "the code could not reach claude setup-token. Start again."
+		r.Status, r.Error = LoginStatusFailed, "the code could not reach claude setup-token. Start again."
 		r.cancel()
 	}
 	return r.view(), nil
@@ -198,10 +198,10 @@ func (s *SignInService) CancelLogin() LoginFlow {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if s.run == nil {
-		return LoginFlow{Status: LoginNone}
+		return LoginFlow{Status: LoginStatusNone}
 	}
 	if s.run.active() {
-		s.run.Status = LoginCanceled
+		s.run.Status = LoginStatusCanceled
 		s.run.cancel()
 	}
 	return s.run.view()
@@ -212,7 +212,7 @@ func (s *SignInService) Login() LoginFlow {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	if s.run == nil {
-		return LoginFlow{Status: LoginNone}
+		return LoginFlow{Status: LoginStatusNone}
 	}
 	return s.run.view()
 }

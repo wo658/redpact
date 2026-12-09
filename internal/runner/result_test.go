@@ -46,19 +46,19 @@ func TestJUnit(t *testing.T) {
 			name: "gradle",
 			xml:  gradleXML,
 			want: []evidence.Case{
-				{Suite: "com.example.OrderTest", Name: "createsOrder()", Status: evidence.CasePassed, DurationMs: 250},
-				{Suite: "com.example.OrderTest", Name: "rejectsEmptyCart()", Status: evidence.CaseFailed, DurationMs: 125,
+				{Suite: "com.example.OrderTest", Name: "createsOrder()", Status: evidence.CaseStatusPassed, DurationMs: 250},
+				{Suite: "com.example.OrderTest", Name: "rejectsEmptyCart()", Status: evidence.CaseStatusFailed, DurationMs: 125,
 					Message: "expected: <400> but was: <200>",
 					Output:  "org.opentest4j.AssertionFailedError: expected: <400> but was: <200>\n\tat com.example.OrderTest.rejectsEmptyCart(OrderTest.java:42)\ncreating order"},
-				{Suite: "com.example.OrderTest", Name: "later()", Status: evidence.CaseSkipped},
+				{Suite: "com.example.OrderTest", Name: "later()", Status: evidence.CaseStatusSkipped},
 			},
 		},
 		{
 			name: "surefire with errors and a suite name for the class",
 			xml:  surefireXML,
 			want: []evidence.Case{
-				{Suite: "pkg.A", Name: "errs", Status: evidence.CaseFailed, DurationMs: 1500, Message: "boom"},
-				{Suite: "pkg.A", Name: "noMessage", Status: evidence.CaseFailed, Message: "line one", Output: "line one\nline two"},
+				{Suite: "pkg.A", Name: "errs", Status: evidence.CaseStatusFailed, DurationMs: 1500, Message: "boom"},
+				{Suite: "pkg.A", Name: "noMessage", Status: evidence.CaseStatusFailed, Message: "line one", Output: "line one\nline two"},
 			},
 		},
 		{name: "not junit", xml: `<html></html>`, wantErr: "not JUnit XML"},
@@ -106,12 +106,12 @@ func TestGoJSON(t *testing.T) {
 		t.Fatalf("GoJSON: %v", err)
 	}
 	want := []evidence.Case{
-		{Suite: "example.com/m/a", Name: "TestOK", Status: evidence.CasePassed, DurationMs: 10},
-		{Suite: "example.com/m/a", Name: "TestBad", Status: evidence.CaseFailed, DurationMs: 20,
+		{Suite: "example.com/m/a", Name: "TestOK", Status: evidence.CaseStatusPassed, DurationMs: 10},
+		{Suite: "example.com/m/a", Name: "TestBad", Status: evidence.CaseStatusFailed, DurationMs: 20,
 			Message: "a_test.go:9: got 1, want 2",
 			Output:  "=== RUN   TestBad\n    a_test.go:9: got 1, want 2\n--- FAIL: TestBad (0.02s)\n"},
-		{Suite: "example.com/m/a", Name: "TestLater", Status: evidence.CaseSkipped},
-		{Suite: "example.com/m/b", Name: PackageCase, Status: evidence.CaseFailed,
+		{Suite: "example.com/m/a", Name: "TestLater", Status: evidence.CaseStatusSkipped},
+		{Suite: "example.com/m/b", Name: PackageCase, Status: evidence.CaseStatusFailed,
 			Message: "b.go:3:1: syntax error", Output: "# example.com/m/b\nb.go:3:1: syntax error\n"},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -133,7 +133,7 @@ func TestGoJSONBuildFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GoJSON: %v", err)
 	}
-	want := []evidence.Case{{Suite: "example.com/gj/b", Name: PackageCase, Status: evidence.CaseFailed,
+	want := []evidence.Case{{Suite: "example.com/gj/b", Name: PackageCase, Status: evidence.CaseStatusFailed,
 		Message: `b/b.go:3:23: cannot use "x" (untyped string constant) as int value in return statement`,
 		Output:  "# example.com/gj/b [example.com/gj/b.test]\nb/b.go:3:23: cannot use \"x\" (untyped string constant) as int value in return statement\nFAIL\texample.com/gj/b [build failed]\n"}}
 	if !reflect.DeepEqual(got, want) {
@@ -199,11 +199,11 @@ const vitestJSON = `{"numTotalTests":3,"testResults":[
 
 func TestVitest(t *testing.T) {
 	want := []evidence.Case{
-		{Suite: "src/a.test.ts", Name: "math adds", Status: evidence.CasePassed, DurationMs: 3},
-		{Suite: "src/a.test.ts", Name: "math divides", Status: evidence.CaseFailed, DurationMs: 5,
+		{Suite: "src/a.test.ts", Name: "math adds", Status: evidence.CaseStatusPassed, DurationMs: 3},
+		{Suite: "src/a.test.ts", Name: "math divides", Status: evidence.CaseStatusFailed, DurationMs: 5,
 			Message: "AssertionError: expected 1 to be 2", Output: "AssertionError: expected 1 to be 2\n    at a.test.ts:8:5"},
-		{Suite: "src/a.test.ts", Name: "todo one", Status: evidence.CaseSkipped},
-		{Suite: "src/b.test.ts", Name: FileCase, Status: evidence.CaseFailed,
+		{Suite: "src/a.test.ts", Name: "todo one", Status: evidence.CaseStatusSkipped},
+		{Suite: "src/b.test.ts", Name: FileCase, Status: evidence.CaseStatusFailed,
 			Message: "Failed to load b.test.ts", Output: "Failed to load b.test.ts"},
 	}
 	tests := []struct {

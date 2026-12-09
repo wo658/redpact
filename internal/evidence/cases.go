@@ -8,9 +8,9 @@ import (
 type CaseStatus string
 
 const (
-	CasePassed  CaseStatus = "passed"
-	CaseFailed  CaseStatus = "failed"
-	CaseSkipped CaseStatus = "skipped"
+	CaseStatusPassed  CaseStatus = "passed"
+	CaseStatusFailed  CaseStatus = "failed"
+	CaseStatusSkipped CaseStatus = "skipped"
 )
 
 // LineRange is a 1-based, inclusive range of lines in a kept log.
@@ -60,11 +60,11 @@ func Failures(all []Case) ([]Case, CaseCounts) {
 	var failed []Case
 	for _, c := range all {
 		switch c.Status {
-		case CasePassed:
+		case CaseStatusPassed:
 			counts.Passed++
-		case CaseSkipped:
+		case CaseStatusSkipped:
 			counts.Skipped++
-		case CaseFailed:
+		case CaseStatusFailed:
 			counts.Failed++
 			if len(failed) < MaxCases {
 				c.Message = clipHead(c.Message, MaxMessage)
@@ -85,22 +85,22 @@ func (c Case) key() string { return c.Suite + "\x00" + c.Name }
 func MarkCases(cases, base []Case) (marked []Case, newFailures, baseFailures int) {
 	failing := map[string]bool{}
 	for _, c := range base {
-		if c.Status == CaseFailed {
+		if c.Status == CaseStatusFailed {
 			failing[c.key()] = true
 		}
 	}
 	marked = make([]Case, len(cases))
 	for i, c := range cases {
 		marked[i] = c
-		if c.Status != CaseFailed {
+		if c.Status != CaseStatusFailed {
 			continue
 		}
 		if failing[c.key()] {
-			marked[i].State = BrokenOnBase
+			marked[i].State = TestStateBrokenOnBase
 			baseFailures++
 			continue
 		}
-		marked[i].State = NewFailure
+		marked[i].State = TestStateNewFailure
 		newFailures++
 	}
 	return marked, newFailures, baseFailures

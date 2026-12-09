@@ -86,7 +86,7 @@ func TestExports(t *testing.T) {
 	}{
 		{
 			name: "container",
-			svc:  Service{Name: "pg-main", Kind: KindInline, Provider: "container", Exports: map[string]string{"DATABASE_URL": "pg://{host}:{port:5432}/db"}},
+			svc:  Service{Name: "pg-main", Kind: ServiceKindInline, Provider: "container", Exports: map[string]string{"DATABASE_URL": "pg://{host}:{port:5432}/db"}},
 			ep:   Endpoint{Host: "localhost", Ports: map[int]int{5432: 55001, 8080: 55002}},
 			want: map[string]string{
 				"PG_MAIN_HOST": "localhost", "PG_MAIN_PORT": "55001", "PG_MAIN_PORT_5432": "55001", "PG_MAIN_PORT_8080": "55002",
@@ -95,20 +95,20 @@ func TestExports(t *testing.T) {
 		},
 		{
 			name: "app",
-			svc:  Service{Name: "api", Kind: KindApp, Exports: map[string]string{"API": "http://{host}:{port}/v1"}},
+			svc:  Service{Name: "api", Kind: ServiceKindApp, Exports: map[string]string{"API": "http://{host}:{port}/v1"}},
 			ep:   Endpoint{Host: "127.0.0.1", Port: 41000},
 			want: map[string]string{"API_HOST": "127.0.0.1", "API_PORT": "41000", "API_URL": "http://127.0.0.1:41000", "API": "http://127.0.0.1:41000/v1"},
 		},
 		{
 			name: "external with a variant",
-			svc: Service{Name: "llm", Kind: KindExternal, Env: map[string]string{"LLM_MODEL": "small"},
+			svc: Service{Name: "llm", Kind: ServiceKindExternal, Env: map[string]string{"LLM_MODEL": "small"},
 				Variants: map[string]Variant{"mock": {Env: map[string]string{"LLM_URL": "http://localhost:4010"}}, "api": {Env: map[string]string{"LLM_URL": "https://x"}}}},
 			vr:   "mock",
 			want: map[string]string{"LLM_MODEL": "small", "LLM_URL": "http://localhost:4010"},
 		},
 		{
 			name: "external picks the first variant by default",
-			svc: Service{Name: "llm", Kind: KindExternal,
+			svc: Service{Name: "llm", Kind: ServiceKindExternal,
 				Variants: map[string]Variant{"mock": {Env: map[string]string{"LLM_URL": "m"}}, "api": {Env: map[string]string{"LLM_URL": "a"}}}, VariantOrder: []string{"mock", "api"}},
 			want: map[string]string{"LLM_URL": "m"},
 		},

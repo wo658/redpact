@@ -14,7 +14,7 @@ import (
 
 func TestRuntimeOpenerSignsTheBrowserIn(t *testing.T) {
 	runtime := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/sign-in-codes" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/signInCodes" {
 			http.NotFound(w, r)
 			return
 		}

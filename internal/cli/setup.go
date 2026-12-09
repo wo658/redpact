@@ -8,74 +8,50 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/setup"
+	"github.com/wo658/redpact/internal/api"
 )
 
-// Setup lets an agent propose settings that Redpact checks before writing
-// them.
+// Scanner guesses test commands from a worktree's build files and answers
+// with what `redpact setup scan` prints. It runs in this process: a setup
+// agent's sandbox reaches no runtime.
+type Scanner interface {
+	Scan(ctx context.Context, dir string) (api.SetupOutput, error)
+}
+
+// Setup checks and writes settings and answers with what `redpact setup`
+// prints.
 type Setup interface {
-	Scan(ctx context.Context, dir string) (setup.ScanResult, error)
-	Check(ctx context.Context, req setup.CheckRequest) (setup.CheckResult, error)
-	Apply(ctx context.Context, req setup.ApplyRequest) (setup.ApplyResult, error)
+	Check(ctx context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error)
+	Apply(ctx context.Context, req api.SetupApplyRequest) (api.SetupOutput, error)
 }
 
-type setupScanOutput struct {
-	OK         bool             `json:"ok"`
-	Repo       string           `json:"repo"`
-	Settings   *connectSettings `json:"settings"`
-	Candidates []setupTest      `json:"candidates"`
-	Next       string           `json:"next"`
+// RuntimeSetup asks the runtime: a check runs tests with its services and
+// build locks, and both a check and a write keep the check in the data
+// folder, which only the runtime changes.
+type RuntimeSetup struct {
+	Connect Connect
 }
 
-type setupTest struct {
-	Name    string `json:"name"`
-	Dir     string `json:"dir,omitempty"`
-	Command string `json:"command"`
+func (r RuntimeSetup) Check(ctx context.Context, req api.SetupCheckRequest, progress func(api.SetupProgress)) (api.SetupOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.SetupOutput{}, err
+	}
+	return client.CheckSetup(ctx, req, progress)
 }
 
-type setupCheckOutput struct {
-	OK       bool          `json:"ok"`
-	Repo     string        `json:"repo"`
-	State    string        `json:"state"`
-	Tests    []checkedTest `json:"tests"`
-	Warnings []string      `json:"warnings"`
-	Next     string        `json:"next"`
+func (r RuntimeSetup) Apply(ctx context.Context, req api.SetupApplyRequest) (api.SetupOutput, error) {
+	client, err := r.Connect(ctx)
+	if err != nil {
+		return api.SetupOutput{}, err
+	}
+	return client.ApplySetup(ctx, req)
 }
 
-type checkedTest struct {
-	Name     string `json:"name"`
-	Dir      string `json:"dir,omitempty"`
-	Command  string `json:"command"`
-	Result   string `json:"result"`
-	ExitCode int    `json:"exitCode"`
-	Detail   string `json:"detail,omitempty"`
-	LogTail  string `json:"logTail"`
-}
-
-type setupApplyOutput struct {
-	OK     bool   `json:"ok"`
-	Path   string `json:"path"`
-	Action string `json:"action"`
-	Next   string `json:"next"`
-}
-
-type setupErrorOutput struct {
-	OK    bool      `json:"ok"`
-	Error *errorOut `json:"error"`
-	Next  string    `json:"next,omitempty"`
-}
-
-const setupScanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
-
-var setupErrorNext = map[setup.Code]string{
-	setup.NoWorktree:      "Run redpact inside the git repository you are setting up.",
-	setup.SettingsInvalid: "Fix the proposal as error.message says, then check it again.",
-	setup.NotSupported:    "Leave out out-of-process tests for now; to start the app for a test, name it with uses (`redpact guide setup`).",
-	setup.NotChecked:      "Run `redpact setup check` on exactly this file first.",
-	setup.CheckFailed:     "Read the last `redpact setup check` result: fix the proposal and check again, or pass --accept-failed only if the user agreed to keep failing tests.",
-	setup.SettingsExist:   "The repository already has settings. Pass --replace only if the user asked to replace them.",
-}
+var (
+	errNoSetup   = errors.New("checking settings needs Redpact's data folder, which this machine does not have")
+	errNoScanner = errors.New("this build cannot scan a worktree")
+)
 
 func setupCommand(ctx context.Context, args []string, env Env) int {
 	if len(args) == 0 {
@@ -123,111 +99,64 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 	}
 	content, err := env.ReadFile(path)
 	if err != nil {
-		printJSON(env, setupErrorOutput{
-			Error: &errorOut{Code: "proposal_unreadable", Message: err.Error()},
+		printJSON(env, api.SetupOutput{
+			Error: &api.Problem{Code: "proposal_unreadable", Message: err.Error()},
 			Next:  "Write the proposed settings to a file and pass its path.",
 		})
 		return ExitInput
 	}
-	if sub == "check" {
-		return setupCheck(ctx, env, file, content)
+	if env.Setup == nil {
+		return setupAnswer(env, api.SetupOutput{}, errNoSetup)
 	}
-	return setupApply(ctx, env, content, flags["--accept-failed"], flags["--replace"])
+	if sub == "check" {
+		req := api.SetupCheckRequest{Dir: env.Dir, Settings: string(content), File: file, Env: env.Environ}
+		out, err := env.Setup.Check(ctx, req, stderrProgress(env))
+		return setupAnswer(env, out, err)
+	}
+	req := api.SetupApplyRequest{Dir: env.Dir, Settings: string(content), AcceptFailed: flags["--accept-failed"], Replace: flags["--replace"]}
+	out, err := env.Setup.Apply(ctx, req)
+	return setupAnswer(env, out, err)
 }
 
 func setupScan(ctx context.Context, env Env) int {
-	res, err := env.Setup.Scan(ctx, env.Dir)
-	if err != nil {
-		return setupError(env, err)
+	if env.Scanner == nil {
+		return setupAnswer(env, api.SetupOutput{}, errNoScanner)
 	}
-	out := setupScanOutput{
-		OK:         true,
-		Repo:       res.Root,
-		Settings:   &connectSettings{Path: res.SettingsPath, Found: res.SettingsFound},
-		Candidates: []setupTest{},
-		Next:       setupScanNext,
-	}
-	if !res.SettingsFound {
-		out.Next = "New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. " + out.Next
-	}
-	for _, c := range res.Candidates {
-		out.Candidates = append(out.Candidates, setupTest{Name: c.Name, Dir: c.Dir, Command: c.Command})
-	}
-	printJSON(env, out)
-	return ExitPassed
+	out, err := env.Scanner.Scan(ctx, env.Dir)
+	return setupAnswer(env, out, err)
 }
 
-func setupCheck(ctx context.Context, env Env, file string, content []byte) int {
-	res, err := env.Setup.Check(ctx, setup.CheckRequest{
-		Dir:      env.Dir,
-		Content:  content,
-		Env:      env.Environ,
-		Observer: stderrObserver{w: env},
-	})
+// setupAnswer prints an answer, or err as an internal one, and picks the
+// exit code: a check whose tests did not all pass exits 1, a request that
+// could not be done 2, and a problem of this machine 3.
+func setupAnswer(env Env, out api.SetupOutput, err error) int {
 	if err != nil {
-		return setupError(env, err)
-	}
-	out := setupCheckOutput{OK: true, Repo: res.Root, State: string(res.State), Tests: []checkedTest{}, Warnings: nonNil(res.Warnings)}
-	for _, t := range res.Tests {
-		out.Tests = append(out.Tests, checkedTest{
-			Name: t.Name, Dir: t.Dir, Command: t.Command, Result: string(t.Status),
-			ExitCode: t.ExitCode, Detail: t.Detail, LogTail: t.LogTail,
-		})
-	}
-	switch res.State {
-	case setup.Passed:
-		out.Next = fmt.Sprintf("Show the user the proposed settings and this result, and ask whether to write them. Only after they agree, run `redpact setup apply %s`.", file)
-	case setup.Failing:
-		out.Next = fmt.Sprintf("Some tests failed. If a command is wrong, fix the proposal and check again. If the code itself fails, show the user which tests fail and why; only if they agree to keep those tests, run `redpact setup apply %s --accept-failed`.", file)
-	default:
-		out.Next = "Some commands could not run: not found, not executable, timed out or canceled. Fix the proposal, or ask the user to install what is missing, then check again."
+		out = api.SetupOutput{Error: &api.Problem{Code: "internal", Message: err.Error()}}
 	}
 	printJSON(env, out)
-	if res.State == setup.Passed {
+	switch {
+	case out.Passed():
 		return ExitPassed
-	}
-	return ExitFailed
-}
-
-func setupApply(ctx context.Context, env Env, content []byte, acceptFailed, replace bool) int {
-	res, err := env.Setup.Apply(ctx, setup.ApplyRequest{Dir: env.Dir, Content: content, AcceptFailed: acceptFailed, Replace: replace})
-	if err != nil {
-		return setupError(env, err)
-	}
-	printJSON(env, setupApplyOutput{
-		OK:     true,
-		Path:   res.Path,
-		Action: string(res.Action),
-		Next:   "Commit .redpact/settings.json. From now on run `redpact test`.",
-	})
-	return ExitPassed
-}
-
-func setupError(env Env, err error) int {
-	var serr *setup.Error
-	if errors.As(err, &serr) {
-		printJSON(env, setupErrorOutput{
-			Error: &errorOut{Code: string(serr.Code), Message: serr.Err.Error()},
-			Next:  setupErrorNext[serr.Code],
-		})
+	case out.Error == nil:
+		return ExitFailed
+	case out.Error.Code != "internal" && slices.Contains(api.SetupCodes, out.Error.Code):
 		return ExitInput
+	default:
+		return ExitEnv
 	}
-	printJSON(env, setupErrorOutput{Error: &errorOut{Code: "internal", Message: err.Error()}})
-	return ExitEnv
 }
 
-// stderrObserver streams a check's commands and output to stderr, keeping
+// stderrProgress streams a check's commands and output to stderr, keeping
 // stdout for the JSON result.
-type stderrObserver struct{ w Env }
-
-func (o stderrObserver) TestStarted(name, command string) {
-	fmt.Fprintf(o.w.Stderr, "redpact: checking %s: %s\n", name, command)
-}
-
-func (o stderrObserver) TestOutput(_ string, p []byte) {
-	_, _ = o.w.Stderr.Write(p)
-}
-
-func (o stderrObserver) TestFinished(run runner.TestRun) {
-	fmt.Fprintf(o.w.Stderr, "redpact: %s %s (exit %d)\n", run.Name, run.Status, run.ExitCode)
+func stderrProgress(env Env) func(api.SetupProgress) {
+	return func(p api.SetupProgress) {
+		switch p.Step {
+		case api.SetupStepStarted:
+			fmt.Fprintf(env.Stderr, "redpact: checking %s: %s\n", p.Test, p.Command)
+		case api.SetupStepOutput:
+			_, _ = env.Stderr.Write(p.Output)
+		case api.SetupStepFinished:
+			fmt.Fprintf(env.Stderr, "redpact: %s %s (exit %d)\n", p.Test, p.Result, p.ExitCode)
+		}
+	}
 }

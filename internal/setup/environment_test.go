@@ -9,10 +9,10 @@ import (
 func TestNewEnvironment(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	rt := Runtime{Version: "0.4.0", OS: "darwin", Arch: "arm64", PID: 42, StartedAt: at}
-	gitOK := Check{Name: "git", Kind: KindGit, Level: OK, Version: "2.43.0"}
-	agentOK := Check{Name: "agent", Kind: KindAgent, Level: OK, Detail: "claude"}
-	dockerOK := Check{Name: "docker", Kind: KindDocker, Level: OK, Detail: "unix:///var/run/docker.sock"}
-	dockerDown := Check{Name: "docker", Kind: KindDocker, Level: Warning, Detail: "no Docker host answered", Install: dockerMac}
+	gitOK := Check{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.0"}
+	agentOK := Check{Name: "agent", Kind: KindAgent, Level: LevelOK, Detail: "claude"}
+	dockerOK := Check{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///var/run/docker.sock"}
+	dockerDown := Check{Name: "docker", Kind: KindDocker, Level: LevelWarning, Detail: "no Docker host answered", Install: dockerMac}
 	unset := []Unset{{RepoID: "r1", Name: "api", Path: "/src/api"}}
 
 	tests := []struct {
@@ -41,7 +41,7 @@ func TestNewEnvironment(t *testing.T) {
 		},
 		{
 			name:       "a check failed",
-			report:     Report{Checks: []Check{{Name: "git", Kind: KindGit, Level: PrereqError}, dockerOK, agentOK}, Next: "Install what is marked error"},
+			report:     Report{Checks: []Check{{Name: "git", Kind: KindGit, Level: LevelError}, dockerOK, agentOK}, Next: "Install what is marked error"},
 			wantDocker: Engine{Reachable: true, Addr: "unix:///var/run/docker.sock"},
 		},
 		{

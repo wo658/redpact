@@ -4,13 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/wo658/redpact/internal/diagram"
+	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/web"
 )
 
@@ -25,40 +27,147 @@ type Diagrams interface {
 // of it is escaped as <, the longest JSON escape.
 const diagramBodyLimit = 6*diagram.MaxBytes + 64<<10
 
-// diagramOut is a diagram's record and where its page is served.
-type diagramOut struct {
-	diagram.Diagram
-	// URL changes with every new page, so a frame showing it reloads.
-	URL string `json:"url"`
+func outOf(d diagram.Diagram) DiagramView {
+	return DiagramView{
+		Diagram: d,
+		URL:     "/api/v1/projects/" + url.PathEscape(d.ProjectID) + "/diagram:render?v=" + strconv.FormatInt(d.UpdatedAt.UnixMilli(), 10),
+	}
 }
 
-func outOf(d diagram.Diagram) diagramOut {
-	return diagramOut{
-		Diagram: d,
-		URL:     "/api/projects/" + url.PathEscape(d.ProjectID) + "/diagram/page?v=" + strconv.FormatInt(d.UpdatedAt.UnixMilli(), 10),
+// DiagramRequest asks to keep HTML as the architecture diagram of the
+// project of the repository holding Dir, as `redpact project diagram`
+// does.
+type DiagramRequest struct {
+	// Dir finds the checkout, which the route names; it is not sent.
+	Dir  string `json:"-"`
+	HTML string `json:"html"`
+	// File is the page's path as the person named it; a refusal names it.
+	File string `json:"file,omitempty"`
+}
+
+// DiagramCodes are the error codes `redpact project diagram` prints.
+var DiagramCodes = []string{"page_unreadable", "too_large", "invalid_request", string(runner.NoWorktree), string(runner.GitMissing), "runtime_mismatch", "internal"}
+
+// drawHint is what a page should be, said in every next that asks for one.
+var drawHint = fmt.Sprintf("one self-contained HTML file of at most %d KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere", diagram.MaxBytes>>10)
+
+var diagramRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
+	"page_unreadable":         {0, "Write the diagram to a file, " + drawHint + ", and pass its path."},
+	"too_large":               {http.StatusRequestEntityTooLarge, "Make the page smaller: " + drawHint + ". Draw with SVG shapes rather than embedded images."},
+	"invalid_request":         {http.StatusBadRequest, "The page is empty. Write the diagram as " + drawHint + "."},
+	string(runner.NoWorktree): {http.StatusUnprocessableEntity, "Run redpact inside one of the project's repositories."},
+	string(runner.GitMissing): {http.StatusServiceUnavailable, GitMissingNext},
+	"runtime_mismatch":        {0, "Ask the user to stop the runtime of the older Redpact version, then run this again."},
+}}
+
+// diagramFailure is the answer for an error code of DiagramCodes.
+func diagramFailure(code, message string) (int, ProjectOutput) {
+	status, problem, next := diagramRefusals.answer(code, message)
+	return status, ProjectOutput{Error: problem, Next: next}
+}
+
+// DiagramUnreadable is the answer for a page file the CLI cannot read: the
+// file lives in the caller's sandbox, so the runtime never sees it.
+func DiagramUnreadable(message string) ProjectOutput {
+	_, out := diagramFailure("page_unreadable", message)
+	return out
+}
+
+// DiagramRefusal is the answer for a diagram the runtime did not answer,
+// such as one that could not be started. A code outside DiagramCodes is
+// internal.
+func DiagramRefusal(err error) ProjectOutput {
+	code := "internal"
+	var coded interface{ ErrorCode() string }
+	if errors.As(err, &coded) && slices.Contains(DiagramCodes, coded.ErrorCode()) {
+		code = coded.ErrorCode()
+	}
+	_, out := diagramFailure(code, err.Error())
+	return out
+}
+
+// diagramTooLarge refuses a page over diagram.MaxBytes, naming the file.
+func diagramTooLarge(file string, size int) (int, ProjectOutput) {
+	if file == "" {
+		file = "the page"
+	}
+	return diagramFailure("too_large", fmt.Sprintf("%s has %d bytes, more than %d", file, size, diagram.MaxBytes))
+}
+
+// diagramKept is the answer for a page just kept; link opens it.
+func diagramKept(d diagram.Diagram, link string) (int, ProjectOutput) {
+	at := d.UpdatedAt
+	return http.StatusOK, ProjectOutput{
+		OK:        true,
+		Project:   d.ProjectID,
+		UpdatedAt: &at,
+		Bytes:     d.Bytes,
+		Link:      link,
+		Next:      "The diagram replaced the project's previous one; people see it under Infra, Architecture. Draw it again and submit it when the project's repositories or services change.",
 	}
 }
 
 func (h *handler) submitDiagram(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir  string `json:"dir"`
-		HTML string `json:"html"`
-	}
+	var req DiagramRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, diagramBodyLimit)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
 		return
 	}
-	// Once accepted, the page is kept whether or not the client waits.
-	d, err := h.Diagrams.Submit(context.WithoutCancel(r.Context()), req.Dir, []byte(req.HTML))
-	if err != nil {
-		writeDiagramError(w, err)
-		return
+	req.Dir = c.Path
+	status, out := h.answerDiagram(r.Context(), req)
+	writeJSON(w, status, out)
+}
+
+// answerDiagram checks the page's size before the worktree, as the
+// command always has, then keeps it for the worktree's project.
+func (h *handler) answerDiagram(ctx context.Context, req DiagramRequest) (int, ProjectOutput) {
+	if len(req.HTML) > diagram.MaxBytes {
+		return diagramTooLarge(req.File, len(req.HTML))
 	}
-	writeJSON(w, http.StatusOK, outOf(d))
+	loaded, err := h.Worktrees.Settings(ctx, req.Dir)
+	var rerr *runner.Error
+	switch {
+	case errors.As(err, &rerr) && (rerr.Code == runner.NoWorktree || rerr.Code == runner.GitMissing):
+		return diagramFailure(string(rerr.Code), rerr.Err.Error())
+	case err != nil && loaded.Root == "":
+		return diagramFailure("internal", err.Error())
+	}
+	// A worktree whose settings are missing or invalid still belongs to a
+	// project. Once accepted, the page is kept whether or not the client
+	// waits.
+	d, err := h.Diagrams.Submit(context.WithoutCancel(ctx), loaded.Root, []byte(req.HTML))
+	switch {
+	case errors.Is(err, diagram.ErrEmpty):
+		return diagramFailure("invalid_request", err.Error())
+	case errors.Is(err, diagram.ErrTooLarge):
+		return diagramFailure("too_large", err.Error())
+	case errors.Is(err, diagram.ErrNoWorktree):
+		return diagramFailure(string(runner.NoWorktree), err.Error())
+	case err != nil:
+		return diagramFailure("internal", err.Error())
+	}
+	return diagramKept(d, "http://"+h.hosts[0]+outOf(d).URL)
+}
+
+// Diagram asks the runtime to keep a project's architecture diagram and
+// answers what `redpact project diagram` prints. A refusal is an answer,
+// not an error: its Error says why.
+func (c Client) Diagram(ctx context.Context, req DiagramRequest) (ProjectOutput, error) {
+	// Refusing here spares sending a page the runtime would refuse, and
+	// one too large for its request limit gets the same answer.
+	if len(req.HTML) > diagram.MaxBytes {
+		_, out := diagramTooLarge(req.File, len(req.HTML))
+		return out, nil
+	}
+	co, refused, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil || refused != nil {
+		return ProjectOutput{Error: refused, Next: diagramRefusals.next(refused)}, err
+	}
+	return ask[ProjectOutput](ctx, c, http.MethodPost, agentPath(co.ID)+":uploadDiagram", req)
 }
 
 func (h *handler) getDiagram(w http.ResponseWriter, r *http.Request) {

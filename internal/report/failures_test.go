@@ -9,9 +9,9 @@ import (
 )
 
 func TestFailureRequest(t *testing.T) {
-	newCase := evidence.Case{Suite: "p", Name: "TestA", Status: evidence.CaseFailed, Message: "want 2", State: evidence.NewFailure}
-	oldCase := evidence.Case{Name: "TestB", Status: evidence.CaseFailed, Message: "boom", State: evidence.BrokenOnBase}
-	plain := evidence.Case{Name: "TestC", Status: evidence.CaseFailed}
+	newCase := evidence.Case{Suite: "p", Name: "TestA", Status: evidence.CaseStatusFailed, Message: "want 2", State: evidence.TestStateNewFailure}
+	oldCase := evidence.Case{Name: "TestB", Status: evidence.CaseStatusFailed, Message: "boom", State: evidence.TestStateBrokenOnBase}
+	plain := evidence.Case{Name: "TestC", Status: evidence.CaseStatusFailed}
 	tests := []struct {
 		name     string
 		failures []Failure
@@ -48,7 +48,7 @@ func TestFailureRequestIsCapped(t *testing.T) {
 	var failures []Failure
 	long := strings.Repeat("line of output\n", 100)
 	for i := range 60 {
-		failures = append(failures, Failure{Test: "unit", Case: evidence.Case{Name: fmt.Sprintf("Test%d", i), Status: evidence.CaseFailed, Message: strings.Repeat("m", 500)}, Log: long})
+		failures = append(failures, Failure{Test: "unit", Case: evidence.Case{Name: fmt.Sprintf("Test%d", i), Status: evidence.CaseStatusFailed, Message: strings.Repeat("m", 500)}, Log: long})
 	}
 	got := FailureRequest("main", failures)
 	if len(got) > MaxFailureRequest {

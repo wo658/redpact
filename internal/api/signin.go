@@ -100,22 +100,10 @@ func (h *handler) cancelLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.SignIns.CancelLogin())
 }
 
-// limitsView is the fixed permissions matrix, read from
-// what agent.Build passes to the CLI.
-type limitsView struct {
-	Harness        evidence.Harness `json:"harness"`
-	TimeoutMinutes int              `json:"timeoutMinutes"`
-	// Unreadable are home folders no agent may read.
-	Unreadable []string `json:"unreadable"`
-	// DataFolderUnreadable: Redpact's data folder is unreadable as well.
-	DataFolderUnreadable bool           `json:"dataFolderUnreadable"`
-	Roles                []agent.Limits `json:"roles"`
-}
-
 func (h *handler) agentLimits(w http.ResponseWriter, r *http.Request) {
-	view := limitsView{
+	view := LimitsView{
 		// The one CLI Redpact starts agents on for now.
-		Harness:              evidence.Claude,
+		Harness:              evidence.HarnessClaude,
 		TimeoutMinutes:       int(agent.DefaultTimeout.Minutes()),
 		Unreadable:           agent.Unreadable(),
 		DataFolderUnreadable: true,

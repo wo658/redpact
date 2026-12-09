@@ -51,7 +51,7 @@ func TestDeliveryOver(t *testing.T) {
 	tests := []struct {
 		name          string
 		repo, machine Delivery
-		want          string
+		want          How
 	}{
 		{name: "neither", want: "merge"},
 		{name: "machine", machine: Delivery{How: "pr"}, want: "pr"},

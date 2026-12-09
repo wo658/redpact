@@ -18,18 +18,16 @@ type Network string
 
 const (
 	NetworkNone Network = "none"
-	// NetworkSocket is the Redpact daemon's Unix socket only.
-	NetworkSocket Network = "socket"
 )
 
 // Roles are the roles Redpact starts agents for.
-var Roles = []evidence.AgentRole{evidence.RoleMerge, evidence.RoleInfra, evidence.RoleAsk, evidence.RoleSetup}
+var Roles = []evidence.Role{evidence.RoleMerge, evidence.RoleAsk, evidence.RoleSetup}
 
 // Limits are what an agent of one role may do on Claude Code. Build passes
 // exactly these to the CLI; no setting widens them.
 type Limits struct {
-	Role   evidence.AgentRole `json:"role"`
-	Writes Writes             `json:"writes"`
+	Role   evidence.Role `json:"role"`
+	Writes Writes        `json:"writes"`
 	// Tools are the tools allowed without asking; every other tool is
 	// refused.
 	Tools []string `json:"tools"`
@@ -39,7 +37,7 @@ type Limits struct {
 }
 
 // LimitsOf returns the limits of an agent of role.
-func LimitsOf(role evidence.AgentRole) Limits {
+func LimitsOf(role evidence.Role) Limits {
 	l := Limits{
 		Role:    role,
 		Writes:  WritesWorktree,
@@ -57,9 +55,6 @@ func LimitsOf(role evidence.AgentRole) Limits {
 		if role == evidence.RoleSetup {
 			l.Tools = append(l.Tools, setupReads...)
 		}
-	case evidence.RoleInfra:
-		l.Tools = append(l.Tools, "Bash(redpact stack check:*)")
-		l.Network = NetworkSocket
 	}
 	return l
 }

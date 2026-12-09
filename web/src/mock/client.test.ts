@@ -65,7 +65,6 @@ describe("mock repo graph", () => {
 
   it("has teammates' pushes on origin/main and origin refs for pushed branches", async () => {
     const graph = await createMockClient().getRepoGraph(SHOP);
-    expect(graph.fetchedAt).toBeDefined();
     expect(remoteStatus(graph, "main")).toEqual({ upstream: "origin/main", ahead: 0, behind: 2 });
     expect(remoteStatus(graph, "feat/order-refund")).toEqual({ upstream: "origin/feat/order-refund", ahead: 1, behind: 0 });
     expect(remoteStatus(graph, "fix/payment-timeout")).toEqual({ upstream: "origin/fix/payment-timeout", ahead: 0, behind: 0 });
@@ -216,7 +215,7 @@ describe("mock commit changes", () => {
     for (const w of (await api.getWork("r1")).items) {
       const head = graph.branches.find((b) => b.checkoutId === w.checkoutId)!.sha;
       const shas: string[] = [];
-      for (let at = head, k = 0; k < w.ahead; k++) {
+      for (let at = head, k = 0; k < (w.ahead ?? 0); k++) {
         shas.push(at);
         at = graph.commits.find((c) => c.sha === at)!.parents[0];
       }
@@ -667,7 +666,6 @@ describe("mock agent sign-in", () => {
     expect(limits.timeoutMinutes).toBe(30);
     expect(limits.roles.map((r) => [r.role, r.writes, r.network])).toEqual([
       ["merge", "worktree", "none"],
-      ["infra", "worktree", "socket"],
       ["ask", "nothing", "none"],
     ]);
   });

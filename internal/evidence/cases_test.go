@@ -18,17 +18,17 @@ func TestFailures(t *testing.T) {
 		{
 			name: "keeps failed cases in order",
 			all: []Case{
-				{Name: "a", Status: CasePassed},
-				{Name: "b", Status: CaseFailed},
-				{Name: "c", Status: CaseSkipped},
-				{Name: "d", Status: CaseFailed},
+				{Name: "a", Status: CaseStatusPassed},
+				{Name: "b", Status: CaseStatusFailed},
+				{Name: "c", Status: CaseStatusSkipped},
+				{Name: "d", Status: CaseStatusFailed},
 			},
 			wantNames:  []string{"b", "d"},
 			wantCounts: CaseCounts{Passed: 1, Failed: 2, Skipped: 1},
 		},
 		{
 			name:       "clips long messages",
-			all:        []Case{{Name: "a", Status: CaseFailed, Message: long}},
+			all:        []Case{{Name: "a", Status: CaseStatusFailed, Message: long}},
 			wantNames:  []string{"a"},
 			wantCounts: CaseCounts{Failed: 1},
 		},
@@ -53,7 +53,7 @@ func TestFailures(t *testing.T) {
 func TestFailuresKeepsAtMostMaxCases(t *testing.T) {
 	all := make([]Case, MaxCases+5)
 	for i := range all {
-		all[i] = Case{Name: "c", Status: CaseFailed}
+		all[i] = Case{Name: "c", Status: CaseStatusFailed}
 	}
 	got, counts := Failures(all)
 	if len(got) != MaxCases || counts.Failed != MaxCases+5 {
@@ -63,9 +63,9 @@ func TestFailuresKeepsAtMostMaxCases(t *testing.T) {
 
 func TestMarkCases(t *testing.T) {
 	here := []Case{
-		{Suite: "s", Name: "a", Status: CaseFailed},
-		{Suite: "s", Name: "b", Status: CaseFailed},
-		{Suite: "t", Name: "a", Status: CaseFailed},
+		{Suite: "s", Name: "a", Status: CaseStatusFailed},
+		{Suite: "s", Name: "b", Status: CaseStatusFailed},
+		{Suite: "t", Name: "a", Status: CaseStatusFailed},
 	}
 	tests := []struct {
 		name      string
@@ -76,18 +76,18 @@ func TestMarkCases(t *testing.T) {
 	}{
 		{
 			name:    "base has no failures",
-			base:    []Case{{Suite: "s", Name: "a", Status: CasePassed}},
-			want:    []TestState{NewFailure, NewFailure, NewFailure},
+			base:    []Case{{Suite: "s", Name: "a", Status: CaseStatusPassed}},
+			want:    []TestState{TestStateNewFailure, TestStateNewFailure, TestStateNewFailure},
 			wantNew: 3,
 		},
 		{
 			name: "matched by suite and name",
 			base: []Case{
-				{Suite: "s", Name: "a", Status: CaseFailed},
-				{Suite: "t", Name: "b", Status: CaseFailed},
-				{Suite: "s", Name: "b", Status: CaseSkipped},
+				{Suite: "s", Name: "a", Status: CaseStatusFailed},
+				{Suite: "t", Name: "b", Status: CaseStatusFailed},
+				{Suite: "s", Name: "b", Status: CaseStatusSkipped},
 			},
-			want:      []TestState{BrokenOnBase, NewFailure, NewFailure},
+			want:      []TestState{TestStateBrokenOnBase, TestStateNewFailure, TestStateNewFailure},
 			wantNew:   2,
 			wantOnBas: 1,
 		},

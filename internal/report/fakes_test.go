@@ -52,7 +52,7 @@ type mergeHarness struct {
 func newMergeHarness(t *testing.T) *mergeHarness {
 	t.Helper()
 	base := "main"
-	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+	ready := evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
 	h := &mergeHarness{
 		git: &fakeMergeGit{
 			source:     map[string]evidence.SourceState{feature: mergeCodeA, second: mergeCodeB},
@@ -65,7 +65,7 @@ func newMergeHarness(t *testing.T) *mergeHarness {
 			remote:     map[string]string{"main": "om"},
 		},
 		github:   &fakeGitHub{open: map[string]string{}, status: map[string]PRStatus{}},
-		agents:   &fakeMergeAgents{state: evidence.AgentExited},
+		agents:   &fakeMergeAgents{state: evidence.AgentStateExited},
 		recorder: &fakeRecorder{},
 		events:   &fakeMergeEvents{},
 		checkouts: fakeMergeCheckouts{
@@ -84,7 +84,7 @@ func newMergeHarness(t *testing.T) *mergeHarness {
 		Git: h.git, GitHub: h.github, Reports: h.reports, Checkouts: h.checkouts,
 		DeliveryHow: func(context.Context, string) string { return "pr" },
 		Agents:      h.agents, Recorder: h.recorder, Env: []string{"PATH=/bin"}, Events: h.events, Clock: fakeMergeClock{},
-		Dir: stateDir, Harness: evidence.Claude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
+		Dir: stateDir, Harness: evidence.HarnessClaude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
 	})
 	return h
 }
@@ -118,7 +118,7 @@ func (h *mergeHarness) delivery(checkout string) evidence.Delivery {
 }
 
 // state is the checkout's report state as of its worktree now.
-func (h *mergeHarness) state(checkout string) State {
+func (h *mergeHarness) state(checkout string) evidence.ReportState {
 	r, now, _ := h.reports.Stored(context.Background(), checkout)
 	return StateOf(r, now)
 }
@@ -159,7 +159,7 @@ func (e *fakeMergeEvents) states(checkout string) []string {
 	var out []string
 	for _, ev := range e.list {
 		if ev.Type == evidence.MergeState && ev.CheckoutID == checkout {
-			out = append(out, string(ev.Delivery.State)+"/"+ev.State)
+			out = append(out, string(ev.Delivery.State)+"/"+string(ev.State))
 		}
 	}
 	return out
@@ -509,7 +509,7 @@ func (f *fakeRecorder) Queue(_ context.Context, req runner.RecordRequest) (evide
 		return evidence.Run{}, f.queueErr
 	}
 	f.queued = append(f.queued, req)
-	return evidence.Run{Info: evidence.Info{ID: fmt.Sprintf("run-%d", len(f.queued)), CheckoutID: req.Checkout, Worktree: req.Dir, Purpose: req.Purpose, Status: evidence.Queued}}, nil
+	return evidence.Run{Info: evidence.Info{ID: fmt.Sprintf("run-%d", len(f.queued)), CheckoutID: req.Checkout, Worktree: req.Dir, Purpose: req.Purpose, Status: evidence.StatusQueued}}, nil
 }
 
 func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []string, base *runner.Ref) (evidence.Run, error) {
@@ -517,8 +517,8 @@ func (f *fakeRecorder) ExecuteOn(_ context.Context, run evidence.Run, env []stri
 	defer f.mu.Unlock()
 	f.bases = append(f.bases, *base)
 	n := len(f.bases)
-	run.Status = evidence.Finished
-	run.Tests = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "passed", State: evidence.Healthy}}
+	run.Status = evidence.StatusFinished
+	run.Tests = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "passed", State: evidence.TestStateHealthy}}
 	if n <= len(f.results) {
 		run.Tests = f.results[n-1]
 	}
@@ -535,7 +535,7 @@ func (f *fakeRecorder) runs() []runner.RecordRequest {
 }
 
 // broke is a run's tests where the merge broke unit.
-var broke = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "failed", State: evidence.NewFailure, Cases: []evidence.Case{{Name: "TestSubmit", Message: "not enough arguments in call to Submit"}}}}
+var broke = []evidence.Test{{Name: "unit", Command: "go test ./...", Result: "failed", State: evidence.TestStateNewFailure, Cases: []evidence.Case{{Name: "TestSubmit", Message: "not enough arguments in call to Submit"}}}}
 
 // fakeMergeAgents stands in for the launcher: no agent CLI is ever started. work
 // plays the agent, changing what the fake Git reports of the merge
@@ -564,7 +564,7 @@ func (f *fakeMergeAgents) Start(_ context.Context, req agent.Request) (evidence.
 		return evidence.AgentRecord{}, nil, f.startErr
 	}
 	f.started = append(f.started, req)
-	rec := evidence.AgentRecord{ID: fmt.Sprintf("agent-%d", len(f.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: evidence.AgentRunning}
+	rec := evidence.AgentRecord{ID: fmt.Sprintf("agent-%d", len(f.started)), Checkout: req.Checkout, Role: req.Spec.Role, Harness: req.Spec.Harness, State: evidence.AgentStateRunning}
 	done := make(chan evidence.AgentRecord, 1)
 	if f.work != nil {
 		f.work()
@@ -572,7 +572,7 @@ func (f *fakeMergeAgents) Start(_ context.Context, req agent.Request) (evidence.
 	rec.State = f.state
 	done <- rec
 	close(done)
-	rec.State = evidence.AgentRunning
+	rec.State = evidence.AgentStateRunning
 	return rec, done, nil
 }
 

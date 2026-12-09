@@ -13,9 +13,9 @@ import (
 type Level string
 
 const (
-	OK          Level = "ok"
-	PrereqError Level = "error"
-	Warning     Level = "warning"
+	LevelOK      Level = "ok"
+	LevelError   Level = "error"
+	LevelWarning Level = "warning"
 )
 
 // Kind is what a check looks at.
@@ -28,7 +28,7 @@ const (
 	KindAgent  Kind = "agent"
 )
 
-// Check is one line of the report (schema/doctor-output.schema.json).
+// Check is one line of the report.
 type Check struct {
 	Name    string   `json:"name"`
 	Kind    Kind     `json:"kind"`
@@ -261,7 +261,7 @@ func Diagnose(f Facts) Report {
 
 	r := Report{OK: true, Checks: checks}
 	for _, c := range checks {
-		if c.Level == PrereqError {
+		if c.Level == LevelError {
 			r.OK = false
 		}
 	}
@@ -277,7 +277,7 @@ func Diagnose(f Facts) Report {
 func gitCheck(p Probe, platform Platform) Check {
 	c := Check{Name: "git", Kind: KindGit, Path: p.Path}
 	fail := func(detail string) Check {
-		c.Level, c.Detail, c.Install = PrereqError, detail, Install("git", platform)
+		c.Level, c.Detail, c.Install = LevelError, detail, Install("git", platform)
 		return c
 	}
 	switch {
@@ -288,14 +288,14 @@ func gitCheck(p Probe, platform Platform) Check {
 	}
 	version, major, minor, ok := gitVersion(p.Output)
 	if !ok {
-		c.Level, c.Detail = Warning, fmt.Sprintf("cannot read the version from %q", p.Output)
+		c.Level, c.Detail = LevelWarning, fmt.Sprintf("cannot read the version from %q", p.Output)
 		return c
 	}
 	c.Version = version
 	if major < MinGit[0] || (major == MinGit[0] && minor < MinGit[1]) {
 		return fail(fmt.Sprintf("%d.%d or later is needed", MinGit[0], MinGit[1]))
 	}
-	c.Level = OK
+	c.Level = LevelOK
 	return c
 }
 
@@ -314,19 +314,19 @@ func gitVersion(out string) (version string, major, minor int, ok bool) {
 }
 
 func toolCheck(t ToolFact, platform Platform) Check {
-	c := Check{Name: t.Program, Kind: KindTool, Level: OK, Path: t.Probe.Path, UsedBy: t.UsedBy}
+	c := Check{Name: t.Program, Kind: KindTool, Level: LevelOK, Path: t.Probe.Path, UsedBy: t.UsedBy}
 	if t.Probe.Path == "" {
-		c.Level, c.Detail, c.Install = PrereqError, "not found on PATH", Install(t.Program, platform)
+		c.Level, c.Detail, c.Install = LevelError, "not found on PATH", Install(t.Program, platform)
 	}
 	return c
 }
 
 func dockerCheck(d DockerFact, platform Platform) Check {
-	c := Check{Name: "docker", Kind: KindDocker, Level: OK, Detail: d.Addr}
+	c := Check{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: d.Addr}
 	if d.Err == "" {
 		return c
 	}
-	c.Level, c.Detail, c.Install = Warning, d.Err, dockerLinux
+	c.Level, c.Detail, c.Install = LevelWarning, d.Err, dockerLinux
 	if platform.OS == "darwin" {
 		c.Install = dockerMac
 	}
@@ -342,9 +342,9 @@ func agentCheck(agents map[string]Probe) Check {
 		}
 	}
 	if len(found) == 0 {
-		c.Level, c.Detail, c.Install = Warning, "neither claude nor codex is on PATH", agentInstall
+		c.Level, c.Detail, c.Install = LevelWarning, "neither claude nor codex is on PATH", agentInstall
 		return c
 	}
-	c.Level, c.Detail = OK, strings.Join(found, ", ")
+	c.Level, c.Detail = LevelOK, strings.Join(found, ", ")
 	return c
 }

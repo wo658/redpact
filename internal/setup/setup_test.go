@@ -130,7 +130,7 @@ func TestCheck(t *testing.T) {
 		wantState State
 		wantCode  Code
 	}{
-		{name: "every test passes", content: proposal, results: passing("unit", "web"), wantState: Passed},
+		{name: "every test passes", content: proposal, results: passing("unit", "web"), wantState: StatePassed},
 		{
 			name:    "a test fails",
 			content: proposal,
@@ -138,7 +138,7 @@ func TestCheck(t *testing.T) {
 				"unit": {Status: runner.Passed},
 				"web":  {Status: runner.Failed, ExitCode: 1},
 			},
-			wantState: Failing,
+			wantState: StateFailing,
 		},
 		{
 			name:    "a command is not found",
@@ -147,7 +147,7 @@ func TestCheck(t *testing.T) {
 				"unit": {Status: runner.RunnerFailed, ExitCode: 127},
 				"web":  {Status: runner.Passed},
 			},
-			wantState: Broken,
+			wantState: StateBroken,
 		},
 		{
 			name:    "a command times out",
@@ -156,7 +156,7 @@ func TestCheck(t *testing.T) {
 				"unit": {Status: runner.RunnerFailed, Detail: "timed out"},
 				"web":  {Status: runner.Passed},
 			},
-			wantState: Broken,
+			wantState: StateBroken,
 		},
 		{name: "invalid settings", content: `{"tests": {}}`, wantCode: SettingsInvalid},
 		{
@@ -270,7 +270,7 @@ func TestCheckRunsTestsThatUseServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.State != Passed || len(r.ran) != 1 || r.ran[0].Uses[0] != "mysql" {
+	if got.State != StatePassed || len(r.ran) != 1 || r.ran[0].Uses[0] != "mysql" {
 		t.Fatalf("state %s, ran %+v", got.State, r.ran)
 	}
 }

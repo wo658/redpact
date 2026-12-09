@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
 )
 
 type fakeAdded struct {
@@ -85,7 +86,7 @@ func TestRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Note(ctx, run("r1", b.ID, "/wt/b", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r1", b.ID, "/wt/b", evidence.StatusQueued, time.Time{}))
 
 	if err := r.Remove(b.ID); !errors.Is(err, ErrHasRuns) {
 		t.Fatalf("Remove with runs = %v, want ErrHasRuns", err)
@@ -101,5 +102,17 @@ func TestRemove(t *testing.T) {
 	}
 	if !slices.Equal(added.paths, []string{"/wt/b"}) {
 		t.Fatalf("kept %v, want only /wt/b", added.paths)
+	}
+}
+
+// A git that cannot run is still a refused add, and keeps its code, so the
+// runtime can tell the person to install git rather than to move.
+func TestAddKeepsAMissingGit(t *testing.T) {
+	missing := &git.MissingError{Err: errors.New("no git on PATH")}
+	r := New(&fakeGit{rootErr: missing}, &fakeStore{}, fakeClock{})
+	_, err := r.Add(context.Background(), "/wt/a")
+	var coded interface{ ErrorCode() string }
+	if !errors.Is(err, ErrNotRepository) || !errors.As(err, &coded) || coded.ErrorCode() != "git_missing" {
+		t.Fatalf("Add = %v, want ErrNotRepository that keeps git_missing", err)
 	}
 }

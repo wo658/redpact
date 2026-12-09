@@ -13,15 +13,15 @@ import (
 type Target string
 
 const (
-	Claude Target = "claude"
-	Codex  Target = "codex"
+	TargetClaude Target = "claude"
+	TargetCodex  Target = "codex"
 )
 
 func (t Target) skillDir() string {
 	switch t {
-	case Claude:
+	case TargetClaude:
 		return ".claude"
-	case Codex:
+	case TargetCodex:
 		return ".agents"
 	default:
 		return ""
@@ -32,10 +32,10 @@ func (t Target) skillDir() string {
 type Scope string
 
 const (
-	// User installs for every project of the current user.
-	User Scope = "user"
-	// Repo installs into the worktree that contains Request.Dir.
-	Repo Scope = "repo"
+	// ScopeUser installs for every project of the current user.
+	ScopeUser Scope = "user"
+	// ScopeRepo installs into the worktree that contains Request.Dir.
+	ScopeRepo Scope = "repo"
 )
 
 // Marker starts the line that identifies a file Redpact wrote. Only such a
@@ -44,8 +44,8 @@ const Marker = "<!-- Written by redpact skills install."
 
 // ConnectorService installs connector skills. Every field is required.
 type ConnectorService struct {
-	Worktree Worktree
-	Files    Files
+	Worktree Worktree `tstype:"-"`
+	Files    Files    `tstype:"-"`
 }
 
 // ConnectorRequest asks to install Content for Target in Scope.
@@ -61,9 +61,9 @@ type ConnectorRequest struct {
 type ConnectorAction string
 
 const (
-	ConnectorCreated ConnectorAction = "created"
-	Updated          ConnectorAction = "updated"
-	Unchanged        ConnectorAction = "unchanged"
+	ConnectorActionCreated   ConnectorAction = "created"
+	ConnectorActionUpdated   ConnectorAction = "updated"
+	ConnectorActionUnchanged ConnectorAction = "unchanged"
 )
 
 // ConnectorResult is where the skill is and what Install did.
@@ -85,7 +85,7 @@ const (
 // ConnectorError is a request that could not be done.
 type ConnectorError struct {
 	Code ConnectorCode
-	Err  error
+	Err  error `tstype:"-"`
 }
 
 func (e *ConnectorError) Error() string { return string(e.Code) + ": " + e.Err.Error() }
@@ -96,16 +96,16 @@ func (e *ConnectorError) Unwrap() error { return e.Err }
 type ConnectorState string
 
 const (
-	Installed ConnectorState = "installed"
-	// UpdateAvailable is a file Redpact wrote whose content differs.
-	UpdateAvailable ConnectorState = "update_available"
-	NotInstalled    ConnectorState = "not_installed"
-	// Foreign is a file without Redpact's marker in the way.
-	Foreign ConnectorState = "conflict"
-	// Unsupported is a target Redpact cannot install for yet.
-	Unsupported ConnectorState = "not_supported"
-	// Missing is a repository whose folder is no longer a worktree.
-	Missing ConnectorState = "no_worktree"
+	ConnectorStateInstalled ConnectorState = "installed"
+	// ConnectorStateUpdateAvailable is a file Redpact wrote whose content differs.
+	ConnectorStateUpdateAvailable ConnectorState = "update_available"
+	ConnectorStateNotInstalled    ConnectorState = "not_installed"
+	// ConnectorStateConflict is a file without Redpact's marker in the way.
+	ConnectorStateConflict ConnectorState = "conflict"
+	// ConnectorStateNotSupported is a target Redpact cannot install for yet.
+	ConnectorStateNotSupported ConnectorState = "not_supported"
+	// ConnectorStateNoWorktree is a repository whose folder is no longer a worktree.
+	ConnectorStateNoWorktree ConnectorState = "no_worktree"
 )
 
 // ConnectorStatus is where a target's skill file is and what it holds.
@@ -118,7 +118,7 @@ type ConnectorStatus struct {
 // A target Redpact cannot install for yet is Unsupported, not an error.
 func (s ConnectorService) Status(ctx context.Context, req ConnectorRequest) (ConnectorStatus, error) {
 	if req.Target.skillDir() == "" {
-		return ConnectorStatus{State: Unsupported}, nil
+		return ConnectorStatus{State: ConnectorStateNotSupported}, nil
 	}
 	return s.inspect(ctx, req)
 }
@@ -136,15 +136,15 @@ func (s ConnectorService) Install(ctx context.Context, req ConnectorRequest) (Co
 	}
 	res := ConnectorResult{Path: st.Path}
 	switch st.State {
-	case Installed:
-		res.Action = Unchanged
+	case ConnectorStateInstalled:
+		res.Action = ConnectorActionUnchanged
 		return res, nil
-	case Foreign:
+	case ConnectorStateConflict:
 		return ConnectorResult{}, &ConnectorError{Code: Conflict, Err: fmt.Errorf("%s exists and was not written by Redpact; move it away or delete it, then install again", st.Path)}
-	case UpdateAvailable:
-		res.Action = Updated
+	case ConnectorStateUpdateAvailable:
+		res.Action = ConnectorActionUpdated
 	default:
-		res.Action = ConnectorCreated
+		res.Action = ConnectorActionCreated
 	}
 	if err := s.Files.WriteFile(st.Path, req.Content); err != nil {
 		return ConnectorResult{}, err
@@ -163,15 +163,15 @@ func (s ConnectorService) inspect(ctx context.Context, req ConnectorRequest) (Co
 	old, err := s.Files.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		st.State = NotInstalled
+		st.State = ConnectorStateNotInstalled
 	case err != nil:
 		return ConnectorStatus{}, err
 	case bytes.Equal(old, req.Content):
-		st.State = Installed
+		st.State = ConnectorStateInstalled
 	case !hasMarker(old):
-		st.State = Foreign
+		st.State = ConnectorStateConflict
 	default:
-		st.State = UpdateAvailable
+		st.State = ConnectorStateUpdateAvailable
 	}
 	return st, nil
 }
@@ -183,12 +183,12 @@ func (s ConnectorService) path(ctx context.Context, req ConnectorRequest) (strin
 	}
 	var base string
 	switch req.Scope {
-	case User:
+	case ScopeUser:
 		if req.Home == "" {
 			return "", errors.New("home folder is unknown")
 		}
 		base = req.Home
-	case Repo:
+	case ScopeRepo:
 		root, err := s.Worktree.Root(ctx, req.Dir)
 		if err != nil {
 			return "", &ConnectorError{Code: ConnectorNoWorktree, Err: err}

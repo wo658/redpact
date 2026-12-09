@@ -69,15 +69,15 @@ func TestTestRuns(t *testing.T) {
 	}{
 		{
 			name: "exit 0 passes", exitCode: 0,
-			wantStatus: Passed, wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			wantStatus: Passed, wantVerdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
 		},
 		{
 			name: "exit 1 fails", exitCode: 1,
-			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
 		},
 		{
 			name: "any other non-zero exit fails", exitCode: 2,
-			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantStatus: Failed, wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
 		},
 	}
 	for _, tt := range tests {
@@ -101,7 +101,7 @@ func TestTestRuns(t *testing.T) {
 				t.Fatalf("tests = %+v, want one", got.Tests)
 			}
 			run := got.Tests[0]
-			if run.Name != "unit" || run.Mode != config.InProcess || run.ExitCode != tt.exitCode || run.Status != tt.wantStatus || run.Detail != "" {
+			if run.Name != "unit" || run.Mode != config.ModeInProcess || run.ExitCode != tt.exitCode || run.Status != tt.wantStatus || run.Detail != "" {
 				t.Fatalf("run = %+v, want name unit, exit %d, status %s and no detail", run, tt.exitCode, tt.wantStatus)
 			}
 			if !reflect.DeepEqual(evidence.Decide(got.Facts), tt.wantVerdict) {

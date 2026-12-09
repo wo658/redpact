@@ -8,15 +8,17 @@ const c = (sha: string, parents: string[]) => ({ sha, parents, message: sha, aut
 //   \- a1 - a2 (feat/a; origin/feat/a is at a1)
 //   \- b1 (feat/b, never pushed)
 const graph: RepoGraph = {
+  repoId: "r1",
   repo: "r",
+  truncated: false,
   base: "main",
   commits: [c("r2", ["r1"]), c("r1", ["m2"]), c("a2", ["a1"]), c("a1", ["m1"]), c("b1", ["m1"]), c("m2", ["m1"]), c("m1", [])],
   branches: [
-    { name: "main", sha: "m2", checkoutId: null },
+    { name: "main", sha: "m2", checkoutId: null, remote: false },
     { name: "origin/main", sha: "r2", checkoutId: null, remote: true },
-    { name: "feat/a", sha: "a2", checkoutId: "co-a" },
+    { name: "feat/a", sha: "a2", checkoutId: "co-a", remote: false },
     { name: "origin/feat/a", sha: "a1", checkoutId: null, remote: true },
-    { name: "feat/b", sha: "b1", checkoutId: "co-b" },
+    { name: "feat/b", sha: "b1", checkoutId: "co-b", remote: false },
   ],
 };
 

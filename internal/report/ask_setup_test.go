@@ -33,7 +33,7 @@ func TestSetupStartsAConversation(t *testing.T) {
 		t.Fatalf("record = %+v", rec)
 	}
 	req := agents.reqs[0]
-	want := agent.Spec{Role: evidence.RoleSetup, Harness: evidence.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
+	want := agent.Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
 	if req.Spec != want || req.Checkout != askCheckoutID || req.ReportVersion != 0 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}

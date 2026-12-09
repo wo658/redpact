@@ -37,10 +37,10 @@ func (a *fakeAgents) Start(_ context.Context, req agent.Request) (evidence.Agent
 		return evidence.AgentRecord{}, nil, a.err
 	}
 	a.reqs = append(a.reqs, req)
-	rec := evidence.AgentRecord{ID: "20261203-090000-00000" + string(rune('0'+len(a.reqs))), Checkout: req.Checkout, Role: req.Spec.Role, State: evidence.AgentRunning, Session: req.Spec.Session, Message: req.Message}
+	rec := evidence.AgentRecord{ID: "20261203-090000-00000" + string(rune('0'+len(a.reqs))), Checkout: req.Checkout, Role: req.Spec.Role, State: evidence.AgentStateRunning, Session: req.Spec.Session, Message: req.Message}
 	done := make(chan evidence.AgentRecord, 1)
 	end := rec
-	end.State = evidence.AgentExited
+	end.State = evidence.AgentStateExited
 	done <- end
 	close(done)
 	return rec, done, nil
@@ -142,7 +142,7 @@ func newService(agents *fakeAgents, records *fakeRecords) *Asker {
 		Agents: agents,
 		Checkouts: fakeAskCheckouts{
 			askCheckoutID: {ID: askCheckoutID, Path: "/work/shop-refund", Branch: "feat/refund", Base: ptr("main"), LastFullRunID: ptr(runID),
-				Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{"new_failure"}}},
+				Verdict: &evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{"new_failure"}}},
 			otherID: {ID: otherID, Path: "/work/shop-other", Branch: "feat/other"},
 			draftID: {ID: draftID, Path: "/work/shop-draft", Branch: "feat/draft"},
 		},
@@ -178,7 +178,7 @@ func TestAskStartsAConversation(t *testing.T) {
 		t.Fatalf("record = %+v", rec)
 	}
 	req := agents.reqs[0]
-	want := agent.Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
+	want := agent.Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessClaude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
 	if req.Spec != want || req.Checkout != askCheckoutID || req.Message != "Why does unit fail?" || req.ReportVersion != 2 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}
@@ -287,7 +287,7 @@ func TestReads(t *testing.T) {
 		t.Fatalf("List = %+v, %v", list, err)
 	}
 	items, err := s.Output("20261203-091000-000003")
-	want := []evidence.AgentItem{{Kind: evidence.KindText, Text: "Hi."}, {Kind: evidence.KindNote, Text: "not json"}}
+	want := []evidence.AgentItem{{Kind: evidence.ItemKindText, Text: "Hi."}, {Kind: evidence.ItemKindNote, Text: "not json"}}
 	if err != nil || len(items) != 2 || items[0] != want[0] || items[1] != want[1] {
 		t.Fatalf("Output = %+v, %v", items, err)
 	}
@@ -308,12 +308,12 @@ func TestReads(t *testing.T) {
 
 func TestRecover(t *testing.T) {
 	records := &fakeRecords{list: []evidence.AgentRecord{
-		{ID: "20261203-091000-000003", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning},
-		{ID: "20261203-090000-000001", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentExited},
+		{ID: "20261203-091000-000003", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentStateRunning},
+		{ID: "20261203-090000-000001", Checkout: askCheckoutID, Role: evidence.RoleAsk, State: evidence.AgentStateExited},
 	}}
 	s := newService(&fakeAgents{}, records)
 	s.Recover()
-	if len(records.saved) != 1 || records.saved[0].State != evidence.AgentFailed || records.saved[0].EndedAt == nil {
+	if len(records.saved) != 1 || records.saved[0].State != evidence.AgentStateFailed || records.saved[0].EndedAt == nil {
 		t.Fatalf("saved = %+v", records.saved)
 	}
 }

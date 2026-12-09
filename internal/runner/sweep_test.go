@@ -629,9 +629,9 @@ func (s schedulerRuns) Live(id string) bool { return s[id] }
 
 func TestRecordedRuns(t *testing.T) {
 	stored := map[string]evidence.Run{
-		"queued":   {Info: evidence.Info{ID: "queued", CheckoutID: "c1", Worktree: "/wt1", Status: evidence.Queued}},
-		"running":  {Info: evidence.Info{ID: "running", CheckoutID: "c2", Worktree: "/wt2", Status: evidence.Running}},
-		"finished": {Info: evidence.Info{ID: "finished", CheckoutID: "c3", Worktree: "/wt3", Status: evidence.Finished}},
+		"queued":   {Info: evidence.Info{ID: "queued", CheckoutID: "c1", Worktree: "/wt1", Status: evidence.StatusQueued}},
+		"running":  {Info: evidence.Info{ID: "running", CheckoutID: "c2", Worktree: "/wt2", Status: evidence.StatusRunning}},
+		"finished": {Info: evidence.Info{ID: "finished", CheckoutID: "c3", Worktree: "/wt3", Status: evidence.StatusFinished}},
 	}
 	r := RecordedRuns{
 		Scheduler: schedulerRuns{"in-scheduler": true},

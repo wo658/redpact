@@ -87,8 +87,8 @@ func TestBaselineRun(t *testing.T) {
 
 func TestRunRemembersFailedCaseNames(t *testing.T) {
 	cases := []evidence.Case{
-		{Suite: "p", Name: "TestOK", Status: evidence.CasePassed},
-		{Suite: "p", Name: "TestBad", Status: evidence.CaseFailed, Message: "got 1", Output: "long output", Log: &evidence.LineRange{From: 3, To: 9}},
+		{Suite: "p", Name: "TestOK", Status: evidence.CaseStatusPassed},
+		{Suite: "p", Name: "TestBad", Status: evidence.CaseStatusFailed, Message: "got 1", Output: "long output", Log: &evidence.LineRange{From: 3, To: 9}},
 	}
 	run := &fakeRunner{status: map[string]Status{"unit": Failed}, cases: map[string][]evidence.Case{"unit": cases}}
 	s := NewBaseline(&fakeBaselineGit{}, run, "/home/state/base")
@@ -104,7 +104,7 @@ func TestRunRemembersFailedCaseNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	want := []evidence.Case{{Suite: "p", Name: "TestBad", Status: evidence.CaseFailed}}
+	want := []evidence.Case{{Suite: "p", Name: "TestBad", Status: evidence.CaseStatusFailed}}
 	if !got[0].CasesRead || !reflect.DeepEqual(got[0].Cases, want) || len(run.names) != 1 {
 		t.Fatalf("remembered run = %+v after %d runs; want only the failed case's name", got[0], len(run.names))
 	}

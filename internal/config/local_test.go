@@ -14,7 +14,7 @@ func TestParseLocal(t *testing.T) {
 		wantErr string
 	}{
 		{name: "empty object", data: `{}`},
-		{name: "schema only", data: `{"$schema": "https://redpact.dev/schema/config.schema.json"}`},
+		{name: "schema only", data: `{"$schema": "./config.schema.json"}`},
 		{name: "unix host", data: `{"docker": {"host": "unix:///run/docker.sock"}}`, want: Local{DockerHost: "unix:///run/docker.sock"}},
 		{name: "tcp host", data: `{"docker": {"host": "tcp://build:2375"}}`, want: Local{DockerHost: "tcp://build:2375"}},
 		{name: "empty docker", data: `{"docker": {}}`},

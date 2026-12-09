@@ -13,8 +13,8 @@ import (
 // in the log.
 var casesRun = evidence.Run{Info: evidence.Info{ID: "r1", CheckoutID: "aaaaaaaaaaaa", Base: &evidence.BaseRef{Branch: "main", Commit: "b1"}},
 	Tests: []evidence.Test{{Name: "unit", Result: "failed", NewFailures: 1, BaseFailures: 1, Cases: []evidence.Case{
-		{Suite: "p", Name: "TestA", Status: evidence.CaseFailed, Message: "want 2", State: evidence.NewFailure, Log: &evidence.LineRange{From: 3, To: 4}},
-		{Suite: "p", Name: "TestB", Status: evidence.CaseFailed, Message: "boom", State: evidence.BrokenOnBase},
+		{Suite: "p", Name: "TestA", Status: evidence.CaseStatusFailed, Message: "want 2", State: evidence.TestStateNewFailure, Log: &evidence.LineRange{From: 3, To: 4}},
+		{Suite: "p", Name: "TestB", Status: evidence.CaseStatusFailed, Message: "boom", State: evidence.TestStateBrokenOnBase},
 	}}}}
 
 const casesLog = "one\ntwo\n[redpact] failed case 1 of 2: p > TestA\n    want 2\n"
@@ -45,7 +45,7 @@ func TestLogRanges(t *testing.T) {
 			run := casesRun
 			s.runs.run = &run
 			s.runs.log = []byte(casesLog)
-			resp := s.do(t, "GET", "/api/runs/r1/logs/unit"+tt.query, "", nil)
+			resp := s.do(t, "GET", "/api/v1/runs/r1/logs/unit"+tt.query, "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status = %d (%s), want %d", resp.StatusCode, body, tt.wantStatus)
@@ -61,7 +61,7 @@ func TestLogRangesOfAnUnknownTest(t *testing.T) {
 	s := newServer(t, nil)
 	run := casesRun
 	s.runs.run = &run
-	if resp := s.do(t, "GET", "/api/runs/r1/logs/lint?case=0", "", nil); resp.StatusCode != 404 {
+	if resp := s.do(t, "GET", "/api/v1/runs/r1/logs/lint?case=0", "", nil); resp.StatusCode != 404 {
 		t.Fatalf("status = %d, want 404", resp.StatusCode)
 	}
 }
@@ -71,7 +71,7 @@ func TestChangeRequestFromFailures(t *testing.T) {
 		{Test: "unit", Case: casesRun.Tests[0].Cases[0], Log: "[redpact] failed case 1 of 2: p > TestA\n    want 2\n"},
 		{Test: "unit", Case: casesRun.Tests[0].Cases[1]},
 	})
-	path := "/api/reports/" + reportID + "/change-requests"
+	path := "/api/v1/reports/" + reportID + "/changeRequests"
 	tests := []struct {
 		name     string
 		path     string
@@ -88,7 +88,7 @@ func TestChangeRequestFromFailures(t *testing.T) {
 		{name: "a negative case", path: path, body: `{"failures": {"run": "r1", "test": "unit", "cases": [-1]}}`, want: 400},
 		{name: "an unknown test", path: path, body: `{"failures": {"run": "r1", "test": "lint", "cases": [0]}}`, want: 400},
 		{name: "an unknown run", path: path, body: `{"failures": {"run": "r9", "test": "unit", "cases": [0]}}`, want: 404},
-		{name: "another checkout's run", path: "/api/reports/bbbbbbbbbbbb/change-requests", body: `{"failures": {"run": "r1", "test": "unit", "cases": [0]}}`, want: 400},
+		{name: "another checkout's run", path: "/api/v1/reports/bbbbbbbbbbbb/changeRequests", body: `{"failures": {"run": "r1", "test": "unit", "cases": [0]}}`, want: 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

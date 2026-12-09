@@ -8,11 +8,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/runner"
 )
 
 func TestRunCommands(t *testing.T) {
@@ -60,6 +59,9 @@ func TestRunSuggestsCorrectionsForTypos(t *testing.T) {
 		{name: "unrelated command", args: []string{"totally-unrelated"}},
 		{name: "unrelated flag", args: []string{"test", "--totally-unrelated"}},
 		{name: "unexpected argument", args: []string{"open", "extra"}},
+		{name: "schema command", args: []string{"schme"}, want: "schema"},
+		{name: "schema name", args: []string{"schema", "settigns"}, want: "settings"},
+		{name: "a second schema name", args: []string{"schema", "settings", "stack"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,53 +89,18 @@ func TestRunTestPassesRequest(t *testing.T) {
 		wantNames []string
 		wantScope config.Scope
 	}{
-		{args: []string{"test"}, wantScope: config.Change},
-		{args: []string{"test", "--full"}, wantScope: config.Full},
-		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: config.Change},
+		{args: []string{"test"}, wantScope: config.ScopeChange},
+		{args: []string{"test", "--full"}, wantScope: config.ScopeFull},
+		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: config.ScopeChange},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
-			tester := &fakeTester{run: passedRun()}
+			tester := &fakeTester{answer: passed()}
 			var stdout, stderr bytes.Buffer
 			Run(context.Background(), tt.args, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Tester: tester})
-			if tester.req.Dir != "/repo/sub" || !reflect.DeepEqual(tester.req.Names, tt.wantNames) || tester.req.Scope != tt.wantScope {
-				t.Fatalf("request = %+v, want dir /repo/sub, names %v and scope %s", tester.req, tt.wantNames, tt.wantScope)
-			}
-		})
-	}
-}
-
-func TestRunTestNextAfterPassing(t *testing.T) {
-	tests := []struct {
-		name    string
-		scope   config.Scope
-		style   config.Report
-		reasons []evidence.Reason
-		want    string
-	}{
-		{name: "full while the code changed", scope: config.Full, reasons: []evidence.Reason{evidence.SourceChanged}, want: "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."},
-		{name: "full", scope: config.Full, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "full in Korean", scope: config.Full, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "before scopes", want: ""},
-		{name: "change", scope: config.Change, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
-		{name: "named", scope: config.Named, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			run := passedRun()
-			run.Scope = tt.scope
-			if tt.reasons != nil {
-				run.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: tt.reasons}
-			}
-			var stdout, stderr bytes.Buffer
-			style := func(context.Context, string) config.Report { return tt.style }
-			Run(context.Background(), []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: &fakeTester{run: run}, ReportStyle: style})
-			var out struct{ Next string }
-			if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-				t.Fatal(err)
-			}
-			if out.Next != tt.want {
-				t.Fatalf("next = %q, want %q", out.Next, tt.want)
+			want := api.TestRequest{Dir: "/repo/sub", Names: tt.wantNames, Scope: tt.wantScope}
+			if !reflect.DeepEqual(tester.req, want) {
+				t.Fatalf("request = %+v, want %+v", tester.req, want)
 			}
 		})
 	}
@@ -141,7 +108,7 @@ func TestRunTestNextAfterPassing(t *testing.T) {
 
 func TestRunTestLogsProgressToStderr(t *testing.T) {
 	tester := &fakeTester{
-		run: passedRun(),
+		answer: passed(),
 		progress: func(p func(evidence.Event)) {
 			p(evidence.Event{Type: evidence.RunStarted})
 			p(evidence.Event{Type: evidence.TestStarted, Test: "unit", Command: "go test"})
@@ -157,248 +124,104 @@ func TestRunTestLogsProgressToStderr(t *testing.T) {
 	}
 }
 
-func TestRunTestOutput(t *testing.T) {
-	one, dur := 1, int64(20)
+// The answer is printed as it came; whether the run passed, or its error
+// code, sets the exit code.
+func TestRunTestPrintsTheAnswer(t *testing.T) {
+	failed := passed()
+	failedInfo := *failed.Info
+	failedInfo.Result = evidence.ResultFailed
+	failed.Info = &failedInfo
+	running := passed()
+	runningInfo := *running.Info
+	runningInfo.Status = evidence.StatusRunning
+	running.Info = &runningInfo
 	tests := []struct {
 		name     string
-		run      evidence.Run
-		link     string
+		answer   api.TestOutput
+		wantCode int
+	}{
+		{name: "passed", answer: passed(), wantCode: ExitPassed},
+		{name: "failed", answer: failed, wantCode: ExitFailed},
+		{name: "not finished", answer: running, wantCode: ExitFailed},
+		{name: "not set up", answer: api.TestOutput{Error: &api.Problem{Code: "not_setup", Message: "no settings"}, Next: "Tell the user."}, wantCode: ExitInput},
+		{name: "no such test", answer: api.TestOutput{Error: &api.Problem{Code: "no_tests_matched", Message: "nope"}}, wantCode: ExitInput},
+		{name: "git cannot run", answer: api.TestOutput{Error: &api.Problem{Code: "git_missing", Message: "git cannot run"}}, wantCode: ExitEnv},
+		{name: "the runtime failed", answer: api.TestOutput{Error: &api.Problem{Code: "internal", Message: "disk on fire"}}, wantCode: ExitEnv},
+		{name: "interrupted", answer: api.Interrupted("r1", "LINK"), wantCode: ExitInterrupted},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Run(context.Background(), []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: &fakeTester{answer: tt.answer}})
+			if code != tt.wantCode {
+				t.Fatalf("exit code = %d, want %d", code, tt.wantCode)
+			}
+			want, err := json.Marshal(tt.answer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertJSON(t, stdout.Bytes(), string(want))
+		})
+	}
+}
+
+// A tester that gives no answer, such as a runtime that cannot be reached
+// or a Ctrl-C before the runtime confirmed a run, still prints one.
+func TestRunTestWithoutAnAnswer(t *testing.T) {
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	tests := []struct {
+		name     string
+		ctx      context.Context
 		err      error
 		wantCode int
-		want     string
+		want     api.TestOutput
 	}{
-		{
-			name:     "passed",
-			run:      passedRun(),
-			link:     "http://127.0.0.1:1/#/runs/20261201-153045-a1b2c3",
-			wantCode: ExitPassed,
-			want: `{"ok":true,"link":"http://127.0.0.1:1/#/runs/20261201-153045-a1b2c3","id":"20261201-153045-a1b2c3","checkoutId":"816fc349d3fa","worktree":"/repo","status":"finished","result":"passed",
-				"verdict":{"state":"ready","reasons":[]},"startedAt":"2026-12-01T15:30:45Z","finishedAt":"2026-12-01T15:31:00Z",
-				"source":{"start":{"commit":"abc","changes":""},"end":{"commit":"abc","changes":""}},
-				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"passed","exitCode":0,"durationMs":20}]}`,
-		},
-		{
-			name: "failed",
-			run: evidence.Run{
-				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict:  evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
-					Warnings: []string{"w"},
-				},
-				Tests: []evidence.Test{{
-					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, DurationMs: &dur,
-				}},
-			},
-			wantCode: ExitFailed,
-			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_compared"]},
-				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"failed","exitCode":1,"durationMs":20}],
-				"warnings":["w"],
-				"next":"Fix what failed in unit (see its log on stderr) and run ` + "`redpact test`" + ` again."}`,
-		},
-		{
-			name: "runner failed",
-			run: evidence.Run{
-				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotRun}},
-				},
-				Tests: []evidence.Test{{
-					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "runner_failed", ExitCode: &one, DurationMs: &dur,
-					Detail: "timed out after 30m0s",
-				}},
-			},
-			wantCode: ExitFailed,
-			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_run"]},
-				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"runner_failed","exitCode":1,"durationMs":20,"detail":"timed out after 30m0s"}],
-				"next":"unit did not finish (see detail). Fix that and run ` + "`redpact test`" + ` again."}`,
-		},
-		{
-			name: "failures compared with the base",
-			run: evidence.Run{
-				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}},
-					Base:    &evidence.BaseRef{Branch: "main", Commit: "b1"},
-				},
-				Tests: []evidence.Test{
-					{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.NewFailure, Runs: 1, Base: &evidence.BaseTest{Result: "passed"}},
-					{Name: "lint", Mode: "in-process", Command: "lint", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.BrokenOnBase, Runs: 1, Base: &evidence.BaseTest{Result: "failed", ExitCode: &one}},
-					{Name: "web", Mode: "in-process", Command: "npm test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.FlakyTest, Runs: 3},
-					{Name: "vet", Mode: "in-process", Command: "go vet", Status: evidence.Finished, Result: "passed", State: evidence.Healthy, Runs: 1},
-				},
-			},
-			wantCode: ExitFailed,
-			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"blocked","reasons":["new_failures"]},
-				"base":{"branch":"main","commit":"b1"},
-				"tests":[
-					{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"failed","exitCode":1,"state":"new_failure","runs":1,"base":{"result":"passed"}},
-					{"name":"lint","mode":"in-process","command":"lint","status":"finished","result":"failed","exitCode":1,"state":"broken_on_base","runs":1,"base":{"result":"failed","exitCode":1}},
-					{"name":"web","mode":"in-process","command":"npm test","status":"finished","result":"failed","exitCode":1,"state":"flaky","runs":3},
-					{"name":"vet","mode":"in-process","command":"go vet","status":"finished","result":"passed","state":"healthy","runs":1}],
-				"next":"Fix what failed in unit (see its log on stderr): it passes on the base branch, so this worktree broke it. Then run ` + "`redpact test`" + ` again. web failed but has passed on this same code. Run ` + "`redpact test`" + ` again; if the result keeps changing, tell the user the test is flaky. lint fails on the base branch too, so this worktree did not break it. Tell the user; fix it only if that is your task."}`,
-		},
-		{
-			name:     "request error",
-			err:      &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
-			wantCode: ExitInput,
-			want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},
-				"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}`,
-		},
-		{
-			name:     "git cannot run",
-			err:      &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")},
-			wantCode: ExitEnv,
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},
-				"next":"Git is missing or cannot run. Ask the user to run ` + "`redpact doctor`" + ` and install what it lists."}`,
-		},
-		{
-			name:     "git cannot run in the runtime",
-			err:      codedErr{"git_missing"},
-			wantCode: ExitEnv,
-			want: `{"ok":false,"error":{"code":"git_missing","message":"coded git_missing"},
-				"next":"Git is missing or cannot run. Ask the user to run ` + "`redpact doctor`" + ` and install what it lists."}`,
-		},
-		{
-			name:     "runtime input error",
-			err:      codedErr{"settings_invalid"},
-			wantCode: ExitInput,
-			want:     `{"ok":false,"error":{"code":"settings_invalid","message":"coded settings_invalid"},"next":"Fix .redpact/settings.json and run ` + "`redpact test`" + ` again."}`,
-		},
-		{
-			name:     "runtime mismatch",
-			err:      codedErr{"runtime_mismatch"},
-			wantCode: ExitEnv,
-			want:     `{"ok":false,"error":{"code":"runtime_mismatch","message":"coded runtime_mismatch"}}`,
-		},
-		{
-			name:     "api code outside the schema",
-			err:      codedErr{"shutting_down"},
-			wantCode: ExitEnv,
-			want:     `{"ok":false,"error":{"code":"internal","message":"coded shutting_down"}}`,
-		},
-		{
-			name:     "unexpected error",
-			err:      errors.New("disk on fire"),
-			wantCode: ExitEnv,
-			want:     `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
-		},
+		{name: "unreachable", ctx: context.Background(), err: errors.New("cannot reach the runtime"), wantCode: ExitEnv, want: api.TestRefusal(errors.New("cannot reach the runtime"))},
+		{name: "a coded error", ctx: context.Background(), err: codedError{code: "runtime_mismatch", message: "old"}, wantCode: ExitEnv, want: api.TestRefusal(codedError{code: "runtime_mismatch", message: "old"})},
+		{name: "interrupted", ctx: canceled, err: context.Canceled, wantCode: ExitInterrupted, want: api.Interrupted("", "")},
+		{name: "an error that lost the cancellation", ctx: canceled, err: errors.New("cannot reach the runtime"), wantCode: ExitInterrupted, want: api.Interrupted("", "")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: &fakeTester{run: tt.run, link: tt.link, err: tt.err}})
+			code := Run(tt.ctx, []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: &fakeTester{err: tt.err}})
 			if code != tt.wantCode {
 				t.Fatalf("exit code = %d, want %d", code, tt.wantCode)
 			}
-			var got, want any
-			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
-				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
+			want, err := json.Marshal(tt.want)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err := json.Unmarshal([]byte(tt.want), &want); err != nil {
-				t.Fatalf("bad want JSON: %v", err)
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("stdout =\n%s\nwant\n%s", stdout.String(), tt.want)
-			}
+			assertJSON(t, stdout.Bytes(), string(want))
 		})
 	}
 }
 
-func passedRun() evidence.Run {
-	zero, dur := 0, int64(20)
-	return evidence.Run{
-		Info: evidence.Info{
-			ID: "20261201-153045-a1b2c3", CheckoutID: "816fc349d3fa", Worktree: "/repo",
-			Status: evidence.Finished, Result: evidence.Passed,
-			Verdict:    evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
-			StartedAt:  time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC),
-			FinishedAt: time.Date(2026, 12, 1, 15, 31, 0, 0, time.UTC),
-			Source:     &evidence.Source{Start: &evidence.SourceState{Commit: "abc"}, End: &evidence.SourceState{Commit: "abc"}},
-		},
-		Tests: []evidence.Test{{
-			Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "passed", ExitCode: &zero, DurationMs: &dur,
-		}},
-	}
-}
-
-// Ctrl-C stops waiting for the runtime; the run goes on there.
-func TestRunTestInterrupted(t *testing.T) {
-	const link = "http://127.0.0.1:1/#/runs/20261201-153045-a1b2c3"
-	queued := evidence.Run{Info: evidence.Info{ID: "20261201-153045-a1b2c3", Status: evidence.Queued}}
-	tests := []struct {
-		name     string
-		tester   *fakeTester
-		wantCode int
-		want     string
-	}{
-		{
-			name:     "run in the runtime",
-			tester:   &fakeTester{run: queued, link: link, err: context.Canceled},
-			wantCode: ExitInterrupted,
-			want: `{"ok":false,"link":"` + link + `",
-				"error":{"code":"interrupted","message":"interrupted while waiting for run 20261201-153045-a1b2c3"},
-				"next":"Run 20261201-153045-a1b2c3 is still running in the runtime; interrupting redpact test does not cancel it. See its result at ` + link + `."}`,
-		},
-		{
-			name:     "error that lost the cancellation",
-			tester:   &fakeTester{run: queued, link: link, err: codedErr{"internal"}},
-			wantCode: ExitInterrupted,
-			want: `{"ok":false,"link":"` + link + `",
-				"error":{"code":"interrupted","message":"interrupted while waiting for run 20261201-153045-a1b2c3"},
-				"next":"Run 20261201-153045-a1b2c3 is still running in the runtime; interrupting redpact test does not cancel it. See its result at ` + link + `."}`,
-		},
-		{
-			name:     "before the runtime confirmed a run",
-			tester:   &fakeTester{err: context.Canceled},
-			wantCode: ExitInterrupted,
-			want: `{"ok":false,
-				"error":{"code":"interrupted","message":"interrupted before the runtime confirmed a run"},
-				"next":"If a run had started, it goes on in the runtime: see it with ` + "`redpact open`" + `. Otherwise run ` + "`redpact test`" + ` again."}`,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
-			cancel()
-			var stdout, stderr bytes.Buffer
-			code := Run(ctx, []string{"test"}, Env{Stdout: &stdout, Stderr: &stderr, Tester: tt.tester})
-			if code != tt.wantCode {
-				t.Fatalf("exit code = %d, want %d", code, tt.wantCode)
-			}
-			var got, want any
-			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
-				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
-			}
-			if err := json.Unmarshal([]byte(tt.want), &want); err != nil {
-				t.Fatalf("bad want JSON: %v", err)
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("stdout =\n%s\nwant\n%s", stdout.String(), tt.want)
-			}
-		})
+func passed() api.TestOutput {
+	return api.TestOutput{
+		OK:    true,
+		Info:  &evidence.Info{ID: "r1", Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultPassed, Verdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}},
+		Tests: []evidence.Test{{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "passed"}},
+		Next:  "Keep working.",
+		Link:  "LINK",
 	}
 }
 
 type fakeTester struct {
-	run      evidence.Run
-	link     string
+	answer   api.TestOutput
 	err      error
 	progress func(func(evidence.Event))
-	req      TestRequest
+	req      api.TestRequest
 }
 
-func (f *fakeTester) Test(_ context.Context, req TestRequest) (Tested, error) {
+func (f *fakeTester) Test(_ context.Context, req api.TestRequest, progress func(evidence.Event)) (api.TestOutput, error) {
 	f.req = req
 	if f.progress != nil {
-		f.progress(req.Progress)
+		f.progress(progress)
 	}
-	return Tested{Run: f.run, Link: f.link}, f.err
+	return f.answer, f.err
 }
-
-type codedErr struct{ code string }
-
-func (e codedErr) Error() string     { return "coded " + e.code }
-func (e codedErr) ErrorCode() string { return e.code }
 
 func TestServiceCommands(t *testing.T) {
 	var served, opened int

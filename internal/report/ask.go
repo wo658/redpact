@@ -155,7 +155,7 @@ func (s *Asker) Ask(ctx context.Context, checkoutID, session, message string) (e
 
 // prepare checks a question and finds the checkout it is about, and returns
 // the trimmed question and the spec of a read-only agent of role there.
-func (s *Asker) prepare(ctx context.Context, role evidence.AgentRole, checkoutID, message string) (string, evidence.Checkout, agent.Spec, error) {
+func (s *Asker) prepare(ctx context.Context, role evidence.Role, checkoutID, message string) (string, evidence.Checkout, agent.Spec, error) {
 	message = strings.TrimSpace(message)
 	if message == "" || len(message) > maxMessage {
 		return "", evidence.Checkout{}, agent.Spec{}, &Error{Code: Invalid, Err: fmt.Errorf("a question is 1 to %d bytes", maxMessage)}
@@ -168,7 +168,7 @@ func (s *Asker) prepare(ctx context.Context, role evidence.AgentRole, checkoutID
 	if err != nil {
 		return "", evidence.Checkout{}, agent.Spec{}, err
 	}
-	spec := agent.Spec{Role: role, Harness: evidence.Claude, Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
+	spec := agent.Spec{Role: role, Harness: evidence.HarnessClaude, Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
 	return message, c, spec, nil
 }
 
@@ -210,7 +210,7 @@ func (s *Asker) start(req agent.Request) (evidence.AgentRecord, error) {
 
 // ownSession returns a record of the conversation session, and refuses a
 // session that is not one of the checkout's conversations with role.
-func (s *Asker) ownSession(role evidence.AgentRole, checkoutID, session string) (evidence.AgentRecord, error) {
+func (s *Asker) ownSession(role evidence.Role, checkoutID, session string) (evidence.AgentRecord, error) {
 	list, err := s.deps.Records.ListAgents()
 	if err != nil {
 		return evidence.AgentRecord{}, err
@@ -275,7 +275,7 @@ func (s *Asker) writeFailures(b *strings.Builder, c evidence.Checkout) {
 	}
 	logs := 0
 	for _, t := range run.Tests {
-		if t.Result == string(evidence.Passed) {
+		if t.Result == string(evidence.ResultPassed) {
 			continue
 		}
 		fmt.Fprintf(b, "- Test %q (`%s`) in run %s: %s", t.Name, t.Command, *c.LastFullRunID, orStatus(t))
@@ -392,10 +392,10 @@ func (s *Asker) Recover() {
 	}
 	now := s.deps.Clock.Now()
 	for _, r := range list {
-		if r.State != evidence.AgentRunning {
+		if r.State != evidence.AgentStateRunning {
 			continue
 		}
-		r.State = evidence.AgentFailed
+		r.State = evidence.AgentStateFailed
 		r.EndedAt = &now
 		_ = s.deps.Records.SaveAgent(r)
 	}

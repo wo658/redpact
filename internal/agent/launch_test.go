@@ -88,7 +88,7 @@ func exitWith(code int, output string) func(context.Context, io.Writer) (int, bo
 }
 
 func spec() Spec {
-	return Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "/work/repo-merge-1", GitDir: "/work/repo/.git", Home: "/Users/me"}
+	return Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: "/work/repo-merge-1", GitDir: "/work/repo/.git", Home: "/Users/me"}
 }
 
 func newService(exec *fakeExec, store *fakeStore, token string) *Launcher {
@@ -112,12 +112,12 @@ func TestStart(t *testing.T) {
 		wantCode   *int
 		wantToken  bool
 	}{
-		{name: "login, exits 0", run: exitWith(0, "done\n"), wantState: evidence.AgentExited, wantSignIn: evidence.SignInLogin, wantCode: ptr(0)},
-		{name: "token, exits 0", token: "sk-ant-oat01-t", run: exitWith(0, "done\n"), wantState: evidence.AgentExited, wantSignIn: evidence.SignInToken, wantCode: ptr(0), wantToken: true},
-		{name: "not signed in", run: exitWith(1, "Invalid API key · Please run /login\n"), wantState: evidence.AgentNotSignedIn, wantSignIn: evidence.SignInLogin, wantCode: ptr(1)},
+		{name: "login, exits 0", run: exitWith(0, "done\n"), wantState: evidence.AgentStateExited, wantSignIn: evidence.SignInLogin, wantCode: ptr(0)},
+		{name: "token, exits 0", token: "sk-ant-oat01-t", run: exitWith(0, "done\n"), wantState: evidence.AgentStateExited, wantSignIn: evidence.SignInToken, wantCode: ptr(0), wantToken: true},
+		{name: "not signed in", run: exitWith(1, "Invalid API key · Please run /login\n"), wantState: evidence.AgentStateNotSignedIn, wantSignIn: evidence.SignInLogin, wantCode: ptr(1)},
 		{name: "cli missing", run: func(context.Context, io.Writer) (int, bool, error) {
 			return -1, false, errors.New(`exec: "claude": executable file not found in $PATH`)
-		}, wantState: evidence.AgentCLIMissing, wantSignIn: evidence.SignInLogin},
+		}, wantState: evidence.AgentStateCLIMissing, wantSignIn: evidence.SignInLogin},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -128,7 +128,7 @@ func TestStart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Start: %v", err)
 			}
-			if first.State != evidence.AgentRunning || first.ID != "20261203-090000-ababab" || first.Checkout != "c1" || first.SignIn != tt.wantSignIn {
+			if first.State != evidence.AgentStateRunning || first.ID != "20261203-090000-ababab" || first.Checkout != "c1" || first.SignIn != tt.wantSignIn {
 				t.Fatalf("first record = %+v", first)
 			}
 			last := <-done
@@ -147,7 +147,7 @@ func TestStart(t *testing.T) {
 			if got := slices.Contains(exec.env, "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-t"); got != tt.wantToken {
 				t.Fatalf("token in env = %v, want %v", got, tt.wantToken)
 			}
-			if len(store.saved) != 2 || store.saved[0].State != evidence.AgentRunning || store.saved[1].State != tt.wantState {
+			if len(store.saved) != 2 || store.saved[0].State != evidence.AgentStateRunning || store.saved[1].State != tt.wantState {
 				t.Fatalf("saved = %+v", store.saved)
 			}
 			if _, ok := store.logs[first.ID]; !ok {
@@ -171,7 +171,7 @@ func TestStartReadsTheTokenEachTime(t *testing.T) {
 			t.Fatalf("Start: %v", err)
 		}
 		<-done
-		want := SignInOf(evidence.Claude, token)
+		want := SignInOf(evidence.HarnessClaude, token)
 		if rec.SignIn != want {
 			t.Fatalf("sign-in with %q stored = %s, want %s", token, rec.SignIn, want)
 		}
@@ -240,7 +240,7 @@ func TestStopped(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start: %v", err)
 		}
-		if last := <-done; last.State != evidence.AgentFailed {
+		if last := <-done; last.State != evidence.AgentStateFailed {
 			t.Fatalf("state = %s, want failed", last.State)
 		}
 	})
@@ -253,7 +253,7 @@ func TestStopped(t *testing.T) {
 		if !s.Cancel("c1") {
 			t.Fatal("Cancel found no agent")
 		}
-		if last := <-done; last.State != evidence.AgentFailed {
+		if last := <-done; last.State != evidence.AgentStateFailed {
 			t.Fatalf("state = %s, want failed", last.State)
 		}
 		if s.Cancel("c1") {
@@ -270,8 +270,8 @@ func TestStartRefuses(t *testing.T) {
 	}{
 		{name: "no checkout", req: Request{Spec: spec(), Prompt: "p"}, code: Invalid},
 		{name: "no prompt", req: Request{Checkout: "c1", Spec: spec()}, code: Invalid},
-		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
-		{name: "infra agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleInfra, Harness: evidence.Codex, Worktree: "/w", GitDir: "/g", Socket: "/s"}, Prompt: "p"}, code: NotSupported},
+		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
+		{name: "ask agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessCodex, Worktree: "/w", GitDir: "/g"}, Prompt: "p"}, code: NotSupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
