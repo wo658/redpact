@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -126,14 +125,14 @@ func TestStatusRoute(t *testing.T) {
 			}
 			s.reports.storedErr = tt.storedErr
 			*s.services = tt.services
-			resp := s.do(t, http.MethodPost, "/api/status", `{"dir":"/repo/sub"}`, nil)
+			resp := s.do(t, http.MethodGet, "/api/checkouts/aaaaaaaaaaaa/status", "", nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("status %d: %s", resp.StatusCode, body)
 			}
 			sameJSON(t, json.RawMessage(body), tt.want)
-			if !slices.Equal(s.worktrees.asked, []string{"/repo/sub"}) {
-				t.Fatalf("settings read for %v, want /repo/sub", s.worktrees.asked)
+			if !slices.Equal(s.worktrees.asked, []string{"/wt/a"}) {
+				t.Fatalf("settings read for %v, want the checkout's path", s.worktrees.asked)
 			}
 			if !slices.Equal(s.services.got, tt.wantList) {
 				t.Fatalf("services listed for %v, want %v", s.services.got, tt.wantList)
@@ -142,10 +141,10 @@ func TestStatusRoute(t *testing.T) {
 	}
 }
 
-func TestStatusNeedsAnAbsoluteFolder(t *testing.T) {
+func TestStatusOfAnUnknownCheckout(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/status", `{"dir":"wt"}`, nil)
-	if body := readBody(t, resp); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_request") {
+	resp := s.do(t, http.MethodGet, "/api/checkouts/bbbbbbbbbbbb/status", "", nil)
+	if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, `"not_found"`) {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
 	}
 	if len(s.worktrees.asked) != 0 || len(s.services.got) != 0 {
@@ -220,37 +219,40 @@ func declares(t *testing.T, where string, schema, output map[string]any) {
 }
 
 func TestClientStatus(t *testing.T) {
+	asked := []string{"POST /api/checkouts", "GET /api/checkouts/abc/status"}
 	tests := []struct {
-		name    string
-		status  int
-		body    string
-		want    StatusAnswer
-		callErr bool
+		name      string
+		dir       string
+		status    int
+		body      string
+		want      StatusAnswer
+		wantPaths []string
+		callErr   bool
 	}{
 		{
-			name: "an answer", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"warning":"cannot list session services: x"}`,
-			want: StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
+			name: "an answer", dir: "/wt", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"warning":"cannot list session services: x"}`,
+			want:      StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
+			wantPaths: asked,
 		},
 		{
-			name: "a refusal is an answer too", status: 400, body: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`,
-			want: StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "invalid_request", Message: "dir must be an absolute path"}}},
+			name: "a refusal is an answer too", dir: "/wt", status: 404, body: `{"error":{"code":"not_found","message":"unknown checkout"}}`,
+			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "not_found", Message: "unknown checkout"}}},
+			wantPaths: asked,
 		},
-		{name: "no JSON is an error", status: 502, body: `bad gateway`, callErr: true},
+		{
+			name: "a folder outside a repository", dir: "/tmp",
+			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."}},
+			wantPaths: []string{"POST /api/checkouts"},
+		},
+		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true, wantPaths: asked},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var got StatusRequest
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				_ = json.NewDecoder(r.Body).Decode(&got)
-				if r.Method != http.MethodPost || r.URL.Path != "/api/status" {
-					t.Errorf("%s %s", r.Method, r.URL.Path)
-				}
-				w.WriteHeader(tt.status)
-				_, _ = w.Write([]byte(tt.body))
-			}))
-			defer srv.Close()
-			c := Client{Addr: strings.TrimPrefix(srv.URL, "http://"), Token: token}
-			out, err := c.Status(context.Background(), "/wt")
+			rt := &setupRuntime{status: tt.status, body: tt.body}
+			out, err := rt.start(t).Status(context.Background(), tt.dir)
+			if !slices.Equal(rt.paths, tt.wantPaths) {
+				t.Errorf("paths %q, want %q", rt.paths, tt.wantPaths)
+			}
 			if tt.callErr {
 				if err == nil {
 					t.Fatalf("no error: %+v", out)
@@ -259,9 +261,6 @@ func TestClientStatus(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
-			}
-			if got != (StatusRequest{Dir: "/wt"}) {
-				t.Fatalf("request %+v", got)
 			}
 			want, _ := json.Marshal(tt.want)
 			sameJSON(t, out, string(want))

@@ -296,55 +296,68 @@ func TestHealthAndShutdown(t *testing.T) {
 	}
 }
 
-func TestCreateRun(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "POST", "/api/runs", `{"dir": "/wt/a/sub", "names": ["unit"], "scope": "change", "env": ["PATH=/bin"]}`, nil)
-	if resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202: %s", resp.StatusCode, readBody(t, resp))
-	}
-	var run evidence.Run
-	if err := json.NewDecoder(resp.Body).Decode(&run); err != nil {
-		t.Fatal(err)
-	}
-	if run.ID != "r1" {
-		t.Fatalf("run = %+v, want the queued run", run)
-	}
-	want := runner.RecordRequest{Dir: "/wt/a/sub", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}}
-	if !reflect.DeepEqual(s.runs.submitted, want) {
-		t.Fatalf("submitted %+v, want %+v", s.runs.submitted, want)
-	}
-	// A client that names no scope gets a full run, as before scopes.
-	s.do(t, "POST", "/api/runs", `{"dir": "/wt"}`, nil)
-	if s.runs.submitted.Scope != config.Full {
-		t.Fatalf("scope = %q, want full when none is named", s.runs.submitted.Scope)
-	}
-
+// A checkout's runs route serves both clients: an empty body retests the
+// checkout as the web UI asks, and names or a scope run in its worktree as
+// `redpact test` asks, with the environment the CLI sends.
+func TestCheckoutRuns(t *testing.T) {
 	tests := []struct {
-		name     string
-		body     string
-		err      error
-		wantCode int
-		wantErr  string
+		name          string
+		path          string
+		body          string
+		err           error
+		wantCode      int
+		wantErr       string
+		wantRetested  string
+		wantSubmitted *runner.RecordRequest
 	}{
+		{name: "an empty object retests", body: `{}`, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
+		{name: "no body retests", body: ``, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
+		{
+			name: "names, scope and env run in the worktree", body: `{"names": ["unit"], "scope": "change", "env": ["PATH=/bin"]}`, wantCode: 202,
+			wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}},
+		},
+		{name: "a scope alone", body: `{"scope": "full"}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
+		// Clients from before scopes asked for the whole default list.
+		{name: "names without a scope", body: `{"names": ["unit"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Full}},
+		{name: "env alone is not a retest", body: `{"env": ["A=1"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full, Env: []string{"A=1"}}},
+		{name: "unknown checkout", path: "/api/checkouts/bbbbbbbbbbbb/runs", body: `{"scope": "full"}`, wantCode: 404, wantErr: "not_found"},
+		{name: "unknown checkout on retest", path: "/api/checkouts/bbbbbbbbbbbb/runs", body: `{}`, wantCode: 404, wantErr: "not_found"},
 		{name: "bad json", body: `{`, wantCode: 400, wantErr: "invalid_request"},
-		{name: "relative dir", body: `{"dir": "sub"}`, wantCode: 400, wantErr: "invalid_request"},
-		{name: "unknown scope", body: `{"dir": "/wt", "scope": "named"}`, wantCode: 400, wantErr: "invalid_request"},
-		{name: "settings problem", body: `{"dir": "/wt"}`, err: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad")}, wantCode: 422, wantErr: "settings_invalid"},
-		{name: "closing", body: `{"dir": "/wt"}`, err: runner.ErrClosed, wantCode: 503, wantErr: "shutting_down"},
-		{name: "unexpected", body: `{"dir": "/wt"}`, err: errors.New("boom"), wantCode: 500, wantErr: "internal"},
+		{name: "unknown scope", body: `{"scope": "named"}`, wantCode: 400, wantErr: "invalid_request"},
+		{name: "settings problem", body: `{"scope": "change"}`, err: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad")}, wantCode: 422, wantErr: "settings_invalid"},
+		{name: "closing", body: `{"scope": "change"}`, err: runner.ErrClosed, wantCode: 503, wantErr: "shutting_down"},
+		{name: "unexpected", body: `{"scope": "change"}`, err: errors.New("boom"), wantCode: 500, wantErr: "internal"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
 			s.runs.err = tt.err
-			resp := s.do(t, "POST", "/api/runs", tt.body, nil)
+			path := tt.path
+			if path == "" {
+				path = "/api/checkouts/aaaaaaaaaaaa/runs"
+			}
+			resp := s.do(t, "POST", path, tt.body, nil)
 			var body struct {
+				evidence.Run
 				Error struct{ Code, Message string }
 			}
 			if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 				t.Fatal(err)
 			}
 			if resp.StatusCode != tt.wantCode || body.Error.Code != tt.wantErr {
-				t.Fatalf("status %d, error %+v; want %d %s", resp.StatusCode, body.Error, tt.wantCode, tt.wantErr)
+				t.Fatalf("status %d, error %+v; want %d %q", resp.StatusCode, body.Error, tt.wantCode, tt.wantErr)
+			}
+			if tt.wantErr == "" && body.ID == "" {
+				t.Fatalf("answer %+v, want the queued run", body.Run)
+			}
+			if s.runs.retested != tt.wantRetested {
+				t.Fatalf("retested %q, want %q", s.runs.retested, tt.wantRetested)
+			}
+			if tt.wantSubmitted != nil && !reflect.DeepEqual(s.runs.submitted, *tt.wantSubmitted) {
+				t.Fatalf("submitted %+v, want %+v", s.runs.submitted, *tt.wantSubmitted)
+			}
+			if tt.wantSubmitted == nil && tt.err == nil && !reflect.DeepEqual(s.runs.submitted, runner.RecordRequest{}) {
+				t.Fatalf("submitted %+v, want no run", s.runs.submitted)
 			}
 		})
 	}
@@ -555,8 +568,9 @@ type dockerFunc func(context.Context) (docker.Host, error)
 func (f dockerFunc) Host(ctx context.Context) (docker.Host, error) { return f(ctx) }
 
 // Routes no client calls are gone: a report goes in through POST
-// /api/results, the machine check names the Docker engine, and a scan
-// runs in the CLI's process.
+// /api/results, the machine check names the Docker engine, a scan runs in
+// the CLI's process, and settings checks, runs and status are asked of a
+// checkout.
 func TestRemovedRoutes(t *testing.T) {
 	s := newServer(t, nil)
 	for _, tt := range []struct{ method, path, body string }{
@@ -565,6 +579,9 @@ func TestRemovedRoutes(t *testing.T) {
 		{"POST", "/api/setup/scan", `{"dir":"/wt/a"}`},
 		{"POST", "/api/setup/check", `{"dir":"/wt/a","settings":"{}"}`},
 		{"POST", "/api/setup/apply", `{"dir":"/wt/a","settings":"{}"}`},
+		{"POST", "/api/runs", `{"dir":"/wt/a","scope":"full"}`},
+		{"POST", "/api/test-plans", `{"dir":"/wt/a","scope":"full"}`},
+		{"POST", "/api/status", `{"dir":"/wt/a"}`},
 	} {
 		resp := s.do(t, tt.method, tt.path, tt.body, nil)
 		if body := readBody(t, resp); resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "no such endpoint") {

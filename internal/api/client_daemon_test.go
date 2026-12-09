@@ -97,8 +97,25 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		w.WriteHeader(202)
 		go f.CloseClientConnections()
 	})
-	mux.HandleFunc("POST /api/test-plans", func(w http.ResponseWriter, r *http.Request) {
+	// Every absolute folder but /tmp is a worktree; its checkout ID is
+	// the folder without slashes.
+	mux.HandleFunc("POST /api/checkouts", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Dir string `json:"dir"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Dir == "/tmp" {
+			w.WriteHeader(400)
+			fmt.Fprint(w, `{"error":{"code":"not_repository","message":"no git repository at /tmp"}}`)
+			return
+		}
+		w.WriteHeader(201)
+		_ = json.NewEncoder(w).Encode(evidence.Checkout{ID: strings.ReplaceAll(req.Dir, "/", ""), Path: req.Dir})
+	})
+	mux.HandleFunc("POST /api/checkouts/{id}/test-plans", func(w http.ResponseWriter, r *http.Request) {
+		f.planned = TestRequest{}
 		_ = json.NewDecoder(r.Body).Decode(&f.planned)
+		f.planned.Dir = "/" + r.PathValue("id")
 		if f.planned.Dir == "/unset" {
 			w.WriteHeader(422)
 			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}}`)
@@ -106,9 +123,10 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		}
 		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})
 	})
-	mux.HandleFunc("POST /api/runs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/checkouts/{id}/runs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&f.posted)
-		if f.posted["dir"] == "/bad" {
+		f.posted["checkout"] = r.PathValue("id")
+		if f.posted["checkout"] == "bad" {
 			w.WriteHeader(422)
 			fmt.Fprint(w, `{"error":{"code":"settings_invalid","message":"bad settings"}}`)
 			return

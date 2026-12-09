@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
+	"net/url"
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
@@ -16,12 +16,6 @@ import (
 // container port to published address; runner.SessionServices is one.
 type SessionServices interface {
 	List(ctx context.Context, root string) (map[string]map[int]string, error)
-}
-
-// StatusRequest asks about the worktree holding Dir, as `redpact status`
-// does.
-type StatusRequest struct {
-	Dir string `json:"dir"`
 }
 
 // StatusOutput is what `redpact status` prints, as it is
@@ -37,7 +31,7 @@ type StatusOutput struct {
 	Next   string        `json:"next,omitempty"`
 }
 
-// StatusAnswer is what the runtime answers a StatusRequest with: the
+// StatusAnswer is what the runtime answers a checkout's status with: the
 // output `redpact status` prints, and a warning it writes to stderr.
 type StatusAnswer struct {
 	StatusOutput
@@ -151,15 +145,12 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 }
 
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
-	var req StatusRequest
-	if !decode(w, r, &req) {
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return
-	}
-	loaded, err := h.Worktrees.Settings(r.Context(), req.Dir)
+	loaded, err := h.Worktrees.Settings(r.Context(), c.Path)
 	known := h.known(r.Context(), loaded, err)
 	answer := StatusAnswer{StatusOutput: statusOf(loaded, err, known, h.reportStyle(loaded.Settings))}
 	if known.ServicesError != "" {
@@ -202,10 +193,18 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// Status asks about the worktree holding dir for `redpact status`. A
-// refusal is an answer, not an error: its Error says why.
+// Status asks about the worktree holding dir for `redpact status`, through
+// its checkout as the web UI does. A refusal is an answer, not an error:
+// its Error says why.
 func (c Client) Status(ctx context.Context, dir string) (StatusAnswer, error) {
+	co, problem, err := c.checkoutOf(ctx, dir)
+	if err != nil {
+		return StatusAnswer{}, err
+	}
+	if problem != nil {
+		return StatusAnswer{StatusOutput: StatusOutput{Error: problem, Next: statusNext[runner.NoWorktree]}}, nil
+	}
 	var out StatusAnswer
-	err := c.answer(ctx, http.MethodPost, "/api/status", StatusRequest{Dir: dir}, &out, func() bool { return out.OK || out.Error != nil })
+	err = c.answer(ctx, http.MethodGet, "/api/checkouts/"+url.PathEscape(co.ID)+"/status", nil, &out, func() bool { return out.OK || out.Error != nil })
 	return out, err
 }

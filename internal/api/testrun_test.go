@@ -321,6 +321,7 @@ func TestPlanTestsRoute(t *testing.T) {
 	lint := config.Def{Name: "lint", Env: config.Env{Passthrough: []string{"NPM_TOKEN"}}}
 	tests := []struct {
 		name    string
+		id      string
 		body    string
 		plan    runner.Plan
 		planErr error
@@ -329,27 +330,32 @@ func TestPlanTestsRoute(t *testing.T) {
 		wantReq *runner.Request
 	}{
 		{
-			name: "passthrough of every selected test", body: `{"dir":"/wt/a","names":["unit","lint"],"scope":"change"}`,
+			name: "passthrough of every selected test", body: `{"names":["unit","lint"],"scope":"change"}`,
 			plan: runner.Plan{Tests: []config.Def{unit, lint}}, want: 200,
 			wantOut: `{"passthrough":["DATABASE_URL","NPM_TOKEN"]}`,
 			wantReq: &runner.Request{Dir: "/wt/a", Names: []string{"unit", "lint"}, Scope: config.Change},
 		},
-		{name: "no passthrough", body: `{"dir":"/wt/a","scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.Full}},
+		{name: "no passthrough", body: `{"scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.Full}},
 		{
-			name: "not set up", body: `{"dir":"/wt/a","scope":"change"}`, planErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")}, want: 422,
+			name: "not set up", body: `{"scope":"change"}`, planErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")}, want: 422,
 			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}}`,
 		},
 		{
-			name: "git cannot run", body: `{"dir":"/wt/a"}`, planErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
+			name: "git cannot run", body: `{}`, planErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
 			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}}`,
 		},
-		{name: "a relative folder", body: `{"dir":"wt"}`, want: 400, wantOut: `{"error":{"code":"invalid_request","message":"dir must be an absolute path"}}`},
+		{name: "bad json", body: `{`, want: 400, wantOut: `{"error":{"code":"invalid_request","message":"unexpected EOF"}}`},
+		{name: "unknown checkout", id: "bbbbbbbbbbbb", body: `{"scope":"full"}`, want: 404, wantOut: `{"error":{"code":"not_found","message":"unknown checkout"}}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.worktrees.plan, s.worktrees.planErr = tt.plan, tt.planErr
-			resp := s.do(t, http.MethodPost, "/api/test-plans", tt.body, nil)
+			id := tt.id
+			if id == "" {
+				id = "aaaaaaaaaaaa"
+			}
+			resp := s.do(t, http.MethodPost, "/api/checkouts/"+id+"/test-plans", tt.body, nil)
 			body := readBody(t, resp)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.want, body)
@@ -448,8 +454,9 @@ func TestClientTest(t *testing.T) {
 	}
 	// Only the variables the plan names, and those every test gets, leave
 	// this process.
-	if rt.posted["dir"] != "/wt" || rt.posted["scope"] != "change" || !reflect.DeepEqual(rt.posted["env"], []any{"PATH=/bin", "DATABASE_URL=postgres://db"}) {
-		t.Fatalf("posted %v, want dir, scope and only the listed env", rt.posted)
+	want2 := map[string]any{"checkout": "wt", "names": []any{"unit"}, "scope": "change", "env": []any{"PATH=/bin", "DATABASE_URL=postgres://db"}}
+	if !reflect.DeepEqual(rt.posted, want2) {
+		t.Fatalf("posted %v, want %v: the checkout, names, scope and only the listed env", rt.posted, want2)
 	}
 	if got := client.Link("r1"); got != "http://"+client.Addr+"/#/runs/r1" {
 		t.Fatalf("Link = %q", got)
@@ -468,6 +475,10 @@ func TestClientTestRefusals(t *testing.T) {
 		dir  string
 		want string
 	}{
+		{
+			name: "a folder outside a repository", dir: "/tmp",
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"},"next":"Run redpact inside a git worktree."}`,
+		},
 		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}`},
 		{
 			name: "the settings broke after the plan", dir: "/bad",
@@ -482,8 +493,8 @@ func TestClientTestRefusals(t *testing.T) {
 				t.Fatalf("Test: %v", err)
 			}
 			sameJSON(t, out, tt.want)
-			if tt.dir == "/unset" && rt.posted != nil {
-				t.Fatalf("a refused plan still started a run: %v", rt.posted)
+			if tt.dir != "/bad" && rt.posted != nil {
+				t.Fatalf("a refusal still started a run: %v", rt.posted)
 			}
 		})
 	}

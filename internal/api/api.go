@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -172,8 +171,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/update", h.updateView)
 	api.HandleFunc("POST /api/update", h.applyUpdate)
 	api.HandleFunc("POST /api/sign-in-codes", h.signInCode)
-	api.HandleFunc("POST /api/runs", h.createRun)
-	api.HandleFunc("POST /api/test-plans", h.planTests)
 	api.HandleFunc("GET /api/runs/{id}", h.getRun)
 	api.HandleFunc("GET /api/runs/{id}/answer", h.runAnswer)
 	api.HandleFunc("GET /api/runs/{id}/logs/{test}", h.getLog)
@@ -181,7 +178,9 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/checkouts", h.addCheckout)
 	api.HandleFunc("GET /api/checkouts/{id}", h.getCheckout)
 	api.HandleFunc("DELETE /api/checkouts/{id}", h.removeCheckout)
-	api.HandleFunc("POST /api/checkouts/{id}/runs", h.retest)
+	api.HandleFunc("POST /api/checkouts/{id}/runs", h.createRun)
+	api.HandleFunc("POST /api/checkouts/{id}/test-plans", h.planTests)
+	api.HandleFunc("GET /api/checkouts/{id}/status", h.status)
 	api.HandleFunc("GET /api/checkouts/{id}/changes", h.checkoutChanges)
 	api.HandleFunc("GET /api/checkouts/{id}/tree", h.checkoutTree)
 	api.HandleFunc("GET /api/checkouts/{id}/files", h.checkoutFile)
@@ -233,7 +232,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/local-values/list", h.listLocalValues)
 	api.HandleFunc("POST /api/local-values/set", h.setLocalValue)
 	api.HandleFunc("POST /api/local-values/unset", h.unsetLocalValue)
-	api.HandleFunc("POST /api/status", h.status)
 	api.HandleFunc("POST /api/results", h.result)
 	api.HandleFunc("POST /api/explorations/state", h.explorationState)
 	api.HandleFunc("POST /api/explorations/start", h.startExploration)
@@ -366,42 +364,6 @@ func (h *handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, struct{}{})
 }
 
-type createRunRequest struct {
-	Dir   string   `json:"dir"`
-	Names []string `json:"names"`
-	// Scope is change or full; names, when given, win.
-	Scope config.Scope `json:"scope"`
-	Env   []string     `json:"env"`
-}
-
-func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
-	var req createRunRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
-		return
-	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
-		return
-	}
-	switch req.Scope {
-	case "":
-		// Clients from before scopes asked for the whole default list.
-		req.Scope = config.Full
-	case config.Change, config.Full:
-	default:
-		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
-		return
-	}
-	// The run belongs to the runtime, not to this request.
-	run, err := h.Runs.Submit(context.WithoutCancel(r.Context()), runner.RecordRequest{Dir: req.Dir, Names: req.Names, Scope: req.Scope, Env: req.Env})
-	if err != nil {
-		writeAppError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, run)
-}
-
 func (h *handler) getRun(w http.ResponseWriter, r *http.Request) {
 	run, err := h.Runs.Run(r.PathValue("id"))
 	if err != nil {
@@ -438,15 +400,6 @@ func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
-}
-
-func (h *handler) retest(w http.ResponseWriter, r *http.Request) {
-	run, err := h.Runs.Retest(context.WithoutCancel(r.Context()), r.PathValue("id"))
-	if err != nil {
-		writeAppError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, run)
 }
 
 // reveal shows the checkout's worktree in the file manager of the machine

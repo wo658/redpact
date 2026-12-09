@@ -2,11 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -19,7 +20,9 @@ import (
 // TestRequest asks to run tests in the worktree holding Dir, as
 // `redpact test` does.
 type TestRequest struct {
-	Dir   string   `json:"dir"`
+	// Dir is a folder in the worktree; the client turns it into the
+	// checkout it asks about, so it never travels.
+	Dir   string   `json:"-"`
 	Names []string `json:"names,omitempty"`
 	// Scope is what to run when no names are given: change or full.
 	Scope config.Scope `json:"scope,omitempty"`
@@ -192,11 +195,12 @@ func (h *handler) planTests(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if !filepath.IsAbs(req.Dir) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "dir must be an absolute path")
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
-	plan, err := h.Worktrees.Check(r.Context(), runner.Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope})
+	plan, err := h.Worktrees.Check(r.Context(), runner.Request{Dir: c.Path, Names: req.Names, Scope: req.Scope})
 	if err != nil {
 		refused := TestRefusal(err)
 		writeJSON(w, testStatus(refused.Error.Code), TestPlan{Refused: &refused})
@@ -211,6 +215,57 @@ func (h *handler) planTests(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, TestPlan{Passthrough: names})
+}
+
+// runRequest asks a checkout for a run. Empty, as the web UI sends it, it
+// retests the checkout whole with the runtime's environment; otherwise it
+// runs what `redpact test` names with the variables the CLI sends.
+type runRequest struct {
+	Names []string `json:"names,omitempty"`
+	// Scope is change or full; names, when given, win.
+	Scope config.Scope `json:"scope,omitempty"`
+	Env   []string     `json:"env,omitempty"`
+}
+
+func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
+	var req runRequest
+	// The web UI may send no body at all; that is an empty request.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
+		return
+	}
+	// The run belongs to the runtime, not to this request.
+	ctx := context.WithoutCancel(r.Context())
+	if len(req.Names) == 0 && req.Scope == "" && len(req.Env) == 0 {
+		run, err := h.Runs.Retest(ctx, c.ID)
+		writeRun(w, run, err)
+		return
+	}
+	switch req.Scope {
+	case "":
+		// Clients from before scopes asked for the whole default list.
+		req.Scope = config.Full
+	case config.Change, config.Full:
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
+		return
+	}
+	run, err := h.Runs.Submit(ctx, runner.RecordRequest{Dir: c.Path, Names: req.Names, Scope: req.Scope, Env: req.Env})
+	writeRun(w, run, err)
+}
+
+// writeRun answers a queued run or why it was not queued.
+func writeRun(w http.ResponseWriter, run evidence.Run, err error) {
+	if err != nil {
+		writeAppError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, run)
 }
 
 // runAnswer is what `redpact test` prints for a run: next in the report
@@ -236,17 +291,28 @@ func (h *handler) runLink(id string) string {
 //
 // environ is the caller's whole environment, but only the variables the
 // selected tests list leave this process: the runtime first answers which
-// names those are (POST /api/test-plans), so local values and tokens in
-// the shell are neither sent nor kept in the runtime's memory for nothing.
-// A separate plan call was chosen over a streamed exchange because it is
-// one more cheap request on loopback and keeps every endpoint a plain
-// request and answer.
+// names those are (the checkout's test plan), so local values and tokens
+// in the shell are neither sent nor kept in the runtime's memory for
+// nothing. A separate plan call was chosen over a streamed exchange
+// because it is one more cheap request on loopback and keeps every
+// endpoint a plain request and answer.
+//
+// The folder is first resolved to its checkout, so the run goes through
+// the same route a retest on the web takes.
 //
 // Canceling ctx stops waiting; a run already queued goes on in the
 // runtime, and the answer says where.
 func (c Client) Test(ctx context.Context, req TestRequest, environ []string, progress func(evidence.Event)) (TestOutput, error) {
+	co, problem, err := c.checkoutOf(ctx, req.Dir)
+	if err != nil {
+		return TestOutput{}, err
+	}
+	if problem != nil {
+		return TestOutput{Error: problem, Next: testNext[problem.Code]}, nil
+	}
+	path := "/api/checkouts/" + url.PathEscape(co.ID)
 	var plan TestPlan
-	if err := c.answer(ctx, http.MethodPost, "/api/test-plans", req, &plan, func() bool { return plan.Refused != nil || plan.Passthrough != nil }); err != nil {
+	if err := c.answer(ctx, http.MethodPost, path+"/test-plans", req, &plan, func() bool { return plan.Refused != nil || plan.Passthrough != nil }); err != nil {
 		return TestOutput{}, err
 	}
 	if plan.Refused != nil {
@@ -255,12 +321,9 @@ func (c Client) Test(ctx context.Context, req TestRequest, environ []string, pro
 	if progress == nil {
 		progress = func(evidence.Event) {}
 	}
-	body := map[string]any{"dir": req.Dir, "names": req.Names, "env": evidence.FilterEnv(environ, plan.Passthrough)}
-	if req.Scope != "" {
-		body["scope"] = req.Scope
-	}
+	body := runRequest{Names: req.Names, Scope: req.Scope, Env: evidence.FilterEnv(environ, plan.Passthrough)}
 	var run evidence.Run
-	if err := c.call(ctx, http.MethodPost, "/api/runs", body, &run); err != nil {
+	if err := c.call(ctx, http.MethodPost, path+"/runs", body, &run); err != nil {
 		var aerr *Error
 		if ctx.Err() == nil && errors.As(err, &aerr) && aerr.Status != 0 {
 			// The settings changed since the plan; the runtime refused.
