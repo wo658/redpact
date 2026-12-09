@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 
 	"github.com/wo658/redpact/internal/setup"
@@ -44,8 +43,7 @@ const (
 // left to the user's coding agent and `redpact setup`.
 func connect(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
-		fmt.Fprintf(env.Stderr, "redpact connect: unexpected argument %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact connect", "unexpected argument", args[0])
 	}
 	content, err := fs.ReadFile(env.Skills, skills.ConnectorPath)
 	if err != nil {

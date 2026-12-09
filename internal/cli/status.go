@@ -47,8 +47,7 @@ var statusNext = map[runner.Code]string{
 // folder only and never contacts the runtime.
 func status(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
-		fmt.Fprintf(env.Stderr, "redpact status: unexpected argument %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact status", "unexpected argument", args[0])
 	}
 	loaded, err := env.Settings.Settings(ctx, env.Dir)
 	stored := storedReport(ctx, env, loaded.Root)

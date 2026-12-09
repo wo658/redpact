@@ -45,8 +45,7 @@ var releaseNext = map[runner.ReleaseCode]string{
 // agent says it is done, so the disk is freed now rather than after 7 days.
 func release(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
-		fmt.Fprintf(env.Stderr, "redpact release: unexpected argument %q\n%s\n", args[0], usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact release", "unexpected argument", args[0])
 	}
 	if env.Releaser == nil {
 		writeReleaseJSON(env, releaseOutput{Error: &errorOut{Code: "internal", Message: "releasing needs Redpact's data folder, which this machine does not have"}})

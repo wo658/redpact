@@ -89,8 +89,7 @@ func result(ctx context.Context, args []string, env Env) int {
 	for i := 0; i < len(args); i++ {
 		name, value, inline := strings.Cut(args[i], "=")
 		if name != "--summary" && name != "--summary-file" {
-			fmt.Fprintf(env.Stderr, "redpact result: unexpected argument %q\n%s\n", args[i], usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact result", "unexpected argument", name, "--summary", "--summary-file")
 		}
 		if !inline {
 			if i+1 >= len(args) {

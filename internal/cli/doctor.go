@@ -23,8 +23,7 @@ func doctor(ctx context.Context, args []string, env Env) int {
 	asJSON := false
 	for _, arg := range args {
 		if arg != "--json" {
-			fmt.Fprintf(env.Stderr, "redpact doctor: unexpected argument %q\n%s\n", arg, usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact doctor", "unexpected argument", arg, "--json")
 		}
 		asJSON = true
 	}

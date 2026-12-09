@@ -95,14 +95,17 @@ func projectCommand(ctx context.Context, args []string, env Env) int {
 		return projectDiagram(ctx, env, rest)
 	}
 	var positional []string
+	var allowed []string
+	if sub == "apply" || sub == "save" {
+		allowed = []string{"--replace"}
+	}
 	replace := false
 	for _, arg := range rest {
 		switch {
-		case arg == "--replace" && (sub == "apply" || sub == "save"):
+		case arg == "--replace" && len(allowed) > 0:
 			replace = true
 		case strings.HasPrefix(arg, "-"):
-			fmt.Fprintf(env.Stderr, "redpact project %s: unknown flag %q\n%s\n", sub, arg, usage)
-			return ExitInput
+			return argumentError(env.Stderr, "redpact project "+sub, "unknown flag", arg, allowed...)
 		default:
 			positional = append(positional, arg)
 		}
@@ -112,8 +115,7 @@ func projectCommand(ctx context.Context, args []string, env Env) int {
 		return projectScan(ctx, env, positional)
 	case "check", "apply", "save":
 	default:
-		fmt.Fprintf(env.Stderr, "redpact project: unknown subcommand %q\n%s\n", sub, usage)
-		return ExitInput
+		return argumentError(env.Stderr, "redpact project", "unknown subcommand", sub, "scan", "check", "apply", "save", "diagram")
 	}
 	if len(positional) != 1 {
 		what := "the list file"
