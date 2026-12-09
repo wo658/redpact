@@ -56,6 +56,7 @@ describe("setupCheckout", () => {
 describe("checkReport", () => {
   it("turns a failed check into a follow-up with the end of each failing log", () => {
     const r: SetupCheck = {
+      ok: true,
       state: "failing",
       tests: [
         { name: "unit", command: "npm test", result: "passed", exitCode: 0, logTail: "ok" },

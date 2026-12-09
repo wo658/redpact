@@ -63,7 +63,14 @@ describe("refusalText", () => {
 
 describe("splitRequests", () => {
   it("lists open requests and closed ones apart, newest first", () => {
-    const r = (id: number, open: boolean): ChangeRequest => ({ id, body: `r${id}`, at: "2026-12-01T10:00:00Z", open });
+    const r = (id: number, open: boolean): ChangeRequest => ({
+      id,
+      body: `r${id}`,
+      at: "2026-12-01T10:00:00Z",
+      open,
+      version: 1,
+      answeredBy: open ? null : 2,
+    });
     const got = splitRequests([r(1, false), r(2, false), r(3, true)]);
     expect(got.open.map((x) => x.id)).toEqual([3]);
     expect(got.closed.map((x) => x.id)).toEqual([2, 1]);

@@ -61,7 +61,7 @@ export function TestsPage({ checkoutId, projectId, runId }: { runId?: string; ch
     );
   }
   const r = run.data;
-  const base = r.base?.branch ?? c.base;
+  const base = r.base?.branch ?? c.base ?? "";
   const row = inbox?.rows.find((x) => x.checkoutId === checkoutId);
   const head = runHeading(r, base, row?.uncommitted ?? null);
   const active = r.status === "running" || r.status === "queued";

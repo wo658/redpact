@@ -18,7 +18,9 @@ const c = (sha: string, parents: string[], min: number, author = "dev", verdict:
 
 // main: m1 - m2 (origin/main); feat/a: a1 (origin/feat/a) - a2, unpushed.
 const graph: RepoGraph = {
+  repoId: "r1",
   repo: "shop",
+  truncated: false,
   base: "main",
   commits: [
     c("a2aaaaaaa", ["a1aaaaaaa"], 6, "claude", "ready"),
@@ -27,9 +29,9 @@ const graph: RepoGraph = {
     c("m1mmmmmmm", [], 120),
   ],
   branches: [
-    { name: "main", sha: "m2mmmmmmm", checkoutId: null },
+    { name: "main", sha: "m2mmmmmmm", checkoutId: null, remote: false },
     { name: "origin/main", sha: "m2mmmmmmm", checkoutId: null, remote: true },
-    { name: "feat/a", sha: "a2aaaaaaa", checkoutId: "co-a" },
+    { name: "feat/a", sha: "a2aaaaaaa", checkoutId: "co-a", remote: false },
     { name: "origin/feat/a", sha: "a1aaaaaaa", checkoutId: null, remote: true },
   ],
 };
@@ -44,7 +46,7 @@ const item = {
   uncommitted: null,
 } as unknown as WorkItem;
 
-const board: WorkBoard = { repo: "shop", base: "main", items: [item] };
+const board: WorkBoard = { repo: "shop", base: "main", items: [item], warnings: [] };
 
 function mount(selected?: string, onSelect = vi.fn()) {
   const d = buildGraphData(graph, board, true, null);

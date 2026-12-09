@@ -13,9 +13,18 @@ export const mockRepos: Repo[] = [
   { id: "9b3a6d2e1f47", projectId: "9b3a6d2e1f47", name: "ledger", path: "~/src/ledger", base: "main" },
 ];
 
+const project = (id: string, name: string, repoIds: string[]): Project => ({
+  id,
+  name,
+  listed: repoIds.length > 1,
+  stackRepoId: id,
+  repoIds,
+  repos: mockRepos.filter((r) => repoIds.includes(r.id)).map((r) => ({ id: r.id, name: r.name, path: r.path, known: true })),
+});
+
 export const mockProjects: Project[] = [
-  { id: "a1c4e9f02b7d", name: "Commerce", stackRepoId: "a1c4e9f02b7d", repoIds: ["a1c4e9f02b7d", "5d0b8e13c6aa", "e72f19c4d830"] },
-  { id: "9b3a6d2e1f47", name: "Ledger", stackRepoId: "9b3a6d2e1f47", repoIds: ["9b3a6d2e1f47"] },
+  project("a1c4e9f02b7d", "Commerce", ["a1c4e9f02b7d", "5d0b8e13c6aa", "e72f19c4d830"]),
+  project("9b3a6d2e1f47", "Ledger", ["9b3a6d2e1f47"]),
 ];
 
 // Stacks in the shape GET /api/v1/projects/<project>/stack answers. Commerce's
@@ -122,6 +131,7 @@ export const mockDiagramPages: Record<string, { page: string; url: string; updat
 export const mockEnvironment: Environment = {
   ok: true,
   checkedAt: "2026-12-04T09:00:00Z",
+  runtime: { version: "dev", os: "darwin", arch: "arm64", pid: 4242, startedAt: "2026-12-04T08:55:00Z" },
   docker: { reachable: true, addr: "unix:///var/run/docker.sock", reason: "", fix: "" },
   checks: [
     { name: "git", kind: "git", level: "ok", version: "2.47.0" },
@@ -129,4 +139,5 @@ export const mockEnvironment: Environment = {
     { name: "agent", kind: "agent", level: "ok", path: "/usr/local/bin/claude" },
   ],
   next: "",
+  unset: [],
 };
