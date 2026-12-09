@@ -88,8 +88,8 @@ describe("work header and report", () => {
     expect(page.getAttribute("sandbox")).toBe("allow-scripts");
     expect(page.srcdoc).toContain("Support can refund part of an order");
     expect(page.srcdoc).toContain("src/orders/RefundService.kt");
-    // One version: nothing to switch between, so no version and no dates in the bar.
-    expect(screen.queryByText("v1")).toBeNull();
+    // One version: its number, nothing to switch between, and no dates in the bar.
+    expect(screen.getByText("v1").closest(".report-tools")).toBeTruthy();
     expect(within(report).queryByRole("button", { name: /Report version/ })).toBeNull();
     expect(within(report).queryByText(/Submitted/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));

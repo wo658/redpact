@@ -122,7 +122,9 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
           onChange={(o) => setPicked(Number(o.value))}
           TriggerView={VersionTrigger}
         />
-      ) : null}
+      ) : (
+        <span className="report-version">v{r.version}</span>
+      )}
       {current && summary.stale && (
         <span className="t-meta tone-warn" title={uiCopy.reportPage.theWorktreeChangedAfterThisReportWas}>
           {uiCopy.reportPage.writtenOnOlderCode}
