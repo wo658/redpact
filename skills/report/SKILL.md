@@ -183,12 +183,16 @@ removes. If a sentence says it faster, write the sentence.
 ## Light and dark
 
 Redpact sets `data-theme="light"` or `"dark"` on `<html>` and changes it
-when the reader switches, without reloading. The `--rp-*` variables follow
-it. Define each of your colours once for both themes, and give the body an
-explicit background:
+when the reader switches, without reloading. The `--rp-*` variables hold
+the app's own colours and fonts in the current theme: `--rp-bg` is the
+surface the report sits on. Build on them by default, so the report reads
+as part of the app rather than a panel inside it. Give the work's own hue
+to what the report is about, and paint a background of your own only when
+the subject calls for one. Define each colour once for both themes, and
+give the body an explicit background:
 
 ```css
-:root { color-scheme: light dark; --bg: light-dark(#ffffff, #111418); --ink: light-dark(#16191d, #e8eaed); --accent: light-dark(#0b6bcb, #5aa2f0); }
+:root { color-scheme: light dark; --bg: var(--rp-bg); --ink: var(--rp-fg); --accent: light-dark(#0b6bcb, #5aa2f0); }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }

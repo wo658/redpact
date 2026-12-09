@@ -242,8 +242,9 @@ What Redpact gives the page:
 - A link with `data-file="path"` or `href="redpact:changes/path"` opens a
   changed file in the Diff tab; an `https:` link opens in a new tab
   when the reader clicks it.
-- CSS variables for the app's light and dark theme, which the page follows
-  as the reader switches: `--rp-bg`, `--rp-fg`, `--rp-muted`, `--rp-line`,
+- CSS variables holding the app's own colours and fonts, in the theme the
+  reader has chosen, which the page follows as they switch; `--rp-bg` is
+  the app's surface, so a page on it reads as part of the app: `--rp-bg`, `--rp-fg`, `--rp-muted`, `--rp-line`,
   `--rp-soft`, `--rp-accent`, `--rp-add`, `--rp-add-bg`, `--rp-del`,
   `--rp-del-bg`, `--rp-warn`, `--rp-warn-bg`, `--rp-sans` and `--rp-mono`.
   The page starts with only a light reset: no body margin, fonts,

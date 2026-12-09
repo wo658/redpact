@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { routeHref } from "../../model/route";
 import type { AppMessage, BridgeMessage } from "../../model/reportBridge";
 import { type ReportData, type ReportFormat, reportDocument } from "../../model/reportDocument";
+import { appPalette } from "../../ui/reportPalette";
 
 // ReportFrame shows a work report as the page the agent made, the way a Claude
 // artifact is shown: it fills the report's pane and scrolls
@@ -26,7 +27,9 @@ export function ReportFrame({
   // after, so a change of theme keeps what the person did in the page.
   const [first] = useState(theme);
   const [initialData] = useState(data);
-  const srcDoc = useMemo(() => reportDocument(text, format, first, initialData), [text, format, first, initialData]);
+  // The app's colours and fonts, read once: the page gets them as --rp-*.
+  const [palette] = useState(appPalette);
+  const srcDoc = useMemo(() => reportDocument(text, format, first, initialData, palette), [text, format, first, initialData, palette]);
 
   // Also on load: a page built again after a switch starts in the first theme.
   const sendAppearance = useCallback(() => {
