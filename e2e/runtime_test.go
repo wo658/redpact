@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -347,5 +348,36 @@ func TestSpawnedRuntime(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, `"link": "http://`+info.Addr) {
 		t.Fatalf("stdout = %s, want a link to the spawned runtime", r.stdout)
+	}
+}
+
+// TestSetupInANewRepository checks and writes settings through the runtime
+// in a repository with no commit yet, where setup usually starts: the CLI
+// finds the worktree's checkout first, so the runtime must take one that
+// has no history.
+func TestSetupInANewRepository(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test in a fixture project")
+	}
+	home := t.TempDir()
+	env := gitEnv("REDPACT_HOME="+home, "REDPACT_NO_RUNTIME=")
+	serve(t, home, env)
+	dir := fixture(t, "go-basic")
+	if err := os.Remove(filepath.Join(dir, ".redpact", "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	proposal := filepath.Join(t.TempDir(), "proposal.json")
+	writeFile(t, filepath.Dir(proposal), "proposal.json", `{"workspace": null, "tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)
+	for _, step := range []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"setup", "check", proposal}, want: `"state": "passed"`},
+		{args: []string{"setup", "apply", proposal}, want: `"action": "created"`},
+	} {
+		r := redpact(t, dir, env, step.args...)
+		if r.code != 0 || !strings.Contains(r.stdout, step.want) {
+			t.Fatalf("%v = %d, %s (stderr %q); want 0 and %s", step.args, r.code, r.stdout, r.stderr, step.want)
+		}
 	}
 }
