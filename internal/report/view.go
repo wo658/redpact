@@ -10,20 +10,20 @@ import (
 // View is a report as the runtime API and `redpact result` show it: the
 // stored part, the facts read just now and the state both lead to.
 type View struct {
-	ID             string          `json:"id"`
-	CheckoutID     string          `json:"checkoutId"`
-	Version        int             `json:"version"`
-	State          State           `json:"state"`
-	Summary        *SummaryView    `json:"summary"`
-	Facts          Facts           `json:"facts"`
-	ChangeRequests []ChangeRequest `json:"changeRequests"`
+	ID             string               `json:"id"`
+	CheckoutID     string               `json:"checkoutId"`
+	Version        int                  `json:"version"`
+	State          evidence.ReportState `json:"state"`
+	Summary        *SummaryView         `json:"summary" tstype:"SummaryView | null,required"`
+	Facts          Facts                `json:"facts"`
+	ChangeRequests []ChangeRequest      `json:"changeRequests"`
 	// Versions are the versions whose code is on record, oldest first.
 	Versions []VersionView `json:"versions"`
 	// Delivery is the delivery that still stands for the code and version;
 	// its state is none when there is no such delivery.
 	Delivery    evidence.Delivery `json:"delivery"`
-	SubmittedAt *time.Time        `json:"submittedAt"`
-	UpdatedAt   *time.Time        `json:"updatedAt"`
+	SubmittedAt *time.Time        `json:"submittedAt" tstype:"string | null,required"`
+	UpdatedAt   *time.Time        `json:"updatedAt" tstype:"string | null,required"`
 }
 
 // SummaryView is a summary and whether the code moved on since.
@@ -31,7 +31,7 @@ type SummaryView struct {
 	Text string `json:"text"`
 	// Format is html, markdown, or text for a summary stored before
 	// formats were kept.
-	Format string    `json:"format"`
+	Format Format    `json:"format"`
 	At     time.Time `json:"at"`
 	Stale  bool      `json:"stale"`
 }
@@ -47,8 +47,8 @@ type Facts struct {
 	Commits     []Commit          `json:"commits"`
 	Files       git.DiffStat      `json:"files"`
 	Uncommitted bool              `json:"uncommitted"`
-	Verdict     *evidence.Verdict `json:"verdict"`
-	RunID       *string           `json:"runId"`
+	Verdict     *evidence.Verdict `json:"verdict" tstype:"evidence.Verdict | null,required"`
+	RunID       *string           `json:"runId" tstype:"string | null,required"`
 	NewFailures []string          `json:"newFailures"`
 	Conflicts   []string          `json:"conflicts"`
 }
@@ -59,7 +59,7 @@ type Commit struct {
 	Message string          `json:"message"`
 	Author  string          `json:"author"`
 	At      time.Time       `json:"at"`
-	Verdict *evidence.State `json:"verdict"`
+	Verdict *evidence.State `json:"verdict" tstype:"evidence.State | null,required"`
 }
 
 // NewView joins a stored report with the facts, as of the code the worktree
@@ -88,7 +88,7 @@ func NewView(id string, r Report, now evidence.SourceState, facts Facts) View {
 	if r.Summary != nil {
 		format := r.Summary.Format
 		if format == "" {
-			format = Text
+			format = FormatText
 		}
 		v.Summary = &SummaryView{Text: r.Summary.Text, Format: format, At: r.Summary.At, Stale: !sameCommitted(r.Summary.Source, now)}
 	}
@@ -107,5 +107,5 @@ func Ref(id string, r Report, now evidence.SourceState) *evidence.ReportRef {
 	if r.Summary == nil {
 		return nil
 	}
-	return &evidence.ReportRef{ID: id, State: string(StateOf(r, now)), SubmittedAt: r.SubmittedAt, OpenRequests: len(r.OpenRequests())}
+	return &evidence.ReportRef{ID: id, State: StateOf(r, now), SubmittedAt: r.SubmittedAt, OpenRequests: len(r.OpenRequests())}
 }

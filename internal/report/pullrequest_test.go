@@ -14,12 +14,12 @@ func TestPullRequestBody(t *testing.T) {
 	}{
 		{
 			name:    "markdown goes in as it is",
-			summary: &Summary{Text: "## Done\n\nRetries **once**.", Format: Markdown, At: t1},
+			summary: &Summary{Text: "## Done\n\nRetries **once**.", Format: FormatMarkdown, At: t1},
 			want:    []string{"## Done\n\nRetries **once**.", "Report version 1. Delivered by Redpact"},
 		},
 		{
 			name:    "html goes in as its text",
-			summary: &Summary{Text: "<html><head><style>p{color:red}</style><script>x()</script></head><body><h1>Done</h1><p>Fish &amp; chips</p><ul><li>one</li><li>two</li></ul></body></html>", Format: HTML, At: t1},
+			summary: &Summary{Text: "<html><head><style>p{color:red}</style><script>x()</script></head><body><h1>Done</h1><p>Fish &amp; chips</p><ul><li>one</li><li>two</li></ul></body></html>", Format: FormatHTML, At: t1},
 			want:    []string{"Done\n\nFish & chips\n\none\n\ntwo", "Report version 1"},
 			absent:  []string{"<", "color:red", "x()"},
 		},

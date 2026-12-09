@@ -599,16 +599,16 @@ func TestSessionContainerOutlivesTest(t *testing.T) {
 func TestBranchSeedIsPrivate(t *testing.T) {
 	const script = "redis-cli set counter 40"
 	root := "/wt/ca"
-	svc := config.Service{Name: "redis", Kind: config.KindInline, Snapshot: &config.Snapshot{Prepare: "seed.sh", Volume: "/data"}}
+	svc := config.Service{Name: "redis", Kind: config.ServiceKindInline, Snapshot: &config.Snapshot{Prepare: "seed.sh", Volume: "/data"}}
 	for _, tt := range []struct {
 		name, tracked, working string
 		kind                   config.ServiceKind
 		wantPrivate            bool
 	}{
-		{"matching base", script, script, config.KindInline, false},
-		{"edited script", script, "redis-cli set counter 90", config.KindInline, true},
-		{"new script", "", script, config.KindInline, true},
-		{"changed compose definition", script, script, config.KindCompose, true},
+		{"matching base", script, script, config.ServiceKindInline, false},
+		{"edited script", script, "redis-cli set counter 90", config.ServiceKindInline, true},
+		{"new script", "", script, config.ServiceKindInline, true},
+		{"changed compose definition", script, script, config.ServiceKindCompose, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := Services{Git: fakeServicesGit{base: "commit", seed: tt.tracked}, Files: &fakeServiceFiles{m: map[string]string{root + "/seed.sh": tt.working}}, Compose: fakeCompose{}, Locks: &fakeLocks{held: map[string]bool{}}, AppsDir: "/home/apps"}

@@ -37,7 +37,7 @@ func Items(line []byte) []evidence.AgentItem {
 	}
 	var l claudeLine
 	if line[0] != '{' || json.Unmarshal(line, &l) != nil {
-		return []evidence.AgentItem{{Kind: evidence.KindNote, Text: string(line)}}
+		return []evidence.AgentItem{{Kind: evidence.ItemKindNote, Text: string(line)}}
 	}
 	switch l.Type {
 	case "assistant":
@@ -50,7 +50,7 @@ func Items(line []byte) []evidence.AgentItem {
 		if text == "" {
 			text = l.Subtype
 		}
-		return []evidence.AgentItem{{Kind: evidence.KindError, Text: text}}
+		return []evidence.AgentItem{{Kind: evidence.ItemKindError, Text: text}}
 	}
 	return nil
 }
@@ -61,10 +61,10 @@ func assistantItems(l claudeLine) []evidence.AgentItem {
 		switch c.Type {
 		case "text":
 			if strings.TrimSpace(c.Text) != "" {
-				items = append(items, evidence.AgentItem{Kind: evidence.KindText, Text: c.Text})
+				items = append(items, evidence.AgentItem{Kind: evidence.ItemKindText, Text: c.Text})
 			}
 		case "tool_use":
-			items = append(items, evidence.AgentItem{Kind: evidence.KindTool, Tool: c.Name, Text: toolTarget(c.Input)})
+			items = append(items, evidence.AgentItem{Kind: evidence.ItemKindTool, Tool: c.Name, Text: toolTarget(c.Input)})
 		}
 	}
 	return items

@@ -109,10 +109,10 @@ func TestChangeStatus(t *testing.T) {
 		want   Status
 		ok     bool
 	}{
-		{'A', Added, true},
-		{'M', Modified, true},
-		{'T', Modified, true},
-		{'D', Deleted, true},
+		{'A', StatusAdded, true},
+		{'M', StatusModified, true},
+		{'T', StatusModified, true},
+		{'D', StatusDeleted, true},
 		{'X', "", false},
 	}
 	for _, tt := range tests {

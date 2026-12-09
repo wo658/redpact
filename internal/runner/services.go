@@ -206,7 +206,7 @@ func (s *Services) Start(ctx context.Context, req ServiceRequest) (Started, func
 	for _, r := range config.Order(resolved) {
 		// An external service starts nothing, so it has no instance.
 		id := -1
-		if r.Service.Kind != config.KindExternal {
+		if r.Service.Kind != config.ServiceKindExternal {
 			id = s.live.add(list.Name, r.Service.Name, req.Root, s.inBase(req.Root), s.now())
 			s.changed(list.Name)
 		}
@@ -287,7 +287,7 @@ func (s *Services) member(ctx context.Context, list config.ServiceList, repo str
 func (s *Services) start(ctx context.Context, list config.ServiceList, self string, r config.Resolved, req ServiceRequest, byName map[string]map[string]string, out io.Writer) (running, error) {
 	svc := r.Service
 	switch {
-	case svc.Kind == config.KindExternal:
+	case svc.Kind == config.ServiceKindExternal:
 		exports, _ := config.Exports(svc, r.Variant, config.Endpoint{})
 		variant := config.PickVariant(svc, r.Variant)
 		for _, name := range svc.Variants[variant].Secrets {
@@ -298,9 +298,9 @@ func (s *Services) start(ctx context.Context, list config.ServiceList, self stri
 			exports[name] = v
 		}
 		return running{name: svc.Name, exports: exports, stop: func() {}}, nil
-	case svc.Kind == config.KindApp:
+	case svc.Kind == config.ServiceKindApp:
 		return s.startApp(ctx, list, r, req, byName, out)
-	case svc.Kind == config.KindInline && svc.Provider == "process":
+	case svc.Kind == config.ServiceKindInline && svc.Provider == "process":
 		return s.startProcess(ctx, svc, req, out)
 	}
 	// A test of the Compose file's own repository uses its worktree's
@@ -367,7 +367,7 @@ func (s *Services) snapshot(ctx context.Context, list config.ServiceList, svc co
 	if !found || !bytes.Equal(baseScript, script) {
 		return out, nil
 	}
-	if svc.Kind == config.KindCompose {
+	if svc.Kind == config.ServiceKindCompose {
 		dir := filepath.Join(filepath.Dir(s.AppsDir), "snapshot-sources", ns)
 		unlock, err := s.Locks.Lock(dir + ".lock")
 		if err != nil {
@@ -391,13 +391,13 @@ func (s *Services) snapshot(ctx context.Context, list config.ServiceList, svc co
 // included.
 func onHost(r config.Resolved) bool {
 	svc := r.Service
-	return (svc.Kind == config.KindInline && svc.Provider == "process") || svc.Kind == config.KindApp
+	return (svc.Kind == config.ServiceKindInline && svc.Provider == "process") || svc.Kind == config.ServiceKindApp
 }
 
 func (s *Services) containerSpec(ctx context.Context, root string, svc config.Service) (docker.Spec, []string, error) {
 	spec := docker.Spec{Env: map[string]string{}}
 	var ready []string
-	if svc.Kind == config.KindCompose {
+	if svc.Kind == config.ServiceKindCompose {
 		file, err := s.Compose.Read(ctx, filepath.Join(root, svc.Path), root)
 		if err != nil {
 			return spec, nil, err

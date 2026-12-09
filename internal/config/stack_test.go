@@ -35,10 +35,10 @@ func TestParseReadsEverySource(t *testing.T) {
 		name string
 		want Service
 	}{
-		{"mysql", Service{Name: "mysql", Kind: KindCompose, Repo: "channel-api", Path: "docker-compose.yml", ComposeService: "mysql"}},
-		{"postgres", Service{Name: "postgres", Kind: KindInline, Provider: "container", Image: "postgres:17"}},
-		{"api", Service{Name: "api", Kind: KindApp, Repo: "channel-api", Source: Source{Kind: SourceBase}, Uses: []Use{{Name: "mysql"}, {Name: "kafka"}}}},
-		{"auth", Service{Name: "auth", Kind: KindApp, Repo: "auth-service", Source: Source{Kind: SourcePin, Rev: "v1.4"}, Uses: []Use{{Name: "postgres"}, {Name: "kafka"}, {Name: "llm", Variant: "mock"}}}},
+		{"mysql", Service{Name: "mysql", Kind: ServiceKindCompose, Repo: "channel-api", Path: "docker-compose.yml", ComposeService: "mysql"}},
+		{"postgres", Service{Name: "postgres", Kind: ServiceKindInline, Provider: "container", Image: "postgres:17"}},
+		{"api", Service{Name: "api", Kind: ServiceKindApp, Repo: "channel-api", Source: Source{Kind: SourceBase}, Uses: []Use{{Name: "mysql"}, {Name: "kafka"}}}},
+		{"auth", Service{Name: "auth", Kind: ServiceKindApp, Repo: "auth-service", Source: Source{Kind: SourcePin, Rev: "v1.4"}, Uses: []Use{{Name: "postgres"}, {Name: "kafka"}, {Name: "llm", Variant: "mock"}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

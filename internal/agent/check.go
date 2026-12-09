@@ -13,7 +13,7 @@ type Auth interface {
 
 // Check is whether the agents Redpact starts can sign in.
 type Check struct {
-	State
+	State `tstype:",extends"`
 	CLI   proc.ClaudeLogin `json:"cli"`
 	Ready bool             `json:"ready"`
 	Error string           `json:"error,omitempty"`

@@ -31,7 +31,7 @@ type SetupOutput struct {
 	Repo       string              `json:"repo,omitempty"`
 	Settings   *SetupSettings      `json:"settings,omitempty"`
 	Candidates *[]SetupTest        `json:"candidates,omitempty"`
-	State      string              `json:"state,omitempty"`
+	State      setup.State         `json:"state,omitempty"`
 	Tests      *[]SetupCheckedTest `json:"tests,omitempty"`
 	Warnings   *[]string           `json:"warnings,omitempty"`
 	Path       string              `json:"path,omitempty"`
@@ -43,7 +43,7 @@ type SetupOutput struct {
 // Passed says nothing failed: a scan, a write or a check whose tests all
 // passed.
 func (o SetupOutput) Passed() bool {
-	return o.Error == nil && (o.State == "" || o.State == string(setup.Passed))
+	return o.Error == nil && (o.State == "" || o.State == setup.StatePassed)
 }
 
 // SetupSettings says whether a repository already has settings.
@@ -254,11 +254,11 @@ func setupCheckAnswer(res setup.CheckResult, err error, file string) (int, Setup
 		return SetupRefusal(err)
 	}
 	tests := checkedTests(res.Tests)
-	out := SetupOutput{OK: true, Repo: res.Root, State: string(res.State), Tests: &tests, Warnings: list(res.Warnings)}
+	out := SetupOutput{OK: true, Repo: res.Root, State: res.State, Tests: &tests, Warnings: list(res.Warnings)}
 	switch res.State {
-	case setup.Passed:
+	case setup.StatePassed:
 		out.Next = fmt.Sprintf("Show the user the proposed settings and this result, and ask whether to write them. Only after they agree, run `redpact setup apply %s`.", file)
-	case setup.Failing:
+	case setup.StateFailing:
 		out.Next = fmt.Sprintf("Some tests failed. If a command is wrong, fix the proposal and check again. If the code itself fails, show the user which tests fail and why; only if they agree to keep those tests, run `redpact setup apply %s --accept-failed`.", file)
 	default:
 		out.Next = "Some commands could not run: not found, not executable, timed out or canceled. Fix the proposal, or ask the user to install what is missing, then check again."

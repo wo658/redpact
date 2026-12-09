@@ -16,26 +16,16 @@ type Skills interface {
 
 func (h *handler) listSkills(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.Skills.List(r.Context(), r.URL.Query().Get("project"))
-	writeSkills(w, map[string]any{"agents": groups}, err)
+	writeSkills(w, SkillsOverview{Agents: groups}, err)
 }
 
 func (h *handler) installSkill(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Target setup.Target `json:"target"`
-		Scope  setup.Scope  `json:"scope"`
-		Repo   string       `json:"repo,omitempty"`
-	}
+	var req SkillInstallRequest
 	if !decode(w, r, &req) {
 		return
 	}
 	res, err := h.Skills.Install(r.Context(), setup.InstallRequest{Target: req.Target, Scope: req.Scope, Repo: req.Repo})
-	writeSkills(w, struct {
-		Target setup.Target          `json:"target"`
-		Scope  setup.Scope           `json:"scope"`
-		Repo   string                `json:"repo,omitempty"`
-		Path   string                `json:"path"`
-		Action setup.ConnectorAction `json:"action"`
-	}{req.Target, req.Scope, req.Repo, res.Path, res.Action}, err)
+	writeSkills(w, SkillInstall{Target: req.Target, Scope: req.Scope, Repo: req.Repo, Path: res.Path, Action: res.Action}, err)
 }
 
 // writeSkills writes v or maps the connector's refusal to a status.

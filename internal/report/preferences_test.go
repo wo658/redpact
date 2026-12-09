@@ -65,18 +65,18 @@ func TestPreferencesDeliveryHow(t *testing.T) {
 		machine string
 		repo    config.Delivery
 		repoErr error
-		want    string
+		want    config.How
 	}{
-		{"nothing set", "", config.Delivery{}, nil, config.DeliverMerge},
-		{"the machine's", `{"delivery": {"how": "pr"}}`, config.Delivery{}, nil, config.DeliverPR},
-		{"the repository wins", `{"delivery": {"how": "pr"}}`, config.Delivery{How: config.DeliverMerge}, nil, config.DeliverMerge},
-		{"the repository alone", "", config.Delivery{How: config.DeliverPR}, nil, config.DeliverPR},
-		{"a broken config.json counts as unset", `{`, config.Delivery{}, nil, config.DeliverMerge},
-		{"unreadable settings count as unset", `{"delivery": {"how": "pr"}}`, config.Delivery{How: config.DeliverMerge}, errors.New("broken settings.json"), config.DeliverPR},
+		{"nothing set", "", config.Delivery{}, nil, config.HowMerge},
+		{"the machine's", `{"delivery": {"how": "pr"}}`, config.Delivery{}, nil, config.HowPR},
+		{"the repository wins", `{"delivery": {"how": "pr"}}`, config.Delivery{How: config.HowMerge}, nil, config.HowMerge},
+		{"the repository alone", "", config.Delivery{How: config.HowPR}, nil, config.HowPR},
+		{"a broken config.json counts as unset", `{`, config.Delivery{}, nil, config.HowMerge},
+		{"unreadable settings count as unset", `{"delivery": {"how": "pr"}}`, config.Delivery{How: config.HowMerge}, errors.New("broken settings.json"), config.HowPR},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := Preferences{Home: machineHome(t, tc.machine), Settings: settingsOf(config.Settings{Delivery: tc.repo}, tc.repoErr)}
-			if got := p.DeliveryHow(context.Background(), "/repo"); got != tc.want {
+			if got := p.DeliveryHow(context.Background(), "/repo"); got != string(tc.want) {
 				t.Fatalf("how = %q, want %q", got, tc.want)
 			}
 		})

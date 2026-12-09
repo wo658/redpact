@@ -22,11 +22,11 @@ func (f *fakeSkills) List(_ context.Context, projectID string) ([]setup.Group, e
 		return nil, f.err
 	}
 	return []setup.Group{
-		{Target: setup.Claude, Places: []setup.Place{
-			{Scope: setup.User, Path: "/home/me/.claude/skills/redpact/SKILL.md", State: setup.Installed},
-			{Scope: setup.Repo, RepoID: "r1", RepoName: "shop", Path: "/src/shop/.claude/skills/redpact/SKILL.md", State: setup.Foreign},
+		{Target: setup.TargetClaude, Places: []setup.Place{
+			{Scope: setup.ScopeUser, Path: "/home/me/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateInstalled},
+			{Scope: setup.ScopeRepo, RepoID: "r1", RepoName: "shop", Path: "/src/shop/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateConflict},
 		}},
-		{Target: setup.Codex, Places: []setup.Place{{Scope: setup.User, Path: "/home/me/.agents/skills/redpact/SKILL.md", State: setup.NotInstalled}}},
+		{Target: setup.TargetCodex, Places: []setup.Place{{Scope: setup.ScopeUser, Path: "/home/me/.agents/skills/redpact/SKILL.md", State: setup.ConnectorStateNotInstalled}}},
 	}, nil
 }
 
@@ -35,7 +35,7 @@ func (f *fakeSkills) Install(_ context.Context, req setup.InstallRequest) (setup
 	if f.err != nil {
 		return setup.ConnectorResult{}, f.err
 	}
-	return setup.ConnectorResult{Path: "/src/shop/.claude/skills/redpact/SKILL.md", Action: setup.Updated}, nil
+	return setup.ConnectorResult{Path: "/src/shop/.claude/skills/redpact/SKILL.md", Action: setup.ConnectorActionUpdated}, nil
 }
 
 func TestSkillRoutes(t *testing.T) {

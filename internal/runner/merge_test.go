@@ -31,7 +31,7 @@ func TestMergeRunBelongsToTheDeliveringCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExecuteOn: %v", err)
 	}
-	if run.CheckoutID != delivering || run.Purpose != evidence.PurposeMerge || run.Status != evidence.Finished {
+	if run.CheckoutID != delivering || run.Purpose != evidence.PurposeMerge || run.Status != evidence.StatusFinished {
 		t.Fatalf("run = %+v", run.Info)
 	}
 	if want := (&evidence.BaseRef{Branch: "release", Commit: "r1"}); !reflect.DeepEqual(run.Base, want) {

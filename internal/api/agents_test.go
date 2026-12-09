@@ -22,7 +22,7 @@ func (f *fakeQuestions) Ask(_ context.Context, checkoutID, session, message stri
 	if f.err != nil {
 		return evidence.AgentRecord{}, f.err
 	}
-	return evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentRunning, Session: "s1", Message: message}, nil
+	return evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: checkoutID, Role: evidence.RoleAsk, State: evidence.AgentStateRunning, Session: "s1", Message: message}, nil
 }
 
 func (f *fakeQuestions) List(checkoutID string) ([]evidence.AgentRecord, error) {
@@ -32,7 +32,7 @@ func (f *fakeQuestions) List(checkoutID string) ([]evidence.AgentRecord, error) 
 
 func (f *fakeQuestions) Output(id string) ([]evidence.AgentItem, error) {
 	f.calls = append(f.calls, "output "+id)
-	return []evidence.AgentItem{{Kind: evidence.KindText, Text: "Hi."}}, f.err
+	return []evidence.AgentItem{{Kind: evidence.ItemKindText, Text: "Hi."}}, f.err
 }
 
 func (f *fakeQuestions) Stop(id string) error {

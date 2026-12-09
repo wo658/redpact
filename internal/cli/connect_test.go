@@ -15,7 +15,7 @@ func TestConnect(t *testing.T) {
 		settings = "/repo/.redpact/settings.json"
 		skill    = "/repo/.claude/skills/redpact/SKILL.md"
 	)
-	installed := setup.ConnectorResult{Path: skill, Action: setup.ConnectorCreated}
+	installed := setup.ConnectorResult{Path: skill, Action: setup.ConnectorActionCreated}
 	tests := []struct {
 		name     string
 		args     []string

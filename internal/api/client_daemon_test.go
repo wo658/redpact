@@ -137,7 +137,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 			return
 		}
 		w.WriteHeader(202)
-		_ = json.NewEncoder(w).Encode(evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Queued}})
+		_ = json.NewEncoder(w).Encode(evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.StatusQueued}})
 	})
 	mux.HandleFunc("GET /api/v1/runs/r1", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()

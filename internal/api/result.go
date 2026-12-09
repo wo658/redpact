@@ -123,7 +123,7 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bo
 	loaded, err := h.Worktrees.Settings(ctx, req.Dir)
 	// Settings that cannot be read leave the machine's style.
 	style := h.reportStyle(loaded.Settings)
-	var format string
+	var format report.Format
 	if req.Submit {
 		if req.FileError != "" {
 			return ResultOutput{
@@ -135,8 +135,8 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bo
 			return resultFailure("invalid_request", "the summary is empty", style)
 		}
 		format = report.FormatOf(req.File, req.Summary)
-		if !style.Accepts(format) {
-			return refusedFormat(style, req.File, format)
+		if !style.Accepts(string(format)) {
+			return refusedFormat(style, req.File, string(format))
 		}
 	}
 	var rerr *runner.Error

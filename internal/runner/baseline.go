@@ -143,7 +143,7 @@ func (s *Baseline) Run(ctx context.Context, ref Ref, defs []config.Def, env []st
 		return nil, err
 	}
 	// The base branch runs whole commands only.
-	runs := s.runner.Run(ctx, path, todo, env, Vars(config.Full, "", ""), obs)
+	runs := s.runner.Run(ctx, path, todo, env, Vars(config.ScopeFull, "", ""), obs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, run := range runs {
@@ -168,7 +168,7 @@ func keyOf(ref Ref, def config.Def) key {
 func remembered(run TestRun) TestRun {
 	var failed []evidence.Case
 	for _, c := range run.Cases {
-		if c.Status == evidence.CaseFailed {
+		if c.Status == evidence.CaseStatusFailed {
 			failed = append(failed, evidence.Case{Suite: c.Suite, Name: c.Name, Status: c.Status})
 		}
 	}

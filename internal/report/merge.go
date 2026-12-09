@@ -224,7 +224,7 @@ type Merger struct {
 type job struct {
 	checkout evidence.Checkout
 	// how is merge or pr.
-	how         string
+	how         evidence.How
 	into        string
 	autoResolve bool
 	recovered   bool
@@ -237,7 +237,7 @@ type Ask struct {
 	// the current one.
 	Version int
 	// How is merge or pr.
-	How string
+	How evidence.How
 	// Into is the local branch to merge into, or the branch on origin a
 	// pull request targets.
 	Into string
@@ -290,7 +290,7 @@ func (s *Merger) Request(ctx context.Context, checkoutID string, ask Ask) (evide
 	}
 	version := ask.Version
 	return s.accept(ctx, job{checkout: c, how: evidence.HowMerge, into: into, autoResolve: autoResolve}, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-		want := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: into}
+		want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: into}
 		return RequestDelivery(r, version, now, want, at)
 	})
 }
@@ -309,7 +309,7 @@ func (s *Merger) Fix(ctx context.Context, checkoutID string) (evidence.Delivery,
 	}
 	d := Standing(stored, now)
 	// A pull request's branch is merged by its own agent, never here.
-	if (d.State != evidence.DeliveryConflict && d.Reason != evidence.ReasonTestsFailed) || d.How == evidence.HowPR {
+	if (d.State != evidence.DeliveryStateConflict && d.Reason != evidence.DeliveryReasonTestsFailed) || d.How == evidence.HowPR {
 		return evidence.Delivery{}, &MergeError{Code: NoConflict, Err: ErrNoConflict}
 	}
 	// The agent starts later, in the queue; what would refuse it then is
@@ -445,9 +445,9 @@ func (s *Merger) store(ctx context.Context, checkoutID string, transition func(R
 	if s.deps.Events != nil {
 		// The event carries the delivery as it was stored, also when it
 		// no longer stands for the code, with the state that follows.
-		s.deps.Events.Publish(evidence.Event{Type: evidence.MergeState, At: s.deps.Clock.Now().UTC(), CheckoutID: checkoutID, State: string(view.State), Delivery: &stored})
+		s.deps.Events.Publish(evidence.Event{Type: evidence.MergeState, At: s.deps.Clock.Now().UTC(), CheckoutID: checkoutID, State: view.State, Delivery: &stored})
 	}
-	if stored.State == evidence.DeliveryMerged && s.deps.OnMerged != nil {
+	if stored.State == evidence.DeliveryStateMerged && s.deps.OnMerged != nil {
 		s.deps.OnMerged(ctx, checkoutID)
 	}
 	return stored, nil
@@ -490,8 +490,8 @@ func (s *Merger) Recover(ctx context.Context) {
 			})
 			continue
 		}
-		j := job{checkout: c, how: evidence.HowMerge, into: d.Into, autoResolve: d.AutoResolve || d.State == evidence.DeliveryResolving, recovered: true}
-		jobs = append(jobs, pending{job: j, queued: d.State == evidence.DeliveryQueued, at: d.At})
+		j := job{checkout: c, how: evidence.HowMerge, into: d.Into, autoResolve: d.AutoResolve || d.State == evidence.DeliveryStateResolving, recovered: true}
+		jobs = append(jobs, pending{job: j, queued: d.State == evidence.DeliveryStateQueued, at: d.At})
 	}
 	slices.SortFunc(jobs, func(a, b pending) int {
 		if a.queued != b.queued {
@@ -525,7 +525,7 @@ func (s *Merger) Settle(ctx context.Context) {
 			continue
 		}
 		switch StateOf(stored, now) {
-		case StateMerging, StateMerged, StatePROpen:
+		case evidence.ReportStateMerging, evidence.ReportStateMerged, evidence.ReportStatePROpen:
 			// An open pull request is Follow's to close.
 			continue
 		}
@@ -539,7 +539,7 @@ func (s *Merger) Settle(ctx context.Context) {
 		into := *c.Base
 		// Best effort: a report that cannot be changed is settled next time.
 		_, _ = s.store(ctx, c.ID, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-			done := evidence.Delivery{State: evidence.DeliveryMerged, How: evidence.HowMerge, Into: into, Head: now.Commit, Conflicts: []string{}, Version: r.Version}
+			done := evidence.Delivery{State: evidence.DeliveryStateMerged, How: evidence.HowMerge, Into: into, Head: now.Commit, Conflicts: []string{}, Version: r.Version}
 			return Landed(r, done, at), nil
 		})
 	}

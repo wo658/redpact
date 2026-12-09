@@ -47,9 +47,9 @@ func TestRunTestPassesRequest(t *testing.T) {
 		wantNames []string
 		wantScope config.Scope
 	}{
-		{args: []string{"test"}, wantScope: config.Change},
-		{args: []string{"test", "--full"}, wantScope: config.Full},
-		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: config.Change},
+		{args: []string{"test"}, wantScope: config.ScopeChange},
+		{args: []string{"test", "--full"}, wantScope: config.ScopeFull},
+		{args: []string{"test", "unit", "integration"}, wantNames: []string{"unit", "integration"}, wantScope: config.ScopeChange},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -87,11 +87,11 @@ func TestRunTestLogsProgressToStderr(t *testing.T) {
 func TestRunTestPrintsTheAnswer(t *testing.T) {
 	failed := passed()
 	failedInfo := *failed.Info
-	failedInfo.Result = evidence.Failed
+	failedInfo.Result = evidence.ResultFailed
 	failed.Info = &failedInfo
 	running := passed()
 	runningInfo := *running.Info
-	runningInfo.Status = evidence.Running
+	runningInfo.Status = evidence.StatusRunning
 	running.Info = &runningInfo
 	tests := []struct {
 		name     string
@@ -159,8 +159,8 @@ func TestRunTestWithoutAnAnswer(t *testing.T) {
 func passed() api.TestOutput {
 	return api.TestOutput{
 		OK:    true,
-		Info:  &evidence.Info{ID: "r1", Worktree: "/repo", Status: evidence.Finished, Result: evidence.Passed, Verdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}},
-		Tests: []evidence.Test{{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "passed"}},
+		Info:  &evidence.Info{ID: "r1", Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultPassed, Verdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}},
+		Tests: []evidence.Test{{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "passed"}},
 		Next:  "Keep working.",
 		Link:  "LINK",
 	}

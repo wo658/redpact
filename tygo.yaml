@@ -1,0 +1,119 @@
+# tygo generates the web UI's API types from the Go types the runtime
+# encodes, into web/src/api/generated/ (one file per Go package). Never edit
+# those files; change the Go types and regenerate from the repository root,
+# where Go resolves the packages below:
+#
+#   go tool -modfile=tools/go.mod tygo generate
+#
+# internal/webtypes checks in `go test` that the committed files match.
+#
+# Each package lists only the files that hold types the API sends. Constants
+# named after their type (StateReady State = "ready") become a TypeScript
+# union, so the web can narrow on them; Go's encoding decides the rest:
+# omitempty is an optional field, a pointer without it is `| null` through a
+# tstype tag, and an embedded struct is `tstype:",extends"`.
+type_mappings:
+  time.Time: "string"
+  # A Duration is encoded as integer nanoseconds.
+  time.Duration: "number"
+  time.Second: "1e9"
+  time.Minute: "60e9"
+  time.Hour: "3600e9"
+  evidence.Checkout: "evidence.Checkout"
+  evidence.Delivery: "evidence.Delivery"
+  evidence.Exploration: "evidence.Exploration"
+  evidence.Harness: "evidence.Harness"
+  evidence.How: "evidence.How"
+  evidence.ReportRef: "evidence.ReportRef"
+  evidence.ReportState: "evidence.ReportState"
+  evidence.Role: "evidence.Role"
+  evidence.SignIn: "evidence.SignIn"
+  evidence.SourceState: "evidence.SourceState"
+  evidence.State: "evidence.State"
+  evidence.Verdict: "evidence.Verdict"
+  config.Escalation: "config.Escalation"
+  config.Mode: "config.Mode"
+  config.Scope: "config.Scope"
+  config.ServiceKind: "config.ServiceKind"
+  config.Skip: "config.Skip"
+  config.State: "config.State"
+  diagram.Diagram: "diagram.Diagram"
+  git.DiffStat: "git.DiffStat"
+  git.FileStat: "git.FileStat"
+  proc.ClaudeLogin: "proc.ClaudeLogin"
+  agent.Limits: "agent.Limits"
+  setup.ConnectorAction: "setup.ConnectorAction"
+  setup.Group: "setup.Group"
+  setup.Scope: "setup.Scope"
+  setup.State: "setup.State"
+  setup.Target: "setup.Target"
+packages:
+  - path: github.com/wo658/redpact/internal/evidence
+    output_path: web/src/api/generated/evidence.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [agent.go, cases.go, delivery.go, event.go, evidence.go, exploration.go, verdict.go]
+    frontmatter: |
+      import type * as config from "./config";
+  - path: github.com/wo658/redpact/internal/checkout
+    output_path: web/src/api/generated/checkout.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [board.go, inbox.go, project.go]
+    frontmatter: |
+      import type * as config from "./config";
+      import type * as evidence from "./evidence";
+      import type * as git from "./git";
+  - path: github.com/wo658/redpact/internal/git
+    output_path: web/src/api/generated/git.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [commits.go]
+    frontmatter: |
+      import type * as evidence from "./evidence";
+  - path: github.com/wo658/redpact/internal/config
+    output_path: web/src/api/generated/config.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [delivery.go, health.go, listing.go, scope.go, stack.go, testdef.go]
+  - path: github.com/wo658/redpact/internal/report
+    output_path: web/src/api/generated/report.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [format.go, report.go, version.go, view.go]
+    frontmatter: |
+      import type * as evidence from "./evidence";
+      import type * as git from "./git";
+  - path: github.com/wo658/redpact/internal/proc
+    output_path: web/src/api/generated/proc.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [authstatus.go]
+  - path: github.com/wo658/redpact/internal/agent
+    output_path: web/src/api/generated/agent.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [check.go, limits.go, login.go, signin.go]
+    frontmatter: |
+      import type * as evidence from "./evidence";
+      import type * as proc from "./proc";
+  - path: github.com/wo658/redpact/internal/setup
+    output_path: web/src/api/generated/setup.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [catalog.go, connector.go, environment.go, prereq.go, state.go, update_watch.go]
+  - path: github.com/wo658/redpact/internal/diagram
+    output_path: web/src/api/generated/diagram.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [diagram.go]
+  - path: github.com/wo658/redpact/internal/api
+    output_path: web/src/api/generated/api.ts
+    enum_style: union
+    fallback_type: unknown
+    include_files: [setup.go, wire.go]
+    frontmatter: |
+      import type * as agent from "./agent";
+      import type * as diagram from "./diagram";
+      import type * as evidence from "./evidence";
+      import type * as setup from "./setup";

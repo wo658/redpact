@@ -27,7 +27,7 @@ func TestHome(t *testing.T) {
 func TestSaveAndLoadRun(t *testing.T) {
 	s := New(t.TempDir())
 	run := evidence.Run{
-		Info:  evidence.Info{ID: "20261201-153045-a1b2c3", CheckoutID: "816fc349d3fa", Worktree: "/repo", Status: evidence.Finished},
+		Info:  evidence.Info{ID: "20261201-153045-a1b2c3", CheckoutID: "816fc349d3fa", Worktree: "/repo", Status: evidence.StatusFinished},
 		Tests: []evidence.Test{{Name: "unit"}},
 	}
 	if err := s.SaveRun(run); err != nil {

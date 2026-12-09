@@ -7,7 +7,7 @@ package evidence
 func TreeVerdicts(runs []Run) map[string]State {
 	out := map[string]State{}
 	for _, run := range runs {
-		if run.Status != Finished || run.Source == nil || run.Source.Start == nil || run.Source.End == nil {
+		if run.Status != StatusFinished || run.Source == nil || run.Source.Start == nil || run.Source.End == nil {
 			continue
 		}
 		start, end := run.Source.Start.Tree, run.Source.End.Tree

@@ -44,7 +44,7 @@ type Commit struct {
 	Author  string    `json:"author"`
 	At      time.Time `json:"at"`
 	// Verdict stays null until runs are matched to commits.
-	Verdict *evidence.State `json:"verdict"`
+	Verdict *evidence.State `json:"verdict" tstype:"evidence.State | null,required"`
 }
 
 // Branch is a local or remote-tracking branch.
@@ -52,7 +52,7 @@ type Branch struct {
 	Name string `json:"name"`
 	SHA  string `json:"sha"`
 	// CheckoutID is set when Redpact knows a checkout on the branch.
-	CheckoutID *string `json:"checkoutId"`
+	CheckoutID *string `json:"checkoutId" tstype:"string | null,required"`
 	Remote     bool    `json:"remote"`
 }
 
@@ -79,9 +79,9 @@ type Status string
 
 // Statuses.
 const (
-	Added    Status = "added"
-	Modified Status = "modified"
-	Deleted  Status = "deleted"
+	StatusAdded    Status = "added"
+	StatusModified Status = "modified"
+	StatusDeleted  Status = "deleted"
 )
 
 // FileChange is a file's lines before and after a change; nil lines mean the
@@ -89,8 +89,8 @@ const (
 type FileChange struct {
 	Path   string   `json:"path"`
 	Status Status   `json:"status"`
-	Old    []string `json:"old"`
-	New    []string `json:"new"`
+	Old    []string `json:"old" tstype:"string[] | null"`
+	New    []string `json:"new" tstype:"string[] | null"`
 }
 
 // Changes is a capped list of file changes.
@@ -190,11 +190,11 @@ func Lines(data []byte) []string {
 func ChangeStatus(letter byte) (Status, bool) {
 	switch letter {
 	case 'A':
-		return Added, true
+		return StatusAdded, true
 	case 'M', 'T':
-		return Modified, true
+		return StatusModified, true
 	case 'D':
-		return Deleted, true
+		return StatusDeleted, true
 	}
 	return "", false
 }

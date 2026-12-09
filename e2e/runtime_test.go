@@ -252,8 +252,8 @@ func TestRuntimeRecoversAbandonedRuns(t *testing.T) {
 	home := t.TempDir()
 	const id = "20261201-100000-abcdef"
 	stale := evidence.Run{
-		Info:  evidence.Info{ID: id, CheckoutID: "0123456789ab", Worktree: t.TempDir(), Status: evidence.Running},
-		Tests: []evidence.Test{{Name: "unit", Status: evidence.Running}},
+		Info:  evidence.Info{ID: id, CheckoutID: "0123456789ab", Worktree: t.TempDir(), Status: evidence.StatusRunning},
+		Tests: []evidence.Test{{Name: "unit", Status: evidence.StatusRunning}},
 	}
 	if err := store.New(home).SaveRun(stale); err != nil {
 		t.Fatal(err)

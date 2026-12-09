@@ -13,8 +13,8 @@ import (
 // in the log.
 var casesRun = evidence.Run{Info: evidence.Info{ID: "r1", CheckoutID: "aaaaaaaaaaaa", Base: &evidence.BaseRef{Branch: "main", Commit: "b1"}},
 	Tests: []evidence.Test{{Name: "unit", Result: "failed", NewFailures: 1, BaseFailures: 1, Cases: []evidence.Case{
-		{Suite: "p", Name: "TestA", Status: evidence.CaseFailed, Message: "want 2", State: evidence.NewFailure, Log: &evidence.LineRange{From: 3, To: 4}},
-		{Suite: "p", Name: "TestB", Status: evidence.CaseFailed, Message: "boom", State: evidence.BrokenOnBase},
+		{Suite: "p", Name: "TestA", Status: evidence.CaseStatusFailed, Message: "want 2", State: evidence.TestStateNewFailure, Log: &evidence.LineRange{From: 3, To: 4}},
+		{Suite: "p", Name: "TestB", Status: evidence.CaseStatusFailed, Message: "boom", State: evidence.TestStateBrokenOnBase},
 	}}}}
 
 const casesLog = "one\ntwo\n[redpact] failed case 1 of 2: p > TestA\n    want 2\n"

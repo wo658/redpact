@@ -22,7 +22,7 @@ func (e *fakeEvents) Publish(ev evidence.Event) {
 }
 
 func askSpec() Spec {
-	return Spec{Role: evidence.RoleAsk, Harness: evidence.Claude, Worktree: "/work/repo", GitDir: "/work/repo.git", Home: "/Users/me", Session: "0f8fad5b-d9cb-469f-a165-70867728950e"}
+	return Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessClaude, Worktree: "/work/repo", GitDir: "/work/repo.git", Home: "/Users/me", Session: "0f8fad5b-d9cb-469f-a165-70867728950e"}
 }
 
 func TestStartPublishes(t *testing.T) {
@@ -63,14 +63,14 @@ func TestStartPublishes(t *testing.T) {
 	if !slices.Equal(types, wantTypes) {
 		t.Fatalf("event types = %v, want %v", types, wantTypes)
 	}
-	wantItems := []evidence.AgentItem{{Kind: evidence.KindText, Text: "Looking."}, {Kind: evidence.KindTool, Tool: "Read", Text: "a.go"}, {Kind: evidence.KindText, Text: "It expects 10."}}
+	wantItems := []evidence.AgentItem{{Kind: evidence.ItemKindText, Text: "Looking."}, {Kind: evidence.ItemKindTool, Tool: "Read", Text: "a.go"}, {Kind: evidence.ItemKindText, Text: "It expects 10."}}
 	if !slices.Equal(items, wantItems) {
 		t.Fatalf("items = %+v, want %+v", items, wantItems)
 	}
-	if a := events.list[0].Agent; a == nil || a.State != evidence.AgentRunning {
+	if a := events.list[0].Agent; a == nil || a.State != evidence.AgentStateRunning {
 		t.Fatalf("agent.started carries %+v", a)
 	}
-	if a := events.list[3].Agent; a == nil || a.State != evidence.AgentExited {
+	if a := events.list[3].Agent; a == nil || a.State != evidence.AgentStateExited {
 		t.Fatalf("agent.finished carries %+v", a)
 	}
 }
@@ -91,7 +91,7 @@ func TestStop(t *testing.T) {
 	if !s.Stop(first.ID) {
 		t.Fatal("Stop found no agent")
 	}
-	if last := <-done; last.State != evidence.AgentFailed {
+	if last := <-done; last.State != evidence.AgentStateFailed {
 		t.Fatalf("state = %s, want failed", last.State)
 	}
 	if s.Stop(first.ID) {

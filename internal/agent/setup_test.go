@@ -24,7 +24,7 @@ func TestBuildSetup(t *testing.T) {
 		"--mcp-config", `{"mcpServers":{}}`, "--strict-mcp-config",
 		"--session-id", session,
 	}
-	cmd, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.Claude, Worktree: worktree, GitDir: gitDir, Home: home, Session: session})
+	cmd, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: worktree, GitDir: gitDir, Home: home, Session: session})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -37,20 +37,20 @@ func TestBuildReadOnlyInMainWorktree(t *testing.T) {
 	// A main worktree holds its Git folder; a read-only agent may work there
 	// because the whole worktree is denied for writing.
 	main := "/work/repo"
-	for _, role := range []evidence.AgentRole{evidence.RoleAsk, evidence.RoleSetup} {
+	for _, role := range []evidence.Role{evidence.RoleAsk, evidence.RoleSetup} {
 		t.Run(string(role), func(t *testing.T) {
-			if _, err := Build(Spec{Role: role, Harness: evidence.Claude, Worktree: main, GitDir: main + "/.git", Home: home}); err != nil {
+			if _, err := Build(Spec{Role: role, Harness: evidence.HarnessClaude, Worktree: main, GitDir: main + "/.git", Home: home}); err != nil {
 				t.Fatalf("Build: %v", err)
 			}
 		})
 	}
-	if _, err := Build(Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: main, GitDir: main + "/.git", Home: home}); !errors.Is(err, ErrInvalid) {
+	if _, err := Build(Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: main, GitDir: main + "/.git", Home: home}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("merge agent in a main worktree: error = %v, want %v", err, ErrInvalid)
 	}
 }
 
 func TestBuildRefusesSetupOnCodex(t *testing.T) {
-	if _, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.Codex, Worktree: worktree, GitDir: gitDir, Home: home}); !errors.Is(err, ErrUnsupported) {
+	if _, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home}); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("Build error = %v, want %v", err, ErrUnsupported)
 	}
 }

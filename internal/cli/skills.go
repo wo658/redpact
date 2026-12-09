@@ -40,8 +40,8 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 	}
 	flags := flag.NewFlagSet("redpact skills install", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	target := flags.String("target", string(setup.Claude), "")
-	scope := flags.String("scope", string(setup.User), "")
+	target := flags.String("target", string(setup.TargetClaude), "")
+	scope := flags.String("scope", string(setup.ScopeUser), "")
 	if err := flags.Parse(args[1:]); err != nil {
 		fmt.Fprintf(env.Stderr, "redpact skills install: %v\n%s\n", err, usage)
 		return ExitInput
@@ -50,11 +50,11 @@ func skillsCommand(ctx context.Context, args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "redpact skills install: unexpected argument %q\n%s\n", flags.Arg(0), usage)
 		return ExitInput
 	}
-	if *target != string(setup.Claude) && *target != string(setup.Codex) {
+	if *target != string(setup.TargetClaude) && *target != string(setup.TargetCodex) {
 		fmt.Fprintf(env.Stderr, "redpact skills install: --target must be claude or codex, not %q\n", *target)
 		return ExitInput
 	}
-	if *scope != string(setup.User) && *scope != string(setup.Repo) {
+	if *scope != string(setup.ScopeUser) && *scope != string(setup.ScopeRepo) {
 		fmt.Fprintf(env.Stderr, "redpact skills install: --scope must be user or repo, not %q\n", *scope)
 		return ExitInput
 	}

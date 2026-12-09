@@ -128,13 +128,13 @@ func (s Recorder) ExecuteOn(ctx context.Context, run evidence.Run, env []string,
 	plan, err := s.Runner.Resume(ctx, run.Worktree, picks)
 	if err != nil {
 		// The settings changed after the run was queued.
-		run.Status = evidence.Finished
+		run.Status = evidence.StatusFinished
 		run.StartedAt = s.Clock.Now().UTC()
 		run.FinishedAt = run.StartedAt
-		run.Result = evidence.Failed
+		run.Result = evidence.ResultFailed
 		run.Warnings = append(run.Warnings, err.Error())
 		for i := range run.Tests {
-			run.Tests[i].Status = evidence.Finished
+			run.Tests[i].Status = evidence.StatusFinished
 		}
 		return s.finish(run)
 	}
@@ -172,8 +172,8 @@ func (s Recorder) newRun(plan Plan) (evidence.Run, error) {
 		ID:         evidence.RunID(s.Clock.Now(), random),
 		CheckoutID: evidence.CheckoutID(plan.Root),
 		Worktree:   plan.Root,
-		Status:     evidence.Queued,
-		Verdict:    evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotRun}},
+		Status:     evidence.StatusQueued,
+		Verdict:    evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotRun}},
 		Warnings:   plan.Warnings,
 		Scope:      plan.Scope,
 		Escalated:  plan.Escalated,
@@ -183,10 +183,10 @@ func (s Recorder) newRun(plan Plan) (evidence.Run, error) {
 	for _, def := range plan.Tests {
 		run.Tests = append(run.Tests, evidence.Test{
 			Name:     def.Name,
-			Mode:     string(def.Mode),
+			Mode:     def.Mode,
 			Command:  def.Command,
 			Narrowed: def.Narrowed,
-			Status:   evidence.Queued,
+			Status:   evidence.StatusQueued,
 		})
 	}
 	return run, nil
@@ -198,7 +198,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 	if err != nil {
 		run.Warnings = append(run.Warnings, fmt.Sprintf("cannot read the source state at the start: %v", err))
 	}
-	run.Status = evidence.Running
+	run.Status = evidence.StatusRunning
 	run.StartedAt = s.Clock.Now().UTC()
 	run.Source = &evidence.Source{Start: start}
 	ref, err := s.baseRef(ctx, plan.Root, base)
@@ -209,7 +209,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 		run.Base = &evidence.BaseRef{Branch: ref.Branch, Commit: ref.Commit}
 	}
 	for i := range run.Tests {
-		run.Tests[i].Status = evidence.Running
+		run.Tests[i].Status = evidence.StatusRunning
 	}
 	if err := s.Store.SaveRun(run); err != nil {
 		return run, err
@@ -223,7 +223,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 	}
 	sc := run.Scope
 	if sc == "" {
-		sc = config.Full
+		sc = config.ScopeFull
 	}
 	tests := s.Runner.Run(ctx, plan.Root, plan.Tests, env, Vars(sc, plan.MergeBase, changedFiles), rec)
 
@@ -235,9 +235,9 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 	if endErr != nil {
 		run.Warnings = append(run.Warnings, fmt.Sprintf("cannot read the source state at the end: %v", endErr))
 	}
-	run.Status = evidence.Finished
+	run.Status = evidence.StatusFinished
 	if ctx.Err() != nil {
-		run.Status = evidence.Canceled
+		run.Status = evidence.StatusCanceled
 	}
 
 	// A state that could not be read cannot prove the code stayed the same.
@@ -246,7 +246,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 	if !changed {
 		c.tree = end.Tree
 	}
-	if !changed && run.Status == evidence.Finished {
+	if !changed && run.Status == evidence.StatusFinished {
 		warning := s.compare(ctx, &c, plan.Tests, tests, env, rec)
 		if warning != "" {
 			run.Warnings = append(run.Warnings, warning)
@@ -256,8 +256,8 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 		c.history = s.Records.Latest("", 0)
 	}
 
-	facts := evidence.Facts{SourceChanged: changed, Partial: sc != config.Full}
-	if s.Base != nil && run.Status == evidence.Finished {
+	facts := evidence.Facts{SourceChanged: changed, Partial: sc != config.ScopeFull}
+	if s.Base != nil && run.Status == evidence.StatusFinished {
 		conflicts, err := s.Base.Conflicts(ctx, plan.Root, ref)
 		if err != nil {
 			// An unknown is not a conflict: the merge itself will tell.
@@ -266,7 +266,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 		run.Conflicts = conflicts
 		facts.Conflict = len(conflicts) > 0
 	}
-	run.Result = evidence.Passed
+	run.Result = evidence.ResultPassed
 	run.Tests = []evidence.Test{}
 	for _, tr := range tests {
 		t := testOf(tr, rec.durations[tr.Name])
@@ -275,7 +275,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 			run.Warnings = append(run.Warnings, tr.Name+": "+tr.ResultsNote)
 		}
 		if tr.Status != Passed {
-			run.Result = evidence.Failed
+			run.Result = evidence.ResultFailed
 		}
 		if tr.Status == RunnerFailed {
 			facts.NotRun = true
@@ -291,7 +291,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 		run.Tests = append(run.Tests, t)
 	}
 	run.Verdict = evidence.Decide(facts)
-	if run.Status == evidence.Canceled {
+	if run.Status == evidence.StatusCanceled {
 		run.Result = ""
 	}
 	return s.finish(run)
@@ -359,10 +359,10 @@ func (s Recorder) compare(ctx context.Context, c *comparison, defs []config.Def,
 // judge gives a test that ran to its end its state, counts it in facts and
 // returns a warning when its state deserves one.
 func (c comparison) judge(t *evidence.Test, tr TestRun, durations map[string]int64, facts *evidence.Facts) string {
-	here := evidence.Passed
+	here := evidence.ResultPassed
 	passes, fails := evidence.Tally(c.history, c.tree, tr.Name, tr.Command)
 	if tr.Status == Failed {
-		here = evidence.Failed
+		here = evidence.ResultFailed
 		fails++
 	} else {
 		passes++
@@ -372,26 +372,26 @@ func (c comparison) judge(t *evidence.Test, tr TestRun, durations map[string]int
 		t.Base = baseOf(b, durations)
 		switch b.Status {
 		case Passed:
-			base = evidence.Passed
+			base = evidence.ResultPassed
 		case Failed:
-			base = evidence.Failed
+			base = evidence.ResultFailed
 		}
 	}
 	t.State = evidence.Classify(here, base, passes, fails)
 	t.Runs = passes + fails
-	if here == evidence.Passed {
-		if t.State == evidence.FlakyTest {
+	if here == evidence.ResultPassed {
+		if t.State == evidence.TestStateFlaky {
 			return fmt.Sprintf("%s passed, but failed %d of %d times on this same code.", t.Name, fails, t.Runs)
 		}
 		return ""
 	}
 	switch t.State {
-	case evidence.NewFailure:
+	case evidence.TestStateNewFailure:
 		facts.NewFailures++
-	case evidence.FlakyTest:
+	case evidence.TestStateFlaky:
 		facts.FlakyFailures++
 		return fmt.Sprintf("%s failed, but passed %d of %d times on this same code.", t.Name, passes, t.Runs)
-	case evidence.BrokenOnBase:
+	case evidence.TestStateBrokenOnBase:
 		return fmt.Sprintf("%s fails on %s too (%s), so this worktree did not break it.", t.Name, c.ref.Branch, short(c.ref.Commit))
 	default:
 		facts.Uncompared++
@@ -480,10 +480,10 @@ func testOf(tr TestRun, durationMs int64) evidence.Test {
 		Cases:      cases,
 		CaseCounts: counts,
 		Name:       tr.Name,
-		Mode:       string(tr.Mode),
+		Mode:       tr.Mode,
 		Command:    tr.Command,
 		Narrowed:   tr.Narrowed,
-		Status:     evidence.Finished,
+		Status:     evidence.StatusFinished,
 		Result:     string(tr.Status),
 		ExitCode:   &code,
 		Detail:     tr.Detail,

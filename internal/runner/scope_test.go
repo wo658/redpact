@@ -41,9 +41,9 @@ func TestCheckSelectsByScope(t *testing.T) {
 	}{
 		{
 			name:         "change runs what the files touch",
-			scope:        config.Change,
+			scope:        config.ScopeChange,
 			changes:      fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
-			wantScope:    config.Change,
+			wantScope:    config.ScopeChange,
 			wantTests:    []string{"web"},
 			wantCommands: []string{"npx vitest --changed"},
 			wantSkipped:  []config.Skip{{Name: "unit", Reason: config.Unaffected}},
@@ -51,34 +51,34 @@ func TestCheckSelectsByScope(t *testing.T) {
 		{
 			name:         "the zero scope is full",
 			changes:      fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
-			wantScope:    config.Full,
+			wantScope:    config.ScopeFull,
 			wantTests:    []string{"unit", "web"},
 			wantCommands: []string{"go test ./...", "npm run check"},
 		},
 		{
 			name:          "no changes port runs everything",
-			scope:         config.Change,
-			wantScope:     config.Full,
-			wantEscalated: config.NoBase,
+			scope:         config.ScopeChange,
+			wantScope:     config.ScopeFull,
+			wantEscalated: config.EscalationNoBase,
 			wantTests:     []string{"unit", "web"},
 			wantCommands:  []string{"go test ./...", "npm run check"},
 		},
 		{
 			name:          "a git failure runs everything and says so",
-			scope:         config.Change,
+			scope:         config.ScopeChange,
 			changes:       fakeChanges{err: errors.New("broken")},
-			wantScope:     config.Full,
-			wantEscalated: config.NoBase,
+			wantScope:     config.ScopeFull,
+			wantEscalated: config.EscalationNoBase,
 			wantTests:     []string{"unit", "web"},
 			wantCommands:  []string{"go test ./...", "npm run check"},
 			wantWarning:   true,
 		},
 		{
 			name:         "names",
-			scope:        config.Change,
+			scope:        config.ScopeChange,
 			names:        []string{"web"},
 			changes:      fakeChanges{base: "b4se"},
-			wantScope:    config.Named,
+			wantScope:    config.ScopeNamed,
 			wantTests:    []string{"web"},
 			wantCommands: []string{"npm run check"},
 		},
@@ -123,16 +123,16 @@ func TestTestMarksPartialRuns(t *testing.T) {
 		Executor: &fakeExecutor{t: t, run: func(string, string, io.Writer) int { return 0 }},
 		Changes:  fakeChanges{base: "b4se", files: []string{"web/App.tsx"}},
 	}
-	got, err := s.Test(context.Background(), Request{Dir: root, Scope: config.Change})
+	got, err := s.Test(context.Background(), Request{Dir: root, Scope: config.ScopeChange})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
+	want := evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonPartial}}
 	if !reflect.DeepEqual(got.Verdict, want) {
 		t.Fatalf("verdict = %+v, want %+v", got.Verdict, want)
 	}
-	got, err = s.Test(context.Background(), Request{Dir: root, Scope: config.Full})
-	if err != nil || got.Verdict.State != evidence.Ready {
+	got, err = s.Test(context.Background(), Request{Dir: root, Scope: config.ScopeFull})
+	if err != nil || got.Verdict.State != evidence.StateReady {
 		t.Fatalf("full verdict = %+v %v, want ready", got.Verdict, err)
 	}
 }
@@ -147,7 +147,7 @@ func TestRunGivesCommandsTheScope(t *testing.T) {
 	}
 	// The project's own env.set cannot replace Redpact's variables.
 	plan.Tests[0].Env.Set = map[string]string{"REDPACT_SCOPE": "mine"}
-	vars := Vars(config.Change, "b4se", "/data/runs/x/changed.txt")
+	vars := Vars(config.ScopeChange, "b4se", "/data/runs/x/changed.txt")
 	s.Run(context.Background(), root, plan.Tests, []string{"PATH=/bin"}, vars, nil)
 	want := []string{"PATH=/bin", "REDPACT_SCOPE=change", "REDPACT_BASE=b4se", "REDPACT_CHANGED_FILES=/data/runs/x/changed.txt"}
 	if !reflect.DeepEqual(exec.env, want) {

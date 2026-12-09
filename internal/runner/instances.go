@@ -13,13 +13,6 @@ import (
 	"github.com/wo658/redpact/internal/evidence"
 )
 
-// Instance states.
-const (
-	StateStarting = "starting"
-	StateRunning  = "running"
-	StateFailed   = "failed"
-)
-
 // MaxFailures caps the failures kept per project, oldest dropped first:
 // worktrees that are gone never start again to clear theirs.
 const MaxFailures = 20
@@ -47,14 +40,14 @@ func (l *instances) add(project, service, worktree string, base bool, at time.Ti
 	}
 	l.next++
 	l.all[l.next] = &instance{project: project, Instance: checkout.Instance{
-		Service: service, CheckoutID: evidence.CheckoutID(worktree), Worktree: worktree, Base: base, State: StateStarting, StartedAt: at,
+		Service: service, CheckoutID: evidence.CheckoutID(worktree), Worktree: worktree, Base: base, State: checkout.InstanceStateStarting, StartedAt: at,
 	}}
 	return l.next
 }
 
 func (l *instances) run(id int, ep config.Endpoint, commit string) {
 	l.update(id, func(in *instance) {
-		in.State, in.Host, in.Commit = StateRunning, ep.Host, commit
+		in.State, in.Host, in.Commit = checkout.InstanceStateRunning, ep.Host, commit
 		in.Ports = map[int]int{}
 		for k, v := range ep.Ports {
 			in.Ports[k] = v
@@ -72,10 +65,10 @@ func (l *instances) fail(id int, detail string) {
 	if !ok {
 		return
 	}
-	in.State, in.Detail = StateFailed, detail
+	in.State, in.Detail = checkout.InstanceStateFailed, detail
 	var failed []int
 	for other, o := range l.all {
-		if o.project == in.project && o.State == StateFailed {
+		if o.project == in.project && o.State == checkout.InstanceStateFailed {
 			failed = append(failed, other)
 		}
 	}
@@ -99,7 +92,7 @@ func (l *instances) update(id int, f func(*instance)) {
 func (l *instances) remove(id int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if in, ok := l.all[id]; ok && in.State != StateFailed {
+	if in, ok := l.all[id]; ok && in.State != checkout.InstanceStateFailed {
 		delete(l.all, id)
 	}
 }
@@ -109,7 +102,7 @@ func (l *instances) forget(project, worktree string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for id, in := range l.all {
-		if in.project == project && in.Worktree == worktree && in.State == StateFailed {
+		if in.project == project && in.Worktree == worktree && in.State == checkout.InstanceStateFailed {
 			delete(l.all, id)
 		}
 	}

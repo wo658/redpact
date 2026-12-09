@@ -161,9 +161,9 @@ func TestStoredStatus(t *testing.T) {
 	moved := evidence.SourceState{Commit: "c2", Tree: "t2"}
 	stored := report.Report{
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code},
-		Delivery: &evidence.Delivery{State: evidence.DeliveryConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1},
+		Delivery: &evidence.Delivery{State: evidence.DeliveryStateConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1},
 	}
-	if got := storedStatus(stored, moved); got.Report == nil || got.Report.Delivery != nil || got.Report.State != report.Review || got.Report.ChangeRequests == nil {
+	if got := storedStatus(stored, moved); got.Report == nil || got.Report.Delivery != nil || got.Report.State != evidence.ReportStateReview || got.Report.ChangeRequests == nil {
 		t.Fatalf("once the code moved: %+v, want review without the delivery", got.Report)
 	}
 }
@@ -175,7 +175,7 @@ func TestStatusOutputFollowsItsSchema(t *testing.T) {
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	stored := report.Report{
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery: &evidence.Delivery{State: evidence.DeliveryPROpen, How: evidence.HowPR, Into: "main", Head: "c1", Version: 1, At: at, URL: "https://example.com/pr/1"},
+		Delivery: &evidence.Delivery{State: evidence.DeliveryStatePROpen, How: evidence.HowPR, Into: "main", Head: "c1", Version: 1, At: at, URL: "https://example.com/pr/1"},
 	}
 	known := storedStatus(stored, code)
 	known.Services = map[string]map[int]string{"db": {5432: "127.0.0.1:1"}}
@@ -231,7 +231,7 @@ func TestClientStatus(t *testing.T) {
 	}{
 		{
 			name: "an answer", dir: "/wt", status: 200, body: `{"ok":true,"worktree":"/wt","report":{"state":"review","version":1,"changeRequests":[]},"warning":"cannot list session services: x"}`,
-			want:      StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: report.Review, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
+			want:      StatusAnswer{StatusOutput: StatusOutput{OK: true, Worktree: "/wt", Report: &StatusReport{State: evidence.ReportStateReview, Version: 1, ChangeRequests: []string{}}}, Warning: "cannot list session services: x"},
 			wantPaths: asked,
 		},
 		{

@@ -31,15 +31,20 @@ const (
 // rank orders the groups as the inbox shows them.
 var rank = map[Group]int{GroupNeedsYou: 0, GroupBlocked: 1, GroupInProgress: 2, GroupUnsubmitted: 3, GroupIdle: 4, GroupDone: 5}
 
-// Kind names a reason. The verdict's reasons keep their own
-// names: new_failures, conflict, base_moved, source_changed, not_run,
-// not_compared, flaky and partial.
+// Kind names a reason. The verdict's reasons keep their own names; they
+// are spelled out rather than converted so the web's generated types list
+// every kind.
 type Kind string
 
 const (
-	KindNewFailures Kind = Kind(evidence.NewFailures)
-	KindConflict    Kind = Kind(evidence.Conflict)
-	KindBaseMoved   Kind = Kind(evidence.BaseMoved)
+	KindNewFailures   Kind = "new_failures"
+	KindConflict      Kind = "conflict"
+	KindBaseMoved     Kind = "base_moved"
+	KindSourceChanged Kind = "source_changed"
+	KindNotRun        Kind = "not_run"
+	KindNotCompared   Kind = "not_compared"
+	KindFlaky         Kind = "flaky"
+	KindPartial       Kind = "partial"
 	// KindBaseFailures: tests that fail here also fail on the base branch.
 	KindBaseFailures Kind = "base_failures"
 	// KindUncommitted: the worktree holds changes no commit has.
@@ -98,18 +103,19 @@ type RunProgress struct {
 
 // Row is one checkout in the inbox.
 type Row struct {
-	Item
+	Item    `tstype:",extends"`
 	RepoID  string       `json:"repoId"`
 	Repo    string       `json:"repo"`
 	Group   Group        `json:"group"`
 	Reasons []Reason     `json:"reasons"`
-	Run     *RunProgress `json:"run"`
+	Run     *RunProgress `json:"run" tstype:"RunProgress | null,required"`
 }
 
 // Inbox is a project's work, the rows that need a person first.
+// Counts holds every group, zero or not.
 type Inbox struct {
 	ProjectID string        `json:"projectId"`
-	Counts    map[Group]int `json:"counts"`
+	Counts    map[Group]int `json:"counts" tstype:"{ [group in Group]: number }"`
 	Rows      []Row         `json:"rows"`
 	// Warnings name repositories, or single checkouts, whose work could not
 	// be read.
@@ -141,7 +147,7 @@ func Classify(it Item, last, full *evidence.Run) Row {
 		return row
 	}
 	// A test that fails anew can still hold cases that fail on the base too.
-	n := testsIn(full, evidence.BrokenOnBase)
+	n := testsIn(full, evidence.TestStateBrokenOnBase)
 	cases := casesIn(full, func(t evidence.Test) int { return t.BaseFailures })
 	if len(n) > 0 || cases > 0 {
 		row.Reasons = append(row.Reasons, Reason{Kind: KindBaseFailures, Count: len(n), Tests: n, Cases: cases})
@@ -149,7 +155,7 @@ func Classify(it Item, last, full *evidence.Run) Row {
 	if it.Uncommitted != nil {
 		row.Reasons = append(row.Reasons, Reason{Kind: KindUncommitted, Count: it.Uncommitted.Files})
 	}
-	if it.AgentState == Editing || it.AgentState == Working {
+	if it.AgentState == AgentStateEditing || it.AgentState == AgentStateWorking {
 		row.Reasons = append(row.Reasons, Reason{Kind: KindAgentActive, Detail: string(it.AgentState)})
 		// Work nobody tested yet is under way while an agent writes it.
 		if row.Group == GroupIdle || row.Group == GroupUnsubmitted {
@@ -168,26 +174,26 @@ func place(it Item, last, full *evidence.Run) (Group, []Reason) {
 		busy = append(busy, Reason{Kind: KindQueued, Count: *it.QueuePosition})
 	}
 	switch it.Delivery.State {
-	case evidence.DeliveryQueued, evidence.DeliveryMerging, evidence.DeliveryResolving, evidence.DeliveryPushing:
+	case evidence.DeliveryStateQueued, evidence.DeliveryStateMerging, evidence.DeliveryStateResolving, evidence.DeliveryStatePushing:
 		busy = append(busy, Reason{Kind: KindDelivering, Detail: string(it.Delivery.State), Count: it.Delivery.Position})
 	}
 	if len(busy) > 0 {
 		return GroupInProgress, busy
 	}
-	state := ""
+	var state evidence.ReportState
 	if it.Report != nil {
 		state = it.Report.State
 	}
 	switch {
 	// BoardGit says it is merged whoever merged it, so a report or a delivery
 	// that has not heard of it yet does not hold it back.
-	case it.Delivery.State == evidence.DeliveryMerged || state == "merged" || it.Landed:
+	case it.Delivery.State == evidence.DeliveryStateMerged || state == "merged" || it.Landed:
 		return GroupDone, []Reason{{Kind: KindMerged}}
 	// An open pull request is as far as Redpact takes the work; the rest
 	// is for people on GitHub.
-	case it.Delivery.State == evidence.DeliveryPROpen:
+	case it.Delivery.State == evidence.DeliveryStatePROpen:
 		return GroupDone, []Reason{{Kind: KindPROpen, Detail: it.Delivery.URL}}
-	case it.Delivery.State == evidence.DeliveryConflict || it.Delivery.State == evidence.DeliveryFailed:
+	case it.Delivery.State == evidence.DeliveryStateConflict || it.Delivery.State == evidence.DeliveryStateFailed:
 		return GroupBlocked, []Reason{{Kind: KindDeliveryFailed, Paths: it.Delivery.Conflicts, Detail: deliveryDetail(it.Delivery)}}
 	case state == "merge_failed":
 		return GroupBlocked, []Reason{{Kind: KindDeliveryFailed}}
@@ -200,7 +206,7 @@ func place(it Item, last, full *evidence.Run) (Group, []Reason) {
 	}
 	why := verdictReasons(it, full)
 	switch it.Verdict.State {
-	case evidence.Blocked, evidence.Unverified:
+	case evidence.StateBlocked, evidence.StateUnverified:
 		return GroupBlocked, why
 	}
 	if it.Report != nil && it.Report.OpenRequests > 0 {
@@ -210,7 +216,7 @@ func place(it Item, last, full *evidence.Run) (Group, []Reason) {
 	case "review":
 		return GroupNeedsYou, append([]Reason{{Kind: KindReview}}, why...)
 	}
-	if it.Verdict.State == evidence.Ready {
+	if it.Verdict.State == evidence.StateReady {
 		return GroupInProgress, []Reason{{Kind: KindNoReport}}
 	}
 	return GroupInProgress, why
@@ -234,21 +240,21 @@ func verdictReasons(it Item, full *evidence.Run) []Reason {
 	for _, r := range it.Verdict.Reasons {
 		reason := Reason{Kind: Kind(r)}
 		switch r {
-		case evidence.NewFailures:
-			reason.Tests = testsIn(full, evidence.NewFailure)
+		case evidence.ReasonNewFailures:
+			reason.Tests = testsIn(full, evidence.TestStateNewFailure)
 			reason.Count = len(reason.Tests)
 			reason.Cases = casesIn(full, func(t evidence.Test) int { return t.NewFailures })
-		case evidence.Conflict:
+		case evidence.ReasonConflict:
 			if full != nil {
 				reason.Paths = full.Conflicts
 				reason.Count = len(full.Conflicts)
 			}
-		case evidence.BaseMoved:
+		case evidence.ReasonBaseMoved:
 			if it.Behind != nil {
 				reason.Count = *it.Behind
 			}
-		case evidence.Flaky:
-			reason.Tests = testsIn(full, evidence.FlakyTest)
+		case evidence.ReasonFlaky:
+			reason.Tests = testsIn(full, evidence.TestStateFlaky)
 			reason.Count = len(reason.Tests)
 		}
 		out = append(out, reason)
@@ -301,7 +307,7 @@ func casesIn(run *evidence.Run, count func(evidence.Test) int) int {
 }
 
 func active(s evidence.Status) bool {
-	return s == evidence.Queued || s == evidence.Running
+	return s == evidence.StatusQueued || s == evidence.StatusRunning
 }
 
 func progress(run *evidence.Run) *RunProgress {

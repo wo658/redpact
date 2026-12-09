@@ -161,7 +161,7 @@ func (s *Scheduler) Retest(ctx context.Context, checkoutID string) (evidence.Run
 	if !ok {
 		return evidence.Run{}, fmt.Errorf("checkout %s: %w", checkoutID, ErrNotFound)
 	}
-	return s.Submit(ctx, RecordRequest{Dir: c.Path, Scope: config.Full, Env: s.deps.Env})
+	return s.Submit(ctx, RecordRequest{Dir: c.Path, Scope: config.ScopeFull, Env: s.deps.Env})
 }
 
 // Run returns one run.

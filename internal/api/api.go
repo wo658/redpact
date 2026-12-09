@@ -409,7 +409,7 @@ func (h *handler) validToken(t string) bool {
 }
 
 func (h *handler) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"version": h.Version})
+	writeJSON(w, http.StatusOK, Health{Version: h.Version})
 }
 
 // Environment checks the machine the way `redpact doctor` does, at most
@@ -457,10 +457,7 @@ func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
 			writeAppError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, struct {
-			evidence.Checkout
-			Explorations []evidence.Exploration `json:"explorations,omitempty"`
-		}{c, sessions})
+		writeJSON(w, http.StatusOK, CheckoutView{Checkout: c, Explorations: sessions})
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
@@ -649,7 +646,7 @@ func writeAppError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+	writeJSON(w, status, ErrorBody{Error: Problem{Code: code, Message: message}})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

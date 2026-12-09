@@ -309,18 +309,18 @@ func TestCheckoutRuns(t *testing.T) {
 		wantRetested  string
 		wantSubmitted *runner.RecordRequest
 	}{
-		{name: "an empty object runs the default list", body: `{}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
-		{name: "no body runs the default list", body: ``, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
+		{name: "an empty object runs the default list", body: `{}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.ScopeFull}},
+		{name: "no body runs the default list", body: ``, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.ScopeFull}},
 		{name: "retest", path: "/api/v1/checkouts/aaaaaaaaaaaa:retest", body: `{}`, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
 		{name: "retest without a body", path: "/api/v1/checkouts/aaaaaaaaaaaa:retest", body: ``, wantCode: 202, wantRetested: "aaaaaaaaaaaa"},
 		{
 			name: "names, scope and env run in the worktree", body: `{"names": ["unit"], "scope": "change", "env": ["PATH=/bin"]}`, wantCode: 202,
-			wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Change, Env: []string{"PATH=/bin"}},
+			wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.ScopeChange, Env: []string{"PATH=/bin"}},
 		},
-		{name: "a scope alone", body: `{"scope": "full"}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full}},
+		{name: "a scope alone", body: `{"scope": "full"}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.ScopeFull}},
 		// Clients from before scopes asked for the whole default list.
-		{name: "names without a scope", body: `{"names": ["unit"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.Full}},
-		{name: "env alone is not a retest", body: `{"env": ["A=1"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.Full, Env: []string{"A=1"}}},
+		{name: "names without a scope", body: `{"names": ["unit"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Names: []string{"unit"}, Scope: config.ScopeFull}},
+		{name: "env alone is not a retest", body: `{"env": ["A=1"]}`, wantCode: 202, wantSubmitted: &runner.RecordRequest{Dir: "/wt/a", Scope: config.ScopeFull, Env: []string{"A=1"}}},
 		{name: "unknown checkout", path: "/api/v1/checkouts/bbbbbbbbbbbb/runs", body: `{"scope": "full"}`, wantCode: 404, wantErr: "not_found"},
 		{name: "unknown checkout on retest", path: "/api/v1/checkouts/bbbbbbbbbbbb:retest", body: `{}`, wantCode: 404, wantErr: "not_found"},
 		{name: "bad json", body: `{`, wantCode: 400, wantErr: "invalid_request"},
@@ -506,7 +506,7 @@ func (f *fakeRuns) Submit(_ context.Context, req runner.RecordRequest) (evidence
 	if f.err != nil {
 		return evidence.Run{}, f.err
 	}
-	return evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Queued}}, nil
+	return evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.StatusQueued}}, nil
 }
 
 func (f *fakeRuns) Retest(_ context.Context, checkout string) (evidence.Run, error) {

@@ -11,10 +11,10 @@ func TestUnfinished(t *testing.T) {
 		status Status
 		want   bool
 	}{
-		{Queued, true},
-		{Running, true},
-		{Finished, false},
-		{Canceled, false},
+		{StatusQueued, true},
+		{StatusRunning, true},
+		{StatusFinished, false},
+		{StatusCanceled, false},
 	}
 	for _, tt := range tests {
 		if got := (Info{Status: tt.status}).Unfinished(); got != tt.want {
@@ -26,11 +26,11 @@ func TestUnfinished(t *testing.T) {
 func TestAbandon(t *testing.T) {
 	started := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	at := started.Add(time.Hour)
-	notRun := Verdict{State: Unverified, Reasons: []Reason{NotRun}}
+	notRun := Verdict{State: StateUnverified, Reasons: []Reason{ReasonNotRun}}
 	test := func(s Status) Test {
 		return Test{Name: "unit", Status: s}
 	}
-	abandonedTest := Test{Name: "unit", Status: Canceled, Detail: AbandonedDetail}
+	abandonedTest := Test{Name: "unit", Status: StatusCanceled, Detail: AbandonedDetail}
 
 	tests := []struct {
 		name string
@@ -39,18 +39,18 @@ func TestAbandon(t *testing.T) {
 	}{
 		{
 			name: "queued run",
-			run:  Run{Info: Info{ID: "q", Status: Queued, Verdict: notRun, Warnings: []string{"w"}}, Tests: []Test{test(Queued)}},
-			want: Run{Info: Info{ID: "q", Status: Canceled, Verdict: notRun, FinishedAt: at, Warnings: []string{"w", AbandonedWarning}}, Tests: []Test{abandonedTest}},
+			run:  Run{Info: Info{ID: "q", Status: StatusQueued, Verdict: notRun, Warnings: []string{"w"}}, Tests: []Test{test(StatusQueued)}},
+			want: Run{Info: Info{ID: "q", Status: StatusCanceled, Verdict: notRun, FinishedAt: at, Warnings: []string{"w", AbandonedWarning}}, Tests: []Test{abandonedTest}},
 		},
 		{
 			name: "running run keeps its start",
-			run:  Run{Info: Info{ID: "r", Status: Running, StartedAt: started, Verdict: Verdict{State: Ready, Reasons: []Reason{}}}, Tests: []Test{test(Running)}},
-			want: Run{Info: Info{ID: "r", Status: Canceled, StartedAt: started, FinishedAt: at, Verdict: notRun, Warnings: []string{AbandonedWarning}}, Tests: []Test{abandonedTest}},
+			run:  Run{Info: Info{ID: "r", Status: StatusRunning, StartedAt: started, Verdict: Verdict{State: StateReady, Reasons: []Reason{}}}, Tests: []Test{test(StatusRunning)}},
+			want: Run{Info: Info{ID: "r", Status: StatusCanceled, StartedAt: started, FinishedAt: at, Verdict: notRun, Warnings: []string{AbandonedWarning}}, Tests: []Test{abandonedTest}},
 		},
 		{
 			name: "finished run is unchanged",
-			run:  Run{Info: Info{ID: "f", Status: Finished, Result: Passed, FinishedAt: started}, Tests: []Test{test(Finished)}},
-			want: Run{Info: Info{ID: "f", Status: Finished, Result: Passed, FinishedAt: started}, Tests: []Test{test(Finished)}},
+			run:  Run{Info: Info{ID: "f", Status: StatusFinished, Result: ResultPassed, FinishedAt: started}, Tests: []Test{test(StatusFinished)}},
+			want: Run{Info: Info{ID: "f", Status: StatusFinished, Result: ResultPassed, FinishedAt: started}, Tests: []Test{test(StatusFinished)}},
 		},
 	}
 	for _, tt := range tests {

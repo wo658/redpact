@@ -23,9 +23,9 @@ func (h *handler) requestDelivery(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		// Version is the report version the person read; a pointer tells
 		// a missing one from version 0.
-		Version *int   `json:"version"`
-		How     string `json:"how"`
-		Into    string `json:"into"`
+		Version *int         `json:"version"`
+		How     evidence.How `json:"how"`
+		Into    string       `json:"into"`
 		// Remote is origin's URL as the person was shown it; pr only.
 		Remote string `json:"remote"`
 		// AutoResolve is true when left out: a conflict goes to the merge
@@ -53,15 +53,7 @@ func (h *handler) deliveryOptions(w http.ResponseWriter, r *http.Request) {
 		writeDeliveryError(w, err)
 		return
 	}
-	type pr struct {
-		Available bool   `json:"available"`
-		Reason    string `json:"reason"`
-		Remote    string `json:"remote"`
-	}
-	writeJSON(w, http.StatusOK, struct {
-		How string `json:"how"`
-		PR  pr     `json:"pr"`
-	}{How: o.How, PR: pr{Available: o.PR.Available, Reason: o.PR.Reason, Remote: o.PR.Remote}})
+	writeJSON(w, http.StatusOK, DeliveryOptions{How: o.How, PR: PROption{Available: o.PR.Available, Reason: o.PR.Reason, Remote: o.PR.Remote}})
 }
 
 // fixDelivery takes no settings, so its body is not read.

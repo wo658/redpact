@@ -19,8 +19,8 @@ func TestSaveAgent(t *testing.T) {
 	code := 0
 	end := time.Date(2026, 12, 3, 9, 5, 0, 0, time.UTC)
 	rec := evidence.AgentRecord{
-		ID: "20261203-090000-ababab", Checkout: "c1", Role: evidence.RoleMerge, Harness: evidence.Claude,
-		SignIn: evidence.SignInToken, State: evidence.AgentExited, StartedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC),
+		ID: "20261203-090000-ababab", Checkout: "c1", Role: evidence.RoleMerge, Harness: evidence.HarnessClaude,
+		SignIn: evidence.SignInToken, State: evidence.AgentStateExited, StartedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC),
 		EndedAt: &end, ExitCode: &code,
 	}
 	if err := s.SaveAgent(rec); err != nil {
@@ -78,8 +78,8 @@ func TestLoadAndListAgents(t *testing.T) {
 	if list, err := s.ListAgents(); err != nil || len(list) != 0 {
 		t.Fatalf("ListAgents before any = %v, %v", list, err)
 	}
-	older := evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: "c1", Role: evidence.RoleAsk, State: evidence.AgentExited, Session: "s", Message: "why?"}
-	newer := evidence.AgentRecord{ID: "20261203-091500-000002", Checkout: "c2", Role: evidence.RoleMerge, State: evidence.AgentRunning}
+	older := evidence.AgentRecord{ID: "20261203-090000-000001", Checkout: "c1", Role: evidence.RoleAsk, State: evidence.AgentStateExited, Session: "s", Message: "why?"}
+	newer := evidence.AgentRecord{ID: "20261203-091500-000002", Checkout: "c2", Role: evidence.RoleMerge, State: evidence.AgentStateRunning}
 	for _, r := range []evidence.AgentRecord{older, newer} {
 		if err := s.SaveAgent(r); err != nil {
 			t.Fatal(err)

@@ -41,9 +41,9 @@ func (o *logObserver) TestFinished(run TestRun)      { o.finished = run }
 
 func TestRunReadsResults(t *testing.T) {
 	failing := []evidence.Case{
-		{Suite: "pkg", Name: "TestOK", Status: evidence.CasePassed},
-		{Suite: "pkg", Name: "TestBad", Status: evidence.CaseFailed, Message: "got secret-1", Output: "bad line 1\nbad line 2 secret-1"},
-		{Suite: "pkg", Name: "TestWorse", Status: evidence.CaseFailed, Message: "no output"},
+		{Suite: "pkg", Name: "TestOK", Status: evidence.CaseStatusPassed},
+		{Suite: "pkg", Name: "TestBad", Status: evidence.CaseStatusFailed, Message: "got secret-1", Output: "bad line 1\nbad line 2 secret-1"},
+		{Suite: "pkg", Name: "TestWorse", Status: evidence.CaseStatusFailed, Message: "no output"},
 	}
 	tests := []struct {
 		name        string

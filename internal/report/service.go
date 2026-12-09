@@ -107,7 +107,7 @@ func (s *Service) Get(ctx context.Context, id string) (View, error) {
 
 // Submit stores a summary in format for the worktree that contains dir,
 // written on the code the worktree holds now.
-func (s *Service) Submit(ctx context.Context, dir, text, format string) (View, error) {
+func (s *Service) Submit(ctx context.Context, dir, text string, format Format) (View, error) {
 	root, err := s.deps.Git.Root(ctx, dir)
 	if err != nil {
 		return View{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
@@ -285,14 +285,14 @@ func (s *Service) view(ctx context.Context, c evidence.Checkout, r Report, now e
 	}
 	for _, run := range s.deps.Runs.Latest(c.ID, 0) {
 		// The merge manager's runs tested merged code, not this worktree's.
-		if run.Status != evidence.Finished || run.Purpose == evidence.PurposeMerge {
+		if run.Status != evidence.StatusFinished || run.Purpose == evidence.PurposeMerge {
 			continue
 		}
 		id := run.ID
 		facts.RunID = &id
 		facts.Conflicts = run.Conflicts
 		for _, t := range run.Tests {
-			if t.State == evidence.NewFailure {
+			if t.State == evidence.TestStateNewFailure {
 				facts.NewFailures = append(facts.NewFailures, t.Name)
 			}
 		}

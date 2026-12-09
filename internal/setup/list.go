@@ -300,7 +300,7 @@ func (l Lists) Check(ctx context.Context, content []byte) (ProjectCheckResult, e
 		svc := list.Services[name]
 		c := CheckedService{Name: name, Kind: svc.Kind, Repo: svc.Repo}
 		switch svc.Kind {
-		case config.KindCompose:
+		case config.ServiceKindCompose:
 			c.Detail = svc.Repo + "/" + svc.Path
 			if !usable[svc.Repo] {
 				c.Problems = append(c.Problems, fmt.Sprintf("cannot read %s: repository %q has problems", svc.Path, svc.Repo))
@@ -324,12 +324,12 @@ func (l Lists) Check(ctx context.Context, content []byte) (ProjectCheckResult, e
 			if err := config.CheckCompose(cs); err != nil {
 				c.Problems = append(c.Problems, strings.Split(err.Error(), "\n")...)
 			}
-		case config.KindApp:
+		case config.ServiceKindApp:
 			c.Detail = svc.Repo + " app, " + string(svc.Source.Kind)
 			if svc.Source.Kind == config.SourcePin {
 				c.Detail += " " + svc.Source.Rev
 			}
-		case config.KindExternal:
+		case config.ServiceKindExternal:
 			c.Detail = "external"
 		default:
 			c.Detail = strings.Join(slices.DeleteFunc([]string{svc.Provider, svc.Image, svc.Command}, func(s string) bool { return s == "" }), " ")

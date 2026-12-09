@@ -10,16 +10,16 @@ import (
 
 var failedReport = setup.Report{
 	Checks: []setup.Check{
-		{Name: "git", Kind: setup.KindGit, Level: setup.OK, Version: "2.43.0", Path: "/usr/bin/git"},
-		{Name: "npm", Kind: setup.KindTool, Level: setup.PrereqError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
-		{Name: "docker", Kind: setup.KindDocker, Level: setup.Warning, Detail: "no Docker host answered:\n  default (unix:///var/run/docker.sock): refused", Install: "Start a Docker engine."},
-		{Name: "agent", Kind: setup.KindAgent, Level: setup.OK, Detail: "claude"},
+		{Name: "git", Kind: setup.KindGit, Level: setup.LevelOK, Version: "2.43.0", Path: "/usr/bin/git"},
+		{Name: "npm", Kind: setup.KindTool, Level: setup.LevelError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
+		{Name: "docker", Kind: setup.KindDocker, Level: setup.LevelWarning, Detail: "no Docker host answered:\n  default (unix:///var/run/docker.sock): refused", Install: "Start a Docker engine."},
+		{Name: "agent", Kind: setup.KindAgent, Level: setup.LevelOK, Detail: "claude"},
 	},
 	Next: "Install what is marked error, then run `redpact doctor` again.",
 }
 
 func TestDoctor(t *testing.T) {
-	okReport := setup.Report{OK: true, Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.OK, Version: "2.43.0", Path: "/usr/bin/git"}}}
+	okReport := setup.Report{OK: true, Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.LevelOK, Version: "2.43.0", Path: "/usr/bin/git"}}}
 	tests := []struct {
 		name     string
 		args     []string
@@ -53,7 +53,7 @@ Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 		{
 			name:     "json of a failed report",
 			args:     []string{"--json"},
-			report:   setup.Report{Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.PrereqError, Detail: "not found on PATH", Install: "brew install git"}}, Next: "n"},
+			report:   setup.Report{Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.LevelError, Detail: "not found on PATH", Install: "brew install git"}}, Next: "n"},
 			wantCode: ExitEnv,
 			wantJSON: `{"ok":false,"checks":[{"name":"git","kind":"git","level":"error","detail":"not found on PATH","install":"brew install git"}],"next":"n"}`,
 		},

@@ -13,7 +13,7 @@ import (
 // Reports reads and changes work reports.
 type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
-	Submit(ctx context.Context, dir, summary, format string) (report.View, error)
+	Submit(ctx context.Context, dir, summary string, format report.Format) (report.View, error)
 	RequestChanges(ctx context.Context, id, body string) (report.View, error)
 	// Stored returns a checkout's stored report, zero when there is none,
 	// and the code its worktree holds now.

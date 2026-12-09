@@ -10,7 +10,7 @@ import (
 func TestProjectsComeFromTheLists(t *testing.T) {
 	git := &fakeGit{branches: map[string]string{"/wt/a": "feature"}}
 	r := New(git, &fakeStore{}, fakeClock{})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0))
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if got.ProjectID != got.RepoID {
 		t.Fatalf("without lists the project is the repository: %+v", got)

@@ -161,7 +161,7 @@ func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 // countsAsFull reports whether a run may set its checkout's verdict: a
 // finished full run, or a run from before scopes.
 func countsAsFull(run evidence.Run) bool {
-	return run.Status == evidence.Finished && (run.Scope == config.Full || run.Scope == "")
+	return run.Status == evidence.StatusFinished && (run.Scope == config.ScopeFull || run.Scope == "")
 }
 
 // current brings a cached checkout up to now: where it stands against the
@@ -382,7 +382,7 @@ func withPosition(c evidence.Checkout, positions places) evidence.Checkout {
 // withDeliveryPosition fills a queued delivery's place in the merge queue.
 // It follows current, which works the delivery out afresh.
 func withDeliveryPosition(c evidence.Checkout, positions places) evidence.Checkout {
-	if c.Delivery == nil || c.Delivery.State != evidence.DeliveryQueued {
+	if c.Delivery == nil || c.Delivery.State != evidence.DeliveryStateQueued {
 		return c
 	}
 	if p, ok := positions.merges[c.ID]; ok {

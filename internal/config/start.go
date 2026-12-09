@@ -58,7 +58,7 @@ var placeholder = regexp.MustCompile(`\{[a-z]+(?::[0-9]+)?\}`)
 func checkStartKeys(svc Service) []error {
 	var problems []error
 	add := func(format string, args ...any) { problems = append(problems, fmt.Errorf(format, args...)) }
-	container := svc.Kind == KindInline && svc.Provider == "container"
+	container := svc.Kind == ServiceKindInline && svc.Provider == "container"
 	if len(svc.Ports) > 0 && !container {
 		add("ports apply only to a container")
 	}
@@ -70,7 +70,7 @@ func checkStartKeys(svc Service) []error {
 			add("ports: %d is not a port", p)
 		}
 	}
-	if svc.Kind == KindExternal {
+	if svc.Kind == ServiceKindExternal {
 		if len(svc.Exports) > 0 {
 			add("exports: an external service exports its env and its variants' env")
 		}
@@ -91,7 +91,7 @@ func checkStartKeys(svc Service) []error {
 			case name == "host" && !hasPort, name == "port" && !hasPort:
 			case name == "port":
 				n, _ := strconv.Atoi(port)
-				if svc.Kind != KindCompose && !slices.Contains(svc.Ports, n) {
+				if svc.Kind != ServiceKindCompose && !slices.Contains(svc.Ports, n) {
 					add("exports.%s: %s is not in ports", k, ph)
 				}
 			default:
@@ -210,7 +210,7 @@ func EnvPrefix(name string) string {
 // external service gives its env and its variant's.
 func Exports(svc Service, variant string, ep Endpoint) (map[string]string, error) {
 	out := map[string]string{}
-	if svc.Kind == KindExternal {
+	if svc.Kind == ServiceKindExternal {
 		for k, v := range svc.Env {
 			out[k] = v
 		}

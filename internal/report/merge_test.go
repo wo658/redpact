@@ -22,11 +22,12 @@ var (
 
 func TestRequestRefusals(t *testing.T) {
 	tests := []struct {
-		name      string
-		checkout  string
-		how, into string
-		setup     func(h *mergeHarness)
-		want      MergeCode
+		name     string
+		checkout string
+		how      evidence.How
+		into     string
+		setup    func(h *mergeHarness)
+		want     MergeCode
 	}{
 		{name: "no way of delivering", checkout: mergeID, how: "", into: "main", want: MergeInvalid},
 		{name: "an unknown way", checkout: mergeID, how: "rebase", into: "main", want: MergeInvalid},
@@ -62,7 +63,7 @@ func TestRequestRefusals(t *testing.T) {
 			name: "already merged", checkout: mergeID, how: "merge", into: "main", want: NotReviewable,
 			setup: func(h *mergeHarness) {
 				r := mergeReviewed(mergeCodeA)
-				r.Delivery = &evidence.Delivery{State: evidence.DeliveryMerged, Into: "main", Version: 1}
+				r.Delivery = &evidence.Delivery{State: evidence.DeliveryStateMerged, Into: "main", Version: 1}
 				h.reports.reports[mergeID] = r
 			},
 		},
@@ -70,7 +71,7 @@ func TestRequestRefusals(t *testing.T) {
 			name: "already queued", checkout: mergeID, how: "merge", into: "main", want: Delivering,
 			setup: func(h *mergeHarness) {
 				r := mergeReviewed(mergeCodeA)
-				r.Delivery = &evidence.Delivery{State: evidence.DeliveryQueued, Into: "main", Version: 1}
+				r.Delivery = &evidence.Delivery{State: evidence.DeliveryStateQueued, Into: "main", Version: 1}
 				h.reports.reports[mergeID] = r
 			},
 		},
@@ -108,7 +109,7 @@ func TestRequestRefusals(t *testing.T) {
 func TestDeliveryLands(t *testing.T) {
 	h := newMergeHarness(t)
 	base, other := "main", "release"
-	ready := evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
+	ready := evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
 	queued := 1
 	h.checkouts = append(h.checkouts,
 		evidence.Checkout{ID: "bbbbbbbbbbbb", Repo: repo, Path: "/wt/untested", Branch: "untested", Base: &base},
@@ -123,16 +124,16 @@ func TestDeliveryLands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Request: %v", err)
 	}
-	if first.State != evidence.DeliveryQueued || first.How != "merge" || first.Into != "main" || first.Head != "h1" || first.Version != 1 || first.Conflicts == nil {
+	if first.State != evidence.DeliveryStateQueued || first.How != "merge" || first.Into != "main" || first.Head != "h1" || first.Version != 1 || first.Conflicts == nil {
 		t.Fatalf("answer = %+v, want the queued delivery of h1 into main", first)
 	}
 	h.Close()
 
-	want := evidence.Delivery{State: evidence.DeliveryMerged, How: "merge", Into: "main", Head: "h1", Commit: "m1", Conflicts: []string{}, Version: 1, At: mergeT0}
+	want := evidence.Delivery{State: evidence.DeliveryStateMerged, How: "merge", Into: "main", Head: "h1", Commit: "m1", Conflicts: []string{}, Version: 1, At: mergeT0}
 	if got := h.delivery(mergeID); !reflect.DeepEqual(got, want) {
 		t.Fatalf("delivery = %+v\nwant       %+v", got, want)
 	}
-	if h.state(mergeID) != StateMerged || h.git.branch("main") != "m1" {
+	if h.state(mergeID) != evidence.ReportStateMerged || h.git.branch("main") != "m1" {
 		t.Fatalf("state %q, main at %s; want merged and main at the merge commit", h.state(mergeID), h.git.branch("main"))
 	}
 	wantCalls := []string{
@@ -166,7 +167,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 		wantState   evidence.DeliveryState
 		wantReason  evidence.DeliveryReason
 		wantDetail  string
-		wantReport  State
+		wantReport  evidence.ReportState
 		// wantMain is where main ends; "m0" means nothing moved.
 		wantMain string
 		check    func(t *testing.T, h *mergeHarness, d evidence.Delivery)
@@ -174,7 +175,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 		{
 			name:      "the target already holds the work",
 			setup:     func(h *mergeHarness) { h.git.merged["h1"] = true },
-			wantState: evidence.DeliveryMerged, wantReport: StateMerged, wantMain: "m0",
+			wantState: evidence.DeliveryStateMerged, wantReport: evidence.ReportStateMerged, wantMain: "m0",
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				if d.Commit != "" || len(h.git.did("merge")) != 0 {
 					t.Fatalf("delivery %+v, merges %v; want no commit or merge", d, h.git.did("merge"))
@@ -190,9 +191,9 @@ func TestDeliveryOutcomes(t *testing.T) {
 					}
 				}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonStale,
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonStale,
 			// The failure stands for the code it was asked for only.
-			wantReport: Review, wantMain: "m0",
+			wantReport: evidence.ReportStateReview, wantMain: "m0",
 		},
 		{
 			// Only commits are merged; edits not committed stay in the
@@ -201,7 +202,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 			setup: func(h *mergeHarness) {
 				h.git.source[feature] = evidence.SourceState{Commit: "h1", Changes: "x", Tree: "tree-dirty"}
 			},
-			wantState: evidence.DeliveryMerged, wantReport: StateMerged, wantMain: "m1",
+			wantState: evidence.DeliveryStateMerged, wantReport: evidence.ReportStateMerged, wantMain: "m1",
 			check: func(t *testing.T, _ *mergeHarness, d evidence.Delivery) {
 				if d.Head != "h1" {
 					t.Fatalf("delivered head = %q, want h1", d.Head)
@@ -211,7 +212,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 		{
 			name:      "a conflict goes back to the checkout's agent",
 			setup:     func(h *mergeHarness) { h.git.conflicts = []string{"a.txt", "dir/b.txt"} },
-			wantState: evidence.DeliveryConflict, wantReason: evidence.ReasonConflict, wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateConflict, wantReason: evidence.DeliveryReasonConflict, wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				if !reflect.DeepEqual(d.Conflicts, []string{"a.txt", "dir/b.txt"}) {
 					t.Fatalf("conflicts = %v", d.Conflicts)
@@ -227,7 +228,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 				}
 				// The conflict stands for the delivery's code, so the person
 				// can retry; no agent starts unasked.
-				if h.state(mergeID) != StateMergeFailed || len(h.agents.starts()) != 0 {
+				if h.state(mergeID) != evidence.ReportStateMergeFailed || len(h.agents.starts()) != 0 {
 					t.Fatal("the conflict does not stand, or an agent was started unasked")
 				}
 			},
@@ -235,8 +236,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 		{
 			name:      "the merge is refused for another reason",
 			setup:     func(h *mergeHarness) { h.git.mergeErr = errors.New("refusing to merge unrelated histories") },
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonInternal, wantDetail: "refusing to merge unrelated histories",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonInternal, wantDetail: "refusing to merge unrelated histories",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 		{
 			name: "the target moves once",
@@ -247,7 +248,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 					}
 				}
 			},
-			wantState: evidence.DeliveryMerged, wantReport: StateMerged, wantMain: "m2",
+			wantState: evidence.DeliveryStateMerged, wantReport: evidence.ReportStateMerged, wantMain: "m2",
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				// The second attempt starts from where the target is now.
 				if got := h.git.did("worktree"); len(got) != 2 || !strings.HasSuffix(got[1], "at moved") {
@@ -265,8 +266,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 					h.git.set(func() { h.git.branches["main"] = strings.Repeat("x", n) })
 				}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonTargetMoved, wantDetail: "3 times",
-			wantReport: StateMergeFailed, wantMain: "xxx",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonTargetMoved, wantDetail: "3 times",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "xxx",
 		},
 		{
 			name: "the target is checked out with uncommitted changes",
@@ -274,8 +275,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.checkedOut["main"] = repo
 				h.git.dirty[repo] = true
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonTargetDirty, wantDetail: repo,
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonTargetDirty, wantDetail: repo,
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 			check: func(t *testing.T, h *mergeHarness, _ evidence.Delivery) {
 				if len(h.git.did("ff")) != 0 || len(h.git.did("update-ref")) != 0 {
 					t.Fatal("the dirty target was moved")
@@ -285,7 +286,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 		{
 			name:      "the target is checked out and clean",
 			setup:     func(h *mergeHarness) { h.git.checkedOut["main"] = repo },
-			wantState: evidence.DeliveryMerged, wantReport: StateMerged, wantMain: "m1",
+			wantState: evidence.DeliveryStateMerged, wantReport: evidence.ReportStateMerged, wantMain: "m1",
 			check: func(t *testing.T, h *mergeHarness, _ evidence.Delivery) {
 				// Its worktree is fast-forwarded instead of moving the
 				// reference under it.
@@ -300,14 +301,14 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.conflicts = []string{"a.txt", "b.txt"}
 				h.git.touched = []string{"a.txt", "b.txt"}
 			},
-			wantState: evidence.DeliveryMerged, wantReport: StateMerged, wantMain: "m1",
+			wantState: evidence.DeliveryStateMerged, wantReport: evidence.ReportStateMerged, wantMain: "m1",
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				// The resolved paths stay on the delivery, with the agent.
 				if !reflect.DeepEqual(d.Conflicts, []string{"a.txt", "b.txt"}) || d.AgentID != "agent-1" {
 					t.Fatalf("delivery = %+v, want the resolved paths and the agent", d)
 				}
 				starts := h.agents.starts()
-				wantSpec := agent.Spec{Role: evidence.RoleMerge, Harness: evidence.Claude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact"}
+				wantSpec := agent.Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact"}
 				if len(starts) != 1 || starts[0].Checkout != mergeID || starts[0].Spec != wantSpec {
 					t.Fatalf("agent starts = %+v, want one merge agent in the merge worktree", starts)
 				}
@@ -334,19 +335,19 @@ func TestDeliveryOutcomes(t *testing.T) {
 			name: "the merge agent does not finish", autoResolve: true,
 			setup: func(h *mergeHarness) {
 				h.git.conflicts = []string{"a.txt"}
-				h.agents.state = evidence.AgentFailed
+				h.agents.state = evidence.AgentStateFailed
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "failed",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "failed",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 		{
 			name: "the agent CLI is not signed in", autoResolve: true,
 			setup: func(h *mergeHarness) {
 				h.git.conflicts = []string{"a.txt"}
-				h.agents.state = evidence.AgentNotSignedIn
+				h.agents.state = evidence.AgentStateNotSignedIn
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "not_signed_in",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "not_signed_in",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 		{
 			name: "the merge agent cannot be started", autoResolve: true,
@@ -354,8 +355,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.conflicts = []string{"a.txt"}
 				h.agents.startErr = &agent.Error{Code: agent.Busy, Err: errors.New("already running")}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "already running",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "already running",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 		{
 			name: "the merge agent leaves conflict markers", autoResolve: true,
@@ -365,8 +366,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 					h.git.set(func() { h.git.markers, h.git.touched = []string{"b.txt"}, []string{"a.txt", "b.txt"} })
 				}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "b.txt",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "b.txt",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				if len(h.git.did("stage")) != 0 || d.AgentID != "agent-1" || len(d.Conflicts) != 2 {
 					t.Fatalf("staged %v, delivery %+v", h.git.did("stage"), d)
@@ -379,8 +380,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.conflicts = []string{"a.txt", "gone.txt"}
 				h.agents.work = func() { h.git.set(func() { h.git.unmerged = []string{"gone.txt"} }) }
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "gone.txt",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "gone.txt",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 		{
 			name: "the merge agent changes a file that did not conflict", autoResolve: true,
@@ -388,8 +389,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.conflicts = []string{"a.txt"}
 				h.agents.work = func() { h.git.set(func() { h.git.touched = []string{"a.txt", "tests/unit_test.go", "new.txt"} }) }
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentOverreach, wantDetail: "new.txt, tests/unit_test.go",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentOverreach, wantDetail: "new.txt, tests/unit_test.go",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 			check: func(t *testing.T, h *mergeHarness, _ evidence.Delivery) {
 				if len(h.git.did("stage")) != 0 {
 					t.Fatal("refused work was staged")
@@ -402,8 +403,8 @@ func TestDeliveryOutcomes(t *testing.T) {
 				h.git.conflicts = []string{"a.txt"}
 				h.agents.work = func() { h.git.set(func() { h.git.verifyErr = errors.New("its .git names another Git folder") }) }
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantDetail: "another Git folder",
-			wantReport: StateMergeFailed, wantMain: "m0",
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantDetail: "another Git folder",
+			wantReport: evidence.ReportStateMergeFailed, wantMain: "m0",
 		},
 	}
 	for _, tt := range tests {
@@ -424,7 +425,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 			if last := states[len(states)-1]; last != string(tt.wantState)+"/"+string(tt.wantReport) {
 				t.Fatalf("last merge.state = %s (all %v)", last, states)
 			}
-			if d.State != evidence.DeliveryMerged {
+			if d.State != evidence.DeliveryStateMerged {
 				// Nothing was landed, and the attempt is cleaned away.
 				if len(h.git.did("clean")) == 0 && len(h.git.did("worktree")) > 0 {
 					t.Fatalf("the merge worktree was not cleaned: %v", h.git.did(""))
@@ -456,12 +457,12 @@ func TestDeliveriesOfARepositoryTakeTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if d := h.delivery(mergeID); d.State != evidence.DeliveryMerging {
+	if d := h.delivery(mergeID); d.State != evidence.DeliveryStateMerging {
 		t.Fatalf("first delivery = %+v, want merging", d)
 	}
 	// While the first is merged the second waits, and neither is taken
 	// twice.
-	if d := h.delivery(secondID); d.State != evidence.DeliveryQueued || h.state(secondID) != StateMerging {
+	if d := h.delivery(secondID); d.State != evidence.DeliveryStateQueued || h.state(secondID) != evidence.ReportStateMerging {
 		t.Fatalf("second delivery = %+v (%s), want queued", d, h.state(secondID))
 	}
 	for _, checkout := range []string{mergeID, secondID} {
@@ -493,16 +494,16 @@ func TestRetryAfterAFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.wait()
-	if d := h.delivery(mergeID); d.Reason != evidence.ReasonTargetDirty || h.state(mergeID) != StateMergeFailed {
+	if d := h.delivery(mergeID); d.Reason != evidence.DeliveryReasonTargetDirty || h.state(mergeID) != evidence.ReportStateMergeFailed {
 		t.Fatalf("delivery = %+v (%s)", d, h.state(mergeID))
 	}
 	h.git.set(func() { h.git.dirty[repo] = false })
 	again, err := h.Request(ctx, mergeID, Ask{Version: 1, How: "merge", Into: "main"})
-	if err != nil || again.State != evidence.DeliveryQueued || again.Reason != "" {
+	if err != nil || again.State != evidence.DeliveryStateQueued || again.Reason != "" {
 		t.Fatalf("second request = %+v, %v; want it queued", again, err)
 	}
 	h.Close()
-	if d := h.delivery(mergeID); d.State != evidence.DeliveryMerged || h.git.branch("main") != "m1" {
+	if d := h.delivery(mergeID); d.State != evidence.DeliveryStateMerged || h.git.branch("main") != "m1" {
 		t.Fatalf("delivery = %+v, main at %s", d, h.git.branch("main"))
 	}
 }
@@ -539,7 +540,7 @@ func TestFix(t *testing.T) {
 	t.Run("a pull request's conflict stays with the checkout's own agent", func(t *testing.T) {
 		h := newMergeHarness(t)
 		r := mergeReviewed(mergeCodeA)
-		r.Delivery = &evidence.Delivery{State: evidence.DeliveryConflict, How: "pr", Into: "main", Head: "h1", Conflicts: []string{"a.txt"}, Version: 1}
+		r.Delivery = &evidence.Delivery{State: evidence.DeliveryStateConflict, How: "pr", Into: "main", Head: "h1", Conflicts: []string{"a.txt"}, Version: 1}
 		h.reports.reports[mergeID] = r
 		if _, err := h.Fix(ctx, mergeID); code(err) != NoConflict {
 			t.Fatalf("Fix = %v, want %s", err, NoConflict)
@@ -557,7 +558,7 @@ func TestFix(t *testing.T) {
 			t.Fatal(err)
 		}
 		h.wait()
-		if d := h.delivery(mergeID); d.State != evidence.DeliveryConflict {
+		if d := h.delivery(mergeID); d.State != evidence.DeliveryStateConflict {
 			t.Fatalf("delivery = %+v, want a conflict", d)
 		}
 		return h
@@ -570,7 +571,7 @@ func TestFix(t *testing.T) {
 			if _, err := h.Fix(ctx, mergeID); code(err) != MergeCode(launchCode) {
 				t.Fatalf("Fix error = %v, want %s", err, launchCode)
 			}
-			if d := h.delivery(mergeID); d.State != evidence.DeliveryConflict {
+			if d := h.delivery(mergeID); d.State != evidence.DeliveryStateConflict {
 				t.Fatalf("a refused fix changed the delivery to %+v", d)
 			}
 		}
@@ -587,7 +588,7 @@ func TestFix(t *testing.T) {
 	t.Run("the agent resolves it", func(t *testing.T) {
 		h := conflicted(t)
 		d, err := h.Fix(ctx, mergeID)
-		if err != nil || d.State != evidence.DeliveryQueued || d.Into != "main" {
+		if err != nil || d.State != evidence.DeliveryStateQueued || d.Into != "main" {
 			t.Fatalf("Fix = %+v, %v; want the delivery queued again", d, err)
 		}
 		// The check asked about the agent that will be started.
@@ -596,7 +597,7 @@ func TestFix(t *testing.T) {
 		}
 		h.Close()
 		got := h.delivery(mergeID)
-		if got.State != evidence.DeliveryMerged || got.AgentID != "agent-1" || !reflect.DeepEqual(got.Conflicts, []string{"a.txt"}) || h.git.branch("main") != "m1" {
+		if got.State != evidence.DeliveryStateMerged || got.AgentID != "agent-1" || !reflect.DeepEqual(got.Conflicts, []string{"a.txt"}) || h.git.branch("main") != "m1" {
 			t.Fatalf("delivery = %+v, main at %s", got, h.git.branch("main"))
 		}
 		// The merge answered the change request the conflict added.
@@ -609,7 +610,7 @@ func TestFix(t *testing.T) {
 // A runtime that starts finds what the one before it left undone.
 func TestMergeRecover(t *testing.T) {
 	h := newMergeHarness(t)
-	for checkout, state := range map[string]evidence.DeliveryState{mergeID: evidence.DeliveryResolving, secondID: evidence.DeliveryQueued} {
+	for checkout, state := range map[string]evidence.DeliveryState{mergeID: evidence.DeliveryStateResolving, secondID: evidence.DeliveryStateQueued} {
 		r := h.reports.reports[checkout]
 		r.Delivery = &evidence.Delivery{State: state, How: "merge", Into: "main", Head: r.Summary.Source.Commit, Version: 1}
 		h.reports.reports[checkout] = r
@@ -620,7 +621,7 @@ func TestMergeRecover(t *testing.T) {
 		t.Fatalf("restored merge order = %v, want %v", got, want)
 	}
 	for _, checkout := range []string{mergeID, secondID} {
-		if d := h.delivery(checkout); d.State != evidence.DeliveryMerged {
+		if d := h.delivery(checkout); d.State != evidence.DeliveryStateMerged {
 			t.Fatalf("recovered delivery of %s = %+v, want merged", checkout, d)
 		}
 	}
@@ -641,14 +642,14 @@ func TestSettleClosesWorkAlreadyOnItsBase(t *testing.T) {
 	}
 
 	d := h.delivery(mergeID)
-	if d.State != evidence.DeliveryMerged || d.Into != "main" || d.Head != "h1" || d.Commit != "" || d.Version != 1 {
+	if d.State != evidence.DeliveryStateMerged || d.Into != "main" || d.Head != "h1" || d.Commit != "" || d.Version != 1 {
 		t.Fatalf("delivery = %+v, want merged into main with no new commit", d)
 	}
-	if h.state(mergeID) != StateMerged {
+	if h.state(mergeID) != evidence.ReportStateMerged {
 		t.Fatalf("report state = %q, want merged", h.state(mergeID))
 	}
 	// Work that is not on its base yet is left as it is.
-	if h.state(secondID) != Review {
+	if h.state(secondID) != evidence.ReportStateReview {
 		t.Fatalf("second report = %q, want it still in review", h.state(secondID))
 	}
 }
@@ -669,11 +670,11 @@ func TestMergedCodeIsTested(t *testing.T) {
 	}{
 		{
 			name:      "the target did not move: the merged code is the code the person read",
-			wantState: evidence.DeliveryMerged, wantRuns: 0,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 0,
 		},
 		{
 			name: "the target moved and the merged code passes", setup: moved,
-			wantState: evidence.DeliveryMerged, wantRuns: 1,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 1,
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				run := h.recorder.runs()[0]
 				if run.Dir != mergePath || run.Checkout != mergeID || run.Purpose != evidence.PurposeMerge || len(run.Env) == 0 {
@@ -692,9 +693,9 @@ func TestMergedCodeIsTested(t *testing.T) {
 			name: "a test that cannot start there is noted, not refused",
 			setup: func(h *mergeHarness) {
 				moved(h)
-				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "passed", State: evidence.Healthy}, {Name: "web", Result: "runner_failed"}}}
+				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "passed", State: evidence.TestStateHealthy}, {Name: "web", Result: "runner_failed"}}}
 			},
-			wantState: evidence.DeliveryMerged, wantRuns: 1,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 1,
 			check: func(t *testing.T, _ *mergeHarness, d evidence.Delivery) {
 				if !strings.Contains(d.Detail, "web") {
 					t.Fatalf("detail = %q, want it to name web as not verified", d.Detail)
@@ -705,9 +706,9 @@ func TestMergedCodeIsTested(t *testing.T) {
 			name: "a failure the target has too does not refuse the merge",
 			setup: func(h *mergeHarness) {
 				moved(h)
-				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "failed", State: evidence.BrokenOnBase}}}
+				h.recorder.results = [][]evidence.Test{{{Name: "unit", Result: "failed", State: evidence.TestStateBrokenOnBase}}}
 			},
-			wantState: evidence.DeliveryMerged, wantRuns: 1,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 1,
 		},
 		{
 			name: "a broken test goes back to the checkout's agent when asked to stop",
@@ -715,7 +716,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				moved(h)
 				h.recorder.results = [][]evidence.Test{broke}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonTestsFailed, wantRuns: 1,
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonTestsFailed, wantRuns: 1,
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				asked := h.reports.requests(mergeID)
 				if len(asked) != 1 || !asked[0].Open || asked[0].By != ByRedpact || !strings.Contains(asked[0].Body, "unit") || !strings.Contains(asked[0].Body, "main") {
@@ -733,7 +734,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				h.recorder.results = [][]evidence.Test{broke}
 				h.git.touched = []string{"internal/report_test.go"}
 			},
-			wantState: evidence.DeliveryMerged, wantRuns: 2, wantAgents: 1,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 2, wantAgents: 1,
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				prompt := h.agents.starts()[0].Prompt
 				for _, want := range []string{"unit", "go test ./...", "TestSubmit", "not enough arguments"} {
@@ -759,7 +760,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				h.recorder.results = [][]evidence.Test{broke, broke}
 				h.git.touched = []string{"calc.go"}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonTestsFailed, wantRuns: 2, wantAgents: 1,
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonTestsFailed, wantRuns: 2, wantAgents: 1,
 			check: func(t *testing.T, h *mergeHarness, d evidence.Delivery) {
 				if len(h.reports.requests(mergeID)) != 1 || len(h.git.did("commit")) != 0 || h.git.branch("main") != "m0" {
 					t.Fatal("a merge the agent could not fix asked no change, or landed")
@@ -774,7 +775,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				h.git.touched = []string{"calc.go"}
 				h.git.markers = []string{"calc.go"}
 			},
-			wantState: evidence.DeliveryFailed, wantReason: evidence.ReasonAgentFailed, wantRuns: 1, wantAgents: 1,
+			wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonAgentFailed, wantRuns: 1, wantAgents: 1,
 		},
 		{
 			name: "code a merge agent resolved is tested even when the target did not move", autoResolve: true,
@@ -782,7 +783,7 @@ func TestMergedCodeIsTested(t *testing.T) {
 				h.git.conflicts = []string{"a.txt"}
 				h.git.touched = []string{"a.txt"}
 			},
-			wantState: evidence.DeliveryMerged, wantRuns: 1, wantAgents: 1,
+			wantState: evidence.DeliveryStateMerged, wantRuns: 1, wantAgents: 1,
 		},
 	}
 	for _, tt := range tests {
@@ -819,7 +820,7 @@ func TestFixBrokenTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.wait()
-	if d := h.delivery(mergeID); d.Reason != evidence.ReasonTestsFailed {
+	if d := h.delivery(mergeID); d.Reason != evidence.DeliveryReasonTestsFailed {
 		t.Fatalf("delivery = %+v, want tests_failed", d)
 	}
 	if _, err := h.Fix(ctx, mergeID); err != nil {
@@ -828,7 +829,7 @@ func TestFixBrokenTests(t *testing.T) {
 	h.Close()
 	// The second run is the first after the fix and passes before the agent
 	// is needed; the third would follow the agent.
-	if d := h.delivery(mergeID); d.State != evidence.DeliveryMerged || h.git.branch("main") != "m1" {
+	if d := h.delivery(mergeID); d.State != evidence.DeliveryStateMerged || h.git.branch("main") != "m1" {
 		t.Fatalf("delivery = %+v, main at %s; want it merged", d, h.git.branch("main"))
 	}
 	if asked := h.reports.requests(mergeID); len(asked) != 1 || asked[0].Open {
@@ -856,13 +857,13 @@ func TestQueuePositions(t *testing.T) {
 func TestRecoverAfterTargetMoved(t *testing.T) {
 	h := newMergeHarness(t)
 	r := h.reports.reports[mergeID]
-	r.Delivery = &evidence.Delivery{State: evidence.DeliveryMerging, How: "merge", Into: "main", Head: mergeCodeA.Commit, Version: 1}
+	r.Delivery = &evidence.Delivery{State: evidence.DeliveryStateMerging, How: "merge", Into: "main", Head: mergeCodeA.Commit, Version: 1}
 	h.reports.reports[mergeID] = r
 	h.git.merged[mergeCodeA.Commit] = true
 	h.git.source[feature] = mergeCodeB
 	h.Recover(context.Background())
 	h.Close()
-	if d := h.delivery(mergeID); d.State != evidence.DeliveryMerged || len(h.git.did("merge")) != 0 {
+	if d := h.delivery(mergeID); d.State != evidence.DeliveryStateMerged || len(h.git.did("merge")) != 0 {
 		t.Fatalf("already landed delivery = %+v, merge calls %v", d, h.git.did("merge"))
 	}
 }
@@ -871,7 +872,7 @@ func TestStoppingRuntimeKeepsQueuedMerge(t *testing.T) {
 	h := newMergeHarness(t)
 	h.cancel()
 	d := h.deliver(t, true)
-	if d.State != evidence.DeliveryQueued || !d.AutoResolve {
+	if d.State != evidence.DeliveryStateQueued || !d.AutoResolve {
 		t.Fatalf("delivery on stopped runtime = %+v, want recoverable queued agent request", d)
 	}
 }

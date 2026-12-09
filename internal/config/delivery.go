@@ -2,16 +2,18 @@ package config
 
 import "fmt"
 
-// Ways approved work reaches its base branch.
+// How is a way approved work reaches its base branch.
+type How string
+
 const (
-	DeliverMerge = "merge"
-	DeliverPR    = "pr"
+	HowMerge How = "merge"
+	HowPR    How = "pr"
 )
 
 // Delivery is the delivery key of settings.json and of config.json: which
 // way the web UI offers first. An empty field is not set.
 type Delivery struct {
-	How string
+	How How
 }
 
 type fileDelivery struct {
@@ -22,9 +24,9 @@ func parseDelivery(f *fileDelivery) (Delivery, error) {
 	if f == nil {
 		return Delivery{}, nil
 	}
-	switch f.How {
-	case "", DeliverMerge, DeliverPR:
-		return Delivery{How: f.How}, nil
+	switch how := How(f.How); how {
+	case "", HowMerge, HowPR:
+		return Delivery{How: how}, nil
 	}
 	return Delivery{}, fmt.Errorf("delivery.how must be merge or pr, not %q", f.How)
 }
@@ -36,7 +38,7 @@ func (d Delivery) Over(machine Delivery) Delivery {
 		d.How = machine.How
 	}
 	if d.How == "" {
-		d.How = DeliverMerge
+		d.How = HowMerge
 	}
 	return d
 }

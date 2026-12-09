@@ -33,12 +33,12 @@ func TestTestRecordsRun(t *testing.T) {
 	}{
 		{
 			name:        "source unchanged",
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
 		},
 		{
 			name:        "source changed during the run",
 			endChanges:  "edited",
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.NotCompared}},
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonSourceChanged, evidence.ReasonNotCompared}},
 		},
 	}
 	for _, tt := range tests {
@@ -53,7 +53,7 @@ func TestTestRecordsRun(t *testing.T) {
 			if run.ID != "20261201-153045-0a0b0c" || run.CheckoutID != evidence.CheckoutID(recordRoot) {
 				t.Fatalf("ids = %q, %q; want a run id from the clock and random bytes and a checkout id", run.ID, run.CheckoutID)
 			}
-			if run.Worktree != recordRoot || run.Status != evidence.Finished || run.Result != evidence.Failed {
+			if run.Worktree != recordRoot || run.Status != evidence.StatusFinished || run.Result != evidence.ResultFailed {
 				t.Fatalf("run = %+v, want a finished, failed run in %s", run.Info, recordRoot)
 			}
 			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) {
@@ -83,7 +83,7 @@ func TestTestRecordsRun(t *testing.T) {
 			}
 
 			// The stored record is the returned run, saved as queued and running first.
-			if len(h.store.saved) != 3 || h.store.saved[0].Status != evidence.Queued || h.store.saved[1].Status != evidence.Running {
+			if len(h.store.saved) != 3 || h.store.saved[0].Status != evidence.StatusQueued || h.store.saved[1].Status != evidence.StatusRunning {
 				t.Fatalf("saved %d records, want queued, running and finished", len(h.store.saved))
 			}
 			if last := h.store.saved[len(h.store.saved)-1]; !reflect.DeepEqual(last, run) {
@@ -132,12 +132,12 @@ func TestTestRecordsScope(t *testing.T) {
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd"}
 	}}`))
 	h.service.Runner.Changes = fakeRecordChanges{base: "b4se", files: []string{"README.md"}}
-	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.Change, Env: []string{"PATH=/bin"}})
+	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.ScopeChange, Env: []string{"PATH=/bin"}})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
 	// README.md matches no paths, so the change run became full.
-	if run.Scope != config.Full || run.Escalated != config.UnmatchedChange || run.MergeBase != "b4se" {
+	if run.Scope != config.ScopeFull || run.Escalated != config.EscalationUnmatchedChange || run.MergeBase != "b4se" {
 		t.Fatalf("run = %+v, want a full run escalated by an unmatched change from b4se", run.Info)
 	}
 
@@ -147,11 +147,11 @@ func TestTestRecordsScope(t *testing.T) {
 	  "unit": {"mode": "in-process", "dir": "svc", "command": "unit-cmd", "paths": ["svc/**"]},
 	  "lint": {"mode": "in-process", "command": "full-lint", "changeCommand": "lint-cmd", "paths": ["docs/**"]}
 	}}`))
-	run, err = h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.Change, Env: []string{"PATH=/bin"}})
+	run, err = h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.ScopeChange, Env: []string{"PATH=/bin"}})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if run.Scope != config.Change || run.Escalated != "" || run.MergeBase != "b4se" {
+	if run.Scope != config.ScopeChange || run.Escalated != "" || run.MergeBase != "b4se" {
 		t.Fatalf("run = %+v, want a change run from b4se", run.Info)
 	}
 	if !reflect.DeepEqual(run.Skipped, []config.Skip{{Name: "unit", Reason: config.Unaffected}}) {
@@ -160,8 +160,8 @@ func TestTestRecordsScope(t *testing.T) {
 	if len(run.Tests) != 1 || run.Tests[0].Name != "lint" || run.Tests[0].Command != "lint-cmd" || !run.Tests[0].Narrowed || run.Tests[0].Result != "passed" {
 		t.Fatalf("tests = %+v, want lint narrowed to lint-cmd and passed", run.Tests)
 	}
-	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Partial}}
-	if run.Result != evidence.Passed || !reflect.DeepEqual(run.Verdict, want) {
+	want := evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonPartial}}
+	if run.Result != evidence.ResultPassed || !reflect.DeepEqual(run.Verdict, want) {
 		t.Fatalf("result %q verdict %+v, want passed but %+v", run.Result, run.Verdict, want)
 	}
 	if !reflect.DeepEqual(h.store.changed[run.ID], []string{"docs/a.md"}) {
@@ -179,11 +179,11 @@ func TestExecuteRunsAChangeRunThatSkippedEverything(t *testing.T) {
 	  "unit": {"mode": "in-process", "command": "unit-cmd", "paths": ["svc/**"]}
 	}}`))
 	h.service.Runner.Changes = fakeRecordChanges{base: "b4se", files: []string{}}
-	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.Change})
+	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.ScopeChange})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if len(run.Tests) != 0 || len(h.executor.envs) != 0 || run.Result != evidence.Passed || run.Verdict.State != evidence.Unverified {
+	if len(run.Tests) != 0 || len(h.executor.envs) != 0 || run.Result != evidence.ResultPassed || run.Verdict.State != evidence.StateUnverified {
 		t.Fatalf("run = %+v tests %+v, want nothing run, passed and unverified", run.Info, run.Tests)
 	}
 }
@@ -239,7 +239,7 @@ func TestExecuteFinishesWhenSettingsBrokeAfterQueueing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	if got.Status != evidence.Finished || got.Result != evidence.Failed || len(got.Warnings) == 0 {
+	if got.Status != evidence.StatusFinished || got.Result != evidence.ResultFailed || len(got.Warnings) == 0 {
 		t.Fatalf("run = %+v, want finished and failed with a warning", got.Info)
 	}
 	if last := h.events.list[len(h.events.list)-1]; last.Type != evidence.RunFinished {
@@ -461,47 +461,47 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 	}{
 		{
 			name: "passes on the base: a new failure", ref: ref, tree: "t1", base: Passed,
-			wantVerdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}},
-			wantState:   evidence.NewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}},
+			wantState:   evidence.TestStateNewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
 		},
 		{
 			name: "fails on the base too", ref: ref, tree: "t1", base: Failed,
-			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
-			wantState:   evidence.BrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
+			wantState:   evidence.TestStateBrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
 			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
 		},
 		{
 			name: "the base run did not finish", ref: ref, tree: "t1", base: RunnerFailed,
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
-			wantState:   evidence.Uncompared, wantBase: "runner_failed", wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
+			wantState:   evidence.TestStateNotCompared, wantBase: "runner_failed", wantRuns: 1, wantCalls: 1,
 		},
 		{
 			name: "the base worktree cannot be made", ref: ref, tree: "t1", baseErr: errors.New("disk full"),
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
-			wantState:   evidence.Uncompared, wantRuns: 1, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
+			wantState:   evidence.TestStateNotCompared, wantRuns: 1, wantCalls: 1,
 			wantWarning: "cannot compare failures with main: disk full",
 		},
 		{
 			name: "the worktree holds the base's own code", ref: ref, tree: "base-tree",
-			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
-			wantState:   evidence.BrokenOnBase, wantBase: "failed", wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
+			wantState:   evidence.TestStateBrokenOnBase, wantBase: "failed", wantRuns: 1,
 			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
 		},
 		{
 			name: "no base branch", tree: "t1",
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
-			wantState:   evidence.Uncompared, wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
+			wantState:   evidence.TestStateNotCompared, wantRuns: 1,
 		},
 		{
 			name: "passed before on the same code", ref: ref, tree: "t1", base: Passed, history: []evidence.Run{passedBefore},
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.Flaky}},
-			wantState:   evidence.FlakyTest, wantBase: "passed", wantRuns: 2, wantCalls: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonFlaky}},
+			wantState:   evidence.TestStateFlaky, wantBase: "passed", wantRuns: 2, wantCalls: 1,
 			wantWarning: "unit failed, but passed 1 of 2 times on this same code.",
 		},
 		{
 			name: "the code changed under the run", ref: ref, tree: "t1", endChanges: "edited",
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.NotCompared}},
-			wantState:   evidence.Uncompared, wantRuns: 1,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonSourceChanged, evidence.ReasonNotCompared}},
+			wantState:   evidence.TestStateNotCompared, wantRuns: 1,
 		},
 	}
 	for _, tt := range tests {
@@ -522,7 +522,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) {
 				t.Fatalf("verdict = %+v, want %+v", run.Verdict, tt.wantVerdict)
 			}
-			if run.Result != evidence.Failed {
+			if run.Result != evidence.ResultFailed {
 				t.Fatalf("result = %s, want failed: the command still failed here", run.Result)
 			}
 			if tt.ref.Commit == "" {
@@ -534,7 +534,7 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 			}
 
 			lint, unit := run.Tests[0], run.Tests[1]
-			if lint.State != evidence.Healthy || lint.Runs != 1 || lint.Base != nil {
+			if lint.State != evidence.TestStateHealthy || lint.Runs != 1 || lint.Base != nil {
 				t.Fatalf("lint = %+v, want healthy after one run and no base result", lint)
 			}
 			if unit.State != tt.wantState || unit.Runs != tt.wantRuns {
@@ -596,15 +596,15 @@ func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
 	base := &fakeBaseline{ref: Ref{Repo: "/main", Branch: "main", Commit: "b1", Tree: "bt"}, status: Passed}
 	h.service.Base = base
-	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.Change})
+	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.ScopeChange})
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
 	if len(base.calls) != 0 {
 		t.Fatalf("base ran %+v, want nothing", base.calls)
 	}
-	want := evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared, evidence.Partial}}
-	if unit := run.Tests[0]; !unit.Narrowed || unit.State != evidence.Uncompared || !reflect.DeepEqual(run.Verdict, want) {
+	want := evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared, evidence.ReasonPartial}}
+	if unit := run.Tests[0]; !unit.Narrowed || unit.State != evidence.TestStateNotCompared || !reflect.DeepEqual(run.Verdict, want) {
 		t.Fatalf("unit = %+v verdict %+v, want narrowed, not compared and %+v", unit, run.Verdict, want)
 	}
 }
@@ -623,10 +623,10 @@ func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if run.Verdict.State != evidence.Ready || run.Result != evidence.Passed {
+	if run.Verdict.State != evidence.StateReady || run.Result != evidence.ResultPassed {
 		t.Fatalf("run = %+v, want passed and ready", run.Info)
 	}
-	if lint := run.Tests[0]; lint.State != evidence.FlakyTest || lint.Runs != 2 {
+	if lint := run.Tests[0]; lint.State != evidence.TestStateFlaky || lint.Runs != 2 {
 		t.Fatalf("lint = %+v, want flaky after 2 runs", lint)
 	}
 	if want := []string{"lint passed, but failed 1 of 2 times on this same code."}; !reflect.DeepEqual(run.Warnings, want) {
@@ -692,7 +692,7 @@ func TestFinishedRunIsHandedOverBeforeItsEvent(t *testing.T) {
 	h := newHarness(t)
 	var eventsSeen []int
 	h.service.Finished = func(run evidence.Run) {
-		if run.Status != evidence.Finished {
+		if run.Status != evidence.StatusFinished {
 			t.Errorf("handed over a %s run, want finished", run.Status)
 		}
 		eventsSeen = append(eventsSeen, len(h.events.list))

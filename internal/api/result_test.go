@@ -60,7 +60,7 @@ func TestResultOf(t *testing.T) {
 		Branch: "feature", Base: "main", Head: "c1", Ahead: 1,
 		Commits: []report.Commit{{SHA: "c1", Message: "first", Author: "sora", At: at}},
 		Files:   git.DiffStat{Changed: 1, Insertions: 2},
-		Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}, RunID: &run,
+		Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}, RunID: &run,
 	}
 	out := ResultOf(report.NewView("816fc349d3fa", stored, code, facts), "http://127.0.0.1:1/#/reports/816fc349d3fa", defaultStyle)
 	sameJSON(t, out, `{
@@ -90,14 +90,14 @@ func TestResultNext(t *testing.T) {
 	codeA := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	codeB := evidence.SourceState{Commit: "c2", Tree: "t2"}
 	editedA := evidence.SourceState{Commit: "c1", Changes: "h", Tree: "t3"}
-	ready := &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}
-	stale := &evidence.Verdict{State: evidence.Stale, Reasons: []evidence.Reason{evidence.SourceChanged, evidence.BaseMoved}}
-	blocked := &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}
+	ready := &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
+	stale := &evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonSourceChanged, evidence.ReasonBaseMoved}}
+	blocked := &evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}}
 	submitted := report.Report{Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: codeA}, SubmittedAt: at, UpdatedAt: at}
 	asked := submitted
 	// A person's request ends a failed merge: they want other work now.
 	failedThenAsked := submitted
-	failedThenAsked.Delivery = &evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonCanceled, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1}
+	failedThenAsked.Delivery = &evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonCanceled, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1}
 	failedThenAsked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}
 	asked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a \"test\"", At: at, Open: true}}
 	summary := SummaryHint
@@ -144,7 +144,7 @@ func TestResultNext(t *testing.T) {
 
 func TestResultSaysHowToWriteTheReport(t *testing.T) {
 	korean := config.Report{Language: "ko", Format: config.FormatHTML}
-	view := report.NewView("816fc349d3fa", report.Report{}, evidence.SourceState{}, report.Facts{Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}})
+	view := report.NewView("816fc349d3fa", report.Report{}, evidence.SourceState{}, report.Facts{Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}})
 	if got, want := ResultOf(view, "LINK", korean).Next, "Submit your summary with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."; got != want {
 		t.Fatalf("next = %q, want %q", got, want)
 	}
@@ -285,7 +285,7 @@ func TestResultRoute(t *testing.T) {
 
 func TestResultOutputFollowsItsSchema(t *testing.T) {
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored, err := report.Submit(report.Report{}, "s", report.Markdown, code, "", time.Now())
+	stored, err := report.Submit(report.Report{}, "s", report.FormatMarkdown, code, "", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

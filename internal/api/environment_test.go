@@ -23,7 +23,7 @@ type fakeEnvironment struct {
 func (f *fakeEnvironment) State(_ context.Context, fresh bool) setup.Environment {
 	f.fresh = append(f.fresh, fresh)
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	report := setup.Report{OK: true, Checks: []setup.Check{{Name: "docker", Kind: setup.KindDocker, Level: setup.Warning, Detail: "no Docker host answered", Install: "Start Docker."}}}
+	report := setup.Report{OK: true, Checks: []setup.Check{{Name: "docker", Kind: setup.KindDocker, Level: setup.LevelWarning, Detail: "no Docker host answered", Install: "Start Docker."}}}
 	return setup.NewEnvironment(report, setup.Runtime{Version: "1.2.3", OS: "darwin", Arch: "arm64", PID: 7, StartedAt: at}, nil, at)
 }
 

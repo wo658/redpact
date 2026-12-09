@@ -42,7 +42,7 @@ type TestOutput struct {
 
 // Passed reports whether the answer is a finished run whose tests passed.
 func (o TestOutput) Passed() bool {
-	return o.OK && o.Info != nil && o.Status == evidence.Finished && o.Result == evidence.Passed
+	return o.OK && o.Info != nil && o.Status == evidence.StatusFinished && o.Result == evidence.ResultPassed
 }
 
 // TestPlan answers which variables the tests a TestRequest selects take
@@ -80,11 +80,11 @@ func TestAnswer(run evidence.Run, link string, style config.Report) TestOutput {
 		case t.Result == string(runner.RunnerFailed):
 			runnerFailed = append(runnerFailed, t.Name)
 		case t.Result != string(runner.Failed):
-		case t.State == evidence.NewFailure:
+		case t.State == evidence.TestStateNewFailure:
 			fresh = append(fresh, t.Name)
-		case t.State == evidence.FlakyTest:
+		case t.State == evidence.TestStateFlaky:
 			flaky = append(flaky, t.Name)
-		case t.State == evidence.BrokenOnBase:
+		case t.State == evidence.TestStateBrokenOnBase:
 			onBase = append(onBase, t.Name)
 		default:
 			uncompared = append(uncompared, t.Name)
@@ -114,7 +114,7 @@ func TestAnswer(run evidence.Run, link string, style config.Report) TestOutput {
 		}
 		steps = append(steps, fmt.Sprintf("Merging this branch into %s conflicts in %s. Merge %s into this branch, resolve the conflicts, commit and run `redpact test` again.", base, list(run.Conflicts), base))
 	}
-	if len(steps) == 0 && run.Status == evidence.Finished {
+	if len(steps) == 0 && run.Status == evidence.StatusFinished {
 		steps = append(steps, passedNext(run, style)...)
 	}
 	out.Next = strings.Join(steps, " ")
@@ -124,17 +124,17 @@ func TestAnswer(run evidence.Run, link string, style config.Report) TestOutput {
 // passedNext is what a finished run without failures asks next.
 func passedNext(run evidence.Run, style config.Report) []string {
 	switch run.Scope {
-	case config.Change:
+	case config.ScopeChange:
 		return []string{"Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."}
-	case config.Named:
+	case config.ScopeNamed:
 		return []string{"Only the named tests ran. When the work is done, run `redpact test --full` before you report it."}
-	case config.Full:
-		if run.Result != evidence.Passed {
+	case config.ScopeFull:
+		if run.Result != evidence.ResultPassed {
 			return nil
 		}
 		// The verdict then stays unverified, so a report would not be
 		// ready: the run has to cover the code as it is.
-		if slices.Contains(run.Verdict.Reasons, evidence.SourceChanged) {
+		if slices.Contains(run.Verdict.Reasons, evidence.ReasonSourceChanged) {
 			return []string{"Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."}
 		}
 		return []string{WithStyle("Every test passed. Write the work report to a file and submit it with "+SummaryHint+".", style)}
@@ -240,8 +240,8 @@ func (h *handler) createRun(w http.ResponseWriter, r *http.Request) {
 	switch req.Scope {
 	case "":
 		// Clients from before scopes asked for the whole default list.
-		req.Scope = config.Full
-	case config.Change, config.Full:
+		req.Scope = config.ScopeFull
+	case config.ScopeChange, config.ScopeFull:
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_request", "scope must be change or full; pass names to run named tests")
 		return

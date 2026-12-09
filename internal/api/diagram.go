@@ -27,15 +27,8 @@ type Diagrams interface {
 // of it is escaped as <, the longest JSON escape.
 const diagramBodyLimit = 6*diagram.MaxBytes + 64<<10
 
-// diagramOut is a diagram's record and where its page is served.
-type diagramOut struct {
-	diagram.Diagram
-	// URL changes with every new page, so a frame showing it reloads.
-	URL string `json:"url"`
-}
-
-func outOf(d diagram.Diagram) diagramOut {
-	return diagramOut{
+func outOf(d diagram.Diagram) DiagramView {
+	return DiagramView{
 		Diagram: d,
 		URL:     "/api/v1/projects/" + url.PathEscape(d.ProjectID) + "/diagram:render?v=" + strconv.FormatInt(d.UpdatedAt.UnixMilli(), 10),
 	}

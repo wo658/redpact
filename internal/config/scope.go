@@ -10,22 +10,22 @@ import (
 type Scope string
 
 const (
-	// Change runs the default tests the changes touch, narrowed where the
+	// ScopeChange runs the default tests the changes touch, narrowed where the
 	// project says how.
-	Change Scope = "change"
-	// Full runs every default test whole; only a full run may be ready.
-	Full Scope = "full"
-	// Named runs the tests asked for by name, whole.
-	Named Scope = "named"
+	ScopeChange Scope = "change"
+	// ScopeFull runs every default test whole; only a full run may be ready.
+	ScopeFull Scope = "full"
+	// ScopeNamed runs the tests asked for by name, whole.
+	ScopeNamed Scope = "named"
 )
 
 // Escalation says why a change run became a full run.
 type Escalation string
 
 const (
-	SettingsChanged Escalation = "settings_changed"
-	UnmatchedChange Escalation = "unmatched_change"
-	NoBase          Escalation = "no_base"
+	EscalationSettingsChanged Escalation = "settings_changed"
+	EscalationUnmatchedChange Escalation = "unmatched_change"
+	EscalationNoBase          Escalation = "no_base"
 )
 
 // Unaffected is the reason a test was skipped: no changed file matched its
@@ -64,19 +64,19 @@ type Selection struct {
 func Select(defs map[string]Def, defaults, names []string, asked Scope, ch Changes) (Selection, error) {
 	if len(names) > 0 {
 		tests, err := SelectTests(defs, defaults, names)
-		return Selection{Scope: Named, Tests: tests}, err
+		return Selection{Scope: ScopeNamed, Tests: tests}, err
 	}
 	tests, err := SelectTests(defs, defaults, nil)
 	if err != nil {
 		return Selection{}, err
 	}
-	if asked != Change {
-		return Selection{Scope: Full, Tests: tests}, nil
+	if asked != ScopeChange {
+		return Selection{Scope: ScopeFull, Tests: tests}, nil
 	}
 	if why := escalation(defs, ch); why != "" {
-		return Selection{Scope: Full, Escalated: why, Tests: tests}, nil
+		return Selection{Scope: ScopeFull, Escalated: why, Tests: tests}, nil
 	}
-	out := Selection{Scope: Change, Tests: []Def{}}
+	out := Selection{Scope: ScopeChange, Tests: []Def{}}
 	for _, def := range tests {
 		if len(def.Paths) > 0 && !slices.ContainsFunc(ch.Files, func(f string) bool { return matchesAny(def.Paths, f) }) {
 			out.Skipped = append(out.Skipped, Skip{Name: def.Name, Reason: Unaffected})
@@ -93,10 +93,10 @@ func Select(defs map[string]Def, defaults, names []string, asked Scope, ch Chang
 
 func escalation(defs map[string]Def, ch Changes) Escalation {
 	if ch.Base == "" {
-		return NoBase
+		return EscalationNoBase
 	}
 	if slices.Contains(ch.Files, SettingsFile) {
-		return SettingsChanged
+		return EscalationSettingsChanged
 	}
 	var claimed [][]string
 	for _, def := range defs {
@@ -110,7 +110,7 @@ func escalation(defs map[string]Def, ch Changes) Escalation {
 	}
 	for _, f := range ch.Files {
 		if !slices.ContainsFunc(claimed, func(paths []string) bool { return matchesAny(paths, f) }) {
-			return UnmatchedChange
+			return EscalationUnmatchedChange
 		}
 	}
 	return ""

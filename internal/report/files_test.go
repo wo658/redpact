@@ -20,7 +20,7 @@ func TestReportIDs(t *testing.T) {
 		t.Fatalf("ReportIDs of an empty data folder = %v, %v", ids, err)
 	}
 	for _, id := range []string{"bbbbbbbbbbbb", checkoutID} {
-		if err := s.SaveReport(id, Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryMerging, Into: "main"}}); err != nil {
+		if err := s.SaveReport(id, Report{Version: 1, Delivery: &evidence.Delivery{State: evidence.DeliveryStateMerging, Into: "main"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestReportIDs(t *testing.T) {
 	}
 	// The delivery is stored with the report.
 	got, _, err := s.LoadReport(checkoutID)
-	if err != nil || got.Delivery == nil || got.Delivery.State != evidence.DeliveryMerging || got.Delivery.Into != "main" {
+	if err != nil || got.Delivery == nil || got.Delivery.State != evidence.DeliveryStateMerging || got.Delivery.Into != "main" {
 		t.Fatalf("stored delivery = %+v, %v", got.Delivery, err)
 	}
 }

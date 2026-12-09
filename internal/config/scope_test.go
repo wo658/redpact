@@ -61,11 +61,11 @@ func TestValidPattern(t *testing.T) {
 
 func TestSelect(t *testing.T) {
 	defs := map[string]Def{
-		"unit": {Name: "unit", Mode: InProcess, Command: "go test ./...", Paths: []string{"**/*.go", "go.mod"}},
-		"web": {Name: "web", Mode: InProcess, Command: "npm run check", Paths: []string{"web/**"},
+		"unit": {Name: "unit", Mode: ModeInProcess, Command: "go test ./...", Paths: []string{"**/*.go", "go.mod"}},
+		"web": {Name: "web", Mode: ModeInProcess, Command: "npm run check", Paths: []string{"web/**"},
 			ChangeCommand: "npx vitest --changed $REDPACT_BASE"},
-		"lint":  {Name: "lint", Mode: InProcess, Command: "golangci-lint run"},
-		"extra": {Name: "extra", Mode: InProcess, Command: "make extra", Paths: []string{"docs/**"}},
+		"lint":  {Name: "lint", Mode: ModeInProcess, Command: "golangci-lint run"},
+		"extra": {Name: "extra", Mode: ModeInProcess, Command: "make extra", Paths: []string{"docs/**"}},
 	}
 	defaults := []string{"unit", "web", "lint"}
 	known := func(files ...string) Changes { return Changes{Base: "abc", Files: files} }
@@ -88,9 +88,9 @@ func TestSelect(t *testing.T) {
 	}{
 		{
 			name:      "change runs the tests the files touch and narrows where it can",
-			asked:     Change,
+			asked:     ScopeChange,
 			changes:   known("web/src/App.tsx"),
-			wantScope: Change,
+			wantScope: ScopeChange,
 			wantRan: []ran{
 				{Name: "web", Command: "npx vitest --changed $REDPACT_BASE", Narrowed: true},
 				{Name: "lint", Command: "golangci-lint run"},
@@ -99,9 +99,9 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:      "a test without paths always runs",
-			asked:     Change,
+			asked:     ScopeChange,
 			changes:   known("internal/app/run.go"),
-			wantScope: Change,
+			wantScope: ScopeChange,
 			wantRan: []ran{
 				{Name: "unit", Command: "go test ./..."},
 				{Name: "lint", Command: "golangci-lint run"},
@@ -110,9 +110,9 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:      "no changed files skips every test with paths",
-			asked:     Change,
+			asked:     ScopeChange,
 			changes:   known(),
-			wantScope: Change,
+			wantScope: ScopeChange,
 			wantRan:   []ran{{Name: "lint", Command: "golangci-lint run"}},
 			wantSkipped: []Skip{
 				{Name: "unit", Reason: Unaffected},
@@ -121,9 +121,9 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:      "a file only a non-default test claims is not unmatched",
-			asked:     Change,
+			asked:     ScopeChange,
 			changes:   known("docs/guide.md"),
-			wantScope: Change,
+			wantScope: ScopeChange,
 			wantRan:   []ran{{Name: "lint", Command: "golangci-lint run"}},
 			wantSkipped: []Skip{
 				{Name: "unit", Reason: Unaffected},
@@ -132,10 +132,10 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:          "a file no test claims runs everything",
-			asked:         Change,
+			asked:         ScopeChange,
 			changes:       known("README.md", "web/a.ts"),
-			wantScope:     Full,
-			wantEscalated: UnmatchedChange,
+			wantScope:     ScopeFull,
+			wantEscalated: EscalationUnmatchedChange,
 			wantRan: []ran{
 				{Name: "unit", Command: "go test ./..."},
 				{Name: "web", Command: "npm run check"},
@@ -144,10 +144,10 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:          "changed settings run everything",
-			asked:         Change,
+			asked:         ScopeChange,
 			changes:       known(".redpact/settings.json", "web/a.ts"),
-			wantScope:     Full,
-			wantEscalated: SettingsChanged,
+			wantScope:     ScopeFull,
+			wantEscalated: EscalationSettingsChanged,
 			wantRan: []ran{
 				{Name: "unit", Command: "go test ./..."},
 				{Name: "web", Command: "npm run check"},
@@ -156,10 +156,10 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:          "no base runs everything",
-			asked:         Change,
+			asked:         ScopeChange,
 			changes:       Changes{},
-			wantScope:     Full,
-			wantEscalated: NoBase,
+			wantScope:     ScopeFull,
+			wantEscalated: EscalationNoBase,
 			wantRan: []ran{
 				{Name: "unit", Command: "go test ./..."},
 				{Name: "web", Command: "npm run check"},
@@ -168,9 +168,9 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:      "full runs every default test whole",
-			asked:     Full,
+			asked:     ScopeFull,
 			changes:   known("web/a.ts"),
-			wantScope: Full,
+			wantScope: ScopeFull,
 			wantRan: []ran{
 				{Name: "unit", Command: "go test ./..."},
 				{Name: "web", Command: "npm run check"},
@@ -179,15 +179,15 @@ func TestSelect(t *testing.T) {
 		},
 		{
 			name:      "names run whole whatever was asked",
-			asked:     Change,
+			asked:     ScopeChange,
 			names:     []string{"web"},
 			changes:   known("main.go"),
-			wantScope: Named,
+			wantScope: ScopeNamed,
 			wantRan:   []ran{{Name: "web", Command: "npm run check"}},
 		},
 		{
 			name:    "unknown name",
-			asked:   Full,
+			asked:   ScopeFull,
 			names:   []string{"e2e"},
 			wantErr: ErrNoMatch,
 		},
@@ -220,13 +220,13 @@ func TestSelect(t *testing.T) {
 
 func TestSelectWithoutPathsKeepsTodaysRun(t *testing.T) {
 	defs := map[string]Def{
-		"unit": {Name: "unit", Mode: InProcess, Command: "go test ./..."},
+		"unit": {Name: "unit", Mode: ModeInProcess, Command: "go test ./..."},
 	}
-	got, err := Select(defs, nil, nil, Change, Changes{Base: "abc", Files: []string{"README.md"}})
+	got, err := Select(defs, nil, nil, ScopeChange, Changes{Base: "abc", Files: []string{"README.md"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Scope != Change || got.Escalated != "" || len(got.Tests) != 1 || got.Tests[0].Command != "go test ./..." {
+	if got.Scope != ScopeChange || got.Escalated != "" || len(got.Tests) != 1 || got.Tests[0].Command != "go test ./..." {
 		t.Fatalf("got %+v", got)
 	}
 }

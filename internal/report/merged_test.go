@@ -25,7 +25,7 @@ func (g *fakeMergeCheckGit) WorkMerged(_ context.Context, _, head, into string) 
 
 func TestMergeCheck(t *testing.T) {
 	const root = "/repo/wt"
-	merged := &evidence.Delivery{State: evidence.DeliveryMerged, Version: 2, Head: "h2", Into: "main"}
+	merged := &evidence.Delivery{State: evidence.DeliveryStateMerged, Version: 2, Head: "h2", Into: "main"}
 	tests := []struct {
 		name               string
 		report             *Report // nil: no report
@@ -44,7 +44,7 @@ func TestMergeCheck(t *testing.T) {
 		{name: "a merged delivery of an older version does not", report: &Report{Version: 3, Delivery: merged}},
 		{
 			name:   "a delivery not merged yet does not",
-			report: &Report{Version: 2, Delivery: &evidence.Delivery{State: evidence.DeliveryQueued, Version: 2, Head: "h2", Into: "main"}},
+			report: &Report{Version: 2, Delivery: &evidence.Delivery{State: evidence.DeliveryStateQueued, Version: 2, Head: "h2", Into: "main"}},
 		},
 		{name: "git fails", gitErr: errors.New("not a repository"), wantErr: true},
 		{name: "an unreadable report stops before git", corrupt: true, wantErr: true},

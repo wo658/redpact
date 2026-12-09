@@ -10,5 +10,5 @@
   "arrowParens": "always",
   "endOfLine": "lf",
   "sortPackageJson": false,
-  "ignorePatterns": ["dist/**", "public/**", "patches/**", "licenses/**", "package-lock.json"]
+  "ignorePatterns": ["src/api/generated/**", "dist/**", "public/**", "patches/**", "licenses/**", "package-lock.json"]
 }

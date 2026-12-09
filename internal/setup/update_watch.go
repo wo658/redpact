@@ -40,7 +40,7 @@ const UpdateCheckEvery = time.Hour
 // Watch asks for the newest release once a local day and installs it when a
 // person asks the runtime to.
 type Watch struct {
-	Service UpdateService
+	Service UpdateService `tstype:"-"`
 	Memory  Memory
 	// Now is the clock; its location decides where a day starts.
 	Now func() time.Time

@@ -6,68 +6,75 @@ import "time"
 type DeliveryState string
 
 const (
-	// NotDelivered: nothing was asked.
-	NotDelivered DeliveryState = "none"
-	// DeliveryQueued and DeliveryMerging: waiting for, or in, the steps.
-	DeliveryQueued  DeliveryState = "queued"
-	DeliveryMerging DeliveryState = "merging"
-	// DeliveryResolving: a merge agent is working on a conflict.
-	DeliveryResolving DeliveryState = "resolving"
-	// DeliveryPushing: the branch is on its way to a pull request.
-	DeliveryPushing DeliveryState = "pushing"
-	// DeliveryPROpen: the pull request is open and waits for people on
+	// DeliveryStateNone: nothing was asked.
+	DeliveryStateNone DeliveryState = "none"
+	// DeliveryStateQueued and DeliveryMerging: waiting for, or in, the steps.
+	DeliveryStateQueued  DeliveryState = "queued"
+	DeliveryStateMerging DeliveryState = "merging"
+	// DeliveryStateResolving: a merge agent is working on a conflict.
+	DeliveryStateResolving DeliveryState = "resolving"
+	// DeliveryStatePushing: the branch is on its way to a pull request.
+	DeliveryStatePushing DeliveryState = "pushing"
+	// DeliveryStatePROpen: the pull request is open and waits for people on
 	// GitHub.
-	DeliveryPROpen DeliveryState = "pr_open"
-	// DeliveryMerged: the target branch holds the work.
-	DeliveryMerged DeliveryState = "merged"
-	// DeliveryConflict and DeliveryFailed: nothing was landed.
-	DeliveryConflict DeliveryState = "conflict"
-	DeliveryFailed   DeliveryState = "failed"
+	DeliveryStatePROpen DeliveryState = "pr_open"
+	// DeliveryStateMerged: the target branch holds the work.
+	DeliveryStateMerged DeliveryState = "merged"
+	// DeliveryStateConflict and DeliveryFailed: nothing was landed.
+	DeliveryStateConflict DeliveryState = "conflict"
+	DeliveryStateFailed   DeliveryState = "failed"
 )
 
 // DeliveryReason says why nothing was landed.
 type DeliveryReason string
 
 const (
-	// ReasonStale: while the delivery waited, the worktree's commit or the
+	// DeliveryReasonNone: something was landed, or nothing failed yet.
+	DeliveryReasonNone DeliveryReason = ""
+	// DeliveryReasonStale: while the delivery waited, the worktree's commit or the
 	// report's version changed, or the person asked for changes.
-	ReasonStale DeliveryReason = "stale"
-	// ReasonUncommitted: the worktree has changes that are not committed.
-	ReasonUncommitted DeliveryReason = "uncommitted"
-	// ReasonConflict: the merge conflicts.
-	ReasonConflict DeliveryReason = "conflict"
-	// ReasonTestsFailed: the tests on the merged code refused the merge.
-	ReasonTestsFailed DeliveryReason = "tests_failed"
-	// ReasonTargetMoved: the target branch kept moving under the merge.
-	ReasonTargetMoved DeliveryReason = "target_moved"
-	// ReasonTargetDirty: the target is checked out with uncommitted changes.
-	ReasonTargetDirty DeliveryReason = "target_dirty"
-	// ReasonAgentFailed: the merge agent did not finish, or left conflicts.
-	ReasonAgentFailed DeliveryReason = "agent_failed"
-	// ReasonAgentOverreach: the merge agent changed files that did not
+	DeliveryReasonStale DeliveryReason = "stale"
+	// DeliveryReasonUncommitted: the worktree has changes that are not committed.
+	DeliveryReasonUncommitted DeliveryReason = "uncommitted"
+	// DeliveryReasonConflict: the merge conflicts.
+	DeliveryReasonConflict DeliveryReason = "conflict"
+	// DeliveryReasonTestsFailed: the tests on the merged code refused the merge.
+	DeliveryReasonTestsFailed DeliveryReason = "tests_failed"
+	// DeliveryReasonTargetMoved: the target branch kept moving under the merge.
+	DeliveryReasonTargetMoved DeliveryReason = "target_moved"
+	// DeliveryReasonTargetDirty: the target is checked out with uncommitted changes.
+	DeliveryReasonTargetDirty DeliveryReason = "target_dirty"
+	// DeliveryReasonAgentFailed: the merge agent did not finish, or left conflicts.
+	DeliveryReasonAgentFailed DeliveryReason = "agent_failed"
+	// DeliveryReasonAgentOverreach: the merge agent changed files that did not
 	// conflict.
-	ReasonAgentOverreach DeliveryReason = "agent_overreach"
-	// ReasonCanceled: the runtime stopped during the delivery.
-	ReasonCanceled DeliveryReason = "canceled"
-	// ReasonRemoteDiverged: the remote branch holds commits the delivered
+	DeliveryReasonAgentOverreach DeliveryReason = "agent_overreach"
+	// DeliveryReasonCanceled: the runtime stopped during the delivery.
+	DeliveryReasonCanceled DeliveryReason = "canceled"
+	// DeliveryReasonRemoteDiverged: the remote branch holds commits the delivered
 	// head does not.
-	ReasonRemoteDiverged DeliveryReason = "remote_diverged"
-	// ReasonBaseNotMerged: the head a pull request would push does not
+	DeliveryReasonRemoteDiverged DeliveryReason = "remote_diverged"
+	// DeliveryReasonBaseNotMerged: the head a pull request would push does not
 	// hold origin's target, which the branch's own agent merges in first.
-	ReasonBaseNotMerged DeliveryReason = "base_not_merged"
-	// ReasonPushFailed and ReasonGHFailed: git push or the gh CLI failed.
-	ReasonPushFailed DeliveryReason = "push_failed"
-	ReasonGHFailed   DeliveryReason = "gh_failed"
-	// ReasonPRClosed: the pull request was closed without merging.
-	ReasonPRClosed DeliveryReason = "pr_closed"
-	// ReasonInternal: Git or the runtime failed; the detail says how.
-	ReasonInternal DeliveryReason = "internal"
+	DeliveryReasonBaseNotMerged DeliveryReason = "base_not_merged"
+	// DeliveryReasonPushFailed and ReasonGHFailed: git push or the gh CLI failed.
+	DeliveryReasonPushFailed DeliveryReason = "push_failed"
+	DeliveryReasonGHFailed   DeliveryReason = "gh_failed"
+	// DeliveryReasonPRClosed: the pull request was closed without merging.
+	DeliveryReasonPRClosed DeliveryReason = "pr_closed"
+	// DeliveryReasonInternal: Git or the runtime failed; the detail says how.
+	DeliveryReasonInternal DeliveryReason = "internal"
 )
 
-// Ways of delivering: merge locally, or push and open a pull request.
+// How is a way of delivering: merge locally, or push and open a pull
+// request.
+type How string
+
 const (
-	HowMerge = "merge"
-	HowPR    = "pr"
+	// HowNone: nothing was asked.
+	HowNone  How = ""
+	HowMerge How = "merge"
+	HowPR    How = "pr"
 )
 
 // Delivery is what the merge manager did with the work a person asked it
@@ -76,7 +83,7 @@ const (
 type Delivery struct {
 	AutoResolve bool          `json:"autoResolve,omitempty"`
 	State       DeliveryState `json:"state"`
-	How         string        `json:"how"`
+	How         How           `json:"how"`
 	// Into is the local branch the work is landed on; for a pull request,
 	// the branch on origin it targets.
 	Into string `json:"into"`
@@ -105,14 +112,14 @@ type Delivery struct {
 
 // NoDelivery is the delivery of a checkout nothing was asked for.
 func NoDelivery() Delivery {
-	return Delivery{State: NotDelivered, Conflicts: []string{}}
+	return Delivery{State: DeliveryStateNone, Conflicts: []string{}}
 }
 
 // Whole fills what a stored delivery may leave out, so the state is never
 // empty and the conflicts are an array in JSON.
 func (d Delivery) Whole() Delivery {
 	if d.State == "" {
-		d.State = NotDelivered
+		d.State = DeliveryStateNone
 	}
 	if d.Conflicts == nil {
 		d.Conflicts = []string{}
@@ -122,5 +129,5 @@ func (d Delivery) Whole() Delivery {
 
 // InProgress reports whether the merge manager still works on the delivery.
 func (d Delivery) InProgress() bool {
-	return d.State == DeliveryQueued || d.State == DeliveryMerging || d.State == DeliveryResolving || d.State == DeliveryPushing
+	return d.State == DeliveryStateQueued || d.State == DeliveryStateMerging || d.State == DeliveryStateResolving || d.State == DeliveryStatePushing
 }

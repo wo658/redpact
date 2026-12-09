@@ -29,7 +29,7 @@ func (m MergeCheck) Merged(ctx context.Context, root string) (bool, error) {
 	// GitHub may have squashed the branch. Its merged delivery proves the
 	// exact head landed even without local ancestry.
 	var head, into string
-	if d := r.Delivery; d != nil && d.State == evidence.DeliveryMerged && d.Version == r.Version {
+	if d := r.Delivery; d != nil && d.State == evidence.DeliveryStateMerged && d.Version == r.Version {
 		head, into = d.Head, d.Into
 	}
 	return m.Git.WorkMerged(ctx, root, head, into)

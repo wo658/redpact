@@ -25,7 +25,7 @@ type Listing struct {
 // TestListed is one declared test.
 type TestListed struct {
 	Name    string `json:"name"`
-	Mode    string `json:"mode"`
+	Mode    Mode   `json:"mode"`
 	Dir     string `json:"dir,omitempty"`
 	Command string `json:"command"`
 	// Timeout is a duration such as "30m0s".
@@ -79,7 +79,7 @@ type ReportListed struct {
 
 // DeliveryListed is the way of delivering offered first.
 type DeliveryListed struct {
-	How string `json:"how"`
+	How How `json:"how"`
 }
 
 // MachineListing is the machine's config.json as the runtime API shows it.
@@ -145,7 +145,7 @@ func ListMachine(l Local) MachineListing {
 
 func listTest(d Def, isDefault bool) TestListed {
 	out := TestListed{
-		Name: d.Name, Mode: string(d.Mode), Dir: d.Dir, Command: d.Command,
+		Name: d.Name, Mode: d.Mode, Dir: d.Dir, Command: d.Command,
 		Timeout: d.Timeout.String(), Default: isDefault,
 		ChangeCommand: d.ChangeCommand, Paths: d.Paths, Uses: d.Uses,
 	}

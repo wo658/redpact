@@ -25,19 +25,6 @@ import (
 // MaxCommits caps the commits a report lists.
 const MaxCommits = 50
 
-// State is where a report is between the agent and the person.
-type State string
-
-// States. The last four repeat a stored delivery that still stands.
-const (
-	Draft            State = "draft"
-	Review           State = "review"
-	StateMerging     State = "merging"
-	StateMerged      State = "merged"
-	StateMergeFailed State = "merge_failed"
-	StatePROpen      State = "pr_open"
-)
-
 // Errors of the transitions.
 var (
 	// ErrEmpty: a summary or a change request has no text.
@@ -75,7 +62,7 @@ type Summary struct {
 	Text string `json:"text"`
 	// Format is html or markdown; empty for summaries stored before formats
 	// were kept.
-	Format string               `json:"format,omitempty"`
+	Format Format               `json:"format,omitempty"`
 	At     time.Time            `json:"at"`
 	Source evidence.SourceState `json:"source"`
 }
@@ -94,27 +81,27 @@ type ChangeRequest struct {
 	Version int `json:"version"`
 	// AnsweredBy is the version whose summary closed the request; nil while
 	// it is open, when the merge closed it, or when it is not known.
-	AnsweredBy *int `json:"answeredBy"`
+	AnsweredBy *int `json:"answeredBy" tstype:"number | null,required"`
 }
 
 // StateOf decides a report's state from what is stored and the code the
 // worktree holds now. A zero now means the worktree could not be read, which
 // proves nothing about the code a delivery was asked for.
-func StateOf(r Report, now evidence.SourceState) State {
+func StateOf(r Report, now evidence.SourceState) evidence.ReportState {
 	switch d := Standing(r, now); {
 	case d.InProgress():
-		return StateMerging
-	case d.State == evidence.DeliveryMerged:
-		return StateMerged
-	case d.State == evidence.DeliveryPROpen:
-		return StatePROpen
-	case d.State == evidence.DeliveryConflict || d.State == evidence.DeliveryFailed:
-		return StateMergeFailed
+		return evidence.ReportStateMerging
+	case d.State == evidence.DeliveryStateMerged:
+		return evidence.ReportStateMerged
+	case d.State == evidence.DeliveryStatePROpen:
+		return evidence.ReportStatePROpen
+	case d.State == evidence.DeliveryStateConflict || d.State == evidence.DeliveryStateFailed:
+		return evidence.ReportStateMergeFailed
 	}
 	if r.Summary == nil || len(r.OpenRequests()) > 0 {
-		return Draft
+		return evidence.ReportStateDraft
 	}
-	return Review
+	return evidence.ReportStateReview
 }
 
 // IsZero says whether nothing was ever stored for the report: no summary,
@@ -155,12 +142,12 @@ func sameCommitted(a, b evidence.SourceState) bool {
 
 // Submit stores a new summary in format, written on source, while the base
 // branch is at base: the next version, with the open change requests closed.
-func Submit(r Report, text, format string, source evidence.SourceState, base string, at time.Time) (Report, error) {
+func Submit(r Report, text string, format Format, source evidence.SourceState, base string, at time.Time) (Report, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return r, ErrEmpty
 	}
-	if format != HTML && format != Markdown {
+	if format != FormatHTML && format != FormatMarkdown {
 		return r, ErrFormat
 	}
 	if source.Changes != "" {

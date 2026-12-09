@@ -28,120 +28,120 @@ func TestDeliveryNext(t *testing.T) {
 		now      evidence.SourceState
 		want     string
 	}{
-		{name: "queued", delivery: evidence.Delivery{State: evidence.DeliveryQueued}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
-		{name: "merging", delivery: evidence.Delivery{State: evidence.DeliveryMerging}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
-		{name: "resolving", delivery: evidence.Delivery{State: evidence.DeliveryResolving}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
-		{name: "merged", delivery: evidence.Delivery{State: evidence.DeliveryMerged, Commit: "m1"}, now: code, want: "This work is on main. Nothing more to do here."},
+		{name: "queued", delivery: evidence.Delivery{State: evidence.DeliveryStateQueued}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
+		{name: "merging", delivery: evidence.Delivery{State: evidence.DeliveryStateMerging}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
+		{name: "resolving", delivery: evidence.Delivery{State: evidence.DeliveryStateResolving}, now: code, want: "This work is being merged into main. Leave the worktree as it is until that ends; `redpact result` shows how it went."},
+		{name: "merged", delivery: evidence.Delivery{State: evidence.DeliveryStateMerged, Commit: "m1"}, now: code, want: "This work is on main. Nothing more to do here."},
 		{
 			name:     "merged, with a request left open",
-			delivery: evidence.Delivery{State: evidence.DeliveryMerged},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateMerged},
 			requests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}},
 			now:      code,
 			want:     "This work is on main. Nothing more to do here.",
 		},
 		{
 			name:     "conflict: the change request says what to do",
-			delivery: evidence.Delivery{State: evidence.DeliveryConflict, Reason: evidence.ReasonConflict, Conflicts: []string{"a.txt"}},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateConflict, Reason: evidence.DeliveryReasonConflict, Conflicts: []string{"a.txt"}},
 			requests: []report.ChangeRequest{{ID: 1, Body: conflictBody, At: at, Open: true, By: report.ByRedpact}},
 			now:      code,
 			want:     "The merge into main stopped on a conflict; nothing was merged. " + conflictBody + " Never merge into main yourself.",
 		},
 		{
 			name:     "tests failed on the merged code",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonTestsFailed, Detail: "the verdict on the merged code is blocked, not ready", RunID: "r9"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonTestsFailed, Detail: "the verdict on the merged code is blocked, not ready", RunID: "r9"},
 			now:      code,
 			want:     "Nothing was merged into main: the code merged with it did not pass (the verdict on the merged code is blocked, not ready). Merge main into this branch, fix what fails, commit, run `redpact test --full`, then submit a new summary with " + hint + "; a person then decides on it again.",
 		},
 		{
 			name:     "the target kept moving",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonTargetMoved, Detail: "main moved while the merge was tested, 3 times in a row"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonTargetMoved, Detail: "main moved while the merge was tested, 3 times in a row"},
 			now:      code,
 			want:     "Nothing was merged: main moved while the merge was tested, 3 times in a row. " + again,
 		},
 		{
 			name:     "the target has uncommitted changes",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonTargetDirty, Detail: "main is checked out at /repo, which has uncommitted changes"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonTargetDirty, Detail: "main is checked out at /repo, which has uncommitted changes"},
 			now:      code,
 			want:     "Nothing was merged: main is checked out at /repo, which has uncommitted changes. Tell the user; once those changes are committed or put away they can ask Redpact to merge this code again. Leave the code as it is.",
 		},
 		{
 			name:     "the worktree has uncommitted changes",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonUncommitted, Detail: "d"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonUncommitted, Detail: "d"},
 			now:      code,
 			want:     "Nothing was merged: this worktree has changes that are not committed. Commit them, run `redpact test --full`, then submit a new summary with " + hint + "; a person then decides on the committed work.",
 		},
 		{
 			name:     "the merge agent failed",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonAgentFailed, Detail: "the merge agent left conflict markers in: a.txt"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonAgentFailed, Detail: "the merge agent left conflict markers in: a.txt"},
 			requests: []report.ChangeRequest{{ID: 1, Body: conflictBody, At: at, Open: true, By: report.ByRedpact}},
 			now:      code,
 			want:     "Nothing was merged into main: Redpact's merge agent did not resolve the conflicts (the merge agent left conflict markers in: a.txt). Merge main into this branch, resolve the conflicts, commit, run `redpact test --full`, then submit a new summary with " + hint + "; a person then decides on it again.",
 		},
 		{
 			name:     "the merge agent overreached",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonAgentOverreach, Detail: "the merge agent changed files that did not conflict: b.txt"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonAgentOverreach, Detail: "the merge agent changed files that did not conflict: b.txt"},
 			now:      code,
 			want:     "Nothing was merged into main: Redpact's merge agent did not resolve the conflicts (the merge agent changed files that did not conflict: b.txt). Merge main into this branch, resolve the conflicts, commit, run `redpact test --full`, then submit a new summary with " + hint + "; a person then decides on it again.",
 		},
 		{
 			name:     "the runtime stopped",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonCanceled, Detail: "the runtime stopped during the delivery"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonCanceled, Detail: "the runtime stopped during the delivery"},
 			now:      code,
 			want:     "Nothing was merged: the Redpact runtime stopped during the merge. " + again,
 		},
 		{
 			name:     "Git failed",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, Reason: evidence.ReasonInternal, Detail: "git: disk full"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonInternal, Detail: "git: disk full"},
 			now:      code,
 			want:     "Nothing was merged: git: disk full. Tell the user and wait for what they decide.",
 		},
 		{
 			name:     "pushing to a pull request",
-			delivery: evidence.Delivery{State: evidence.DeliveryPushing, How: evidence.HowPR},
+			delivery: evidence.Delivery{State: evidence.DeliveryStatePushing, How: evidence.HowPR},
 			now:      code,
 			want:     "This work is being pushed to a pull request on origin/main. Leave the worktree as it is until that ends; `redpact result` shows how it went.",
 		},
 		{
 			name:     "a pull request queued",
-			delivery: evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowPR},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowPR},
 			now:      code,
 			want:     "This work is being pushed to a pull request on origin/main. Leave the worktree as it is until that ends; `redpact result` shows how it went.",
 		},
 		{
 			name:     "pull request open",
-			delivery: evidence.Delivery{State: evidence.DeliveryPROpen, How: evidence.HowPR, URL: "https://github.com/o/r/pull/7"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStatePROpen, How: evidence.HowPR, URL: "https://github.com/o/r/pull/7"},
 			now:      code,
 			want:     "A pull request for this work is open at https://github.com/o/r/pull/7. People review and merge it on GitHub; nothing more to do here unless they ask for changes.",
 		},
 		{
 			name:     "a pull request whose base merge conflicts",
-			delivery: evidence.Delivery{State: evidence.DeliveryConflict, How: evidence.HowPR, Reason: evidence.ReasonConflict, Conflicts: []string{"a.txt"}},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateConflict, How: evidence.HowPR, Reason: evidence.DeliveryReasonConflict, Conflicts: []string{"a.txt"}},
 			requests: []report.ChangeRequest{{ID: 1, Body: conflictBody, At: at, Open: true, By: report.ByRedpact}},
 			now:      code,
 			want:     "Merging origin/main into this branch stopped on a conflict; nothing was pushed. " + conflictBody + " Never push this branch yourself.",
 		},
 		{
 			name:     "a pull request from a branch that lacks origin's target",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonBaseNotMerged, Detail: "h1 does not hold origin/main at om"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, How: evidence.HowPR, Reason: evidence.DeliveryReasonBaseNotMerged, Detail: "h1 does not hold origin/main at om"},
 			requests: []report.ChangeRequest{{ID: 1, Body: "Merge origin/main into this branch.", At: at, Open: true, By: report.ByRedpact}},
 			now:      code,
 			want:     "No pull request was opened: h1 does not hold origin/main at om. Merge origin/main into this branch. Never push this branch yourself.",
 		},
 		{
 			name:     "the remote branch diverged",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonRemoteDiverged, Detail: "origin/feat has commits this branch lacks"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, How: evidence.HowPR, Reason: evidence.DeliveryReasonRemoteDiverged, Detail: "origin/feat has commits this branch lacks"},
 			now:      code,
 			want:     "Nothing was pushed: origin/feat has commits this branch lacks. Tell the user; never push or force-push the branch yourself.",
 		},
 		{
 			name:     "gh failed",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonGHFailed, Detail: "gh: not signed in"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, How: evidence.HowPR, Reason: evidence.DeliveryReasonGHFailed, Detail: "gh: not signed in"},
 			now:      code,
 			want:     "The pull request was not opened: gh: not signed in. Tell the user and wait for what they decide.",
 		},
 		{
 			name:     "the pull request was closed",
-			delivery: evidence.Delivery{State: evidence.DeliveryFailed, How: evidence.HowPR, Reason: evidence.ReasonPRClosed, URL: "https://github.com/o/r/pull/7"},
+			delivery: evidence.Delivery{State: evidence.DeliveryStateFailed, How: evidence.HowPR, Reason: evidence.DeliveryReasonPRClosed, URL: "https://github.com/o/r/pull/7"},
 			now:      code,
 			want:     "The pull request https://github.com/o/r/pull/7 was closed without merging. Tell the user and wait for what they decide.",
 		},
@@ -158,7 +158,7 @@ func TestDeliveryNext(t *testing.T) {
 			stored.Delivery = &d
 			stored.ChangeRequests = tt.requests
 
-			view := report.NewView("816fc349d3fa", stored, tt.now, report.Facts{Verdict: &evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}}})
+			view := report.NewView("816fc349d3fa", stored, tt.now, report.Facts{Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}})
 			out := ResultOf(view, "LINK", defaultStyle)
 			if !out.OK {
 				t.Fatalf("result: ok %v; want ok whatever the delivery", out.OK)
@@ -195,13 +195,13 @@ func TestDeliveryNextOnceTheCodeMoved(t *testing.T) {
 	body := "Merging this branch into main conflicts in: a.txt. Merge main into this branch."
 	stored := report.Report{
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery:       &evidence.Delivery{State: evidence.DeliveryConflict, Reason: evidence.ReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, Conflicts: []string{"a.txt"}},
+		Delivery:       &evidence.Delivery{State: evidence.DeliveryStateConflict, Reason: evidence.DeliveryReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, Conflicts: []string{"a.txt"}},
 		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: body, At: at, Open: true, By: report.ByRedpact}},
 	}
 
 	out := ResultOf(report.NewView("816fc349d3fa", stored, moved, report.Facts{}), "LINK", defaultStyle)
 	want := `A person asked for changes: "rename it". ` + body + " Make them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "." + howToWrite
-	if out.State != report.Draft || out.Next != want {
+	if out.State != evidence.ReportStateDraft || out.Next != want {
 		t.Fatalf("result: state %s, next =\n%s\nwant draft and\n%s", out.State, out.Next, want)
 	}
 
@@ -218,7 +218,7 @@ func TestOutputSchemasDeclareTheDelivery(t *testing.T) {
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
 	stored := report.Report{
 		Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: code}, SubmittedAt: at, UpdatedAt: at,
-		Delivery:       &evidence.Delivery{State: evidence.DeliveryConflict, Reason: evidence.ReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, At: at, Conflicts: []string{"a.txt"}},
+		Delivery:       &evidence.Delivery{State: evidence.DeliveryStateConflict, Reason: evidence.DeliveryReasonConflict, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1, At: at, Conflicts: []string{"a.txt"}},
 		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "merge main in", At: at, Open: true, By: report.ByRedpact}},
 	}
 	states := []any{"none", "queued", "merging", "resolving", "pushing", "merged", "pr_open", "conflict", "failed"}

@@ -86,7 +86,7 @@ func TestRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Note(ctx, run("r1", b.ID, "/wt/b", evidence.Queued, time.Time{}))
+	r.Note(ctx, run("r1", b.ID, "/wt/b", evidence.StatusQueued, time.Time{}))
 
 	if err := r.Remove(b.ID); !errors.Is(err, ErrHasRuns) {
 		t.Fatalf("Remove with runs = %v, want ErrHasRuns", err)

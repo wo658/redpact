@@ -16,13 +16,6 @@ type Releaser interface {
 	Release(ctx context.Context, dir string) (runner.Released, error)
 }
 
-// Problem is why a request could not be done. Its shape is the error every
-// API answer and command output carries.
-type Problem struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
-
 // ReleaseOutput is the answer to releasing a worktree's workspace volume.
 // The runtime sends it and `redpact release` prints it as it is
 // (schema/release-output.schema.json).

@@ -15,14 +15,14 @@ import (
 type ServiceKind string
 
 const (
-	// KindInline services are defined in the list itself.
-	KindInline ServiceKind = "inline"
-	// KindCompose services are read from a Compose file in a repository.
-	KindCompose ServiceKind = "compose"
-	// KindExternal services are addresses Redpact does not start.
-	KindExternal ServiceKind = "external"
-	// KindApp services are a repository's app.
-	KindApp ServiceKind = "app"
+	// ServiceKindInline services are defined in the list itself.
+	ServiceKindInline ServiceKind = "inline"
+	// ServiceKindCompose services are read from a Compose file in a repository.
+	ServiceKindCompose ServiceKind = "compose"
+	// ServiceKindExternal services are addresses Redpact does not start.
+	ServiceKindExternal ServiceKind = "external"
+	// ServiceKindApp services are a repository's app.
+	ServiceKindApp ServiceKind = "app"
 )
 
 // SourceKind says which code of another repository an app runs.
@@ -212,7 +212,7 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 	case sources != 1:
 		add("set exactly one of provider, from or app")
 	case f.From != "":
-		svc.Kind = KindCompose
+		svc.Kind = ServiceKindCompose
 		repo, path, _ := strings.Cut(f.From, "/")
 		if _, ok := repos[repo]; !ok {
 			add("from: unknown repository %q", repo)
@@ -225,7 +225,7 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 			svc.ComposeService = f.Service
 		}
 	case f.App != "":
-		svc.Kind, svc.Repo = KindApp, f.App
+		svc.Kind, svc.Repo = ServiceKindApp, f.App
 		if _, ok := repos[f.App]; !ok {
 			add("app: unknown repository %q", f.App)
 		}
@@ -238,17 +238,17 @@ func parseService(name string, f fileService, repos map[string]string) (Service,
 		svc.Provider, svc.Image, svc.Command = f.Provider, f.Image, f.Command
 		switch f.Provider {
 		case "container":
-			svc.Kind = KindInline
+			svc.Kind = ServiceKindInline
 			if f.Image == "" {
 				add("image is required for a container")
 			}
 		case "process":
-			svc.Kind = KindInline
+			svc.Kind = ServiceKindInline
 			if f.Command == "" {
 				add("command is required for a process")
 			}
 		case "external":
-			svc.Kind = KindExternal
+			svc.Kind = ServiceKindExternal
 		default:
 			add("unknown provider %q; use container, process or external", f.Provider)
 		}
@@ -429,7 +429,7 @@ func Resolve(list ServiceList, uses []Use, self string) ([]Resolved, error) {
 			return nil
 		}
 		svc := list.Services[u.Name]
-		r := Resolved{Service: svc, Variant: u.Variant, Named: by == "", Self: svc.Kind == KindApp && svc.Repo == self}
+		r := Resolved{Service: svc, Variant: u.Variant, Named: by == "", Self: svc.Kind == ServiceKindApp && svc.Repo == self}
 		if by != "" {
 			r.UsedBy = []string{by}
 		}

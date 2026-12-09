@@ -50,8 +50,8 @@ type StatusSettings struct {
 
 // StatusReport is what `redpact status` prints about a stored report.
 type StatusReport struct {
-	State   report.State `json:"state"`
-	Version int          `json:"version"`
+	State   evidence.ReportState `json:"state"`
+	Version int                  `json:"version"`
 	// ChangeRequests holds the open requests' bodies; never null.
 	ChangeRequests []string `json:"changeRequests"`
 	// Delivery is the delivery that still stands; nil when there is none.
@@ -84,7 +84,7 @@ func storedStatus(stored report.Report, now evidence.SourceState) statusKnown {
 		return statusKnown{}
 	}
 	out := statusKnown{Report: &StatusReport{State: report.StateOf(stored, now), Version: stored.Version, ChangeRequests: stored.OpenRequests()}}
-	if d := report.Standing(stored, now); d.State != evidence.NotDelivered {
+	if d := report.Standing(stored, now); d.State != evidence.DeliveryStateNone {
 		out.Report.Delivery = &d
 	}
 	for _, c := range stored.ChangeRequests {

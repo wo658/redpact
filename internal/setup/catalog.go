@@ -67,7 +67,7 @@ func (c Catalog) List(ctx context.Context, projectID string) ([]Group, error) {
 		repos = p.Repos
 	}
 	groups := make([]Group, 0, 2)
-	for _, target := range []Target{Claude, Codex} {
+	for _, target := range []Target{TargetClaude, TargetCodex} {
 		places, err := c.places(ctx, target, repos)
 		if err != nil {
 			return nil, err
@@ -78,18 +78,18 @@ func (c Catalog) List(ctx context.Context, projectID string) ([]Group, error) {
 }
 
 func (c Catalog) places(ctx context.Context, target Target, repos []checkout.ProjectRepo) ([]Place, error) {
-	user, err := c.Service.Status(ctx, c.request(target, User, ""))
+	user, err := c.Service.Status(ctx, c.request(target, ScopeUser, ""))
 	if err != nil {
 		return nil, err
 	}
-	places := []Place{{Scope: User, Path: user.Path, State: user.State}}
+	places := []Place{{Scope: ScopeUser, Path: user.Path, State: user.State}}
 	for _, r := range repos {
-		place := Place{Scope: Repo, RepoID: r.ID, RepoName: r.Name}
-		st, err := c.Service.Status(ctx, c.request(target, Repo, r.Path))
+		place := Place{Scope: ScopeRepo, RepoID: r.ID, RepoName: r.Name}
+		st, err := c.Service.Status(ctx, c.request(target, ScopeRepo, r.Path))
 		var cerr *ConnectorError
 		switch {
 		case errors.As(err, &cerr) && cerr.Code == ConnectorNoWorktree:
-			place.State = Missing
+			place.State = ConnectorStateNoWorktree
 		case err != nil:
 			return nil, err
 		default:
@@ -103,10 +103,10 @@ func (c Catalog) places(ctx context.Context, target Target, repos []checkout.Pro
 // Install runs the same install as `redpact skills install` for one target.
 // Like it, it never replaces a file Redpact did not write.
 func (c Catalog) Install(ctx context.Context, req InstallRequest) (ConnectorResult, error) {
-	if req.Scope == User && req.Repo != "" {
+	if req.Scope == ScopeUser && req.Repo != "" {
 		return ConnectorResult{}, &ConnectorError{Code: Invalid, Err: errors.New("user scope takes no repository")}
 	}
-	if req.Scope != Repo {
+	if req.Scope != ScopeRepo {
 		return c.Service.Install(ctx, c.request(req.Target, req.Scope, ""))
 	}
 	if req.Repo == "" {
@@ -116,7 +116,7 @@ func (c Catalog) Install(ctx context.Context, req InstallRequest) (ConnectorResu
 	if err != nil {
 		return ConnectorResult{}, err
 	}
-	return c.Service.Install(ctx, c.request(req.Target, Repo, dir))
+	return c.Service.Install(ctx, c.request(req.Target, ScopeRepo, dir))
 }
 
 func (c Catalog) request(target Target, scope Scope, dir string) ConnectorRequest {

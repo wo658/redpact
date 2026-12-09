@@ -42,7 +42,7 @@ func reportNext(v report.View, link string) string {
 		return asked + " Make them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "."
 	}
 	problem, fix := verdictProblem(v.Facts.Verdict)
-	if v.State == report.Draft {
+	if v.State == evidence.ReportStateDraft {
 		if problem == "" && v.Facts.Uncommitted {
 			return "Commit the tested changes as they are, then submit your summary with " + SummaryHint + ". A report covers committed work only."
 		}
@@ -69,7 +69,7 @@ func verdictProblem(v *evidence.Verdict) (problem, fix string) {
 	switch {
 	case v == nil:
 		return "no full run has finished here yet", "Run `redpact test --full`"
-	case v.State == evidence.Ready:
+	case v.State == evidence.StateReady:
 		return "", ""
 	}
 	reasons := make([]string, len(v.Reasons))
@@ -134,18 +134,18 @@ func openRequests(requests []report.ChangeRequest) (people, redpact []string) {
 // report is in no merge state. Merging or
 // opening a pull request is a person's decision, and agents never merge or
 // push the work themselves, so no text asks for that.
-func mergeNext(state report.State, d evidence.Delivery, people, redpact []string) string {
+func mergeNext(state evidence.ReportState, d evidence.Delivery, people, redpact []string) string {
 	switch state {
-	case report.StateMerging:
+	case evidence.ReportStateMerging:
 		if d.How == evidence.HowPR {
 			return fmt.Sprintf("This work is being pushed to a pull request on origin/%s. Leave the worktree as it is until that ends; `redpact result` shows how it went.", d.Into)
 		}
 		return fmt.Sprintf("This work is being merged into %s. Leave the worktree as it is until that ends; `redpact result` shows how it went.", d.Into)
-	case report.StateMerged:
+	case evidence.ReportStateMerged:
 		return fmt.Sprintf("This work is on %s. Nothing more to do here.", d.Into)
-	case report.StatePROpen:
+	case evidence.ReportStatePROpen:
 		return fmt.Sprintf("A pull request for this work is open at %s. People review and merge it on GitHub; nothing more to do here unless they ask for changes.", d.URL)
-	case report.StateMergeFailed:
+	case evidence.ReportStateMergeFailed:
 	default:
 		return ""
 	}
@@ -163,20 +163,20 @@ func mergeNext(state report.State, d evidence.Delivery, people, redpact []string
 	}
 	var failed string
 	switch d.Reason {
-	case evidence.ReasonConflict:
+	case evidence.DeliveryReasonConflict:
 		// The change request the merge manager opened says what to do.
 		failed = join(fmt.Sprintf("The merge into %s stopped on a conflict; nothing was merged.", d.Into), strings.Join(redpact, " "), fmt.Sprintf("Never merge into %s yourself.", d.Into))
-	case evidence.ReasonTestsFailed:
+	case evidence.DeliveryReasonTestsFailed:
 		failed = fmt.Sprintf("Nothing was merged into %[1]s: the code merged with it did not pass (%[2]s). Merge %[1]s into this branch, fix what fails, %[3]s", d.Into, detail, resubmit)
-	case evidence.ReasonAgentFailed, evidence.ReasonAgentOverreach:
+	case evidence.DeliveryReasonAgentFailed, evidence.DeliveryReasonAgentOverreach:
 		failed = fmt.Sprintf("Nothing was merged into %[1]s: Redpact's merge agent did not resolve the conflicts (%[2]s). Merge %[1]s into this branch, resolve the conflicts, %[3]s", d.Into, detail, resubmit)
-	case evidence.ReasonUncommitted:
+	case evidence.DeliveryReasonUncommitted:
 		failed = "Nothing was merged: this worktree has changes that are not committed. Commit them, run `redpact test --full`, then submit a new summary with " + SummaryHint + "; a person then decides on the committed work."
-	case evidence.ReasonTargetMoved:
+	case evidence.DeliveryReasonTargetMoved:
 		failed = fmt.Sprintf("Nothing was merged: %s. %s", detail, again)
-	case evidence.ReasonTargetDirty:
+	case evidence.DeliveryReasonTargetDirty:
 		failed = fmt.Sprintf("Nothing was merged: %s. Tell the user; once those changes are committed or put away they can ask Redpact to merge this code again. Leave the code as it is.", detail)
-	case evidence.ReasonCanceled:
+	case evidence.DeliveryReasonCanceled:
 		failed = "Nothing was merged: the Redpact runtime stopped during the merge. " + again
 	default:
 		failed = fmt.Sprintf("Nothing was merged: %s. Tell the user and wait for what they decide.", detail)
@@ -189,16 +189,16 @@ func mergeNext(state report.State, d evidence.Delivery, people, redpact []string
 func pullRequestFailed(d evidence.Delivery, redpact []string) string {
 	const tell = "Tell the user and wait for what they decide."
 	switch d.Reason {
-	case evidence.ReasonConflict:
+	case evidence.DeliveryReasonConflict:
 		return join(fmt.Sprintf("Merging origin/%s into this branch stopped on a conflict; nothing was pushed.", d.Into), strings.Join(redpact, " "), "Never push this branch yourself.")
-	case evidence.ReasonBaseNotMerged:
+	case evidence.DeliveryReasonBaseNotMerged:
 		// The change request Redpact opened says what to do.
 		return join(fmt.Sprintf("No pull request was opened: %s.", d.Detail), strings.Join(redpact, " "), "Never push this branch yourself.")
-	case evidence.ReasonRemoteDiverged:
+	case evidence.DeliveryReasonRemoteDiverged:
 		return fmt.Sprintf("Nothing was pushed: %s. Tell the user; never push or force-push the branch yourself.", d.Detail)
-	case evidence.ReasonPushFailed, evidence.ReasonGHFailed:
+	case evidence.DeliveryReasonPushFailed, evidence.DeliveryReasonGHFailed:
 		return fmt.Sprintf("The pull request was not opened: %s. %s", d.Detail, tell)
-	case evidence.ReasonPRClosed:
+	case evidence.DeliveryReasonPRClosed:
 		return fmt.Sprintf("The pull request %s was closed without merging. %s", d.URL, tell)
 	}
 	return ""

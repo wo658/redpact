@@ -76,7 +76,7 @@ func cases(s xmlSuite, parent string) []evidence.Case {
 }
 
 func caseOf(c xmlCase, suite string) evidence.Case {
-	out := evidence.Case{Suite: c.Classname, Name: c.Name, Status: evidence.CasePassed}
+	out := evidence.Case{Suite: c.Classname, Name: c.Name, Status: evidence.CaseStatusPassed}
 	if out.Suite == "" {
 		out.Suite = suite
 	}
@@ -87,9 +87,9 @@ func caseOf(c xmlCase, suite string) evidence.Case {
 	failed := append(append([]xmlFailed{}, c.Failures...), c.Errors...)
 	switch {
 	case len(failed) > 0:
-		out.Status = evidence.CaseFailed
+		out.Status = evidence.CaseStatusFailed
 	case c.Skipped != nil:
-		out.Status = evidence.CaseSkipped
+		out.Status = evidence.CaseStatusSkipped
 		return out
 	default:
 		return out

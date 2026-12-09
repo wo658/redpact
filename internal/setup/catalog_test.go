@@ -24,7 +24,7 @@ var commerce = checkout.Project{ID: "commerce", Name: "Commerce", Repos: []check
 }}
 
 func TestCatalogList(t *testing.T) {
-	codexUserPlace := Place{Scope: User, Path: codexUser, State: NotInstalled}
+	codexUserPlace := Place{Scope: ScopeUser, Path: codexUser, State: ConnectorStateNotInstalled}
 	tests := []struct {
 		name     string
 		project  string
@@ -42,25 +42,25 @@ func TestCatalogList(t *testing.T) {
 				webSkill:  "my own skill\n",
 			},
 			want: []Group{
-				{Target: Claude, Places: []Place{
-					{Scope: User, Path: userSkill, State: Installed},
-					{Scope: Repo, RepoID: "r-shop", RepoName: "shop", Path: shopSkill, State: UpdateAvailable},
-					{Scope: Repo, RepoID: "r-web", RepoName: "web", Path: webSkill, State: Foreign},
-					{Scope: Repo, RepoID: "r-gone", RepoName: "gone", State: Missing},
+				{Target: TargetClaude, Places: []Place{
+					{Scope: ScopeUser, Path: userSkill, State: ConnectorStateInstalled},
+					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: shopSkill, State: ConnectorStateUpdateAvailable},
+					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: webSkill, State: ConnectorStateConflict},
+					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree},
 				}},
-				{Target: Codex, Places: []Place{
+				{Target: TargetCodex, Places: []Place{
 					codexUserPlace,
-					{Scope: Repo, RepoID: "r-shop", RepoName: "shop", Path: codexShop, State: Installed},
-					{Scope: Repo, RepoID: "r-web", RepoName: "web", Path: "/src/web/.agents/skills/redpact/SKILL.md", State: NotInstalled},
-					{Scope: Repo, RepoID: "r-gone", RepoName: "gone", State: Missing},
+					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: codexShop, State: ConnectorStateInstalled},
+					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: "/src/web/.agents/skills/redpact/SKILL.md", State: ConnectorStateNotInstalled},
+					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree},
 				}},
 			},
 		},
 		{
 			name: "no project lists the user scope only",
 			want: []Group{
-				{Target: Claude, Places: []Place{{Scope: User, Path: userSkill, State: NotInstalled}}},
-				{Target: Codex, Places: []Place{codexUserPlace}},
+				{Target: TargetClaude, Places: []Place{{Scope: ScopeUser, Path: userSkill, State: ConnectorStateNotInstalled}}},
+				{Target: TargetCodex, Places: []Place{codexUserPlace}},
 			},
 		},
 		{name: "unknown project", project: "nope", wantCode: NotFound},
@@ -99,17 +99,17 @@ func TestCatalogInstall(t *testing.T) {
 		wantCode   ConnectorCode
 		wantFile   string
 	}{
-		{name: "user scope", req: InstallRequest{Target: Claude, Scope: User}, wantPath: userSkill, wantAction: ConnectorCreated, wantFile: content},
-		{name: "a project's repository", req: InstallRequest{Target: Claude, Scope: Repo, Repo: "r-shop"}, existing: map[string]string{shopSkill: "old\n" + Marker + " -->\n"}, wantPath: shopSkill, wantAction: Updated, wantFile: content},
-		{name: "already there", req: InstallRequest{Target: Claude, Scope: User}, existing: map[string]string{userSkill: content}, wantPath: userSkill, wantAction: Unchanged, wantFile: content},
-		{name: "never overwrites a foreign file", req: InstallRequest{Target: Claude, Scope: Repo, Repo: "r-web"}, existing: map[string]string{webSkill: "my own skill\n"}, wantPath: webSkill, wantCode: Conflict, wantFile: "my own skill\n"},
-		{name: "repository folder gone", req: InstallRequest{Target: Claude, Scope: Repo, Repo: "r-gone"}, wantCode: ConnectorNoWorktree},
-		{name: "unknown repository", req: InstallRequest{Target: Claude, Scope: Repo, Repo: "nope"}, wantCode: NotFound},
-		{name: "repo scope without a repository", req: InstallRequest{Target: Claude, Scope: Repo}, wantCode: Invalid},
-		{name: "user scope with a repository", req: InstallRequest{Target: Claude, Scope: User, Repo: "r-shop"}, wantCode: Invalid},
-		{name: "codex user", req: InstallRequest{Target: Codex, Scope: User}, wantPath: codexUser, wantAction: ConnectorCreated, wantFile: content},
-		{name: "codex repository", req: InstallRequest{Target: Codex, Scope: Repo, Repo: "r-shop"}, wantPath: codexShop, wantAction: ConnectorCreated, wantFile: content},
-		{name: "unknown target", req: InstallRequest{Target: "unknown", Scope: User}, wantCode: ConnectorNotSupported},
+		{name: "user scope", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser}, wantPath: userSkill, wantAction: ConnectorActionCreated, wantFile: content},
+		{name: "a project's repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-shop"}, existing: map[string]string{shopSkill: "old\n" + Marker + " -->\n"}, wantPath: shopSkill, wantAction: ConnectorActionUpdated, wantFile: content},
+		{name: "already there", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userSkill: content}, wantPath: userSkill, wantAction: ConnectorActionUnchanged, wantFile: content},
+		{name: "never overwrites a foreign file", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-web"}, existing: map[string]string{webSkill: "my own skill\n"}, wantPath: webSkill, wantCode: Conflict, wantFile: "my own skill\n"},
+		{name: "repository folder gone", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-gone"}, wantCode: ConnectorNoWorktree},
+		{name: "unknown repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "nope"}, wantCode: NotFound},
+		{name: "repo scope without a repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo}, wantCode: Invalid},
+		{name: "user scope with a repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser, Repo: "r-shop"}, wantCode: Invalid},
+		{name: "codex user", req: InstallRequest{Target: TargetCodex, Scope: ScopeUser}, wantPath: codexUser, wantAction: ConnectorActionCreated, wantFile: content},
+		{name: "codex repository", req: InstallRequest{Target: TargetCodex, Scope: ScopeRepo, Repo: "r-shop"}, wantPath: codexShop, wantAction: ConnectorActionCreated, wantFile: content},
+		{name: "unknown target", req: InstallRequest{Target: "unknown", Scope: ScopeUser}, wantCode: ConnectorNotSupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

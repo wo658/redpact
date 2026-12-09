@@ -62,7 +62,7 @@ func printReport(w io.Writer, r setup.Report) {
 func summary(c setup.Check) string {
 	var parts []string
 	for _, p := range []string{c.Version, c.Detail, c.Path} {
-		if p != "" && (c.Level == setup.OK || p != c.Path) {
+		if p != "" && (c.Level == setup.LevelOK || p != c.Path) {
 			parts = append(parts, p)
 		}
 	}

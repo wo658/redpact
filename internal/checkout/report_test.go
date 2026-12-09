@@ -16,7 +16,7 @@ func (f fakeReports) Ref(id string, now func() evidence.SourceState) (*evidence.
 	if !f[id] {
 		return nil, evidence.NoDelivery()
 	}
-	return &evidence.ReportRef{ID: id, State: "on " + now().Tree, SubmittedAt: t0}, evidence.Delivery{State: evidence.DeliveryMerged, Into: "main"}
+	return &evidence.ReportRef{ID: id, State: evidence.ReportState("on " + now().Tree), SubmittedAt: t0}, evidence.Delivery{State: evidence.DeliveryStateMerged, Into: "main"}
 }
 
 type sourceCounter struct {
@@ -55,7 +55,7 @@ func TestReportFollowsTheWorktree(t *testing.T) {
 			store := &fakeStore{}
 			r := New(git, store, fakeClock{})
 			r.UseReports(tt.reports)
-			finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0)
+			finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0)
 			finished.Source = &evidence.Source{Start: &tested, End: &tested}
 			r.Note(context.Background(), finished)
 
@@ -63,7 +63,7 @@ func TestReportFollowsTheWorktree(t *testing.T) {
 			got, _ := r.Get("aaaaaaaaaaaa")
 			state := ""
 			if got.Report != nil {
-				state = got.Report.State
+				state = string(got.Report.State)
 			}
 			if (got.Report != nil) != (tt.want != "") || state != tt.want {
 				t.Fatalf("Get report = %+v, want state %q", got.Report, tt.want)
@@ -90,7 +90,7 @@ func TestReportWithoutAVerdict(t *testing.T) {
 	git := &fakeGit{branches: map[string]string{"/wt/a": "feature"}, source: map[string]evidence.SourceState{"/wt/a": {Tree: "t1"}}}
 	r := New(git, &fakeStore{}, fakeClock{})
 	r.UseReports(fakeReports{"aaaaaaaaaaaa": true})
-	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Queued, t0))
+	r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusQueued, t0))
 	got, _ := r.Get("aaaaaaaaaaaa")
 	if got.Report == nil || got.Report.State != "on t1" {
 		t.Fatalf("report = %+v, want one read on t1", got.Report)
@@ -113,10 +113,10 @@ func TestDeliveryPosition(t *testing.T) {
 		queue Queue
 		want  int
 	}{
-		{name: "queued", state: evidence.DeliveryQueued, queue: fakeQueue{"aaaaaaaaaaaa": 2}, want: 2},
-		{name: "queued, no merge queue", state: evidence.DeliveryQueued},
-		{name: "merging", state: evidence.DeliveryMerging, queue: fakeQueue{"aaaaaaaaaaaa": 1}},
-		{name: "merged", state: evidence.DeliveryMerged, queue: fakeQueue{"aaaaaaaaaaaa": 1}},
+		{name: "queued", state: evidence.DeliveryStateQueued, queue: fakeQueue{"aaaaaaaaaaaa": 2}, want: 2},
+		{name: "queued, no merge queue", state: evidence.DeliveryStateQueued},
+		{name: "merging", state: evidence.DeliveryStateMerging, queue: fakeQueue{"aaaaaaaaaaaa": 1}},
+		{name: "merged", state: evidence.DeliveryStateMerged, queue: fakeQueue{"aaaaaaaaaaaa": 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -126,7 +126,7 @@ func TestDeliveryPosition(t *testing.T) {
 			if tt.queue != nil {
 				r.UseMergeQueue(tt.queue)
 			}
-			r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0))
+			r.Note(context.Background(), run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0))
 
 			got, _ := r.Get("aaaaaaaaaaaa")
 			if got.Delivery == nil || got.Delivery.Position != tt.want {

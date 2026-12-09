@@ -55,7 +55,7 @@ func (f *fakeLists) Save(_ context.Context, name, dir string, replace bool) (set
 func TestProjectListRoutes(t *testing.T) {
 	passed := setup.ProjectCheckResult{Name: "community", State: setup.ListPassed,
 		Repos:    []setup.CheckedRepo{{Name: "web", Location: "/src/web"}},
-		Services: []setup.CheckedService{{Name: "mysql", Kind: config.KindCompose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
+		Services: []setup.CheckedService{{Name: "mysql", Kind: config.ServiceKindCompose, Repo: "channel-api", Detail: "channel-api/docker-compose.yml"}},
 		Tests:    []setup.CheckedTest{{Repo: "web", Test: "e2e", Services: []string{"mysql named"}}},
 	}
 	broken := setup.ProjectCheckResult{Name: "community", State: setup.ListBroken,
@@ -159,7 +159,7 @@ func TestProjectOutputFollowsItsSchema(t *testing.T) {
 	outputs := map[string]ProjectOutput{}
 	_, outputs["check"] = projectCheckAnswer(setup.ProjectCheckResult{Name: "p", State: setup.ListBroken,
 		Repos:    []setup.CheckedRepo{{Name: "a", Location: "/a", Problems: []string{"x"}}},
-		Services: []setup.CheckedService{{Name: "db", Kind: config.KindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
+		Services: []setup.CheckedService{{Name: "db", Kind: config.ServiceKindCompose, Repo: "a", Detail: "d", Problems: []string{"x"}}},
 		Tests:    []setup.CheckedTest{{Repo: "a", Test: "t", Services: []string{}, Problem: "x"}},
 	}, nil, "list.json")
 	_, outputs["apply"] = projectApplyAnswer(setup.WriteResult{Path: "/p", Action: setup.ProjectCreated}, nil, []byte(`{"name":"p"}`))

@@ -74,8 +74,8 @@ func (s ProjectService) Connect(ctx context.Context, req Request) (Result, error
 		return Result{}, err
 	}
 	res.Skill, err = s.Skill.Install(ctx, ConnectorRequest{
-		Target:  Claude,
-		Scope:   Repo,
+		Target:  TargetClaude,
+		Scope:   ScopeRepo,
 		Dir:     root,
 		Content: req.SkillContent,
 	})

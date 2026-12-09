@@ -27,7 +27,7 @@ func (p Preferences) Style(ctx context.Context, dir string) config.Report {
 // DeliveryHow returns the way of delivering a worktree's settings offer
 // first.
 func (p Preferences) DeliveryHow(ctx context.Context, dir string) string {
-	return p.repo(ctx, dir).Delivery.Over(p.machine().Delivery).How
+	return string(p.repo(ctx, dir).Delivery.Over(p.machine().Delivery).How)
 }
 
 func (p Preferences) repo(ctx context.Context, dir string) config.Settings {

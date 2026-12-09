@@ -13,9 +13,9 @@ func TestRecover(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	store := newFakeStore()
 	s := Recorder{Store: store, Clock: &fakeClock{now: now}}
-	finished := evidence.Run{Info: evidence.Info{ID: "a", Status: evidence.Finished, Result: evidence.Passed}}
-	running := evidence.Run{Info: evidence.Info{ID: "b", Status: evidence.Running}}
-	queued := evidence.Run{Info: evidence.Info{ID: "c", Status: evidence.Queued}}
+	finished := evidence.Run{Info: evidence.Info{ID: "a", Status: evidence.StatusFinished, Result: evidence.ResultPassed}}
+	running := evidence.Run{Info: evidence.Info{ID: "b", Status: evidence.StatusRunning}}
+	queued := evidence.Run{Info: evidence.Info{ID: "c", Status: evidence.StatusQueued}}
 
 	got, err := s.Recover([]evidence.Run{finished, running, queued})
 	if err != nil {
@@ -35,14 +35,14 @@ func TestRecoverKeepsGoingWhenASaveFails(t *testing.T) {
 	store.failSave = errors.New("disk full")
 	s := Recorder{Store: store, Clock: &fakeClock{now: time.Now()}}
 	runs := []evidence.Run{
-		{Info: evidence.Info{ID: "b", Status: evidence.Running}},
-		{Info: evidence.Info{ID: "c", Status: evidence.Queued}},
+		{Info: evidence.Info{ID: "b", Status: evidence.StatusRunning}},
+		{Info: evidence.Info{ID: "c", Status: evidence.StatusQueued}},
 	}
 	got, err := s.Recover(runs)
 	if err == nil {
 		t.Fatal("want the save error reported")
 	}
-	if got[0].Status != evidence.Canceled || got[1].Status != evidence.Canceled {
+	if got[0].Status != evidence.StatusCanceled || got[1].Status != evidence.StatusCanceled {
 		t.Fatalf("statuses = %s, %s; want both canceled even when saving fails", got[0].Status, got[1].Status)
 	}
 }

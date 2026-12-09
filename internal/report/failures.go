@@ -53,9 +53,9 @@ func failureEntry(n int, base string, f Failure) string {
 	}
 	fmt.Fprintf(&b, "%d. %s: %s", n, f.Test, name)
 	switch f.Case.State {
-	case evidence.NewFailure:
+	case evidence.TestStateNewFailure:
 		fmt.Fprintf(&b, " (new failure; passes on %s)", base)
-	case evidence.BrokenOnBase:
+	case evidence.TestStateBrokenOnBase:
 		fmt.Fprintf(&b, " (fails on %s too)", base)
 	}
 	b.WriteString("\n")

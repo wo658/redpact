@@ -28,19 +28,19 @@ func TestTestRecordsConflicts(t *testing.T) {
 			states:      same,
 			base:        &fakeBaseline{ref: ref, conflicts: []string{"a.txt", "dir/b.txt"}},
 			want:        []string{"a.txt", "dir/b.txt"},
-			wantVerdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.Conflict}},
+			wantVerdict: evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonConflict}},
 		},
 		{
 			name:        "a clean merge leaves the run ready",
 			states:      same,
 			base:        &fakeBaseline{ref: ref},
-			wantVerdict: evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			wantVerdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
 		},
 		{
 			name:         "a merge that cannot be previewed only warns",
 			states:       same,
 			base:         &fakeBaseline{ref: ref, conflictErr: errors.New("git too old")},
-			wantVerdict:  evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			wantVerdict:  evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
 			wantWarnings: []string{"cannot preview the merge into main: git too old"},
 		},
 		{
@@ -48,7 +48,7 @@ func TestTestRecordsConflicts(t *testing.T) {
 			states:      []sourceState{{commit: "c1", tree: "t1"}, {commit: "c2", tree: "t2"}},
 			base:        &fakeBaseline{ref: ref, conflicts: []string{"a.txt"}},
 			want:        []string{"a.txt"},
-			wantVerdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.SourceChanged}},
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonSourceChanged}},
 		},
 	}
 	for _, tt := range tests {
@@ -64,7 +64,7 @@ func TestTestRecordsConflicts(t *testing.T) {
 			if !reflect.DeepEqual(run.Conflicts, tt.want) {
 				t.Fatalf("conflicts = %v, want %v", run.Conflicts, tt.want)
 			}
-			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) || run.Result != evidence.Passed {
+			if !reflect.DeepEqual(run.Verdict, tt.wantVerdict) || run.Result != evidence.ResultPassed {
 				t.Fatalf("verdict = %+v, result %q; want %+v and passed", run.Verdict, run.Result, tt.wantVerdict)
 			}
 			if !reflect.DeepEqual(run.Warnings, tt.wantWarnings) {

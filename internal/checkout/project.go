@@ -1,6 +1,10 @@
 package checkout
 
-import "time"
+import (
+	"time"
+
+	"github.com/wo658/redpact/internal/config"
+)
 
 // The repository, project and stack views. They describe what Redpact knows
 // about repositories and their services, not Git history, so they live with
@@ -54,10 +58,9 @@ type Stack struct {
 
 // StackService is one service of a project's list.
 type StackService struct {
-	Name string `json:"name"`
-	// Kind is inline, compose, external or app.
-	Kind     string `json:"kind"`
-	Provider string `json:"provider,omitempty"`
+	Name     string             `json:"name"`
+	Kind     config.ServiceKind `json:"kind"`
+	Provider string             `json:"provider,omitempty"`
 	// Repo is the repository a Compose file or an app belongs to.
 	Repo  string `json:"repo,omitempty"`
 	Image string `json:"image,omitempty"`
@@ -67,13 +70,22 @@ type StackService struct {
 	// Source is which code of its repository an app runs for other
 	// repositories' tests: base or pin:<rev>.
 	Source string `json:"source,omitempty"`
-	// State is ready, starting or down; Detail says why when not ready.
-	State     string     `json:"state"`
-	Detail    string     `json:"detail"`
-	Variants  []string   `json:"variants"`
-	Uses      []string   `json:"uses"`
-	Instances []Instance `json:"instances"`
+	// Detail says why when the state is not ready.
+	State     config.State `json:"state"`
+	Detail    string       `json:"detail"`
+	Variants  []string     `json:"variants"`
+	Uses      []string     `json:"uses"`
+	Instances []Instance   `json:"instances"`
 }
+
+// InstanceState is where a running copy of a service stands.
+type InstanceState string
+
+const (
+	InstanceStateStarting InstanceState = "starting"
+	InstanceStateRunning  InstanceState = "running"
+	InstanceStateFailed   InstanceState = "failed"
+)
 
 // Instance is one running copy of a service, started for a test run.
 type Instance struct {
@@ -83,10 +95,9 @@ type Instance struct {
 	Worktree   string `json:"worktree"`
 	// Base is true for the base branch's worktree Redpact keeps to compare
 	// failures; CheckoutID then names no known checkout.
-	Base bool `json:"base,omitempty"`
-	// State is starting, running or failed.
-	State string `json:"state"`
-	Host  string `json:"host,omitempty"`
+	Base  bool          `json:"base,omitempty"`
+	State InstanceState `json:"state"`
+	Host  string        `json:"host,omitempty"`
 	// Ports maps a container port, or 0 for an app, to its host port.
 	Ports map[int]int `json:"ports,omitempty"`
 	// Commit is the code an app runs, for another repository's app.

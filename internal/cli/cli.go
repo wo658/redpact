@@ -211,12 +211,12 @@ func Run(ctx context.Context, args []string, env Env) int {
 }
 
 func test(ctx context.Context, args []string, env Env) int {
-	sc := config.Change
+	sc := config.ScopeChange
 	var names []string
 	for _, arg := range args {
 		switch {
 		case arg == "--full":
-			sc = config.Full
+			sc = config.ScopeFull
 		case strings.HasPrefix(arg, "-"):
 			fmt.Fprintf(env.Stderr, "redpact test: unknown flag %q\n%s\n", arg, usage)
 			return ExitInput
@@ -224,7 +224,7 @@ func test(ctx context.Context, args []string, env Env) int {
 			names = append(names, arg)
 		}
 	}
-	if sc == config.Full && len(names) > 0 {
+	if sc == config.ScopeFull && len(names) > 0 {
 		fmt.Fprintf(env.Stderr, "redpact test: --full runs every default test; pass no test names with it\n%s\n", usage)
 		return ExitInput
 	}

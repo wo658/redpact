@@ -176,7 +176,7 @@ func (s *Launcher) Start(ctx context.Context, req Request) (evidence.AgentRecord
 		Role:      req.Spec.Role,
 		Harness:   req.Spec.Harness,
 		SignIn:    SignInOf(req.Spec.Harness, token),
-		State:     evidence.AgentRunning,
+		State:     evidence.AgentStateRunning,
 		StartedAt: now,
 		Session:   req.Spec.Session,
 		Message:   req.Message,

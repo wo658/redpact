@@ -25,7 +25,7 @@ func (f *fakeDeliveries) answer(call, into string) (evidence.Delivery, error) {
 	if f.err != nil {
 		return evidence.Delivery{}, f.err
 	}
-	d := evidence.Delivery{State: evidence.DeliveryQueued, How: evidence.HowMerge, Into: into, Head: "abc", Version: 2, At: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
+	d := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: into, Head: "abc", Version: 2, At: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
 	return d.Whole(), nil
 }
 

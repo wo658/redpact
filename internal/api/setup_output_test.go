@@ -26,7 +26,7 @@ func TestSetupCheckAnswer(t *testing.T) {
 	}{
 		{
 			name: "passes",
-			res: setup.CheckResult{Root: "/repo", State: setup.Passed, Tests: []setup.Checked{
+			res: setup.CheckResult{Root: "/repo", State: setup.StatePassed, Tests: []setup.Checked{
 				{Name: "unit", Command: "go test ./...", Status: runner.Passed, LogTail: "ok\n"},
 			}},
 			wantStatus: http.StatusOK,
@@ -37,7 +37,7 @@ func TestSetupCheckAnswer(t *testing.T) {
 		},
 		{
 			name: "finds failing tests",
-			res: setup.CheckResult{Root: "/repo", State: setup.Failing, Warnings: []string{"w"}, Tests: []setup.Checked{
+			res: setup.CheckResult{Root: "/repo", State: setup.StateFailing, Warnings: []string{"w"}, Tests: []setup.Checked{
 				{Name: "web", Dir: "web", Command: "npm test", Status: runner.Failed, ExitCode: 1, LogTail: "FAIL"},
 			}},
 			wantStatus: http.StatusOK,
@@ -48,7 +48,7 @@ func TestSetupCheckAnswer(t *testing.T) {
 		},
 		{
 			name:       "finds commands that cannot run",
-			res:        setup.CheckResult{Root: "/repo", State: setup.Broken},
+			res:        setup.CheckResult{Root: "/repo", State: setup.StateBroken},
 			wantStatus: http.StatusOK,
 			want: `{"ok":true,"repo":"/repo","state":"broken","tests":[],"warnings":[],
 				"next":"Some commands could not run: not found, not executable, timed out or canceled. Fix the proposal, or ask the user to install what is missing, then check again."}`,
@@ -242,7 +242,7 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 
 func TestSetupOutputFollowsItsSchema(t *testing.T) {
 	outputs := map[string]SetupOutput{}
-	_, outputs["check"] = setupCheckAnswer(setup.CheckResult{Root: "/r", State: setup.Failing, Warnings: []string{"w"}, Tests: []setup.Checked{
+	_, outputs["check"] = setupCheckAnswer(setup.CheckResult{Root: "/r", State: setup.StateFailing, Warnings: []string{"w"}, Tests: []setup.Checked{
 		{Name: "t", Dir: "d", Command: "c", Status: runner.RunnerFailed, ExitCode: 127, Detail: "x", LogTail: "y"},
 	}}, nil, "p.json")
 	_, outputs["apply"] = setupApplyAnswer(setup.ApplyResult{Path: "/p", Action: setup.Replaced}, nil)
@@ -369,7 +369,7 @@ func TestClientCheckSetup(t *testing.T) {
 		status    int
 		body      string
 		wantSteps []string
-		wantState string
+		wantState setup.State
 		wantErr   string
 		wantNext  string
 		callErr   bool

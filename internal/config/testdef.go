@@ -12,8 +12,8 @@ import (
 type Mode string
 
 const (
-	InProcess    Mode = "in-process"
-	OutOfProcess Mode = "out-of-process"
+	ModeInProcess    Mode = "in-process"
+	ModeOutOfProcess Mode = "out-of-process"
 )
 
 // Env is what a test adds to the environment the caller allows.
@@ -106,7 +106,7 @@ func SelectTests(defs map[string]Def, defaults, names []string) ([]Def, error) {
 func inProcess(defs map[string]Def) ([]Def, error) {
 	var out []Def
 	for _, def := range defs {
-		if def.Mode == InProcess {
+		if def.Mode == ModeInProcess {
 			out = append(out, def)
 		}
 	}

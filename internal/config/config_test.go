@@ -27,7 +27,7 @@ func TestParse(t *testing.T) {
 		Tests: map[string]Def{
 			"unit": {
 				Name:    "unit",
-				Mode:    InProcess,
+				Mode:    ModeInProcess,
 				Command: "go test ./...",
 				Timeout: DefaultTimeout,
 			},
@@ -48,8 +48,8 @@ func TestParseWarnsWhenModeIsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if got.Tests["unit"].Mode != InProcess {
-		t.Fatalf("mode = %q, want %q", got.Tests["unit"].Mode, InProcess)
+	if got.Tests["unit"].Mode != ModeInProcess {
+		t.Fatalf("mode = %q, want %q", got.Tests["unit"].Mode, ModeInProcess)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], `"unit"`) {
 		t.Fatalf("warnings = %v, want one about unit", warnings)
@@ -68,7 +68,7 @@ func TestParseDir(t *testing.T) {
 	}
 	want := Def{
 		Name:    "unit",
-		Mode:    InProcess,
+		Mode:    ModeInProcess,
 		Dir:     "services/api",
 		Command: "gradle test",
 		Timeout: DefaultTimeout,

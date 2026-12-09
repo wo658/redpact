@@ -175,7 +175,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 		Dir:      st.MergeDir(),
 		// The one CLI Redpact can sandbox today; a setting comes with a
 		// second one.
-		Harness: evidence.Claude,
+		Harness: evidence.HarnessClaude,
 		// Without a home folder the agent's credential folders cannot be
 		// named, and agent.Build refuses the start.
 		Home:    p.userHome,

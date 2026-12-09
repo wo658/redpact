@@ -137,7 +137,7 @@ func TestRunInWorkspaceContainerCannotOpen(t *testing.T) {
 
 func TestRunInWorkspaceContainerReadsCollectedResults(t *testing.T) {
 	session := &fakeSession{exit: 1}
-	results := &fakeResults{cases: []evidence.Case{{Suite: "S", Name: "t", Status: evidence.CaseFailed}}}
+	results := &fakeResults{cases: []evidence.Case{{Suite: "S", Name: "t", Status: evidence.CaseStatusFailed}}}
 	s := Service{Executor: &svcExecutor{}, Containers: &fakeContainers{session: session}, Results: results,
 		Files: fakeFiles{filepath.Join(root, config.SettingsFile): []byte(workspaceSettings)}}
 	def := config.Def{Name: "u", Command: "x", Dir: "server", Results: &config.Results{Format: config.JUnit, Path: "build/test-results/**/*.xml"}}

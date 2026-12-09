@@ -146,7 +146,7 @@ func TestProjectScan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the draft does not parse: %v\n%s", err, res.Draft)
 	}
-	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != config.KindCompose {
+	if draft.Repos["channel-api"] != "/src/channel-api" || draft.Services["mysql"].Kind != config.ServiceKindCompose {
 		t.Fatalf("draft = %+v", draft)
 	}
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], `"api"`) {
@@ -333,7 +333,7 @@ func TestSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saved list does not parse: %v\n%s", err, files[res.Path])
 	}
-	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != config.KindApp {
+	if saved.Repos["web"] != "https://example.com/team/web.git" || saved.Services["api"].Kind != config.ServiceKindApp {
 		t.Fatalf("saved = %+v", saved)
 	}
 	var raw map[string]any

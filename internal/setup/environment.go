@@ -64,7 +64,7 @@ func engine(checks []Check) Engine {
 		if c.Kind != KindDocker {
 			continue
 		}
-		if c.Level == OK {
+		if c.Level == LevelOK {
 			return Engine{Reachable: true, Addr: c.Detail}
 		}
 		return Engine{Reason: c.Detail, Fix: c.Install}

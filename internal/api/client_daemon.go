@@ -239,7 +239,7 @@ func (c Client) Run(ctx context.Context, id string) (evidence.Run, error) {
 }
 
 func ended(run evidence.Run) bool {
-	return run.Status == evidence.Finished || run.Status == evidence.Canceled
+	return run.Status == evidence.StatusFinished || run.Status == evidence.StatusCanceled
 }
 
 // watch streams a run's events from the first one kept until run.finished.

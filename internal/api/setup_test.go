@@ -18,7 +18,7 @@ func (f *fakeQuestions) Setup(_ context.Context, checkoutID, session, message st
 	if f.err != nil {
 		return evidence.AgentRecord{}, f.err
 	}
-	return evidence.AgentRecord{ID: "20261203-090000-000002", Checkout: checkoutID, Role: evidence.RoleSetup, State: evidence.AgentRunning, Session: "s2", Message: message}, nil
+	return evidence.AgentRecord{ID: "20261203-090000-000002", Checkout: checkoutID, Role: evidence.RoleSetup, State: evidence.AgentStateRunning, Session: "s2", Message: message}, nil
 }
 
 // fakeSetup remembers what it was asked and answers with err, or with
@@ -49,7 +49,7 @@ func (f *fakeSetup) Check(_ context.Context, req setup.CheckRequest) (setup.Chec
 	if f.checked != nil {
 		return *f.checked, nil
 	}
-	return setup.CheckResult{Root: req.Dir, State: setup.Failing, Tests: []setup.Checked{
+	return setup.CheckResult{Root: req.Dir, State: setup.StateFailing, Tests: []setup.Checked{
 		{Name: "unit", Command: "go test ./...", Status: runner.Status("failed"), ExitCode: 1, LogTail: "FAIL"},
 	}}, nil
 }

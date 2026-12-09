@@ -19,14 +19,14 @@ func passedRun() evidence.Run {
 	return evidence.Run{
 		Info: evidence.Info{
 			ID: "20261201-153045-a1b2c3", CheckoutID: "816fc349d3fa", Worktree: "/repo",
-			Status: evidence.Finished, Result: evidence.Passed,
-			Verdict:    evidence.Verdict{State: evidence.Ready, Reasons: []evidence.Reason{}},
+			Status: evidence.StatusFinished, Result: evidence.ResultPassed,
+			Verdict:    evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
 			StartedAt:  time.Date(2026, 12, 1, 15, 30, 45, 0, time.UTC),
 			FinishedAt: time.Date(2026, 12, 1, 15, 31, 0, 0, time.UTC),
 			Source:     &evidence.Source{Start: &evidence.SourceState{Commit: "abc"}, End: &evidence.SourceState{Commit: "abc"}},
 		},
 		Tests: []evidence.Test{{
-			Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "passed", ExitCode: &zero, DurationMs: &dur,
+			Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "passed", ExitCode: &zero, DurationMs: &dur,
 		}},
 	}
 }
@@ -34,7 +34,7 @@ func passedRun() evidence.Run {
 func TestTestAnswer(t *testing.T) {
 	one, dur := 1, int64(20)
 	conflicted := passedRun()
-	conflicted.Verdict = evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.Conflict}}
+	conflicted.Verdict = evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonConflict}}
 	conflicted.Base = &evidence.BaseRef{Branch: "main", Commit: "b1"}
 	conflicted.Conflicts = []string{"a.txt", "dir/b.txt"}
 	tests := []struct {
@@ -56,12 +56,12 @@ func TestTestAnswer(t *testing.T) {
 			name: "failed",
 			run: evidence.Run{
 				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict:  evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotCompared}},
+					Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultFailed,
+					Verdict:  evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
 					Warnings: []string{"w"},
 				},
 				Tests: []evidence.Test{{
-					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, DurationMs: &dur,
+					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "failed", ExitCode: &one, DurationMs: &dur,
 				}},
 			},
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_compared"]},
@@ -73,11 +73,11 @@ func TestTestAnswer(t *testing.T) {
 			name: "runner failed",
 			run: evidence.Run{
 				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: evidence.Unverified, Reasons: []evidence.Reason{evidence.NotRun}},
+					Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultFailed,
+					Verdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotRun}},
 				},
 				Tests: []evidence.Test{{
-					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "runner_failed", ExitCode: &one, DurationMs: &dur,
+					Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "runner_failed", ExitCode: &one, DurationMs: &dur,
 					Detail: "timed out after 30m0s",
 				}},
 			},
@@ -89,15 +89,15 @@ func TestTestAnswer(t *testing.T) {
 			name: "failures compared with the base",
 			run: evidence.Run{
 				Info: evidence.Info{
-					Worktree: "/repo", Status: evidence.Finished, Result: evidence.Failed,
-					Verdict: evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}},
+					Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultFailed,
+					Verdict: evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}},
 					Base:    &evidence.BaseRef{Branch: "main", Commit: "b1"},
 				},
 				Tests: []evidence.Test{
-					{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.NewFailure, Runs: 1, Base: &evidence.BaseTest{Result: "passed"}},
-					{Name: "lint", Mode: "in-process", Command: "lint", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.BrokenOnBase, Runs: 1, Base: &evidence.BaseTest{Result: "failed", ExitCode: &one}},
-					{Name: "web", Mode: "in-process", Command: "npm test", Status: evidence.Finished, Result: "failed", ExitCode: &one, State: evidence.FlakyTest, Runs: 3},
-					{Name: "vet", Mode: "in-process", Command: "go vet", Status: evidence.Finished, Result: "passed", State: evidence.Healthy, Runs: 1},
+					{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "failed", ExitCode: &one, State: evidence.TestStateNewFailure, Runs: 1, Base: &evidence.BaseTest{Result: "passed"}},
+					{Name: "lint", Mode: "in-process", Command: "lint", Status: evidence.StatusFinished, Result: "failed", ExitCode: &one, State: evidence.TestStateBrokenOnBase, Runs: 1, Base: &evidence.BaseTest{Result: "failed", ExitCode: &one}},
+					{Name: "web", Mode: "in-process", Command: "npm test", Status: evidence.StatusFinished, Result: "failed", ExitCode: &one, State: evidence.TestStateFlaky, Runs: 3},
+					{Name: "vet", Mode: "in-process", Command: "go vet", Status: evidence.StatusFinished, Result: "passed", State: evidence.TestStateHealthy, Runs: 1},
 				},
 			},
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"blocked","reasons":["new_failures"]},
@@ -136,19 +136,19 @@ func TestTestAnswerNextAfterPassing(t *testing.T) {
 		reasons []evidence.Reason
 		want    string
 	}{
-		{name: "full while the code changed", scope: config.Full, reasons: []evidence.Reason{evidence.SourceChanged}, want: "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."},
-		{name: "full", scope: config.Full, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`." + howToWrite},
-		{name: "full in Korean", scope: config.Full, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
+		{name: "full while the code changed", scope: config.ScopeFull, reasons: []evidence.Reason{evidence.ReasonSourceChanged}, want: "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."},
+		{name: "full", scope: config.ScopeFull, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`." + howToWrite},
+		{name: "full in Korean", scope: config.ScopeFull, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
 		{name: "before scopes", want: ""},
-		{name: "change", scope: config.Change, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
-		{name: "named", scope: config.Named, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
+		{name: "change", scope: config.ScopeChange, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
+		{name: "named", scope: config.ScopeNamed, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			run := passedRun()
 			run.Scope = tt.scope
 			if tt.reasons != nil {
-				run.Verdict = evidence.Verdict{State: evidence.Unverified, Reasons: tt.reasons}
+				run.Verdict = evidence.Verdict{State: evidence.StateUnverified, Reasons: tt.reasons}
 			}
 			if got := TestAnswer(run, "", tt.style.Over(config.Report{})).Next; got != tt.want {
 				t.Fatalf("next = %q, want %q", got, tt.want)
@@ -243,7 +243,7 @@ func TestInterrupted(t *testing.T) {
 
 func TestTestOutputPassed(t *testing.T) {
 	failed := passedRun()
-	failed.Result = evidence.Failed
+	failed.Result = evidence.ResultFailed
 	tests := []struct {
 		name string
 		out  TestOutput
@@ -333,9 +333,9 @@ func TestPlanTestsRoute(t *testing.T) {
 			name: "passthrough of every selected test", body: `{"names":["unit","lint"],"scope":"change"}`,
 			plan: runner.Plan{Tests: []config.Def{unit, lint}}, want: 200,
 			wantOut: `{"passthrough":["DATABASE_URL","NPM_TOKEN"]}`,
-			wantReq: &runner.Request{Dir: "/wt/a", Names: []string{"unit", "lint"}, Scope: config.Change},
+			wantReq: &runner.Request{Dir: "/wt/a", Names: []string{"unit", "lint"}, Scope: config.ScopeChange},
 		},
-		{name: "no passthrough", body: `{"scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.Full}},
+		{name: "no passthrough", body: `{"scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.ScopeFull}},
 		{
 			name: "not set up", body: `{"scope":"change"}`, planErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")}, want: 422,
 			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}}`,
@@ -377,7 +377,7 @@ func TestPlanTestsRoute(t *testing.T) {
 func TestRunAnswerRoute(t *testing.T) {
 	s := newServer(t, nil)
 	run := passedRun()
-	run.ID, run.Worktree, run.Scope = "r1", "/wt/a", config.Full
+	run.ID, run.Worktree, run.Scope = "r1", "/wt/a", config.ScopeFull
 	s.runs.run = &run
 	s.worktrees.loaded = runner.Loaded{Root: "/wt/a", Settings: config.Settings{Report: config.Report{Language: "ko"}}}
 	s.machine = config.Local{Report: config.Report{Language: "en", Format: config.FormatHTML}}
@@ -430,7 +430,7 @@ func TestClientTest(t *testing.T) {
 		{Type: evidence.TestLog, RunID: "r1", Text: "hello\n"},
 		{Type: evidence.RunFinished, RunID: "r1", Result: "passed"},
 	}
-	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Finished, Result: evidence.Passed, Scope: config.Change}}
+	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.StatusFinished, Result: evidence.ResultPassed, Scope: config.ScopeChange}}
 	rt.passthrough = []string{"DATABASE_URL"}
 	client, err := Connector{Home: home, Version: "v1"}.Connect(context.Background())
 	if err != nil {
@@ -438,7 +438,7 @@ func TestClientTest(t *testing.T) {
 	}
 	var seen []evidence.EventType
 	environ := []string{"PATH=/bin", "DATABASE_URL=postgres://db", "GITHUB_TOKEN=secret", "UNLISTED=x"}
-	out, err := client.Test(context.Background(), TestRequest{Dir: "/wt", Names: []string{"unit"}, Scope: config.Change}, environ, func(e evidence.Event) {
+	out, err := client.Test(context.Background(), TestRequest{Dir: "/wt", Names: []string{"unit"}, Scope: config.ScopeChange}, environ, func(e evidence.Event) {
 		seen = append(seen, e.Type)
 	})
 	if err != nil {
@@ -449,7 +449,7 @@ func TestClientTest(t *testing.T) {
 	if want := []evidence.EventType{evidence.RunQueued, evidence.TestLog, evidence.RunFinished}; !reflect.DeepEqual(seen, want) {
 		t.Fatalf("events = %v, want %v", seen, want)
 	}
-	if want := (TestRequest{Dir: "/wt", Names: []string{"unit"}, Scope: config.Change}); !reflect.DeepEqual(rt.planned, want) {
+	if want := (TestRequest{Dir: "/wt", Names: []string{"unit"}, Scope: config.ScopeChange}); !reflect.DeepEqual(rt.planned, want) {
 		t.Fatalf("planned %+v, want %+v", rt.planned, want)
 	}
 	// Only the variables the plan names, and those every test gets, leave
@@ -492,7 +492,7 @@ func TestClientTestRefusals(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rt.posted = nil
-			out, err := client.Test(context.Background(), TestRequest{Dir: tt.dir, Scope: config.Change}, []string{"SECRET=s"}, nil)
+			out, err := client.Test(context.Background(), TestRequest{Dir: tt.dir, Scope: config.ScopeChange}, []string{"SECRET=s"}, nil)
 			if err != nil {
 				t.Fatalf("Test: %v", err)
 			}
@@ -509,11 +509,11 @@ func TestClientTestFallsBackToPolling(t *testing.T) {
 	rt := startRuntime(t, home, "v1")
 	// The stream never says run.finished, but the run is done.
 	rt.events = []evidence.Event{{Type: evidence.RunQueued, RunID: "r1"}}
-	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Finished}}
+	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.StatusFinished}}
 	client, _ := Connector{Home: home, Version: "v1"}.Connect(context.Background())
 	client.Poll = 10 * time.Millisecond
-	out, err := client.Test(context.Background(), TestRequest{Dir: "/wt", Scope: config.Change}, nil, func(evidence.Event) {})
-	if err != nil || out.Info == nil || out.Status != evidence.Finished {
+	out, err := client.Test(context.Background(), TestRequest{Dir: "/wt", Scope: config.ScopeChange}, nil, func(evidence.Event) {})
+	if err != nil || out.Info == nil || out.Status != evidence.StatusFinished {
 		t.Fatalf("Test = %+v, %v; want the finished run", out, err)
 	}
 }
@@ -524,10 +524,10 @@ func TestClientTestInterrupted(t *testing.T) {
 	home := t.TempDir()
 	rt := startRuntime(t, home, "v1")
 	rt.events = []evidence.Event{{Type: evidence.RunQueued, RunID: "r1"}}
-	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.Running}}
+	rt.run = evidence.Run{Info: evidence.Info{ID: "r1", Status: evidence.StatusRunning}}
 	client, _ := Connector{Home: home, Version: "v1"}.Connect(context.Background())
 	ctx, cancel := context.WithCancel(context.Background())
-	out, err := client.Test(ctx, TestRequest{Dir: "/wt", Scope: config.Change}, nil, func(e evidence.Event) {
+	out, err := client.Test(ctx, TestRequest{Dir: "/wt", Scope: config.ScopeChange}, nil, func(e evidence.Event) {
 		if e.Type == evidence.RunQueued {
 			cancel()
 		}

@@ -145,7 +145,7 @@ func TestStackTellsEachServiceHealth(t *testing.T) {
 			}
 			states := map[string]string{}
 			for _, svc := range got.Services {
-				states[svc.Name] = svc.State
+				states[svc.Name] = string(svc.State)
 				if (svc.State == "ready") != (svc.Detail == "") {
 					t.Fatalf("%s: state %q detail %q", svc.Name, svc.State, svc.Detail)
 				}
@@ -182,16 +182,16 @@ func TestInboxGathersAProjectsWork(t *testing.T) {
 	git := &fakeBoardGit{bases: map[string]string{"/r1": "main", "/r2": "main"}}
 	checkouts := fakeCheckouts{
 		{ID: "c1", RepoID: "r1", Repo: "/r1", Path: "/wt/c1", Branch: "feature", LastRunID: ptr("run2"), LastFullRunID: ptr("run1"),
-			Verdict: &evidence.Verdict{State: evidence.Blocked, Reasons: []evidence.Reason{evidence.NewFailures}}},
-		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "ready", Verdict: &evidence.Verdict{State: evidence.Ready}, Report: &evidence.ReportRef{ID: "rep", State: "review"}},
+			Verdict: &evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}}},
+		{ID: "c2", RepoID: "r1", Repo: "/r1", Path: "/wt/c2", Branch: "ready", Verdict: &evidence.Verdict{State: evidence.StateReady}, Report: &evidence.ReportRef{ID: "rep", State: "review"}},
 		{ID: "c3", RepoID: "r2", Repo: "/r2", Path: "/wt/c3", Branch: "other"},
 		{ID: "c4", RepoID: "r1", Repo: "/r1", Path: "/r1", Branch: "main"},
 	}
 	s := NewService(git, fakeFiles{}, checkouts)
 	s.Lists = fakeLists{"shop": shopList}
 	s.Runs = fakeRunReader{
-		"run1": {Info: evidence.Info{ID: "run1", Status: evidence.Finished}, Tests: []evidence.Test{{Name: "unit", State: evidence.NewFailure}}},
-		"run2": {Info: evidence.Info{ID: "run2", Status: evidence.Running}, Tests: []evidence.Test{{Name: "unit", Status: evidence.Running}}},
+		"run1": {Info: evidence.Info{ID: "run1", Status: evidence.StatusFinished}, Tests: []evidence.Test{{Name: "unit", State: evidence.TestStateNewFailure}}},
+		"run2": {Info: evidence.Info{ID: "run2", Status: evidence.StatusRunning}, Tests: []evidence.Test{{Name: "unit", Status: evidence.StatusRunning}}},
 	}
 	got, err := s.Inbox(context.Background(), "shop")
 	if err != nil {
@@ -228,7 +228,7 @@ func TestWorkFillsAgentState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Items) != 1 || b.Items[0].AgentState != Working || b.Items[0].AgentID != "a1" {
+	if len(b.Items) != 1 || b.Items[0].AgentState != AgentStateWorking || b.Items[0].AgentID != "a1" {
 		t.Fatalf("items = %+v", b.Items)
 	}
 }

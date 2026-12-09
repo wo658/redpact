@@ -60,7 +60,7 @@ func listedRegistry(t *testing.T, fg *tallyGit, clock evidence.Clock) *Registry 
 	fg.branches = map[string]string{"/wt/a": "feature-a"}
 	fg.source = map[string]evidence.SourceState{"/wt/a": {Commit: "c1"}}
 	r := New(fg, &fakeStore{}, clock)
-	finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.Finished, t0)
+	finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0)
 	// A run that names its code makes listing read the code again.
 	finished.Source = &evidence.Source{End: &evidence.SourceState{Commit: "c1"}}
 	r.Note(context.Background(), finished)
@@ -183,7 +183,7 @@ func TestHeardForgetsOnChangeEvents(t *testing.T) {
 func TestReposReadsNoGit(t *testing.T) {
 	fg := &tallyGit{}
 	r := listedRegistry(t, fg, &movingClock{now: t0})
-	r.Note(context.Background(), run("r2", "bbbbbbbbbbbb", "/wt/b", evidence.Finished, t0))
+	r.Note(context.Background(), run("r2", "bbbbbbbbbbbb", "/wt/b", evidence.StatusFinished, t0))
 	fg.calls = 0
 
 	got := r.Repos()

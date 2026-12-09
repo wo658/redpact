@@ -139,7 +139,7 @@ func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (git.Changes, 
 	if err := checkSHA(sha); err != nil {
 		return git.Changes{}, err
 	}
-	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.Added}}}, nil
+	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.StatusAdded}}}, nil
 }
 
 func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {
