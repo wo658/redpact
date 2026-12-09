@@ -109,6 +109,11 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 			fmt.Fprint(w, `{"error":{"code":"not_repository","message":"no git repository at /tmp"}}`)
 			return
 		}
+		if req.Dir == "/nogit" {
+			w.WriteHeader(503)
+			fmt.Fprint(w, `{"error":{"code":"git_missing","message":"git cannot run"}}`)
+			return
+		}
 		w.WriteHeader(201)
 		_ = json.NewEncoder(w).Encode(evidence.Checkout{ID: strings.ReplaceAll(req.Dir, "/", ""), Path: req.Dir})
 	})

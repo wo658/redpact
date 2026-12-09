@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/evidence"
+	"github.com/wo658/redpact/internal/git"
 )
 
 type fakeAdder struct {
@@ -27,6 +29,9 @@ func (f *fakeAdder) Remove(id string) error {
 }
 
 func (f *fakeAdder) Add(_ context.Context, dir string) (evidence.Checkout, error) {
+	if dir == "/nogit" {
+		return evidence.Checkout{}, fmt.Errorf("%w: %w", checkout.ErrNotRepository, &git.MissingError{Err: errors.New("no git on PATH")})
+	}
 	if dir != "/wt/b" && dir != "/home/me/wt/b" {
 		return evidence.Checkout{}, fmt.Errorf("%w: %s", checkout.ErrNotRepository, dir)
 	}
@@ -45,6 +50,7 @@ func TestAddCheckout(t *testing.T) {
 		{name: "home", body: `{"dir": "~/wt/b"}`, want: 201, wantDir: "/home/me/wt/b"},
 		{name: "spaces trimmed", body: `{"dir": "  /wt/b  "}`, want: 201, wantDir: "/wt/b"},
 		{name: "not a repository", body: `{"dir": "/tmp"}`, want: 400, wantCode: "not_repository"},
+		{name: "git cannot run", body: `{"dir": "/nogit"}`, want: 503, wantCode: "git_missing"},
 		{name: "no JSON", body: `/wt/b`, want: 400, wantCode: "invalid_request"},
 	}
 	for _, tt := range tests {

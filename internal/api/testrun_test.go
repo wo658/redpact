@@ -479,6 +479,10 @@ func TestClientTestRefusals(t *testing.T) {
 			name: "a folder outside a repository", dir: "/tmp",
 			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"},"next":"Run redpact inside a git worktree."}`,
 		},
+		{
+			name: "a git that cannot run", dir: "/nogit",
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}`,
+		},
 		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}`},
 		{
 			name: "the settings broke after the plan", dir: "/bad",

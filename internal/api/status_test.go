@@ -244,6 +244,11 @@ func TestClientStatus(t *testing.T) {
 			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "no_worktree", Message: "no git repository at /tmp"}, Next: "Run redpact inside a git worktree."}},
 			wantPaths: []string{"POST /api/checkouts"},
 		},
+		{
+			name: "a git that cannot run", dir: "/nogit",
+			want:      StatusAnswer{StatusOutput: StatusOutput{Error: &Problem{Code: "git_missing", Message: "git cannot run"}, Next: GitMissingNext}},
+			wantPaths: []string{"POST /api/checkouts"},
+		},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, callErr: true, wantPaths: asked},
 	}
 	for _, tt := range tests {

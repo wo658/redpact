@@ -202,7 +202,7 @@ func (c Client) Status(ctx context.Context, dir string) (StatusAnswer, error) {
 		return StatusAnswer{}, err
 	}
 	if problem != nil {
-		return StatusAnswer{StatusOutput: StatusOutput{Error: problem, Next: statusNext[runner.NoWorktree]}}, nil
+		return StatusAnswer{StatusOutput: StatusOutput{Error: problem, Next: statusNext[runner.Code(problem.Code)]}}, nil
 	}
 	var out StatusAnswer
 	err = c.answer(ctx, http.MethodGet, "/api/checkouts/"+url.PathEscape(co.ID)+"/status", nil, &out, func() bool { return out.OK || out.Error != nil })

@@ -293,6 +293,11 @@ func (f *setupRuntime) start(t *testing.T) Client {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if r.URL.Path == "/api/checkouts" {
+			if body["dir"] == "/nogit" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(`{"error":{"code":"git_missing","message":"git cannot run"}}`))
+				return
+			}
 			if body["dir"] != "/wt" {
 				w.WriteHeader(http.StatusBadRequest)
 				_, _ = w.Write([]byte(`{"error":{"code":"not_repository","message":"no git repository at /tmp"}}`))
@@ -319,6 +324,7 @@ func TestClientCheckoutOf(t *testing.T) {
 	}{
 		{name: "registers the worktree", dir: "/wt", wantID: "abc"},
 		{name: "a folder outside a repository is no worktree", dir: "/tmp", wantProblem: "no_worktree"},
+		{name: "a git that cannot run is git_missing", dir: "/nogit", wantProblem: "git_missing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -355,8 +355,8 @@ func (s *setupStream) TestFinished(run runner.TestRun) {
 
 // checkoutOf registers the worktree holding dir with the runtime, as
 // adding it on the web does, and answers its checkout; asking again finds
-// the same one. A folder outside a git repository is a problem to show,
-// not an error.
+// the same one. A folder outside a git repository, or a git that cannot
+// run, is a problem to show, not an error.
 func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, *Problem, error) {
 	var out evidence.Checkout
 	err := c.call(ctx, http.MethodPost, "/api/checkouts", struct {
@@ -365,6 +365,9 @@ func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, 
 	var refused *Error
 	if errors.As(err, &refused) && refused.Code == "not_repository" {
 		return evidence.Checkout{}, &Problem{Code: string(setup.NoWorktree), Message: refused.Message}, nil
+	}
+	if errors.As(err, &refused) && refused.Code == string(runner.GitMissing) {
+		return evidence.Checkout{}, &Problem{Code: refused.Code, Message: refused.Message}, nil
 	}
 	if err != nil {
 		return evidence.Checkout{}, nil, err
@@ -378,6 +381,9 @@ func (c Client) setupPath(ctx context.Context, dir, action string) (string, Setu
 	co, problem, err := c.checkoutOf(ctx, dir)
 	if err != nil {
 		return "", SetupOutput{}, err
+	}
+	if problem != nil && problem.Code == string(runner.GitMissing) {
+		return "", SetupOutput{Error: problem, Next: GitMissingNext}, nil
 	}
 	if problem != nil {
 		return "", SetupOutput{Error: problem, Next: setupNext[setup.NoWorktree]}, nil

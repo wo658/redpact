@@ -35,7 +35,8 @@ func (r *Registry) Add(ctx context.Context, dir string) (evidence.Checkout, erro
 	}
 	root, err := r.git.Root(ctx, dir)
 	if err != nil {
-		return evidence.Checkout{}, fmt.Errorf("%w: %v", ErrNotRepository, err)
+		// Both wrapped: a git that cannot run keeps its code.
+		return evidence.Checkout{}, fmt.Errorf("%w: %w", ErrNotRepository, err)
 	}
 	c := r.describeAt(ctx, evidence.CheckoutID(root), root)
 	if c.Repo == "" {

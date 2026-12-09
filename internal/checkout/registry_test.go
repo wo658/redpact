@@ -230,9 +230,11 @@ func (q fakeQueue) QueuePositions() map[string]int { return q }
 
 type fakeGit struct {
 	branches map[string]string
-	err      error
-	noBase   bool
-	calls    int
+	// rootErr, when set, is what Root answers for every folder.
+	rootErr error
+	err     error
+	noBase  bool
+	calls   int
 	// source is what worktrees hold now; baseCommit is where main is now.
 	source     map[string]evidence.SourceState
 	sourceErr  error
@@ -245,6 +247,9 @@ type fakeGit struct {
 }
 
 func (g *fakeGit) Root(_ context.Context, dir string) (string, error) {
+	if g.rootErr != nil {
+		return "", g.rootErr
+	}
 	if g.roots == nil {
 		return dir, nil
 	}
