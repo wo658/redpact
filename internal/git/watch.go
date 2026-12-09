@@ -178,20 +178,32 @@ func (w *Watcher) addWorktrees(repo string) {
 			continue
 		}
 		own := filepath.Join(list, e.Name())
-		if path := worktreeOf(own); path != "" {
-			w.add(own, target{kind: gitdir, repo: repo, worktree: path})
+		path := worktreeOf(own)
+		if t, ok := w.targets[own]; ok {
+			if t.worktree == "" && path != "" {
+				t.worktree = path
+				w.targets[own] = t
+			}
+			continue
 		}
+		// git may not have written gitdir yet. The folder is watched
+		// anyway, and heard names the worktree once gitdir is written.
+		w.add(own, target{kind: gitdir, repo: repo, worktree: path})
 	}
 }
 
 // worktreeOf reads where a linked worktree lives from its git folder, as
-// `git worktree list` does: the gitdir file names its .git file.
+// `git worktree list` does: the gitdir file names its .git file. It is
+// empty while git has not finished writing gitdir.
 func worktreeOf(own string) string {
 	b, err := os.ReadFile(filepath.Join(own, "gitdir"))
 	if err != nil {
 		return ""
 	}
 	dotgit := strings.TrimSpace(string(b))
+	if filepath.Base(dotgit) != ".git" {
+		return ""
+	}
 	if !filepath.IsAbs(dotgit) {
 		dotgit = filepath.Join(own, dotgit)
 	}
@@ -311,6 +323,12 @@ func (w *Watcher) heard(e fsnotify.Event) {
 			w.later(StateChange{Repo: t.repo})
 		}
 	case gitdir:
+		if t.worktree == "" {
+			if t.worktree = worktreeOf(dir); t.worktree == "" {
+				return
+			}
+			w.targets[dir] = t
+		}
 		if name == "HEAD" || name == "index" {
 			w.later(StateChange{Repo: t.repo, Worktree: t.worktree})
 		}
@@ -337,7 +355,7 @@ func (w *Watcher) checkedOut(repo, path string) {
 	}
 	ref := "ref: " + filepath.ToSlash(name)
 	for dir, t := range w.targets {
-		if t.repo != repo || (t.kind != common && t.kind != gitdir) {
+		if t.repo != repo || t.worktree == "" || (t.kind != common && t.kind != gitdir) {
 			continue
 		}
 		head, err := os.ReadFile(filepath.Join(dir, "HEAD"))
