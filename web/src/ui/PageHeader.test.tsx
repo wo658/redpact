@@ -39,9 +39,9 @@ describe("PageHeader", () => {
 
 describe("StateBadge and StateDot", () => {
   it.each([
-    ["pass", "success"],
+    ["pass", "secondary"],
     ["fail", "danger"],
-    ["warn", "warning"],
+    ["warn", "secondary"],
     ["run", "info"],
     ["idle", "secondary"],
     ["busy", "warning"],
@@ -54,6 +54,6 @@ describe("StateBadge and StateDot", () => {
 
   it("names a dot's state", () => {
     render(<StateDot label="Blocked" tone="fail" />);
-    expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("state-dot dot-fail");
+    expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("state-dot tone-fail");
   });
 });

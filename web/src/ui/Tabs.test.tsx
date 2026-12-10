@@ -36,4 +36,11 @@ describe("Tabs", () => {
     expect(tab.textContent).toBe("Tests2");
     expect(screen.getByRole("img", { name: "2 new failures" }).closest(".tab")).toBe(tab);
   });
+
+  // While a run is going, the Tests tab counts its finished tests.
+  it("shows a run's progress", () => {
+    render(<Tabs label="Work" panel="p" tabs={[{ label: "Tests", href: "#/t", progress: { done: 3, total: 5 } }]} />);
+    expect(screen.getByRole("tab").textContent).toBe("Tests3/5");
+    expect(screen.getByLabelText("3 of 5 tests finished")).toBeTruthy();
+  });
 });

@@ -88,7 +88,7 @@ function Group({
         {control}
       </div>
       {note && <p className="t-meta set-note">{note}</p>}
-      <ul className="card list">{children}</ul>
+      <ul className="list set-list">{children}</ul>
     </section>
   );
 }
@@ -161,20 +161,21 @@ function Meta({ children }: { children: ReactNode }) {
 }
 
 // Where a value comes from: the repository's settings win over the
-// machine's config.json, which wins over Redpact's default.
+// machine's config.json, which wins over Redpact's default. Each is a grey
+// tag; the word says which.
 type Source = "repository" | "machine" | "default";
 
 function SourceBadge({ source }: { source: Source }) {
   if (source === "repository") {
     return (
-      <Badge color="info" size="sm" variant="soft">
+      <Badge color="secondary" size="sm" variant="outline">
         Repository
       </Badge>
     );
   }
   if (source === "machine") {
     return (
-      <Badge color="discovery" size="sm" variant="soft">
+      <Badge color="secondary" size="sm" variant="outline">
         This machine
       </Badge>
     );
@@ -222,7 +223,7 @@ function RepositoryTab({ project, repos }: { project: Project; repos: Repo[] }) 
         <h2 className="t-section" id="scope-project">
           Project · {project.name}
         </h2>
-        <div className="card list">
+        <div className="list set-list">
           <a className="list-row set-row" href={routeHref({ page: "infra", tab: "services" })}>
             <span className="t-strong">Services</span>
             <span className={names.length > 0 ? "ell" : "ell t-meta"}>{stack ? names.join(", ") || "None listed" : "…"}</span>
@@ -520,7 +521,7 @@ function LocalValues({ repo }: { repo: Repo }) {
   return (
     <Group id="s-local" title={uiCopy.settingsPage.localValuesTitle} note={uiCopy.settingsPage.localValuesSource(repo.name)}>
       {error ? (
-        <Row label="Error" main={<span className="t-meta tone-fail">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
+        <Row label="Error" main={<span className="t-meta tone-idle">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
       ) : !data ? (
         <Row label="Reading" main={<Meta>…</Meta>} />
       ) : data.length === 0 ? (
@@ -848,12 +849,12 @@ function VersionRow() {
               {uiCopy.settingsPage.releaseNotes(u.latest)}
             </a>
           )}
-          {failed && <span className="t-meta tone-fail">{failed}</span>}
+          {failed && <span className="t-meta tone-idle">{failed}</span>}
         </>
       }
       end={
         <>
-          <span className={health.error && !restartingOn ? "mono tone-fail" : "mono"}>
+          <span className={health.error && !restartingOn ? "mono tone-idle" : "mono"}>
             {health.error && !restartingOn ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
           </span>
           {u && !u.fromSource && !restartingOn && (
@@ -877,7 +878,7 @@ function Machine() {
   const { data, error } = useMachine();
   const env = useEnvironment();
   if (error) {
-    return <p className="t-meta tone-fail">{uiCopy.settingsPage.configError(String(error))}</p>;
+    return <p className="t-meta tone-idle">{uiCopy.settingsPage.configError(String(error))}</p>;
   }
   const [format, formatFrom] = pick(undefined, data?.report?.format, "html");
   const [how, howFrom] = pick(undefined, data?.delivery?.how, "merge" as const);

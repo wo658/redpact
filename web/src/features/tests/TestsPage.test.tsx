@@ -4,18 +4,18 @@ import { ClientProvider } from "../../api/provider";
 import { createMockClient } from "../../mock/client";
 import { TestsPage } from "./TestsPage";
 
-// The project the mock's shop-api work belongs to.
-const PROJECT = "a1c4e9f02b7d";
-
 async function mount(branch: string) {
   const client = createMockClient();
   const id = (await client.listCheckouts()).find((c) => c.branch === branch)!.id;
   render(
     <ClientProvider client={client}>
-      <TestsPage checkoutId={id} projectId={PROJECT} />
+      <TestsPage checkoutId={id} />
     </ClientProvider>,
   );
 }
+
+const list = () => screen.getByRole("region", { name: "Tests in this run" });
+const pick = (name: string) => within(list()).getByRole("button", { name: new RegExp(`^${name}\\b`) });
 
 describe("TestsPage", () => {
   afterEach(cleanup);
@@ -39,7 +39,7 @@ describe("TestsPage", () => {
     });
     render(
       <ClientProvider client={client}>
-        <TestsPage checkoutId={checkout.id} projectId={PROJECT} />
+        <TestsPage checkoutId={checkout.id} />
       </ClientProvider>,
     );
     expect(await screen.findByText(/Duplicate entry/)).toBeTruthy();
@@ -48,67 +48,65 @@ describe("TestsPage", () => {
     expect(screen.getByText("Second entry rejected")).toBeTruthy();
   });
 
-  it("shows one card per new failure, its log excerpt with the failing assertion marked", async () => {
+  it("lists each new failure under its test, picks the first and marks its lines in the test's log", async () => {
     await mount("fix/payment-timeout");
-    expect(await screen.findByRole("heading", { level: 2, name: "2 new failures vs main" })).toBeTruthy();
-    // The run's facts, and the uncommitted work it could not have tested.
-    expect(screen.getByText(/1 uncommitted file, not in this run/).textContent).toMatch(/^\w{7} · 15 passed · 1 uncommitted file/);
+    await screen.findByRole("region", { name: "Tests in this run" });
+    // No run heading: the tab and the rows say what the run means.
+    expect(screen.queryByRole("heading", { level: 2, name: /new failure/ })).toBeNull();
 
-    const card = screen.getByRole("region", { name: "capture_is_idempotent" });
-    expect(
-      within(card)
-        .getByRole("button", { name: /capture_is_idempotent details/ })
-        .getAttribute("aria-expanded"),
-    ).toBe("true");
-    expect(within(card).getByText("PaymentClientTest")).toBeTruthy();
-    const log = await within(card).findByLabelText("capture_is_idempotent log excerpt");
-    expect(log.textContent).toContain("[redpact] failed case 1 of 2: PaymentClientTest > capture_is_idempotent");
-    expect(within(log).getByRole("group", { name: "Failing assertion" }).textContent).toContain("expected status 200 but was 502");
-    expect(within(card).getByRole("button", { name: "Copy capture_is_idempotent log excerpt" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "checkout_with_slow_gateway" })).toBeTruthy();
+    const first = pick("capture_is_idempotent");
+    expect(first.getAttribute("aria-pressed")).toBe("true");
+    expect(first.textContent).toContain("PaymentClientTest");
+    expect(first.textContent).toContain("expected status 200 but was 502");
+    expect(pick("checkout_with_slow_gateway").getAttribute("aria-pressed")).toBe("false");
+    expect(within(list()).getByText("New failure")).toBeTruthy();
 
-    // Full log opens the whole log in the card, and closes it again.
+    // The log pane beside the list holds the whole log of the case's test.
+    const log = await screen.findByLabelText("api log");
+    expect(log.closest("[aria-label='Tests in this run']")).toBeNull();
+    expect(log.textContent).toContain("BUILD FAILED");
+    const marked = within(log).getByRole("group", { name: "Failing assertion" });
+    expect(marked.textContent).toContain("expected status 200 but was 502");
+
+    // Picking the other case marks its own lines.
     await act(async () => {
-      fireEvent.click(within(card).getByRole("button", { name: "Full log" }));
+      fireEvent.click(pick("checkout_with_slow_gateway"));
     });
-    expect((await within(card).findByLabelText("api full log")).textContent).toContain("BUILD FAILED");
-    expect(within(card).getByRole("button", { name: "Full log" }).getAttribute("aria-expanded")).toBe("true");
+    expect(pick("checkout_with_slow_gateway").getAttribute("aria-pressed")).toBe("true");
+    const next = within(await screen.findByLabelText("api log")).getByRole("group", { name: "Failing assertion" });
+    expect(next).not.toBe(marked);
   });
 
-  it("shows a running run's progress per test, with the running test's log so far", async () => {
+  it("shows a running run's tests as they finish, with the running test's log picked", async () => {
     await mount("feat/search-index");
-    expect(await screen.findByRole("heading", { level: 2, name: /^Run on \w{7}$/ })).toBeTruthy();
-    expect(screen.getAllByText("Running")[0]).toBeTruthy();
-    const list = screen.getByRole("region", { name: "Tests in this run" });
-    expect(
-      within(list)
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(["unit", "api"]);
-    expect(within(list).getByText("Passed")).toBeTruthy();
-    expect(within(list).getByText("Running")).toBeTruthy();
-    expect((await within(list).findByLabelText("api log so far")).textContent).toContain("> Task :apiTest");
-    // The finished test's log opens on request.
-    expect(within(list).queryByLabelText("unit log")).toBeNull();
+    await screen.findByRole("region", { name: "Tests in this run" });
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(within(list()).getByText("Passed")).toBeTruthy();
+    expect(within(list()).getByText("Running")).toBeTruthy();
+    expect(pick("api").getAttribute("aria-pressed")).toBe("true");
+    expect((await screen.findByLabelText("api log")).textContent).toContain("> Task :apiTest");
+
+    // A finished test's log opens when it is picked.
     await act(async () => {
-      fireEvent.click(within(list).getByRole("button", { name: "Open the unit test log" }));
+      fireEvent.click(pick("unit"));
     });
-    expect((await within(list).findByLabelText("unit log")).textContent).toContain("BUILD SUCCESSFUL");
+    expect((await screen.findByLabelText("unit log")).textContent).toContain("BUILD SUCCESSFUL");
   });
 
-  it("says why a test did not finish", async () => {
+  it("says under its row, as plain text, why a test did not finish", async () => {
     await mount("feat/stock-alerts");
-    expect(await screen.findByRole("heading", { level: 2, name: "api could not run" })).toBeTruthy();
-    expect(screen.getByText(/not_run/)).toBeTruthy();
-    const list = screen.getByRole("region", { name: "Tests in this run" });
-    expect(within(list).getByText("Did not finish")).toBeTruthy();
-    expect(within(list).getByRole("heading", { level: 4, name: "The command did not finish" })).toBeTruthy();
-    expect(within(list).getByText(/exit 126/).textContent).toContain("redpact doctor lists what is missing");
+    await screen.findByRole("region", { name: "Tests in this run" });
+    expect(within(list()).getByText("Did not finish")).toBeTruthy();
+    expect(within(list()).queryByRole("heading", { level: 4 })).toBeNull();
+    expect(pick("api").textContent).toContain("redpact doctor lists what is missing");
   });
 
-  it("lists the tests of a run that passed", async () => {
+  it("lists the tests of a run that passed and shows the first one's log", async () => {
     await mount("feat/order-refund");
-    expect(await screen.findByRole("heading", { level: 2, name: "All 2 tests passed" })).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Tests in this run" })).getAllByText("Passed")).toHaveLength(2);
+    await screen.findByRole("region", { name: "Tests in this run" });
+    expect(within(list()).getAllByText("Passed")).toHaveLength(2);
+    const [first] = within(list()).getAllByRole("button");
+    expect(first.getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByLabelText(/ log$/)).toBeTruthy();
   });
 });

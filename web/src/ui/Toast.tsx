@@ -1,4 +1,5 @@
-import { ArrowRight, X } from "lucide-react";
+import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
+import { ArrowRight, CircleCheck, CircleX, Info, TriangleAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { createContext, useContext, type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
@@ -14,12 +15,7 @@ export function ToastRegion({ children }: { children: ReactNode }) {
   return (
     <ToastHost.Provider value={host}>
       {children}
-      <div
-        ref={setHost}
-        role="region"
-        aria-label="Notifications"
-        className="fixed bottom-4 right-4 z-50 flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col items-end gap-2 overflow-y-auto"
-      />
+      <div ref={setHost} role="region" aria-label="Notifications" className="toast-region" />
     </ToastHost.Provider>
   );
 }
@@ -30,13 +26,24 @@ interface ToastProps {
   description?: ReactNode;
   actions?: ReactNode;
   color?: "info" | "warning" | "danger" | "success";
+  // busy spins in place of the mark while the work it reports is under way.
+  busy?: boolean;
   action?: ToastAction;
   // persist keeps it up until it is dismissed, for what stays true.
   persist?: boolean;
   onDone?: () => void;
 }
 
-export function Toast({ text, title, description, actions, color, action, persist, onDone }: ToastProps) {
+// Each kind's mark. Only a failure is red; news is blue, the rest grey. A
+// toast with no kind confirms something done.
+const marks = {
+  danger: { icon: CircleX, tone: "fail" },
+  warning: { icon: TriangleAlert, tone: "idle" },
+  success: { icon: CircleCheck, tone: "idle" },
+  info: { icon: Info, tone: "run" },
+} as const;
+
+export function Toast({ text, title, description, actions, color, busy, action, persist, onDone }: ToastProps) {
   const host = useContext(ToastHost);
   const [dismissed, setDismissed] = useState(false);
   function dismiss() {
@@ -56,38 +63,32 @@ export function Toast({ text, title, description, actions, color, action, persis
   if (dismissed || !host) {
     return null;
   }
+  const mark = marks[color ?? "success"];
   return createPortal(
     <div
-      className="flex w-fit max-w-full sm:max-w-md shrink-0 items-center gap-2 rounded-lg bg-fg px-3 py-2 text-xs text-bg shadow-lg"
+      className="toast"
+      data-color={color ?? "none"}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}
       onBlur={() => setFocus(false)}
     >
-      <div role={color === "danger" ? "alert" : "status"} aria-label={title} className="min-w-0 break-words">
-        {title && <strong>{title}</strong>}
-        {text}
-        {description && <div>{description}</div>}
-        {actions}
+      <span className={`toast-mark tone-${mark.tone}`} aria-hidden="true">
+        {busy ? <LoadingIndicator className="toast-spin" /> : <mark.icon className="icon" />}
+      </span>
+      <div role={color === "danger" ? "alert" : "status"} aria-label={title} className="toast-body">
+        {title && <strong className="toast-title">{title}</strong>}
+        {text && <span className={title ? "toast-text" : "toast-title"}>{text}</span>}
+        {description && <div className="toast-text">{description}</div>}
+        {actions && <div className="toast-actions">{actions}</div>}
       </div>
       {action && (
-        <a
-          href={action.href}
-          aria-label={action.label}
-          title={action.label}
-          className="inline-flex size-7 items-center justify-center rounded"
-          onClick={dismiss}
-        >
-          <ArrowRight size={16} aria-hidden="true" />
+        <a href={action.href} aria-label={action.label} title={action.label} className="toast-btn" onClick={dismiss}>
+          <ArrowRight aria-hidden="true" />
         </a>
       )}
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label="Dismiss notification"
-        className="inline-flex size-7 shrink-0 items-center justify-center"
-      >
-        <X size={14} aria-hidden="true" />
+      <button type="button" onClick={dismiss} aria-label="Dismiss notification" className="toast-btn">
+        <X aria-hidden="true" />
       </button>
     </div>,
     host,

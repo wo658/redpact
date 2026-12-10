@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SidebarToggleSlot } from "./sidebarToggle";
 
 // PageHeader is the toolbar of a page that is not one piece of work, one
 // row as Xcode's: the page's name on the left, its view switch (`views`:
@@ -9,7 +10,8 @@ export function PageHeader({ title, views, children }: { title: string; views?: 
   return (
     <header className="ph">
       <div className="ph-text">
-        <h1 className="t-title">{title}</h1>
+        <SidebarToggleSlot />
+        {title && <h1 className="t-title">{title}</h1>}
       </div>
       <div className="ph-views">{views}</div>
       <div className="ph-actions">{children}</div>

@@ -155,6 +155,10 @@ describe("work header and report", () => {
     mount();
     const panel = await openReport("fix/payment-timeout");
     const picker = await screen.findByRole("button", { name: /Report version/ });
+    // The version and Copy are one group of the tab's own tools.
+    const tools = screen.getByRole("group", { name: "Tab tools" });
+    expect(tools.contains(picker)).toBe(true);
+    expect(within(tools).getByRole("button", { name: "Copy the report" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /expand.*report/i })).toBeNull();
     expect(screen.queryByText(/^Since v1:/)).toBeNull();
     expect(picker.textContent).toContain("v2");
@@ -240,6 +244,19 @@ describe("work header and report", () => {
     await openReport("fix/payment-timeout");
     expect(screen.queryByRole("button", { name: "Run tests" })).toBeNull();
     await go(screen.getByRole("tab", { name: /Tests/ }).getAttribute("href")!);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Run tests" }));
+    });
+    expect(retest).toHaveBeenCalledTimes(1);
+  });
+
+  // Tests that could not run leave nothing to judge, so running them is the
+  // next step on every tab, not only on Tests.
+  it("runs the tests again from the report when they could not run", async () => {
+    const client = createMockClient();
+    const retest = vi.spyOn(client, "retest");
+    mount(client);
+    await openReport("feat/stock-alerts");
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Run tests" }));
     });

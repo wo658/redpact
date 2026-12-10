@@ -59,27 +59,15 @@ describe("App", () => {
         <App sample={sample} />
       </ClientProvider>,
     );
-    await within(sidebar()).findByRole("link", { name: "Settings" });
+    await within(sidebar()).findByRole("button", { name: /switch project/ });
     expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
   });
 
-  it("remembers a collapsed workspace across visits", async () => {
-    const storage = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    });
-    const first = mount();
-    await screen.findByRole("heading", { name: "History" });
-    const switcher = within(sidebar()).getByRole("button", { name: /switch project/ });
-    const close = within(sidebar()).getByRole("button", { name: "Close sidebar" });
-    expect(switcher.nextElementSibling).toBe(close);
-    fireEvent.click(close);
-    expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
-    first.unmount();
+  it("keeps the sidebar beside the page with no button to hide it", async () => {
     mount();
-    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    await screen.findByRole("heading", { name: "History" });
     expect(sidebar()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
   });
 
   it("lays out the sidebar: project, pages, then worktree status groups", async () => {
@@ -101,7 +89,8 @@ describe("App", () => {
     expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
     // Set up counts the repositories that have no settings yet.
     expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
-    expect(await within(nav).findByText("v0.1.0")).toBeTruthy();
+    // The design's sidebar has no foot: the version is in Settings.
+    expect(within(nav).queryByText("v0.1.0")).toBeNull();
   });
 
   it("switches projects from the top of the sidebar", async () => {
@@ -137,8 +126,10 @@ describe("App", () => {
     let version = "v0.1.0";
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
-    mount({ ...client, getHealth: async () => ({ version }) });
-    expect(await within(sidebar()).findByText("v0.1.0")).toBeTruthy();
+    const getHealth = vi.fn(async () => ({ version }));
+    mount({ ...client, getHealth });
+    await screen.findByRole("heading", { level: 1, name: "History" });
+    await waitFor(() => expect(getHealth).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
     // `redpact update` and the next command restart the runtime; this page
     // still runs the old build's code.
@@ -153,16 +144,6 @@ describe("App", () => {
     expect(within(notice).getByText(/v0.2.0/)).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Reload" }));
     expect(reload).toHaveBeenCalled();
-  });
-
-  it("points to Settings when a newer release is published", async () => {
-    const client = createMockClient();
-    mount({
-      ...client,
-      getUpdate: async () => ({ current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: false }),
-    });
-    const link = await within(sidebar()).findByRole("link", { name: "v0.2.0 available" });
-    expect(link.getAttribute("href")).toBe("#/settings/app");
   });
 
   it("opens work from History: the branch, its state, and Report, Tests and Diff tabs", async () => {
@@ -185,19 +166,23 @@ describe("App", () => {
   it("shows the last run's new failures in the Tests tab", async () => {
     mount();
     const panel = await openWork("co-2", "tests");
-    expect(await within(panel).findByRole("heading", { name: "2 new failures vs main" })).toBeTruthy();
-    expect(within(panel).getByRole("region", { name: "capture_is_idempotent" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "2 new failures" })).toBeTruthy();
+    expect(await within(panel).findByRole("button", { name: "capture_is_idempotent, PaymentClientTest" })).toBeTruthy();
   });
 
-  it("gives Changes and Report the whole window and keeps Tests in a column", async () => {
+  it("counts a running run's finished tests on the Tests tab", async () => {
     mount();
-    for (const tab of ["changes", "report"] as const) {
+    await openWork("co-3", "tests");
+    expect(await screen.findByLabelText("1 of 2 tests finished")).toBeTruthy();
+  });
+
+  it("gives every tab the whole window, so a test's log fills its pane", async () => {
+    mount();
+    for (const tab of ["changes", "report", "tests"] as const) {
       const page = (await openWork("co-1", tab)).closest(".page")!;
       expect(page.classList.contains("page-wide")).toBe(true);
       expect(page.classList.contains("page-fill")).toBe(true);
     }
-    const tests = await openWork("co-1", "tests");
-    expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
   });
 
   it("shows the branch's changes in Changes as one diff with no @@ headers, with no view to pick", async () => {
@@ -241,11 +226,30 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "No agent works in billing-api yet" })).toBeTruthy();
   });
 
-  it("keeps settings at the bottom of the sidebar, text size among them", async () => {
+  // As a Mac app's Settings…: in the app's menu, the project menu here,
+  // and on ⌘, from anywhere; not a link at the bottom of the sidebar.
+  it("opens settings from the project menu and with ⌘,", async () => {
+    mount();
+    const switcher = await within(sidebar()).findByRole("button", { name: /switch project/ });
+    expect(within(sidebar()).queryByRole("link", { name: "Settings" })).toBeNull();
+    fireEvent.keyDown(switcher, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: /Settings…/ });
+    expect(item.textContent).toContain("⌘,");
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
+    await go("#/history/changes");
+    await act(async () => {
+      fireEvent.keyDown(window, { key: ",", metaKey: true });
+    });
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
+  });
+
+  it("sets the text size in settings", async () => {
     mount();
     await go("#/settings/app");
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(sidebar()).getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
     const sizes = screen.getByRole("radiogroup", { name: "Text size" });
     expect(within(sizes).getByRole("radio", { checked: true }).textContent).toBe("100%");
     await act(async () => {
@@ -267,7 +271,7 @@ describe("App", () => {
     // An old link to a removed Agents tab still opens the page.
     await go("#/agents/skills");
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(await screen.findByRole("table", { name: "Agents Redpact started" })).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Agents Redpact started" })).toBeTruthy();
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });

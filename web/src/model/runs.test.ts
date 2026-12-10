@@ -19,7 +19,7 @@ describe("runBadge", () => {
   it.each([
     ["running", { label: "Running", tone: "run" }],
     ["exited", { label: "Exited", tone: "idle" }],
-    ["failed", { label: "Failed", tone: "fail" }],
+    ["failed", { label: "Failed", tone: "idle" }],
     ["cli_missing", { label: "CLI missing", tone: "warn" }],
     ["not_signed_in", { label: "Not signed in", tone: "warn" }],
   ] as const)("%s", (state, want) => {

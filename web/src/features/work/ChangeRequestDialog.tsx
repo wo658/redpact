@@ -114,7 +114,7 @@ export function ChangeRequestDialog({
           </label>
           <Textarea id={`${id}-text`} rows={5} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
           {error && (
-            <p role="alert" className="tone-fail">
+            <p role="alert" className="tone-idle">
               {error}
             </p>
           )}

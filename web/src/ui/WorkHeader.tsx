@@ -3,6 +3,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { copyText } from "./clipboard";
+import { SidebarToggleSlot } from "./sidebarToggle";
 
 // WorkHeader is a piece of work's toolbar, one row as Xcode's: the branch as
 // the window's title, alone (the sidebar row already shows its state, and
@@ -37,6 +38,7 @@ export function WorkHeader({
   return (
     <header className="ph">
       <div className="ph-text">
+        <SidebarToggleSlot />
         <h1 className="t-title">
           <Menu>
             <Menu.Trigger>

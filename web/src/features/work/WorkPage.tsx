@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
 import { uiCopy } from "../../ui/copy";
 import { AskPanel } from "./AskPanel";
 import { SideSplitter, useSideSplit } from "../../ui/split";
@@ -53,6 +54,8 @@ export function WorkPage({
   const row = inbox?.rows.find((r) => r.checkoutId === checkoutId);
   const r = report.error ? undefined : report.data;
   const run = useRun(r?.facts.runId);
+  // The checkout's latest run, which may be newer than the report's.
+  const last = useRun(checkout.data?.lastRunId);
   const options = useDeliveryOptions(checkoutId);
   const [picked, setPicked] = useState<DeliveryMode | null>(null);
   const [autoResolve, setAutoResolve] = useState(true);
@@ -61,13 +64,11 @@ export function WorkPage({
   const [refusal, setRefusal] = useState<{ text: string; pause: boolean }>();
   const [dialogError, setDialogError] = useState<string>();
 
-  // Changes and Report take the window's width and fill its height, so the
-  // diff, the report and the Ask panel each scroll inside their pane. Tests
-  // is read in a column.
+  // Every tab takes the window's width and fills its height, so the diff,
+  // the report, a test's log and the Ask panel each scroll inside their pane.
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const [ask, setAsk] = useState(false);
   const split = useSideSplit({ name: "report-ask", initial: 380, min: 300, mainMin: 300, side: "right" });
-  const fill = ask || tab === "changes" || tab === "report";
   const c = checkout.data;
   if (!c) {
     return (
@@ -115,6 +116,11 @@ export function WorkPage({
   const testing = c.queuePosition !== null || Boolean(row?.run);
   // The last run's new failures, marked on the Tests tab.
   const newFailures = (run.data?.tests ?? []).reduce((n, t) => n + (t.newFailures ?? 0), 0);
+  const lastTests = last.data?.tests ?? [];
+  const progress =
+    last.data?.status === "running" || last.data?.status === "queued"
+      ? { done: lastTests.filter((t) => t.status === "finished").length, total: lastTests.length }
+      : undefined;
   const kind = headerKind({ report: r ?? null, verdict: r?.facts.verdict?.state ?? null, testing });
   const canRequest = r ? reportActions(r).requestChanges : false;
   const openChanges = (text = "") => {
@@ -158,6 +164,7 @@ export function WorkPage({
         <Button color="secondary" variant="ghost" size="sm" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
           {deliveryModeLabels[mode]}
         </Button>
+        <span className="split-sep" aria-hidden="true" />
         <Menu>
           <Menu.Trigger>
             <Button color="secondary" variant="ghost" size="sm" pill uniform disabled={busy} aria-label="Delivery options">
@@ -214,6 +221,7 @@ export function WorkPage({
         actions = (
           <span className="tool-group" role="group" aria-label="Delivery">
             <Button color="secondary" variant="ghost" size="sm" pill disabled>
+              <LoadingIndicator aria-hidden="true" />
               Merging…
             </Button>
           </span>
@@ -224,7 +232,7 @@ export function WorkPage({
 
   return (
     <ReportToolbar.Provider value={toolbar}>
-      <div className={fill ? "page compact-page page-wide page-fill" : "page compact-page work-tests"}>
+      <div className="page compact-page page-wide page-fill">
         <WorkHeader
           branch={c.branch}
           path={c.path}
@@ -238,7 +246,8 @@ export function WorkPage({
                 href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
                 current: t === tab,
                 lines: t === "changes" && row ? lineTotals(row.files) : undefined,
-                failures: t === "tests" ? newFailures : undefined,
+                failures: t === "tests" && !progress ? newFailures : undefined,
+                progress: t === "tests" ? progress : undefined,
               }))}
             />
           }
@@ -246,7 +255,7 @@ export function WorkPage({
             <>
               {/* The report's own tools (its version) and the Tests tab's, before the decision. */}
               <div className="report-tools" ref={setToolbar} />
-              {tab === "tests" && r?.facts.runId && (
+              {(tab === "tests" || kind === "broken") && (
                 <span className="tool-group" role="group" aria-label="Tests">
                   <ToolbarButton label="Run tests" disabled={busy || testing} onClick={() => act(() => client.retest(checkoutId))}>
                     <Play className="icon" aria-hidden="true" />
@@ -272,12 +281,7 @@ export function WorkPage({
             </>
           }
         />
-        <div
-          id="work-panel"
-          role="tabpanel"
-          aria-label={tabLabels[tab]}
-          className={fill ? "work-panel tab-panel is-fill" : "work-panel tab-panel"}
-        >
+        <div id="work-panel" role="tabpanel" aria-label={tabLabels[tab]} className="work-panel tab-panel is-fill">
           {refusal && <Toast key={refusal.text} color={refusal.pause ? "info" : "danger"} text={refusal.text} />}
           <div className="review" style={split.style}>
             <div className="work-content">{children}</div>

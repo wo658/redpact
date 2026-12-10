@@ -116,7 +116,7 @@ export function TokenDialog({ action, onClose, onDone }: { action: TokenAction; 
           </p>
         )}
         {error && (
-          <p className="t-meta tone-fail" role="alert">
+          <p className="t-meta tone-idle" role="alert">
             {error}
           </p>
         )}
