@@ -19,7 +19,8 @@ type connectOutput struct {
 	Settings *connectSettings `json:"settings,omitempty"`
 	Skill    *connectSkill    `json:"skill,omitempty"`
 	Error    *errorOut        `json:"error,omitempty"`
-	Next     string           `json:"next,omitempty"`
+	// Hint says what the person does next: people run connect, not agents.
+	Hint string `json:"hint,omitempty"`
 }
 
 type connectSettings struct {
@@ -55,7 +56,7 @@ func connect(ctx context.Context, args []string, env Env) int {
 	case errors.As(err, &perr):
 		printJSON(env, connectOutput{
 			Error: &errorOut{Code: string(perr.Code), Message: perr.Err.Error()},
-			Next:  "Run `redpact connect` inside the git repository you want to connect.",
+			Hint:  "Run `redpact connect` inside the git repository you want to connect.",
 		})
 		return ExitInput
 	case err != nil:
@@ -76,7 +77,7 @@ func connect(ctx context.Context, args []string, env Env) int {
 		Repo:     res.Root,
 		Settings: &connectSettings{Path: res.SettingsPath, Found: res.SettingsFound},
 		Skill:    &connectSkill{Path: res.Skill.Path, Installed: installed, Install: setup.InstallCommand(setup.TargetClaude, setup.ScopeRepo)},
-		Next:     next,
+		Hint:     next,
 	})
 	return ExitPassed
 }

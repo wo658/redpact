@@ -43,8 +43,11 @@ type ResultOutput struct {
 	OK bool `json:"ok"`
 	*report.View
 	Error *Problem `json:"error,omitempty"`
-	Next  string   `json:"next,omitempty"`
-	Link  string   `json:"link,omitempty"`
+	Next  *Next    `json:"next,omitempty"`
+	// ReportSettings is how to write the report, when next asks for one
+	// or a summary was refused for how it was written.
+	ReportSettings *ReportSettings `json:"reportSettings,omitempty"`
+	Link           string          `json:"link,omitempty"`
 }
 
 // ResultCodes are the error codes a result answers with; `redpact result`
@@ -52,39 +55,37 @@ type ResultOutput struct {
 var ResultCodes = []string{string(runner.NoWorktree), string(runner.GitMissing), "not_tested", "invalid_request", "uncommitted", "runtime_mismatch", "internal"}
 
 var resultRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
-	string(runner.NoWorktree): {http.StatusUnprocessableEntity, "Run redpact inside a git worktree."},
-	string(runner.GitMissing): {http.StatusServiceUnavailable, GitMissingNext},
-	"not_tested":              {http.StatusUnprocessableEntity, "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again."},
-	"invalid_request":         {http.StatusBadRequest, "Write the report to a file and pass it with " + SummaryHint + "."},
-	"uncommitted":             {http.StatusConflict, "Commit the tested changes as they are, then submit again with " + SummaryHint + ". Committing them as they are keeps the verdict, so no new run is needed."},
+	string(runner.NoWorktree): {http.StatusUnprocessableEntity},
+	string(runner.GitMissing): {http.StatusServiceUnavailable},
+	"not_tested":              {http.StatusUnprocessableEntity},
+	"invalid_request":         {http.StatusBadRequest},
+	"uncommitted":             {http.StatusConflict},
 }}
 
 // ResultOf is the answer for a report and its web page.
 func ResultOf(v report.View, link string, style config.Report) ResultOutput {
-	return ResultOutput{OK: true, View: &v, Next: WithStyle(reportNext(v, link), style), Link: link}
+	next := reportNext(v)
+	return ResultOutput{OK: true, View: &v, Next: next, ReportSettings: reportSettings(next, style), Link: link}
 }
 
 // resultFailure is the answer for an error code of ResultCodes.
 func resultFailure(code, message string, style config.Report) ResultOutput {
 	_, problem, next := resultRefusals.answer(code, message)
-	return ResultOutput{Error: problem, Next: WithStyle(next, style)}
+	out := ResultOutput{Error: problem, Next: next}
+	if code == "invalid_request" {
+		out.ReportSettings = reportSettingsOf(style)
+	}
+	return out
 }
 
-// refusedFormat says why a summary in format does not meet the settings
-// and what to write instead.
+// refusedFormat says why a summary in format does not meet the settings;
+// its reportSettings say what to write instead.
 func refusedFormat(style config.Report, file, format string) ResultOutput {
-	what := "the summary"
+	summary := "the summary"
 	if file != "" {
-		what = file
+		summary = file
 	}
-	example := "report.html"
-	if style.Format == config.FormatMarkdown {
-		example = "report.md"
-	}
-	return ResultOutput{
-		Error: &Problem{Code: "invalid_request", Message: fmt.Sprintf("the settings ask for %s reports, and %s is %s", style.Format, what, format)},
-		Next:  fmt.Sprintf("%s Pass it with `redpact result --summary-file %s`.", style.Instruction(), example),
-	}
+	return resultFailure("invalid_request", fmt.Sprintf("the settings ask for %s reports, and %s is %s", style.Format, summary, format), style)
 }
 
 func (h *handler) result(w http.ResponseWriter, r *http.Request) {
@@ -113,10 +114,7 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bo
 	var format report.Format
 	if req.Submit {
 		if req.FileError != "" {
-			return ResultOutput{
-				Error: &Problem{Code: "invalid_request", Message: "cannot read the summary file: " + req.FileError},
-				Next:  WithStyle("Write the report to a file and pass its path: "+SummaryHint+".", style),
-			}
+			return resultFailure("invalid_request", "cannot read the summary file: "+req.FileError, style)
 		}
 		if strings.TrimSpace(req.Summary) == "" {
 			return resultFailure("invalid_request", "the summary is empty", style)

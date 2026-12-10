@@ -53,8 +53,8 @@ func printReport(w io.Writer, r setup.Report) {
 			fmt.Fprintf(w, "%sinstall: %s\n", indent, c.Install)
 		}
 	}
-	if r.Next != "" {
-		fmt.Fprintf(w, "\n%s\n", r.Next)
+	if r.Hint != "" {
+		fmt.Fprintf(w, "\n%s\n", r.Hint)
 	}
 }
 

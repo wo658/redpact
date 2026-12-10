@@ -138,6 +138,6 @@ export const mockEnvironment: Environment = {
     { name: "docker", kind: "docker", level: "ok" },
     { name: "agent", kind: "agent", level: "ok", path: "/usr/local/bin/claude" },
   ],
-  next: "",
+  hint: "",
   unset: [],
 };

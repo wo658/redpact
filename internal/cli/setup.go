@@ -101,7 +101,7 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 	if err != nil {
 		printJSON(env, api.SetupOutput{
 			Error: &api.Problem{Code: "proposal_unreadable", Message: err.Error()},
-			Next:  "Write the proposed settings to a file and pass its path.",
+			Next:  &api.Next{Guide: api.GuideSetupErrors},
 		})
 		return ExitInput
 	}

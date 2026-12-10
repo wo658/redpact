@@ -33,7 +33,7 @@ func TestCheckGathersFacts(t *testing.T) {
 		{Name: "npm", Kind: KindTool, Level: LevelError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
 		{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///docker.sock"},
 		{Name: "agent", Kind: KindAgent, Level: LevelOK, Detail: "codex"},
-	}, Next: "Install what is marked error, then run `redpact doctor` again."}
+	}, Hint: "Install what is marked error, then run `redpact doctor` again."}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Check =\n%+v\nwant\n%+v", got, want)
 	}

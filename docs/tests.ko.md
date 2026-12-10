@@ -76,7 +76,8 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 - `verdict`: 위에서 설명한 `state`와 `reasons`
 - `tests[]`: 테스트마다 `name`, `command`, `result`, `exitCode`, `durationMs`,
   `state`, 비교한 뒤라면 `base`
-- `next`: 다음에 할 일
+- `next`: 다음에 실행할 명령(`command`)과, 이 응답을 어떻게 다룰지
+  설명하는 `redpact guide`의 섹션(`guide`)
 - `link`: 대시보드의 실행 페이지
 
 전체 구조는 [`internal/api/testrun.go`](../internal/api/testrun.go)의
@@ -90,7 +91,7 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 | 1 | 테스트가 실패했거나 끝까지 실행되지 못했습니다. `tests[]`를 읽으세요. |
 | 2 | 입력이나 설정 문제입니다. `error.code`를 읽으세요. |
 | 3 | Docker가 꺼져 있는 것 같은 환경 문제나 내부 오류입니다. |
-| 130 | 중단됐습니다. 실행은 런타임에서 계속되며, `next`가 결과를 볼 곳을 알려 줍니다. |
+| 130 | 중단됐습니다. 실행은 런타임에서 계속되며, 실행이 시작됐다면 `link`로 열 수 있습니다. |
 
 ## 테스트가 시작하지 못할 때
 

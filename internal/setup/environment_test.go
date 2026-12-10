@@ -41,7 +41,7 @@ func TestNewEnvironment(t *testing.T) {
 		},
 		{
 			name:       "a check failed",
-			report:     Report{Checks: []Check{{Name: "git", Kind: KindGit, Level: LevelError}, dockerOK, agentOK}, Next: "Install what is marked error"},
+			report:     Report{Checks: []Check{{Name: "git", Kind: KindGit, Level: LevelError}, dockerOK, agentOK}, Hint: "Install what is marked error"},
 			wantDocker: Engine{Reachable: true, Addr: "unix:///var/run/docker.sock"},
 		},
 		{
@@ -56,7 +56,7 @@ func TestNewEnvironment(t *testing.T) {
 			if got.OK != tt.wantOK || got.Docker != tt.wantDocker {
 				t.Fatalf("ok %v, docker %+v; want %v, %+v", got.OK, got.Docker, tt.wantOK, tt.wantDocker)
 			}
-			if got.Runtime != rt || !got.CheckedAt.Equal(at) || !reflect.DeepEqual(got.Checks, tt.report.Checks) || got.Next != tt.report.Next {
+			if got.Runtime != rt || !got.CheckedAt.Equal(at) || !reflect.DeepEqual(got.Checks, tt.report.Checks) || got.Hint != tt.report.Hint {
 				t.Fatalf("environment = %+v", got)
 			}
 			// Lists are arrays in JSON even when empty.

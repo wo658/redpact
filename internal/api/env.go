@@ -29,7 +29,9 @@ type EnvOutput struct {
 	Repo  string    `json:"repo,omitempty"`
 	Names *[]string `json:"names,omitempty"`
 	Error *Problem  `json:"error,omitempty"`
-	Next  string    `json:"next,omitempty"`
+	// Hint says what the person does next, in a sentence: people run
+	// these commands, never agents.
+	Hint string `json:"hint,omitempty"`
 }
 
 // EnvSetRequest is a value for the repository holding Dir. Only Value
@@ -45,11 +47,19 @@ type EnvSetRequest struct {
 // EnvCodes are the error codes a local-value request answers with.
 var EnvCodes = []string{string(setup.VaultNoWorktree), string(runner.GitMissing), "not_found", string(setup.InvalidName), string(setup.EmptyValue), "internal"}
 
-var envRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
-	string(setup.VaultNoWorktree): {0, "Run redpact env inside the repository the values are for."},
-	string(runner.GitMissing):     {http.StatusServiceUnavailable, GitMissingNext},
-	string(setup.InvalidName):     {0, "Use a name such as DATABASE_URL: letters, digits and _, not starting with a digit."},
-	string(setup.EmptyValue):      {0, "Pass a non-empty value, or remove the name with `redpact env unset <name>`."},
+// envHelp says what to do about a refused local value. People run these
+// commands, never agents, so no manual covers them.
+var envHelp = []ErrorCode{
+	{Code: string(setup.VaultNoWorktree), Do: "run redpact env inside the repository the values are for"},
+	{Code: string(setup.InvalidName), Do: "use a name such as DATABASE_URL: letters, digits and _, not starting with a digit"},
+	{Code: string(setup.EmptyValue), Do: "pass a non-empty value, or remove the name with `redpact env unset <name>`"},
+}
+
+var envRefusals = refusals{manual: envHelp, other: http.StatusBadRequest, codes: map[string]refusal{
+	string(setup.VaultNoWorktree): {},
+	string(runner.GitMissing):     {http.StatusServiceUnavailable},
+	string(setup.InvalidName):     {},
+	string(setup.EmptyValue):      {},
 }}
 
 func (h *handler) listLocalValues(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +147,7 @@ func (h *handler) localValuesRepo(w http.ResponseWriter, r *http.Request) (strin
 			return id, c.Repo, true
 		}
 	}
-	writeJSON(w, http.StatusNotFound, EnvOutput{Error: &Problem{Code: "not_found", Message: "no repository " + id + " is known to this runtime"}, Next: "Run redpact env inside a worktree of the repository."})
+	writeJSON(w, http.StatusNotFound, EnvOutput{Error: &Problem{Code: "not_found", Message: "no repository " + id + " is known to this runtime"}, Hint: "Run redpact env inside a worktree of the repository."})
 	return "", "", false
 }
 
@@ -147,16 +157,16 @@ func envDone(repo string, names []string, next string) EnvOutput {
 	if names == nil {
 		names = []string{}
 	}
-	return EnvOutput{OK: true, Repo: repo, Names: &names, Next: next}
+	return EnvOutput{OK: true, Repo: repo, Names: &names, Hint: next}
 }
 
 // envRefusal is the answer to a request that could not be done. An error
 // from below may quote the value being set, so secret is cut out of the
 // message whatever it says.
 func envRefusal(err error, secret string) (int, EnvOutput) {
-	status, problem, next := coded(envRefusals, err, func(e *setup.VaultError) (string, error) { return string(e.Code), e.Err })
+	status, problem, _ := coded(envRefusals, err, func(e *setup.VaultError) (string, error) { return string(e.Code), e.Err })
 	problem.Message = hide(problem.Message, secret)
-	return status, EnvOutput{Error: problem, Next: next}
+	return status, EnvOutput{Error: problem, Hint: envRefusals.help(problem)}
 }
 
 // hide replaces secret in text.
@@ -215,7 +225,7 @@ func (c Client) UnsetLocalValue(ctx context.Context, dir, name string) (EnvOutpu
 func (c Client) localValuesPath(ctx context.Context, dir string) (string, EnvOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, dir)
 	if err != nil || refused != nil {
-		return "", EnvOutput{Error: refused, Next: envRefusals.next(refused)}, err
+		return "", EnvOutput{Error: refused, Hint: envRefusals.help(refused)}, err
 	}
 	return "/api/v1/repos/" + url.PathEscape(co.RepoID) + "/localValues", EnvOutput{}, nil
 }

@@ -77,12 +77,12 @@ func TestProjectScanSendsAbsoluteFolders(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := &fakeProjects{out: api.ProjectOutput{OK: true, Draft: []byte(`{"name":"channel-api"}`), Next: "edit it"}}
+			f := &fakeProjects{out: api.ProjectOutput{OK: true, Draft: []byte(`{"name":"channel-api"}`), Next: &api.Next{Guide: "edit it"}}}
 			code, out := runProject(t, Env{Projects: f}, append([]string{"project", "scan"}, tt.args...)...)
 			if code != ExitPassed || f.called != "scan" || !slices.Equal(f.scan.Dirs, tt.want) {
 				t.Fatalf("code %d, %s %v", code, f.called, f.scan.Dirs)
 			}
-			if out["draft"].(map[string]any)["name"] != "channel-api" || out["next"] != "edit it" {
+			if out["draft"].(map[string]any)["name"] != "channel-api" || out["next"].(map[string]any)["guide"] != "edit it" {
 				t.Fatalf("out = %v", out)
 			}
 		})
@@ -98,15 +98,15 @@ func TestProjectAsksTheRuntime(t *testing.T) {
 		wantCall string
 		wantCode int
 	}{
-		{"a scan", []string{"project", "scan"}, api.ProjectOutput{OK: true, Draft: []byte(`{}`), Next: "edit it"}, nil, "scan", ExitPassed},
-		{"a scan outside a worktree", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}, Next: "move"}, nil, "scan", ExitInput},
+		{"a scan", []string{"project", "scan"}, api.ProjectOutput{OK: true, Draft: []byte(`{}`), Next: &api.Next{Guide: "edit it"}}, nil, "scan", ExitPassed},
+		{"a scan outside a worktree", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}, Next: &api.Next{Guide: "move"}}, nil, "scan", ExitInput},
 		{"a scan with a broken disk", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, nil, "scan", ExitEnv},
 		{"a scan without a runtime", []string{"project", "scan"}, api.ProjectOutput{}, errors.New("no data folder"), "scan", ExitEnv},
-		{"a check that passes", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "passed", Next: "keep it"}, nil, "check", ExitPassed},
-		{"a check that finds problems", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "broken", Next: "fix"}, nil, "check", ExitFailed},
-		{"apply", []string{"project", "apply", "list.json", "--replace"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: "n"}, nil, "apply", ExitPassed},
-		{"save", []string{"project", "save", "community"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: "n"}, nil, "save", ExitPassed},
-		{"a refusal", []string{"project", "apply", "list.json"}, api.ProjectOutput{Error: &api.Problem{Code: "not_checked", Message: "x"}, Next: "check"}, nil, "apply", ExitInput},
+		{"a check that passes", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "passed", Next: &api.Next{Guide: "keep it"}}, nil, "check", ExitPassed},
+		{"a check that finds problems", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "broken", Next: &api.Next{Guide: "fix"}}, nil, "check", ExitFailed},
+		{"apply", []string{"project", "apply", "list.json", "--replace"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: &api.Next{Guide: "n"}}, nil, "apply", ExitPassed},
+		{"save", []string{"project", "save", "community"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: &api.Next{Guide: "n"}}, nil, "save", ExitPassed},
+		{"a refusal", []string{"project", "apply", "list.json"}, api.ProjectOutput{Error: &api.Problem{Code: "not_checked", Message: "x"}, Next: &api.Next{Guide: "check"}}, nil, "apply", ExitInput},
 		{"a broken disk", []string{"project", "save", "community"}, api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, nil, "save", ExitEnv},
 		{"the runtime cannot be reached", []string{"project", "check", "list.json"}, api.ProjectOutput{}, errors.New("cannot reach the runtime"), "check", ExitEnv},
 	}

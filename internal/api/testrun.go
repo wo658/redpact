@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/wo658/redpact/internal/config"
@@ -36,8 +34,10 @@ type TestOutput struct {
 	*evidence.Info
 	Tests []evidence.Test `json:"tests,omitempty"`
 	Error *Problem        `json:"error,omitempty"`
-	Next  string          `json:"next,omitempty"`
-	Link  string          `json:"link,omitempty"`
+	Next  *Next           `json:"next,omitempty"`
+	// ReportSettings is how to write the report, when next asks for one.
+	ReportSettings *ReportSettings `json:"reportSettings,omitempty"`
+	Link           string          `json:"link,omitempty"`
 }
 
 // Passed reports whether the answer is a finished run whose tests passed.
@@ -55,13 +55,13 @@ type TestPlan struct {
 }
 
 var testRefusals = refusals{other: http.StatusUnprocessableEntity, codes: map[string]refusal{
-	string(runner.NoWorktree):      {0, "Run redpact inside a git worktree."},
-	string(runner.GitMissing):      {http.StatusServiceUnavailable, GitMissingNext},
-	string(runner.NotSetup):        {0, "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes."},
-	string(runner.SettingsInvalid): {0, "Fix .redpact/settings.json and run `redpact test` again."},
-	string(runner.NoTestsMatched):  {0, "Name a test from .redpact/settings.json, or run `redpact test` without names."},
-	string(runner.NotSupported):    {0, "Run only in-process tests for now."},
-	"docker_unavailable":           {http.StatusServiceUnavailable, ""},
+	string(runner.NoWorktree):      {},
+	string(runner.GitMissing):      {http.StatusServiceUnavailable},
+	string(runner.NotSetup):        {},
+	string(runner.SettingsInvalid): {},
+	string(runner.NoTestsMatched):  {},
+	string(runner.NotSupported):    {},
+	"docker_unavailable":           {http.StatusServiceUnavailable},
 }}
 
 // TestCodes are the error codes `redpact test` prints; the guide's table
@@ -76,70 +76,47 @@ var TestCodes = []string{
 // style.
 func TestAnswer(run evidence.Run, link string, style config.Report) TestOutput {
 	out := TestOutput{OK: true, Info: &run.Info, Tests: run.Tests, Link: link}
-	var runnerFailed, fresh, flaky, uncompared, onBase []string
+	fix, tell := len(run.Conflicts) > 0, false
 	for _, t := range run.Tests {
 		switch {
 		case t.Result == string(runner.RunnerFailed):
-			runnerFailed = append(runnerFailed, t.Name)
+			fix = true
 		case t.Result != string(runner.Failed):
-		case t.State == evidence.TestStateNewFailure:
-			fresh = append(fresh, t.Name)
-		case t.State == evidence.TestStateFlaky:
-			flaky = append(flaky, t.Name)
 		case t.State == evidence.TestStateBrokenOnBase:
-			onBase = append(onBase, t.Name)
+			// Not this worktree's doing: the agent tells the user.
+			tell = true
 		default:
-			uncompared = append(uncompared, t.Name)
+			fix = true
 		}
 	}
-	list := func(names []string) string { return strings.Join(names, ", ") }
-	var steps []string
-	if len(runnerFailed) > 0 {
-		steps = append(steps, fmt.Sprintf("%s did not finish (see detail). Fix that and run `redpact test` again.", list(runnerFailed)))
+	switch {
+	case fix:
+		out.Next = &Next{Command: TestCommand, Guide: GuideTestOutput}
+	case tell:
+		out.Next = &Next{Guide: GuideTestOutput}
+	case run.Status == evidence.StatusFinished:
+		out.Next = passedNext(run)
 	}
-	if len(fresh) > 0 {
-		steps = append(steps, fmt.Sprintf("Fix what failed in %s (see its log on stderr): it passes on the base branch, so this worktree broke it. Then run `redpact test` again.", list(fresh)))
-	}
-	if len(uncompared) > 0 {
-		steps = append(steps, fmt.Sprintf("Fix what failed in %s (see its log on stderr) and run `redpact test` again.", list(uncompared)))
-	}
-	if len(flaky) > 0 {
-		steps = append(steps, fmt.Sprintf("%s failed but has passed on this same code. Run `redpact test` again; if the result keeps changing, tell the user the test is flaky.", list(flaky)))
-	}
-	if len(onBase) > 0 {
-		steps = append(steps, fmt.Sprintf("%s fails on the base branch too, so this worktree did not break it. Tell the user; fix it only if that is your task.", list(onBase)))
-	}
-	if len(run.Conflicts) > 0 {
-		base := "the base branch"
-		if run.Base != nil {
-			base = run.Base.Branch
-		}
-		steps = append(steps, fmt.Sprintf("Merging this branch into %s conflicts in %s. Merge %s into this branch, resolve the conflicts, commit and run `redpact test` again.", base, list(run.Conflicts), base))
-	}
-	if len(steps) == 0 && run.Status == evidence.StatusFinished {
-		steps = append(steps, passedNext(run, style)...)
-	}
-	out.Next = strings.Join(steps, " ")
+	out.ReportSettings = reportSettings(out.Next, style)
 	return out
 }
 
 // passedNext is what a finished run without failures asks next.
-func passedNext(run evidence.Run, style config.Report) []string {
+func passedNext(run evidence.Run) *Next {
 	switch run.Scope {
-	case config.ScopeChange:
-		return []string{"Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."}
-	case config.ScopeNamed:
-		return []string{"Only the named tests ran. When the work is done, run `redpact test --full` before you report it."}
+	case config.ScopeChange, config.ScopeNamed:
+		// Keep working with redpact test; a full run comes before a report.
+		return &Next{Command: FullCommand, Guide: GuideWorkflow}
 	case config.ScopeFull:
 		if run.Result != evidence.ResultPassed {
 			return nil
 		}
-		// The verdict then stays unverified, so a report would not be
-		// ready: the run has to cover the code as it is.
+		// The verdict then stays unverified: the run has to cover the code
+		// as it is.
 		if slices.Contains(run.Verdict.Reasons, evidence.ReasonSourceChanged) {
-			return []string{"Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."}
+			return &Next{Command: FullCommand, Guide: GuideTestOutput}
 		}
-		return []string{WithStyle("Every test passed. Write the work report to a file and submit it with "+SummaryHint+".", style)}
+		return submit
 	}
 	return nil
 }
@@ -168,12 +145,12 @@ func Interrupted(runID, link string) TestOutput {
 	if runID == "" || link == "" {
 		return TestOutput{
 			Error: &Problem{Code: "interrupted", Message: "interrupted before the runtime confirmed a run"},
-			Next:  "If a run had started, it goes on in the runtime: see it with `redpact open`. Otherwise run `redpact test` again.",
+			Next:  errorNext,
 		}
 	}
 	return TestOutput{
 		Error: &Problem{Code: "interrupted", Message: "interrupted while waiting for run " + runID},
-		Next:  fmt.Sprintf("Run %s is still running in the runtime; interrupting redpact test does not cancel it. See its result at %s.", runID, link),
+		Next:  errorNext,
 		Link:  link,
 	}
 }

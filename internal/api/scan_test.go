@@ -12,8 +12,6 @@ import (
 	"github.com/wo658/redpact/internal/setup"
 )
 
-const scanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
-
 // A scan runs in the CLI's process and writes the same answer the other
 // setup steps do.
 func TestLocalScanner(t *testing.T) {
@@ -30,22 +28,22 @@ func TestLocalScanner(t *testing.T) {
 			}}},
 			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":false},
 				"candidates":[{"name":"go","command":"go test ./..."},{"name":"web","dir":"web","command":"npm test"}],
-				"next":"New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. ` + scanNext + `"}`,
+				"next":{"command":"redpact setup check <file>","guide":"setup: A repository's settings"}}`,
 		},
 		{
 			name: "finds nothing in a repository with settings",
 			fake: fakeSetup{scanned: setup.ScanResult{Root: "/repo", SettingsPath: settings, SettingsFound: true}},
-			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[],"next":"` + scanNext + `"}`,
+			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[],"next":{"command":"redpact setup check <file>","guide":"setup: A repository's settings"}}`,
 		},
 		{
 			name: "outside a worktree",
 			fake: fakeSetup{err: &setup.Error{Code: setup.NoWorktree, Err: errors.New("not a git repository")}},
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside the git repository you are setting up."}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "a broken disk",
 			fake: fakeSetup{err: errors.New("disk")},
-			want: `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk"},"next":{"guide":"setup: Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -91,18 +89,18 @@ func TestProjectScanRoute(t *testing.T) {
 			wantStatus: 200, wantCall: "scan /src/channel-api /src/web",
 			want: `{"ok":true,"repos":[{"name":"channel-api","root":"/src/channel-api","compose":["docker-compose.yml"]}],
 				"candidates":[{"name":"mysql","from":"channel-api/docker-compose.yml","image":"mysql:8.4"}],"draft":{"name":"channel-api"},"warnings":["w"],
-				"next":"The draft lists the Compose services found. Add the repositories' apps and the services no Compose file defines, drop what the tests do not need, write it to a file outside .redpact/ and run ` + "`redpact project check <file>`" + `."}`,
+				"next":{"command":"redpact project check <file>","guide":"setup: A project"}}`,
 		},
 		{
 			name: "outside a worktree", body: `{"dirs":["/tmp"]}`,
 			lists:      fakeLists{err: &setup.ProjectError{Code: setup.ProjectNoWorktree, Err: errors.New("x")}},
 			wantStatus: 400, wantCall: "scan /tmp",
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":"Pass folders inside the git repositories of the project, or run redpact inside one."}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "a broken disk", body: `{"dirs":["/src/web"]}`, lists: fakeLists{err: errors.New("disk")},
 			wantStatus: 500, wantCall: "scan /src/web",
-			want: `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{name: "a relative dir", body: `{"dirs":["/src/web","web"]}`, wantStatus: 400},
 		{name: "no dirs", body: `{"dirs":[]}`, wantStatus: 400},

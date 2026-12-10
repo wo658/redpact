@@ -123,7 +123,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		f.planned.Dir = "/" + r.PathValue("id")
 		if f.planned.Dir == "/unset" {
 			w.WriteHeader(422)
-			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}}`)
+			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Set it up."}}}`)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})

@@ -48,16 +48,13 @@ type DiagramRequest struct {
 // DiagramCodes are the error codes `redpact project diagram` prints.
 var DiagramCodes = []string{"page_unreadable", "too_large", "invalid_request", string(runner.NoWorktree), string(runner.GitMissing), "runtime_mismatch", "internal"}
 
-// drawHint is what a page should be, said in every next that asks for one.
-var drawHint = fmt.Sprintf("one self-contained HTML file of at most %d KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere", diagram.MaxBytes>>10)
-
-var diagramRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
-	"page_unreadable":         {0, "Write the diagram to a file, " + drawHint + ", and pass its path."},
-	"too_large":               {http.StatusRequestEntityTooLarge, "Make the page smaller: " + drawHint + ". Draw with SVG shapes rather than embedded images."},
-	"invalid_request":         {http.StatusBadRequest, "The page is empty. Write the diagram as " + drawHint + "."},
-	string(runner.NoWorktree): {http.StatusUnprocessableEntity, "Run redpact inside one of the project's repositories."},
-	string(runner.GitMissing): {http.StatusServiceUnavailable, GitMissingNext},
-	"runtime_mismatch":        {0, "Ask the user to stop the runtime of the older Redpact version, then run this again."},
+var diagramRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusInternalServerError, codes: map[string]refusal{
+	"page_unreadable":         {},
+	"too_large":               {http.StatusRequestEntityTooLarge},
+	"invalid_request":         {http.StatusBadRequest},
+	string(runner.NoWorktree): {http.StatusUnprocessableEntity},
+	string(runner.GitMissing): {http.StatusServiceUnavailable},
+	"runtime_mismatch":        {},
 }}
 
 // diagramFailure is the answer for an error code of DiagramCodes.
@@ -103,7 +100,7 @@ func diagramKept(d diagram.Diagram, link string) (int, ProjectOutput) {
 		UpdatedAt: &at,
 		Bytes:     d.Bytes,
 		Link:      link,
-		Next:      "The diagram replaced the project's previous one; people see it under Infra, Architecture. Draw it again and submit it when the project's repositories or services change.",
+		Next:      &Next{Guide: GuideSetupDiagram},
 	}
 }
 

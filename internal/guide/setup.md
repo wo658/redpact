@@ -298,16 +298,4 @@ Unknown keys are rejected, and `uses` may not form a cycle.
 
 ## Error codes
 
-| Code | What to do |
-|---|---|
-| `no_worktree` | pass folders inside the project's git repositories, or run inside one |
-| `settings_invalid`, `list_invalid` | fix the proposal as `error.message` says and check again |
-| `not_supported` | leave out what this version cannot do, as `next` says |
-| `not_checked` | run the check on exactly the file you apply |
-| `check_failed` | read the last check, fix the proposal and check again |
-| `settings_exist`, `list_exists`, `stack_exists` | pass `--replace` only if the user asked to replace it |
-| `no_list` | apply the project first |
-| `not_member` | run `project save` inside one of the project's repositories |
-| `no_remote` | ask the user to add an origin remote to the repositories named |
-| `page_unreadable`, `invalid_request` | write the diagram to a file that is not empty and pass its path |
-| `too_large` | make the page smaller than 1 MiB: SVG shapes, no embedded images |
+{{error codes}}

@@ -37,22 +37,22 @@ func TestStatus(t *testing.T) {
 	}{
 		{
 			name:   "valid settings and a report",
-			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: "draft", Version: 1, ChangeRequests: []string{"x"}}, Next: "Make them."},
+			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: "draft", Version: 1, ChangeRequests: []string{"x"}}, Next: &api.Next{Guide: "Make them."}},
 			want: `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
-				"report":{"state":"draft","version":1,"changeRequests":["x"]},"next":"Make them."}`,
+				"report":{"state":"draft","version":1,"changeRequests":["x"]},"next":{"guide":"Make them."}}`,
 		},
 		{
 			name:       "services that cannot be listed are told on stderr",
-			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Next: "Run."},
+			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Next: &api.Next{Guide: "Run."}},
 			warning:    "cannot list session services: engine hung",
-			want:       `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},"next":"Run."}`,
+			want:       `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},"next":{"guide":"Run."}}`,
 			wantStderr: "redpact: cannot list session services: engine hung\n",
 		},
 		{
 			name:     "not set up",
-			answer:   api.StatusOutput{Worktree: "/repo", Error: &api.Problem{Code: "not_setup", Message: "missing"}, Next: "Tell the user."},
+			answer:   api.StatusOutput{Worktree: "/repo", Error: &api.Problem{Code: "not_setup", Message: "missing"}, Next: &api.Next{Guide: "Tell the user."}},
 			wantCode: ExitInput,
-			want:     `{"ok":false,"worktree":"/repo","error":{"code":"not_setup","message":"missing"},"next":"Tell the user."}`,
+			want:     `{"ok":false,"worktree":"/repo","error":{"code":"not_setup","message":"missing"},"next":{"guide":"Tell the user."}}`,
 		},
 		{
 			name:     "invalid settings",

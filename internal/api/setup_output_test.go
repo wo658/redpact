@@ -31,7 +31,7 @@ func TestSetupCheckAnswer(t *testing.T) {
 			want: `{"ok":true,"repo":"/repo","state":"passed",
 				"tests":[{"name":"unit","command":"go test ./...","result":"passed","exitCode":0,"logTail":"ok\n"}],
 				"warnings":[],
-				"next":"Show the user the proposed settings and this result, and ask whether to write them. Only after they agree, run ` + "`redpact setup apply proposal.json`" + `."}`,
+				"next":{"command":"redpact setup apply proposal.json","guide":"setup: A repository's settings"}}`,
 		},
 		{
 			name: "finds failing tests",
@@ -42,20 +42,20 @@ func TestSetupCheckAnswer(t *testing.T) {
 			want: `{"ok":true,"repo":"/repo","state":"failing",
 				"tests":[{"name":"web","dir":"web","command":"npm test","result":"failed","exitCode":1,"logTail":"FAIL"}],
 				"warnings":["w"],
-				"next":"Some tests failed. If a command is wrong, fix the proposal and check again. If the code itself fails, show the user which tests fail and why; only if they agree to keep those tests, run ` + "`redpact setup apply proposal.json --accept-failed`" + `."}`,
+				"next":{"guide":"setup: A repository's settings"}}`,
 		},
 		{
 			name:       "finds commands that cannot run",
 			res:        setup.CheckResult{Root: "/repo", State: setup.StateBroken},
 			wantStatus: http.StatusOK,
 			want: `{"ok":true,"repo":"/repo","state":"broken","tests":[],"warnings":[],
-				"next":"Some commands could not run: not found, not executable, timed out or canceled. Fix the proposal, or ask the user to install what is missing, then check again."}`,
+				"next":{"command":"redpact setup check proposal.json","guide":"setup: A repository's settings"}}`,
 		},
 		{
 			name:       "anything else",
 			err:        errors.New("disk full"),
 			wantStatus: http.StatusInternalServerError,
-			want:       `{"ok":false,"error":{"code":"internal","message":"disk full"}}`,
+			want:       `{"ok":false,"error":{"code":"internal","message":"disk full"},"next":{"guide":"setup: Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -128,7 +128,7 @@ func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 		t.Fatalf("steps %v", steps)
 	}
 	answer, _ := got[3]["answer"].(map[string]any)
-	if answer["ok"] != true || answer["state"] != "failing" || !strings.Contains(answer["next"].(string), "redpact setup apply p.json --accept-failed") {
+	if answer["ok"] != true || answer["state"] != "failing" || answer["next"].(map[string]any)["guide"] != GuideSetupSettings {
 		t.Fatalf("answer %v", got[3])
 	}
 }
@@ -156,7 +156,7 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 			if tt.header != nil {
 				answer, _ = got[0]["answer"].(map[string]any)
 			}
-			if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" || answer["next"] == "" {
+			if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" || answer["next"] == nil {
 				t.Fatalf("body %s", body)
 			}
 		})
@@ -173,7 +173,6 @@ func TestClientCheckSetup(t *testing.T) {
 		wantSteps []string
 		wantState setup.State
 		wantErr   string
-		wantNext  string
 		callErr   bool
 		wantPaths []string
 	}{
@@ -220,7 +219,7 @@ func TestClientCheckSetup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out.State != tt.wantState || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) || (tt.wantNext != "" && out.Next != tt.wantNext) {
+			if out.State != tt.wantState || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) {
 				t.Fatalf("output %+v", out)
 			}
 			if tt.wantState == "passed" && string(output) != "ok\n" {

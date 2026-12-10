@@ -179,8 +179,8 @@ func TestLocalValues(t *testing.T) {
 			} else if out.OK || out.Error == nil || out.Error.Code != tt.wantErr {
 				t.Fatalf("answer = %s, want error %s", body, tt.wantErr)
 			}
-			if !strings.Contains(out.Next, tt.wantNext) {
-				t.Fatalf("next = %q, want %q", out.Next, tt.wantNext)
+			if !strings.Contains(out.Hint, tt.wantNext) {
+				t.Fatalf("hint = %q, want %q", out.Hint, tt.wantNext)
 			}
 		})
 	}
@@ -292,8 +292,8 @@ func TestClientLocalValues(t *testing.T) {
 			if out.OK != tt.wantOK || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) {
 				t.Fatalf("output %+v", out)
 			}
-			if !strings.Contains(out.Next, tt.wantNext) {
-				t.Fatalf("next = %q, want %q", out.Next, tt.wantNext)
+			if !strings.Contains(out.Hint, tt.wantNext) {
+				t.Fatalf("hint = %q, want %q", out.Hint, tt.wantNext)
 			}
 			if data, _ := json.Marshal(out); strings.Contains(string(data), secretValue) {
 				t.Fatalf("output holds the value: %s", data)

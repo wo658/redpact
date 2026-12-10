@@ -29,6 +29,15 @@ Rules not to undo (change the line here in the same commit if you must):
   requests. `schema/` describes only what
   people and agents write; every answer is the Go struct in `internal/api`
   that the CLI prints as it is, and the web's types are generated from it.
+- What agents read has four layers, each with one kind of text. The skill
+  in `skills/` says when to load Redpact and to run `redpact guide`. The
+  manual in `internal/guide` holds the workflow and every rule, and only
+  it. An answer holds facts, and its `next` is the command to run and the
+  manual section to read (`{command, guide}`), never a rule or a reason;
+  people-facing answers say their sentence in `hint`. Role prompts in
+  `internal/report` and `internal/agent` hold only what their role adds.
+  Error codes and what to do about them live in one Go table that writes
+  the manual's.
 
 ## Layout
 

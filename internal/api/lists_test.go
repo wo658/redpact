@@ -76,44 +76,44 @@ func TestProjectListRoutes(t *testing.T) {
 			want: `{"ok":true,"project":"community","repos":[{"name":"web","location":"/src/web"}],
 				"state":"passed","services":[{"name":"mysql","kind":"compose","repo":"channel-api","detail":"channel-api/docker-compose.yml","problems":[]}],
 				"tests":[{"repo":"web","test":"e2e","services":["mysql named"]}],"started":false,
-				"next":"Show the user the list and this result, and ask whether to keep it. Only after they agree, run ` + "`redpact project apply list.json`" + `. The check starts nothing; ` + "`redpact test`" + ` starts the services each test uses."}`,
+				"next":{"command":"redpact project apply list.json","guide":"setup: A project"}}`,
 		},
 		{
 			name: "a check finds problems", path: "/api/v1/projectLists:check", body: `{"list":"{}","file":"list.json"}`,
 			lists: fakeLists{check: broken}, wantStatus: 200, wantCall: `check {}`,
 			want: `{"ok":true,"project":"community","repos":[{"name":"web","location":"/x","problems":["not a git repository"]}],"state":"broken","started":false,
-				"next":"Fix every problem listed under repos, services and tests, then check again. Ask the user when a problem needs something only they can do, such as setting a variable or adding a remote."}`,
+				"next":{"command":"redpact project check list.json","guide":"setup: A project"}}`,
 		},
 		{
 			name: "an invalid list", path: "/api/v1/projectLists:check", body: `{"list":"{","file":"list.json"}`,
 			lists: fakeLists{err: refused(setup.ListInvalid)}, wantStatus: 400, wantCall: `check {`,
-			want: `{"ok":false,"error":{"code":"list_invalid","message":"why"},"next":"Fix the list as error.message says, then check it again."}`,
+			want: `{"ok":false,"error":{"code":"list_invalid","message":"why"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "apply", path: "/api/v1/projectLists:apply", body: `{"list":"{\"name\": \"community\"}","replace":true}`,
 			lists: fakeLists{write: written}, wantStatus: 200, wantCall: `apply {"name": "community"} replace`,
 			want: `{"ok":true,"project":"community","path":"/data/stacks/community.json","action":"created",
-				"next":"The project is kept on this machine. To share it, ask the user which repository should hold it, then run ` + "`redpact project save community`" + ` inside that repository."}`,
+				"next":{"command":"redpact project save community","guide":"setup: A project"}}`,
 		},
 		{
 			name: "apply unchecked", path: "/api/v1/projectLists:apply", body: `{"list":"{}"}`,
 			lists: fakeLists{err: refused(setup.ProjectNotChecked)}, wantStatus: 409, wantCall: `apply {}`,
-			want: `{"ok":false,"error":{"code":"not_checked","message":"why"},"next":"Run ` + "`redpact project check`" + ` on exactly this file first."}`,
+			want: `{"ok":false,"error":{"code":"not_checked","message":"why"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "save", path: "/api/v1/projectLists:save", body: `{"name":"community","dir":"/src/web/sub"}`,
 			lists: fakeLists{write: setup.WriteResult{Path: "/src/web/.redpact/stack.json", Action: setup.ProjectCreated}}, wantStatus: 200, wantCall: "save community /src/web/sub",
-			want: `{"ok":true,"project":"community","path":"/src/web/.redpact/stack.json","action":"created","next":"Tell the user to commit .redpact/stack.json."}`,
+			want: `{"ok":true,"project":"community","path":"/src/web/.redpact/stack.json","action":"created","next":{"guide":"setup: A project"}}`,
 		},
 		{
 			name: "save without a remote", path: "/api/v1/projectLists:save", body: `{"name":"community","dir":"/src/web","replace":true}`,
 			lists: fakeLists{err: refused(setup.NoRemote)}, wantStatus: 400, wantCall: "save community /src/web replace",
-			want: `{"ok":false,"error":{"code":"no_remote","message":"why"},"next":"Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL."}`,
+			want: `{"ok":false,"error":{"code":"no_remote","message":"why"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "save an unknown project", path: "/api/v1/projectLists:save", body: `{"name":"x","dir":"/src/web"}`,
 			lists: fakeLists{err: refused(setup.NoList)}, wantStatus: 404, wantCall: "save x /src/web",
-			want: `{"ok":false,"error":{"code":"no_list","message":"why"},"next":"Set the project up first: ` + "`redpact guide setup`" + ` says how."}`,
+			want: `{"ok":false,"error":{"code":"no_list","message":"why"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "save needs an absolute folder", path: "/api/v1/projectLists:save", body: `{"name":"p","dir":"web"}`, wantStatus: 400,
@@ -122,7 +122,7 @@ func TestProjectListRoutes(t *testing.T) {
 		{
 			name: "anything else", path: "/api/v1/projectLists:apply", body: `{"list":"{}"}`,
 			lists: fakeLists{err: errors.New("disk full")}, wantStatus: 500, wantCall: `apply {}`,
-			want: `{"ok":false,"error":{"code":"internal","message":"disk full"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk full"},"next":{"guide":"setup: Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {

@@ -67,7 +67,7 @@ func TestTestAnswer(t *testing.T) {
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_compared"]},
 				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"failed","exitCode":1,"durationMs":20}],
 				"warnings":["w"],
-				"next":"Fix what failed in unit (see its log on stderr) and run ` + "`redpact test`" + ` again."}`,
+				"next":{"command":"redpact test","guide":"redpact test output"}}`,
 		},
 		{
 			name: "runner failed",
@@ -83,7 +83,7 @@ func TestTestAnswer(t *testing.T) {
 			},
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_run"]},
 				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"runner_failed","exitCode":1,"durationMs":20,"detail":"timed out after 30m0s"}],
-				"next":"unit did not finish (see detail). Fix that and run ` + "`redpact test`" + ` again."}`,
+				"next":{"command":"redpact test","guide":"redpact test output"}}`,
 		},
 		{
 			name: "failures compared with the base",
@@ -107,7 +107,7 @@ func TestTestAnswer(t *testing.T) {
 					{"name":"lint","mode":"in-process","command":"lint","status":"finished","result":"failed","exitCode":1,"state":"broken_on_base","runs":1,"base":{"result":"failed","exitCode":1}},
 					{"name":"web","mode":"in-process","command":"npm test","status":"finished","result":"failed","exitCode":1,"state":"flaky","runs":3},
 					{"name":"vet","mode":"in-process","command":"go vet","status":"finished","result":"passed","state":"healthy","runs":1}],
-				"next":"Fix what failed in unit (see its log on stderr): it passes on the base branch, so this worktree broke it. Then run ` + "`redpact test`" + ` again. web failed but has passed on this same code. Run ` + "`redpact test`" + ` again; if the result keeps changing, tell the user the test is flaky. lint fails on the base branch too, so this worktree did not break it. Tell the user; fix it only if that is your task."}`,
+				"next":{"command":"redpact test","guide":"redpact test output"}}`,
 		},
 		{
 			// Passing commands can still be blocked by a merge conflict.
@@ -118,7 +118,7 @@ func TestTestAnswer(t *testing.T) {
 				"source":{"start":{"commit":"abc","changes":""},"end":{"commit":"abc","changes":""}},
 				"base":{"branch":"main","commit":"b1"},"conflicts":["a.txt","dir/b.txt"],
 				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"passed","exitCode":0,"durationMs":20}],
-				"next":"Merging this branch into main conflicts in a.txt, dir/b.txt. Merge main into this branch, resolve the conflicts, commit and run ` + "`redpact test`" + ` again."}`,
+				"next":{"command":"redpact test","guide":"redpact test output"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -130,18 +130,19 @@ func TestTestAnswer(t *testing.T) {
 
 func TestTestAnswerNextAfterPassing(t *testing.T) {
 	tests := []struct {
-		name    string
-		scope   config.Scope
-		style   config.Report
-		reasons []evidence.Reason
-		want    string
+		name         string
+		scope        config.Scope
+		style        config.Report
+		reasons      []evidence.Reason
+		want         *Next
+		wantSettings *ReportSettings
 	}{
-		{name: "full while the code changed", scope: config.ScopeFull, reasons: []evidence.Reason{evidence.ReasonSourceChanged}, want: "Every test passed, but the code changed while they ran, so the result does not cover it. Run `redpact test --full` again without editing meanwhile."},
-		{name: "full", scope: config.ScopeFull, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`." + howToWrite},
-		{name: "full in Korean", scope: config.ScopeFull, style: config.Report{Language: "ko"}, want: "Every test passed. Write the work report to a file and submit it with `redpact result --summary-file <file>`. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "before scopes", want: ""},
-		{name: "change", scope: config.ScopeChange, want: "Only the tests your changes touch ran. Keep working with `redpact test`; when the work is done, run `redpact test --full` before you report it."},
-		{name: "named", scope: config.ScopeNamed, want: "Only the named tests ran. When the work is done, run `redpact test --full` before you report it."},
+		{name: "full while the code changed", scope: config.ScopeFull, reasons: []evidence.Reason{evidence.ReasonSourceChanged}, want: &Next{Command: FullCommand, Guide: GuideTestOutput}},
+		{name: "full", scope: config.ScopeFull, want: submit, wantSettings: &ReportSettings{Format: config.FormatHTML}},
+		{name: "full in Korean", scope: config.ScopeFull, style: config.Report{Language: "ko"}, want: submit, wantSettings: &ReportSettings{Language: "ko", Format: config.FormatHTML}},
+		{name: "before scopes"},
+		{name: "change", scope: config.ScopeChange, want: &Next{Command: FullCommand, Guide: GuideWorkflow}},
+		{name: "named", scope: config.ScopeNamed, want: &Next{Command: FullCommand, Guide: GuideWorkflow}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,8 +151,9 @@ func TestTestAnswerNextAfterPassing(t *testing.T) {
 			if tt.reasons != nil {
 				run.Verdict = evidence.Verdict{State: evidence.StateUnverified, Reasons: tt.reasons}
 			}
-			if got := TestAnswer(run, "", tt.style.Over(config.Report{})).Next; got != tt.want {
-				t.Fatalf("next = %q, want %q", got, tt.want)
+			got := TestAnswer(run, "", tt.style.Over(config.Report{}))
+			if !reflect.DeepEqual(got.Next, tt.want) || !reflect.DeepEqual(got.ReportSettings, tt.wantSettings) {
+				t.Fatalf("next = %+v, reportSettings = %+v; want %+v, %+v", got.Next, got.ReportSettings, tt.want, tt.wantSettings)
 			}
 		})
 	}
@@ -166,22 +168,22 @@ func TestTestRefusal(t *testing.T) {
 		{
 			name: "a coded error from the runtime",
 			err:  &Error{Code: "settings_invalid", Message: "bad"},
-			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad"},"next":"Fix .redpact/settings.json and run ` + "`redpact test`" + ` again."}`,
+			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad"},"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "runtime mismatch",
 			err:  &Error{Code: "runtime_mismatch", Message: "old runtime"},
-			want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"}}`,
+			want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"},"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "an API code test does not list",
 			err:  &Error{Code: "shutting_down", Message: "closing"},
-			want: `{"ok":false,"error":{"code":"internal","message":"closing"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"closing"},"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "unexpected",
 			err:  errors.New("disk on fire"),
-			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"},"next":{"guide":"Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -203,13 +205,13 @@ func TestInterrupted(t *testing.T) {
 			name: "run in the runtime", runID: "20261201-153045-a1b2c3", link: link,
 			want: `{"ok":false,"link":"` + link + `",
 				"error":{"code":"interrupted","message":"interrupted while waiting for run 20261201-153045-a1b2c3"},
-				"next":"Run 20261201-153045-a1b2c3 is still running in the runtime; interrupting redpact test does not cancel it. See its result at ` + link + `."}`,
+				"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "before the runtime confirmed a run",
 			want: `{"ok":false,
 				"error":{"code":"interrupted","message":"interrupted before the runtime confirmed a run"},
-				"next":"If a run had started, it goes on in the runtime: see it with ` + "`redpact open`" + `. Otherwise run ` + "`redpact test`" + ` again."}`,
+				"next":{"guide":"Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -243,11 +245,11 @@ func TestPlanTestsRoute(t *testing.T) {
 		{name: "no passthrough", body: `{"scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.ScopeFull}},
 		{
 			name: "not set up", body: `{"scope":"change"}`, planErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")}, want: 422,
-			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}}`,
+			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Error codes"}}}`,
 		},
 		{
 			name: "git cannot run", body: `{}`, planErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
-			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}}`,
+			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}}`,
 		},
 		{name: "bad json", body: `{`, want: 400, wantOut: `{"error":{"code":"invalid_request","message":"unexpected EOF"}}`},
 	}
@@ -321,7 +323,7 @@ func TestLocalTesterRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Error == nil || out.Error.Code != "no_worktree" || out.Next != "Run redpact inside a git worktree." {
+	if out.Error == nil || out.Error.Code != "no_worktree" || !reflect.DeepEqual(out.Next, errorNext) {
 		t.Fatalf("answer = %+v, want no_worktree with its next", out)
 	}
 }
@@ -381,16 +383,16 @@ func TestClientTestRefusals(t *testing.T) {
 	}{
 		{
 			name: "a folder outside a repository", dir: "/tmp",
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"},"next":"Run redpact inside a git worktree."}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"},"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "a git that cannot run", dir: "/nogit",
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}`,
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}`,
 		},
-		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}`},
+		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Set it up."}}`},
 		{
 			name: "the settings broke after the plan", dir: "/bad",
-			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad settings"},"next":"Fix .redpact/settings.json and run ` + "`redpact test`" + ` again."}`,
+			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad settings"},"next":{"guide":"Error codes"}}`,
 		},
 	}
 	for _, tt := range tests {
