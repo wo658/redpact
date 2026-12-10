@@ -10,11 +10,12 @@ import (
 )
 
 const (
-	codexUser = "/home/me/.agents/skills/redpact/SKILL.md"
+	codexUser = "/home/me/.codex/config.toml"
 	codexShop = "/src/shop/.agents/skills/redpact/SKILL.md"
 	userSkill = "/home/me/.claude/skills/redpact/SKILL.md"
-	shopSkill = "/src/shop/.claude/skills/redpact/SKILL.md"
-	webSkill  = "/src/web/.claude/skills/redpact/SKILL.md"
+	shopSkill = "/src/shop/.claude/settings.json"
+	webSkill  = "/src/web/.claude/settings.json"
+	userClaud = "/home/me/.claude/settings.json"
 )
 
 var commerce = checkout.Project{ID: "commerce", Name: "Commerce", Repos: []checkout.ProjectRepo{
@@ -25,9 +26,9 @@ var commerce = checkout.Project{ID: "commerce", Name: "Commerce", Repos: []check
 
 func TestCatalogList(t *testing.T) {
 	const (
-		claudeUserCmd = "npx skills add wo658/redpact --skill redpact -a claude-code -g"
-		claudeRepoCmd = "npx skills add wo658/redpact --skill redpact -a claude-code"
-		codexUserCmd  = "npx skills add wo658/redpact --skill redpact -a codex -g"
+		claudeUserCmd = "claude plugin install redpact --marketplace wo658/redpact --scope user"
+		claudeRepoCmd = "claude plugin install redpact --marketplace wo658/redpact --scope project"
+		codexUserCmd  = "codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact"
 		codexRepoCmd  = "npx skills add wo658/redpact --skill redpact -a codex"
 	)
 	codexUserPlace := Place{Scope: ScopeUser, Path: codexUser, State: ConnectorStateNotInstalled, Install: codexUserCmd}
@@ -63,7 +64,7 @@ func TestCatalogList(t *testing.T) {
 		{
 			name: "no project lists the user scope only",
 			want: []Group{
-				{Target: TargetClaude, Places: []Place{{Scope: ScopeUser, Path: userSkill, State: ConnectorStateNotInstalled, Install: claudeUserCmd}}},
+				{Target: TargetClaude, Places: []Place{{Scope: ScopeUser, Path: userClaud, State: ConnectorStateNotInstalled, Install: claudeUserCmd}}},
 				{Target: TargetCodex, Places: []Place{codexUserPlace}},
 			},
 		},

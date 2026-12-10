@@ -65,7 +65,7 @@ export function SkillsTab({ project }: { project: Project }) {
                       </code>
                     ) : p.path ? (
                       <code className="ell" style={{ display: "block", maxWidth: "30vw" }} title={p.path}>
-                        {p.path.replace(/^.*?(?=\.(?:agents|claude|codex)\/skills\/)/, "")}
+                        {p.path.replace(/^.*?(?=\.(?:agents|claude|codex)\/)/, "")}
                       </code>
                     ) : (
                       <span className="t-meta">—</span>

@@ -1,6 +1,8 @@
 package guide
 
 import (
+	"bytes"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"strings"
@@ -52,7 +54,7 @@ func TestManualFiles(t *testing.T) {
 // The entry skill ships apart from the binary, so it only sends agents
 // here; a test reads it from the repository instead of embedding it.
 func TestEntrySkillPointsAtGuide(t *testing.T) {
-	data, err := os.ReadFile("../../skills/redpact/SKILL.md")
+	data, err := os.ReadFile("../../plugin/skills/redpact/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +74,58 @@ func TestEntrySkillPointsAtGuide(t *testing.T) {
 	// Nothing writes or replaces the file any more.
 	if strings.Contains(body, "Written by redpact") {
 		t.Error("entry skill still carries the install marker")
+	}
+}
+
+// The skill ships as one Agent Plugins 1.0 plugin in plugin/, listed by
+// the repository's marketplace, which Claude Code, Codex and the skills
+// CLI all read. The plugin has no version, so Claude Code follows commits
+// and a release never has to edit it.
+func TestPluginPackagesTheSkill(t *testing.T) {
+	var manifest struct {
+		Schema  string  `json:"$schema"`
+		Name    string  `json:"name"`
+		Version *string `json:"version"`
+	}
+	readJSON(t, "../../plugin/plugin.json", &manifest)
+	if manifest.Schema != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" || manifest.Name != "redpact" || manifest.Version != nil {
+		t.Fatalf("plugin.json = %+v, want the 1.0.0 schema, name redpact and no version", manifest)
+	}
+	var market struct {
+		Name    string                `json:"name"`
+		Owner   struct{ Name string } `json:"owner"`
+		Plugins []struct {
+			Name    string  `json:"name"`
+			Source  string  `json:"source"`
+			Version *string `json:"version"`
+		} `json:"plugins"`
+	}
+	readJSON(t, "../../.claude-plugin/marketplace.json", &market)
+	if market.Name != "redpact" || market.Owner.Name == "" || len(market.Plugins) != 1 {
+		t.Fatalf("marketplace = %+v, want redpact with one plugin and an owner", market)
+	}
+	entry := market.Plugins[0]
+	if entry.Name != manifest.Name || entry.Source != "./plugin" || entry.Version != nil {
+		t.Fatalf("marketplace entry = %+v, want redpact from ./plugin with no version", entry)
+	}
+	entries, err := os.ReadDir("../../plugin/skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "redpact" {
+		t.Fatalf("plugin/skills holds %v, want the redpact skill alone", entries)
+	}
+}
+
+func readJSON(t *testing.T, path string, v any) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(v); err != nil {
+		t.Fatalf("%s: %v", path, err)
 	}
 }
 

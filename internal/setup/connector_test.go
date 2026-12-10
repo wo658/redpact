@@ -8,8 +8,16 @@ import (
 )
 
 func TestStatus(t *testing.T) {
-	const userPath = "/home/me/.claude/skills/redpact/SKILL.md"
-	const repoPath = "/repo/.claude/skills/redpact/SKILL.md"
+	const (
+		userSettings = "/home/me/.claude/settings.json"
+		repoSettings = "/repo/.claude/settings.json"
+		userCodex    = "/home/me/.codex/config.toml"
+		repoCodex    = "/repo/.codex/config.toml"
+		userSkill    = "/home/me/.claude/skills/redpact/SKILL.md"
+		repoSkill    = "/repo/.claude/skills/redpact/SKILL.md"
+		codexSkill   = "/repo/.agents/skills/redpact/SKILL.md"
+	)
+	enabled := `{"enabledPlugins": {"redpact@redpact": true}}`
 	tests := []struct {
 		name      string
 		req       ConnectorRequest
@@ -19,12 +27,20 @@ func TestStatus(t *testing.T) {
 		wantState ConnectorState
 		wantCode  ConnectorCode
 	}{
-		{name: "nothing there", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, wantPath: userPath, wantState: ConnectorStateNotInstalled},
-		{name: "a skill is there", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userPath: "Run `redpact guide`.\n"}, wantPath: userPath, wantState: ConnectorStateInstalled},
-		// Redpact no longer writes the file, so whatever is there is the
-		// person's, edited or not.
-		{name: "an edited skill counts", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoPath: "mine\n"}, wantPath: repoPath, wantState: ConnectorStateInstalled},
-		{name: "codex", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeRepo}, wantPath: "/repo/.agents/skills/redpact/SKILL.md", wantState: ConnectorStateNotInstalled},
+		{name: "nothing there", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, wantPath: userSettings, wantState: ConnectorStateNotInstalled},
+		{name: "the plugin is on for the user", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userSettings: enabled}, wantPath: userSettings, wantState: ConnectorStateInstalled},
+		{name: "the plugin is on for the repository", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoSettings: enabled}, wantPath: repoSettings, wantState: ConnectorStateInstalled},
+		{name: "the plugin is turned off", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoSettings: `{"enabledPlugins": {"redpact@redpact": false}}`}, wantPath: repoSettings, wantState: ConnectorStateNotInstalled},
+		{name: "settings that cannot be read hold no plugin", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoSettings: `{`}, wantPath: repoSettings, wantState: ConnectorStateNotInstalled},
+		// A skill copied in by hand or by the skills CLI still counts, and
+		// whatever it holds is the person's.
+		{name: "a skill file counts", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userSkill: "mine\n"}, wantPath: userSkill, wantState: ConnectorStateInstalled},
+		{name: "a repository skill file counts", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, existing: map[string]string{repoSkill: "mine\n"}, wantPath: repoSkill, wantState: ConnectorStateInstalled},
+		{name: "codex plugin for the user", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeUser}, existing: map[string]string{userCodex: "[plugins.\"redpact@redpact\"]\nenabled = true\n"}, wantPath: userCodex, wantState: ConnectorStateInstalled},
+		{name: "codex plugin turned off", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeUser}, existing: map[string]string{userCodex: "[plugins.\"redpact@redpact\"]\nenabled = false\n"}, wantPath: userCodex, wantState: ConnectorStateNotInstalled},
+		{name: "codex plugin for the repository", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeRepo}, existing: map[string]string{repoCodex: "[plugins.\"redpact@redpact\"]\n"}, wantPath: repoCodex, wantState: ConnectorStateInstalled},
+		{name: "codex skill file in the repository", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeRepo}, existing: map[string]string{codexSkill: "x"}, wantPath: codexSkill, wantState: ConnectorStateInstalled},
+		{name: "codex in a repository without it", req: ConnectorRequest{Target: TargetCodex, Scope: ScopeRepo}, wantPath: codexSkill, wantState: ConnectorStateNotInstalled},
 		{name: "repo outside a worktree", req: ConnectorRequest{Target: TargetClaude, Scope: ScopeRepo}, worktree: errors.New("gone"), wantCode: ConnectorNoWorktree},
 		{name: "unknown target", req: ConnectorRequest{Target: "unknown", Scope: ScopeUser}, wantCode: ConnectorNotSupported},
 	}
@@ -61,9 +77,11 @@ func TestInstallCommand(t *testing.T) {
 		scope  Scope
 		want   string
 	}{
-		{TargetClaude, ScopeUser, "npx skills add wo658/redpact --skill redpact -a claude-code -g"},
-		{TargetClaude, ScopeRepo, "npx skills add wo658/redpact --skill redpact -a claude-code"},
-		{TargetCodex, ScopeUser, "npx skills add wo658/redpact --skill redpact -a codex -g"},
+		{TargetClaude, ScopeUser, "claude plugin install redpact --marketplace wo658/redpact --scope user"},
+		{TargetClaude, ScopeRepo, "claude plugin install redpact --marketplace wo658/redpact --scope project"},
+		{TargetCodex, ScopeUser, "codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact"},
+		// Codex installs plugins for the user only, so a repository gets
+		// the skill file.
 		{TargetCodex, ScopeRepo, "npx skills add wo658/redpact --skill redpact -a codex"},
 		{"unknown", ScopeUser, ""},
 	}

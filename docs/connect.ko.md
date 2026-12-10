@@ -10,19 +10,22 @@ skill을 설치하고, 에이전트에게 Redpact 설정을 요청합니다. 설
 
 ## 1. skill 설치
 
-테스트할 저장소의 체크아웃 안에서 실행합니다.
-[skills](https://github.com/vercel-labs/skills) 명령줄 도구를 쓰므로 Node.js가
-필요합니다.
+skill은 이 저장소의 마켓플레이스에 있는 `redpact` 플러그인으로 배포됩니다.
+테스트할 저장소의 체크아웃 안에서 명령을 실행합니다.
 
-| 에이전트 | 명령 | 설치 위치 |
+| 에이전트 | 명령 | 기록되는 곳 |
 | --- | --- | --- |
-| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
-| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
+| Claude Code | `claude plugin install redpact --marketplace wo658/redpact --scope project` | `.claude/settings.json` |
+| Codex | `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact` | `~/.codex/config.toml` |
 
-`-g`를 붙이면 저장소 하나가 아니라 홈 폴더 아래에 설치해 사용자 전체가
-씁니다. Node.js가 없다면
-[`skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/skills/redpact/SKILL.md)를
-표의 위치에 직접 복사하세요.
+Claude Code 세션 안에서는 `/plugin install redpact --marketplace wo658/redpact`로
+같은 일을 합니다. 저장소 하나가 아니라 사용자 전체에 설치하려면
+`--scope user`를 씁니다. Codex는 플러그인을 사용자 단위로만 설치합니다.
+저장소 하나에만 Codex용 skill을 두려면 그 저장소에서
+`npx skills add wo658/redpact --skill redpact -a codex`를 실행합니다. 이 명령은
+`.agents/skills/redpact/`에 파일을 쓰고 Node.js가 필요합니다. 둘 다 쓸 수 없다면
+[`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)를
+`.claude/skills/redpact/`나 `.agents/skills/redpact/`에 직접 복사하세요.
 
 skill 내용은 짧습니다. 에이전트에게 `redpact guide`를 실행하라고 알려 주고,
 이 명령은 설치된 `redpact` 버전에 맞는 안내를 출력합니다. 그래서 Redpact를
@@ -59,8 +62,9 @@ skill을 불러오도록 저장소에서 새 에이전트 세션을 열고, Redp
 설정 과정에서 생긴 파일을 커밋해 모든 클론과 에이전트가 쓰게 합니다.
 
 - `.redpact/settings.json`: Redpact가 실행할 테스트
-- `-g` 없이 설치했다면 저장소의 skill:
-  `.claude/skills/redpact/` 또는 `.agents/skills/redpact/`
+- 저장소에 설치했다면 그 skill: Claude Code 플러그인은 `.claude/settings.json`,
+  그 밖에는 `.agents/skills/redpact/`. 그러면 Claude Code가 저장소를 여는
+  모든 사람에게 플러그인 설치를 권합니다.
 - 에이전트가 공유 프로젝트를 이 저장소에 저장했다면 `.redpact/stack.json`
 - 직접 추가한 [에이전트 지침](./settings.md#에이전트-지침)이 있다면
   `.redpact/instructions/`

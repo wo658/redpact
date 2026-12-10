@@ -65,7 +65,7 @@ export const ScopeUser = "user";
 export const ScopeRepo = "repo";
 export type Scope = typeof ScopeUser | typeof ScopeRepo;
 /**
- * SkillSource is the GitHub repository the entry skill installs from.
+ * SkillSource is the GitHub repository whose marketplace holds the plugin.
  */
 export const SkillSource = "wo658/redpact";
 /**
@@ -105,7 +105,9 @@ export const ConnectorStateNotInstalled = "not_installed";
 export const ConnectorStateNoWorktree = "no_worktree";
 export type ConnectorState = typeof ConnectorStateInstalled | typeof ConnectorStateNotInstalled | typeof ConnectorStateNoWorktree;
 /**
- * ConnectorStatus is where a target's skill file is and what it holds.
+ * ConnectorStatus is where a target's skill is and whether it is there.
+ * Path is the file that shows it, or, when it is not there, the file the
+ * install command records it in.
  */
 export interface ConnectorStatus {
   Path: string;

@@ -134,14 +134,21 @@ It provisions a MySQL service and runs a migration check using the project's Gra
 
 ## Connect your own repository
 
-Skip this if your agent already did it. From the checkout you want to test, install the skill for your agent.
+Skip this if your agent already did it. From the checkout you want to test, install the `redpact` plugin for your agent.
 
-| Agent | Command | Installed directory |
-| --- | --- | --- |
-| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
-| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
+```text
+/plugin install redpact --marketplace wo658/redpact
+```
 
-Add `-g` to install it for your user instead. The skill only tells the agent
+That line runs inside Claude Code. From a shell:
+
+| Agent | Command |
+| --- | --- |
+| Claude Code | `claude plugin install redpact --marketplace wo658/redpact --scope project` |
+| Codex | `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact` |
+
+See [Connect a repository](docs/connect.md) for user-wide installs and other
+ways to get the skill. The plugin holds one skill, which only tells the agent
 to run `redpact guide`, which matches the installed version, so Redpact never
 needs to rewrite it.
 
@@ -150,7 +157,7 @@ it to set Redpact up. The agent reads the project and proposes the test
 commands, Redpact runs each one once to check it, and the agent shows you the
 result and asks before Redpact writes `.redpact/settings.json`.
 
-Commit the repository skill (if installed locally) and the generated settings. From then on agents run `redpact test` in their
+Commit `.claude/settings.json` (if you installed the plugin for the repository) and the generated settings. From then on agents run `redpact test` in their
 worktrees. Open a local report link directly in a browser tab, or run
 `redpact open` to open the dashboard. Direct browser access trusts the
 local machine, including its other local users.

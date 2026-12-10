@@ -24,14 +24,14 @@ Rules not to undo (change the line here in the same commit if you must):
   logs.
 - HTML an agent writes is shown only in a sandboxed iframe under a CSP.
 - Keep no design documents or copies of the current spec. Code, `schema/`
-  descriptions, tests, the manual in `internal/guide` and `skills/` are the
+  descriptions, tests, the manual in `internal/guide` and `plugin/` are the
   source of truth; write the why in comments, commit messages and pull
   requests. `schema/` describes only what
   people and agents write; every answer is the Go struct in `internal/api`
   that the CLI prints as it is, and the web's types are generated from it.
 - Agents decide how to work; Redpact tells them facts and the few limits
   they must keep. What agents read has four layers, each with one kind of
-  text. The skill in `skills/` says when to load Redpact and to run
+  text. The skill in `plugin/` says when to load Redpact and to run
   `redpact guide`. The manual in `internal/guide` holds the workflow and
   every limit, and only it. An answer holds facts, and its `next` is the
   command to run and the manual section to read (`{command, guide}`),
@@ -48,7 +48,8 @@ cmd/redpact/   single binary: only builds concrete values and passes them on; no
 internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
-skills/        the entry skill coding agents install; not in the binary, which
+plugin/        the entry skill as an Agent Plugins 1.0 plugin, listed by
+               .claude-plugin/marketplace.json; not in the binary, which
                never writes it
 schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
 ```

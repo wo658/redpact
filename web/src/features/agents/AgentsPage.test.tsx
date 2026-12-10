@@ -84,7 +84,7 @@ describe("AgentsPage", () => {
         .getByRole("rowheader", { name: /^billing-api/ })
         .closest("tr")!;
       expect(within(billing).getByText("Not installed")).toBeTruthy();
-      expect(within(billing).getByText("npx skills add wo658/redpact --skill redpact -a claude-code")).toBeTruthy();
+      expect(within(billing).getByText("claude plugin install redpact --marketplace wo658/redpact --scope project")).toBeTruthy();
       expect(within(billing).getByRole("button", { name: "Copy the install command for billing-api" })).toBeTruthy();
 
       const web = within(claude).getByRole("rowheader", { name: /^web/ }).closest("tr")!;
@@ -92,7 +92,7 @@ describe("AgentsPage", () => {
       expect(within(web).queryByRole("button")).toBeNull();
 
       const codexUser = within(codex).getByRole("rowheader", { name: /^User/ }).closest("tr")!;
-      expect(within(codexUser).getByText("npx skills add wo658/redpact --skill redpact -a codex -g")).toBeTruthy();
+      expect(within(codexUser).getByText("codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact")).toBeTruthy();
     });
   });
 
