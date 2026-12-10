@@ -14,7 +14,7 @@ import { CommitInfo } from "./CommitInfo";
 import { GraphPane } from "./GraphPane";
 import { pickRow, selectRowFor, useGraphData } from "./graphData";
 
-const tabLabels: Record<HistoryTab, string> = { commit: "Commit", changes: "Changes", tree: "File tree" };
+const tabLabels: Record<HistoryTab, string> = { changes: "Changes", tree: "File tree", commit: "Commit" };
 
 // HistoryPage: a repository's commit graph with the agents' worktrees on it,
 // and under it the selected commit, its changes and the files at it. The

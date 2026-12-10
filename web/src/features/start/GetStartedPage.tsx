@@ -427,7 +427,7 @@ function DoneStep() {
     <>
       <StepHead title={uiCopy.getStartedPage.doneTitle}>{uiCopy.getStartedPage.nextSteps}</StepHead>
       <div className="start-actions">
-        <a className="start-link is-primary" href={routeHref({ page: "history", tab: "commit" })}>
+        <a className="start-link is-primary" href={routeHref({ page: "history", tab: "changes" })}>
           Open History
         </a>
       </div>

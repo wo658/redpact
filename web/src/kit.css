@@ -1914,7 +1914,7 @@
   }
   .g-row {
     display: grid;
-    grid-template-columns: 88px minmax(0, 1fr) 64px 64px 80px;
+    grid-template-columns: 88px minmax(0, 1fr) 96px 96px 80px;
     align-items: center;
     gap: 12px;
     width: 100%;
@@ -2493,9 +2493,9 @@
     box-shadow: none;
     color: #ffffff;
   }
-  /* Rows are at least 36px high. */
+  /* Rows are at least 36px high. The commit graph keeps its own row height,
+     which its lanes are drawn to. */
   .list-row,
-  .g-row,
   .ag-table tr {
     min-height: 36px;
   }

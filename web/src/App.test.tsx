@@ -226,7 +226,7 @@ describe("App", () => {
       within(screen.getByRole("tablist", { name: "Commit" }))
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Commit", "Changes", "File tree"]);
+    ).toEqual(["Changes", "File tree", "Commit"]);
     await go("#/history/tree");
     expect(await screen.findByRole("tree", { name: /^Files at / })).toBeTruthy();
   });

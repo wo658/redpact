@@ -32,14 +32,14 @@ describe("routes", () => {
   });
 
   it.each([
-    ["#/inbox", { page: "history", tab: "commit" }],
-    ["", { page: "history", tab: "commit" }],
-    ["#/", { page: "history", tab: "commit" }],
-    ["#/nowhere", { page: "history", tab: "commit" }],
+    ["#/inbox", { page: "history", tab: "changes" }],
+    ["", { page: "history", tab: "changes" }],
+    ["#/", { page: "history", tab: "changes" }],
+    ["#/nowhere", { page: "history", tab: "changes" }],
     ["#/work/co-1", { page: "work", checkout: "co-1", tab: "report" }],
     ["#/work/co-1/deliver", { page: "work", checkout: "co-1", tab: "report" }],
-    ["#/work", { page: "history", tab: "commit" }],
-    ["#/history", { page: "history", tab: "commit" }],
+    ["#/work", { page: "history", tab: "changes" }],
+    ["#/history", { page: "history", tab: "changes" }],
     ["#/agents", { page: "agents", tab: "runs" }],
     ["#/infra", { page: "infra", tab: "services" }],
     ["#/settings", { page: "settings", tab: "repository" }],

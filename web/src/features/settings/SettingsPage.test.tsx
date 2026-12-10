@@ -44,6 +44,23 @@ describe("SettingsPage", () => {
     expect(within(tabs).getByRole("tab", { name: "App" }).getAttribute("href")).toBe("#/settings/app");
   });
 
+  // Segments are only the page's first level; a choice inside a view is a
+  // pop-up button, the value with up-down chevrons, as macOS draws one.
+  it("picks the repository from a pop-up button, not a second row of segments", async () => {
+    mount();
+    const scope = await screen.findByRole("region", { name: "Repository" });
+    expect(within(scope).queryByRole("radiogroup")).toBeNull();
+    const popup = within(scope).getByRole("button", { name: repos[0].name });
+    expect(popup.getAttribute("aria-haspopup")).toBe("menu");
+    fireEvent.keyDown(popup, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitemradio");
+    expect(items.map((i) => i.textContent)).toEqual(repos.map((r) => r.name));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitemradio", { name: repos[1].name }));
+    });
+    expect(within(scope).getByRole("button", { name: repos[1].name })).toBeTruthy();
+  });
+
   it("shows everything a repository's settings declare", async () => {
     mount();
     const tests = await screen.findByRole("region", { name: "Tests" });
