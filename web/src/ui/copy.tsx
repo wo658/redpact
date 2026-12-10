@@ -21,14 +21,7 @@ export const uiCopy = {
       </>
     ),
   },
-  permissionsTab: {
-    harnessLimits: (harness: ReactNode) => <>All run on {harness}. No setting widens these limits.</>,
-    unreadablePaths: (paths: ReactNode, dataFolder: ReactNode) => (
-      <>
-        Unreadable to every agent: {paths}
-        {dataFolder}.
-      </>
-    ),
+  signIn: {
     tokenStored: "Stored · agents sign in with it",
     tokenMissing: "Not stored · agents use your claude login",
     signIn: "Sign in with Claude…",
@@ -147,7 +140,18 @@ export const uiCopy = {
     pullRequestsTitle: "Pull requests",
     pushConsent: "The first pull request to an origin asks before it pushes the branch.",
     noPushes: "No pull request has pushed from this browser yet.",
-    agentLimits: "Fixed by Redpact; no setting widens them.",
+    skillsHelp: (
+      <>
+        Tells your own coding agent to run <code>redpact guide</code>. Installed for you, it serves every repository.
+      </>
+    ),
+    harnessLimits: (harness: ReactNode) => <>Every agent Redpact starts runs on {harness} under these limits. No setting widens them.</>,
+    unreadablePaths: (paths: ReactNode, dataFolder: ReactNode) => (
+      <>
+        Unreadable to every agent: {paths}
+        {dataFolder}.
+      </>
+    ),
     configError: (detail: ReactNode) => <>Could not read ~/.redpact/config.json: {detail}</>,
     configSource: (
       <>
@@ -225,7 +229,7 @@ export const uiCopy = {
     signInTitle: "Sign-in for agents",
     subscriptionHelp: (
       <>
-        Uses <code>claude setup-token</code> and your Claude subscription. You can sign out in Agents → Permissions.
+        Uses <code>claude setup-token</code> and your Claude subscription. You can sign out in Settings → App.
       </>
     ),
     missingPath: "Type the path of a folder in a git repository.",
