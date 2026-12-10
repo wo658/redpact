@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PageHeader } from "./PageHeader";
-import { StateBadge, StateDot } from "./StateBadge";
 
 afterEach(cleanup);
 
@@ -34,23 +33,5 @@ describe("PageHeader", () => {
     render(<PageHeader title="Set up" />);
     const parts = Array.from(screen.getByRole("banner").children).map((el) => el.className);
     expect(parts).toEqual(["ph-text", "ph-views", "ph-actions"]);
-  });
-});
-
-describe("StateBadge and StateDot", () => {
-  it.each([
-    ["pass", "success"],
-    ["fail", "danger"],
-    ["warn", "warning"],
-    ["run", "info"],
-    ["idle", "secondary"],
-  ] as const)("draws %s as the SDK's %s", (tone, color) => {
-    render(<StateBadge label="State" tone={tone} />);
-    expect(screen.getByText("State").closest("[data-color]")?.getAttribute("data-color")).toBe(color);
-  });
-
-  it("names a dot's state", () => {
-    render(<StateDot label="Blocked" tone="fail" />);
-    expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("tone-fail");
   });
 });

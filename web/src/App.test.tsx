@@ -59,7 +59,7 @@ describe("App", () => {
         <App sample={sample} />
       </ClientProvider>,
     );
-    await within(sidebar()).findByRole("link", { name: "Settings" });
+    await within(sidebar()).findByRole("button", { name: /switch project/ });
     expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
   });
 
@@ -78,7 +78,13 @@ describe("App", () => {
     expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
     first.unmount();
     mount();
-    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    // Hidden, the sidebar opens from the toolbar's left end, as Finder's;
+    // nothing floats over the page.
+    const toolbar = (await screen.findByRole("heading", { name: "History" })).closest("header")!;
+    const open = within(toolbar).getByRole("button", { name: "Open sidebar" });
+    expect(toolbar.querySelector(".ph-text")?.firstElementChild).toBe(open);
+    expect(document.querySelector(".workspace-bar")).toBeNull();
+    fireEvent.click(open);
     expect(sidebar()).toBeTruthy();
   });
 
@@ -241,11 +247,30 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "No agent works in billing-api yet" })).toBeTruthy();
   });
 
-  it("keeps settings at the bottom of the sidebar, text size among them", async () => {
+  // As a Mac app's Settings…: in the app's menu, the project menu here,
+  // and on ⌘, from anywhere; not a link at the bottom of the sidebar.
+  it("opens settings from the project menu and with ⌘,", async () => {
+    mount();
+    const switcher = await within(sidebar()).findByRole("button", { name: /switch project/ });
+    expect(within(sidebar()).queryByRole("link", { name: "Settings" })).toBeNull();
+    fireEvent.keyDown(switcher, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: /Settings…/ });
+    expect(item.textContent).toContain("⌘,");
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
+    await go("#/history/changes");
+    await act(async () => {
+      fireEvent.keyDown(window, { key: ",", metaKey: true });
+    });
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
+  });
+
+  it("sets the text size in settings", async () => {
     mount();
     await go("#/settings/app");
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(sidebar()).getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
     const sizes = screen.getByRole("radiogroup", { name: "Text size" });
     expect(within(sizes).getByRole("radio", { checked: true }).textContent).toBe("100%");
     await act(async () => {

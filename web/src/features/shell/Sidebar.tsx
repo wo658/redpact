@@ -94,7 +94,7 @@ export function Sidebar({
                   {...current(on)}
                 >
                   <StateDot label={state.label} tone={state.tone} />
-                  <span className="ell">{r.branch}</span>
+                  <BranchName branch={r.branch} />
                   {state.note && (
                     <span className="t-meta" style={{ marginLeft: "auto", flex: "none" }}>
                       {state.note}
@@ -107,16 +107,19 @@ export function Sidebar({
         ))}
 
       <div className="side-foot t-meta">
-        <a
-          className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
-          href={routeHref({ page: "settings", tab: "repository" })}
-          {...current(route.page === "settings")}
-        >
-          <Settings className="icon icon-sm" aria-hidden="true" />
-          Settings
-        </a>
+        {/* Settings is in the project menu; with no menu to hold it, it stays here. */}
+        {(offline || !project) && (
+          <a
+            className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
+            href={routeHref({ page: "settings", tab: "repository" })}
+            {...current(route.page === "settings")}
+          >
+            <Settings className="icon icon-sm" aria-hidden="true" />
+            Settings
+          </a>
+        )}
         {offline ? (
-          <span className="tone-fail">runtime unreachable</span>
+          <span className="tone-idle">runtime unreachable</span>
         ) : sample ? (
           <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
             Sample data
@@ -142,6 +145,17 @@ function SideWord({ word, tone }: { word: string; tone: string }) {
   );
 }
 
+// BranchName greys a branch's prefix (feat/, fix/) so the name reads first.
+function BranchName({ branch }: { branch: string }) {
+  const cut = branch.lastIndexOf("/") + 1;
+  return (
+    <span className="ell">
+      {cut > 0 && <span className="branch-prefix">{branch.slice(0, cut)}</span>}
+      <span className="branch-name">{branch.slice(cut)}</span>
+    </span>
+  );
+}
+
 // ProjectSwitcher heads the sidebar: the current project, and a menu of the
 // others. Projects change rarely, so they live here rather than in a header.
 function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; current: Project; onPick: (id: string) => void }) {
@@ -157,7 +171,7 @@ function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; c
           <ChevronsUpDown className="icon" aria-hidden="true" />
         </button>
       </Menu.Trigger>
-      <Menu.Content align="start" minWidth={220}>
+      <Menu.Content align="start" minWidth={256}>
         {projects.map((p) => (
           <Menu.Item key={p.id} onSelect={() => onPick(p.id)}>
             <span className="row" style={{ width: "100%" }}>
@@ -169,6 +183,13 @@ function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; c
             </span>
           </Menu.Item>
         ))}
+        <Menu.Separator />
+        <Menu.Item onSelect={() => (window.location.hash = routeHref({ page: "settings", tab: "repository" }))}>
+          <span className="row" style={{ width: "100%" }}>
+            <span style={{ flex: "1 1 auto" }}>Settings…</span>
+            <kbd className="t-meta">⌘,</kbd>
+          </span>
+        </Menu.Item>
       </Menu.Content>
     </Menu>
   );

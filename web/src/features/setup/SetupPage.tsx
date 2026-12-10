@@ -128,7 +128,7 @@ function SettingsWord({ tests }: { tests?: RepoTests }) {
     return <span className="t-meta tone-warn">No settings</span>;
   }
   if (!tests.valid) {
-    return <span className="t-meta tone-fail">Settings invalid</span>;
+    return <span className="t-meta tone-idle">Settings invalid</span>;
   }
   return <span className="t-meta tone-pass">Has settings</span>;
 }
@@ -262,7 +262,7 @@ function SetupChat({
           />
         ))}
         {refusal && (
-          <p role="alert" className="tone-fail">
+          <p role="alert" className="tone-idle">
             {refusal}
           </p>
         )}
@@ -376,14 +376,14 @@ function Turn({
             return null;
           }
           return (
-            <p key={i} className={p.kind === "text" ? "ask-text" : "ask-text mono tone-fail"}>
+            <p key={i} className={p.kind === "text" ? "ask-text" : "ask-text mono tone-idle"}>
               {text}
             </p>
           );
         })}
         {record.state === "running" && <p className="t-meta">Answering…</p>}
         {output.error && <Status loading={false} error={output.error} />}
-        {ended && <p className="tone-fail">{ended}</p>}
+        {ended && <p className="tone-idle">{ended}</p>}
       </article>
     </>
   );
@@ -524,7 +524,7 @@ function Proposal({
           </div>
         )}
         {refusal && !result && (
-          <p role="alert" className="tone-fail setup-refusal">
+          <p role="alert" className="tone-idle setup-refusal">
             {refusal}
           </p>
         )}
@@ -550,7 +550,7 @@ function Proposal({
                     <CircleCheck className="icon" aria-hidden="true" />
                   </span>
                 ) : (
-                  <span role="img" aria-label="Failed" className="tone-fail" style={{ display: "flex" }}>
+                  <span role="img" aria-label="Failed" className="tone-idle" style={{ display: "flex" }}>
                     <CircleX className="icon" aria-hidden="true" />
                   </span>
                 )}
@@ -608,7 +608,7 @@ function Proposal({
             </div>
           )}
           {refusal && (
-            <p role="alert" className="tone-fail setup-refusal">
+            <p role="alert" className="tone-idle setup-refusal">
               {refusal}
             </p>
           )}

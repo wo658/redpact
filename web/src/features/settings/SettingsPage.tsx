@@ -517,7 +517,7 @@ function LocalValues({ repo }: { repo: Repo }) {
   return (
     <Group id="s-local" title={uiCopy.settingsPage.localValuesTitle} note={uiCopy.settingsPage.localValuesSource(repo.name)}>
       {error ? (
-        <Row label="Error" main={<span className="t-meta tone-fail">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
+        <Row label="Error" main={<span className="t-meta tone-idle">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
       ) : !data ? (
         <Row label="Reading" main={<Meta>…</Meta>} />
       ) : data.length === 0 ? (
@@ -814,12 +814,12 @@ function VersionRow() {
               {uiCopy.settingsPage.releaseNotes(u.latest)}
             </a>
           )}
-          {failed && <span className="t-meta tone-fail">{failed}</span>}
+          {failed && <span className="t-meta tone-idle">{failed}</span>}
         </>
       }
       end={
         <>
-          <span className={health.error && !restartingOn ? "mono tone-fail" : "mono"}>
+          <span className={health.error && !restartingOn ? "mono tone-idle" : "mono"}>
             {health.error && !restartingOn ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
           </span>
           {u && !u.fromSource && !restartingOn && (
@@ -843,7 +843,7 @@ function Machine() {
   const { data, error } = useMachine();
   const env = useEnvironment();
   if (error) {
-    return <p className="t-meta tone-fail">{uiCopy.settingsPage.configError(String(error))}</p>;
+    return <p className="t-meta tone-idle">{uiCopy.settingsPage.configError(String(error))}</p>;
   }
   const [format, formatFrom] = pick(undefined, data?.report?.format, "html");
   const [how, howFrom] = pick(undefined, data?.delivery?.how, "merge" as const);

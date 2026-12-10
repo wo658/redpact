@@ -1,4 +1,6 @@
 import { PanelLeft } from "lucide-react";
+import { PageHeader } from "../../ui/PageHeader";
+import { SidebarToggleContext } from "../../ui/sidebarToggle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHealth, useInbox, useProjects, useReposTests, useStack, useUpdate } from "../../api/queries";
 import type { Project, Repo } from "../../api/types";
@@ -112,6 +114,17 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     setDrawer(false);
     toggle.current?.focus();
   }, []);
+  // ⌘, opens Settings from anywhere, as in every Mac app.
+  useEffect(() => {
+    function settings(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key === "," && !event.defaultPrevented) {
+        event.preventDefault();
+        window.location.hash = routeHref({ page: "settings", tab: "repository" });
+      }
+    }
+    window.addEventListener("keydown", settings);
+    return () => window.removeEventListener("keydown", settings);
+  }, []);
   useEffect(() => {
     const media = window.matchMedia?.(query);
     function resize(event: MediaQueryListEvent) {
@@ -153,10 +166,19 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
 
   let content;
   if (offline) {
-    content = <AppOffline onRetry={health.refresh} />;
+    // No page, so no toolbar of its own: an empty one holds the toggle.
+    content = (
+      <>
+        <div className="page compact-page page-bare">
+          <PageHeader title="" />
+        </div>
+        <AppOffline onRetry={health.refresh} />
+      </>
+    );
   } else if (!known) {
     content = (
-      <div className="page">
+      <div className="page compact-page">
+        <PageHeader title="" />
         <Status loading={knownLoading} error={knownError} />
       </div>
     );
@@ -188,19 +210,19 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
       <PanelLeft className="icon" aria-hidden="true" />
     </button>
   );
+  // While the sidebar is hidden or the window narrow, its open button heads
+  // every toolbar; narrow, it also says how much work needs you.
+  const toolbarToggle =
+    compact || !visible ? (
+      <>
+        {sidebarToggle}
+        {compact && !offline && Boolean(inbox?.counts.needs_you) && (
+          <span className="side-count t-meta">{inbox?.counts.needs_you} need you</span>
+        )}
+      </>
+    ) : null;
   return (
     <div className="rp shell">
-      {(compact || !visible) && (
-        <div className="workspace-bar">
-          {sidebarToggle}
-          {compact && !offline && (
-            <>
-              <span className="ell">{project?.name}</span>
-              {Boolean(inbox?.counts.needs_you) && <span className="side-count">{inbox?.counts.needs_you} need you</span>}
-            </>
-          )}
-        </div>
-      )}
       {drawer && <div className="sidebar-backdrop" onClick={dismiss} />}
       <div
         id="workspace-sidebar"
@@ -233,7 +255,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
         />
       </div>
       <main inert={drawer} className="shell-main">
-        {content}
+        <SidebarToggleContext.Provider value={toolbarToggle}>{content}</SidebarToggleContext.Provider>
       </main>
       {updatedTo && (
         <Toast

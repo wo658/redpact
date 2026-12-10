@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
 import { uiCopy } from "../../ui/copy";
 import { AskPanel } from "./AskPanel";
 import { SideSplitter, useSideSplit } from "../../ui/split";
@@ -158,6 +159,7 @@ export function WorkPage({
         <Button color="secondary" variant="ghost" size="sm" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
           {deliveryModeLabels[mode]}
         </Button>
+        <span className="split-sep" aria-hidden="true" />
         <Menu>
           <Menu.Trigger>
             <Button color="secondary" variant="ghost" size="sm" pill uniform disabled={busy} aria-label="Delivery options">
@@ -214,6 +216,7 @@ export function WorkPage({
         actions = (
           <span className="tool-group" role="group" aria-label="Delivery">
             <Button color="secondary" variant="ghost" size="sm" pill disabled>
+              <LoadingIndicator aria-hidden="true" />
               Merging…
             </Button>
           </span>
@@ -246,7 +249,7 @@ export function WorkPage({
             <>
               {/* The report's own tools (its version) and the Tests tab's, before the decision. */}
               <div className="report-tools" ref={setToolbar} />
-              {tab === "tests" && r?.facts.runId && (
+              {(tab === "tests" || kind === "broken") && (
                 <span className="tool-group" role="group" aria-label="Tests">
                   <ToolbarButton label="Run tests" disabled={busy || testing} onClick={() => act(() => client.retest(checkoutId))}>
                     <Play className="icon" aria-hidden="true" />

@@ -128,7 +128,7 @@ export function AskPanel({
           <Turn key={t.id} record={t} onUseAnswer={outdated ? null : onUseAnswer} />
         ))}
         {refusal && (
-          <p role="alert" className="tone-fail">
+          <p role="alert" className="tone-idle">
             {refusal}
           </p>
         )}
@@ -212,14 +212,14 @@ function Turn({ record, onUseAnswer }: { record: AgentRecord; onUseAnswer: ((tex
             item.kind === "text" ? (
               <MessageResponse key={i} text={item.text ?? ""} />
             ) : (
-              <p key={i} className="ask-text mono tone-fail">
+              <p key={i} className="ask-text mono tone-idle">
                 {item.text}
               </p>
             ),
           )}
           {running && <p className="t-meta">Answering…</p>}
           {output.error && <Status loading={false} error={output.error} />}
-          {ended && <p className="tone-fail">{ended}</p>}
+          {ended && <p className="tone-idle">{ended}</p>}
           {record.state === "exited" && answer && onUseAnswer && (
             <div>
               <Button color="secondary" variant="outline" size="sm" pill onClick={() => onUseAnswer(answer)}>
