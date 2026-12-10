@@ -107,50 +107,52 @@ function ReportCard({ r, summary }: { r: Report; summary: NonNullable<Report["su
   );
 
   const toolbar = useContext(ReportToolbar);
-  const tools = (
-    <div className="artifact-bar">
-      {switchable ? (
-        <Select
-          size="sm"
-          variant="outline"
-          pill
-          block={false}
-          align="start"
-          listMinWidth={200}
-          value={String(version)}
-          options={versionOptions(r)}
-          onChange={(o) => setPicked(Number(o.value))}
-          TriggerView={VersionTrigger}
-        />
-      ) : (
-        <span className="report-version">v{r.version}</span>
-      )}
-      {current && summary.stale && (
-        <span className="t-meta tone-warn" title={uiCopy.reportPage.theWorktreeChangedAfterThisReportWas}>
-          {uiCopy.reportPage.writtenOnOlderCode}
-        </span>
-      )}
-      <span className="artifact-tools">
-        <Button
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          pill
-          uniform
-          aria-label="Copy the report"
-          disabled={text === ""}
-          onClick={() => {
-            copyText(text).catch(() => {});
-          }}
-        >
-          <Copy className="icon" aria-hidden="true" />
-        </Button>
+  // The version and Copy are one group, the tab's own tools, as the design
+  // draws them; a report written on older code marks its version with a dot.
+  const group = (
+    <span className="tool-group" role="group" aria-label="Tab tools">
+      <span
+        className="report-version-slot"
+        title={current && summary.stale ? uiCopy.reportPage.theWorktreeChangedAfterThisReportWas : undefined}
+      >
+        {switchable ? (
+          <Select
+            size="sm"
+            variant="ghost"
+            pill
+            block={false}
+            align="start"
+            listMinWidth={200}
+            value={String(version)}
+            options={versionOptions(r)}
+            onChange={(o) => setPicked(Number(o.value))}
+            dropdownIconType="chevronDown"
+            TriggerView={VersionTrigger}
+          />
+        ) : (
+          <span className="report-version">v{r.version}</span>
+        )}
+        {current && summary.stale && <span className="stale-dot" role="img" aria-label={uiCopy.reportPage.writtenOnOlderCode} />}
       </span>
-    </div>
+      <Button
+        color="secondary"
+        variant="ghost"
+        size="sm"
+        pill
+        uniform
+        aria-label="Copy the report"
+        disabled={text === ""}
+        onClick={() => {
+          copyText(text).catch(() => {});
+        }}
+      >
+        <Copy className="icon" aria-hidden="true" />
+      </Button>
+    </span>
   );
   return (
     <section className="artifact" aria-label={`Report, version ${version}`}>
-      {toolbar ? createPortal(tools, toolbar) : tools}
+      {toolbar ? createPortal(group, toolbar) : <div className="artifact-bar">{group}</div>}
       {/* Only the latest version's format is on record; earlier ones show as text. */}
       {page && !changes.loading ? (
         <ReportFrame key={version} checkoutId={r.checkoutId} text={text} format={page} data={data} />

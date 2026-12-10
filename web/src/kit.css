@@ -2247,9 +2247,30 @@
    version and Copy belong to the report, not to the work. */
 @layer app {
   .report-version {
-    padding: 0 4px;
-    font: 500 0.78125rem/1 var(--sans);
+    padding: 0 8px 0 12px;
+    font: 500 0.75rem/1 var(--mono);
     color: var(--muted);
+  }
+  /* The version sits in the tool group as a borderless pill, in mono. */
+  .report-version-slot {
+    position: relative;
+    display: inline-flex;
+  }
+  .report-version-slot .SelectControl {
+    min-height: 28px;
+    height: 28px;
+    font: 500 0.75rem/1 var(--mono);
+  }
+  /* The worktree changed after this version was written. */
+  .stale-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--muted);
+    box-shadow: 0 0 0 2px var(--surface);
   }
 }
 
