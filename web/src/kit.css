@@ -2358,9 +2358,12 @@
     }
   }
   /* Toolbar groups are filled grey capsules with no edge, as Fork draws
-     them, so they stand apart from the white bar rather than melt into it. */
+     them, so they stand apart from the white bar rather than melt into it.
+     In light they take the sidebar's cool grey one step darker, so the bar
+     and the sidebar read as one family; the sidebar's own grey is too
+     faint on white. */
   .page .ph {
-    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 9%, var(--surface)), rgb(255 255 255 / 9%));
+    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 5%, var(--bg)), rgb(255 255 255 / 9%));
     /* What is on rises out of the grey track, as a macOS segmented control
        draws its picked segment: white with a soft shadow, a lighter grey at
        night. */
