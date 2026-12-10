@@ -9,7 +9,7 @@ export function AgentsPage({ project }: { project: Project }) {
   return (
     <div className="page compact-page page-wide page-fill">
       <PageHeader title="Agents" />
-      <div className="tab-panel is-fill is-split">
+      <div id="agents-panel" className="tab-panel is-fill is-split">
         <RunsTab project={project} />
       </div>
     </div>

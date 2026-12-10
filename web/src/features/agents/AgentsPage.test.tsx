@@ -25,7 +25,7 @@ const containers = [
   ...readFileSync(join(__dirname, "../../kit.css"), "utf8").matchAll(/([^{}]+)\{[^{}]*container-type:\s*inline-size/g),
 ].map((m) => m[1].trim());
 
-const rowOf = async (name: RegExp) => (await screen.findByRole("button", { name })).closest("tr")!;
+const rowOf = async (name: RegExp) => (await screen.findByRole("button", { name })).closest("li")!;
 
 describe("AgentsPage", () => {
   afterEach(() => cleanup());
@@ -33,21 +33,23 @@ describe("AgentsPage", () => {
   describe("Runs", () => {
     it("sits in a size container, so the list goes beside the output when there is room", async () => {
       mount();
-      await screen.findByRole("table", { name: "Agents Redpact started" });
+      await screen.findByRole("list", { name: "Agents Redpact started" });
       const layout = document.querySelector(".runs-layout")!;
       expect(containers.some((sel) => layout.parentElement!.closest(sel))).toBe(true);
     });
 
     it("lists the agents Redpact started, newest first, with their state", async () => {
       mount();
-      const table = await screen.findByRole("table", { name: "Agents Redpact started" });
-      await within(table).findByText("feat/coupon-api");
-      const rows = within(table).getAllByRole("row").slice(1);
-      expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
+      const list = await screen.findByRole("list", { name: "Agents Redpact started" });
+      await within(list).findByText("coupon-api");
+      const rows = within(list).getAllByRole("listitem");
+      expect(rows.map((r) => r.querySelector(".ag-work")?.textContent)).toEqual([
         "feat/coupon-api",
-        "feat/order-refund v1",
+        "feat/order-refundv1",
         "chore/upgrade-spring",
       ]);
+      // The CLI sits under the role, as the design draws it.
+      expect(within(rows[0]).getByText("claude")).toBeTruthy();
       expect(within(rows[0]).getByText("Running")).toBeTruthy();
       expect(within(rows[1]).getByText("Exited")).toBeTruthy();
       expect(within(rows[2]).getByText("Not signed in")).toBeTruthy();
@@ -82,7 +84,7 @@ describe("AgentsPage", () => {
   // Skills and Permissions moved to Settings; the page holds Runs alone.
   it("shows the agents' runs with no tabs", async () => {
     mount();
-    expect(await screen.findByRole("table", { name: "Agents Redpact started" })).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Agents Redpact started" })).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 });
