@@ -52,7 +52,6 @@ func TestRunSuggestsCorrectionsForTypos(t *testing.T) {
 		{name: "test flag", args: []string{"test", "--ful"}, want: "--full"},
 		{name: "doctor flag", args: []string{"doctor", "--jsno"}, want: "--json"},
 		{name: "result flag with a value", args: []string{"result", "--sumary=example"}, want: "--summary"},
-		{name: "skills flag", args: []string{"skills", "install", "--scoep", "repo"}, want: "--scope"},
 		{name: "setup flag", args: []string{"setup", "apply", "--relpace", "settings.json"}, want: "--replace"},
 		{name: "project flag", args: []string{"project", "save", "--relpace", "website"}, want: "--replace"},
 		{name: "project check has no replace option", args: []string{"project", "check", "--relpace"}},

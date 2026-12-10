@@ -88,7 +88,7 @@ type Config struct {
 	Deliveries Deliveries
 	// Questions answers questions through ask and setup agents.
 	Questions Questions
-	// Skills installs the connector skill from the web UI.
+	// Skills says where the entry skill is installed, for the web UI.
 	Skills Skills
 	// SignIns keeps the agents' Claude setup token.
 	SignIns *agent.SignInService
@@ -259,7 +259,6 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("DELETE /api/v1/agentSignIn/login", h.cancelLogin)
 	api.HandleFunc("POST /api/v1/agentSignIn/login:submitCode", h.submitCode)
 	api.HandleFunc("GET /api/v1/skills", h.listSkills)
-	api.HandleFunc("POST /api/v1/skills:install", h.installSkill)
 
 	resource(api, "/api/v1/agent/checkouts/{id}", map[string]http.HandlerFunc{
 		"POST :submitReport":  h.result,

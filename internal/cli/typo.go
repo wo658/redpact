@@ -8,7 +8,7 @@ import (
 
 var commandNames = []string{
 	"connect", "doctor", "env", "explore", "guide", "help", "open", "project",
-	"release", "result", "schema", "serve", "setup", "skills", "status", "test", "update", "version",
+	"release", "result", "schema", "serve", "setup", "status", "test", "update", "version",
 }
 
 func argumentError(w io.Writer, command, kind, value string, names ...string) int {

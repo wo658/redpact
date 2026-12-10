@@ -10,31 +10,29 @@ you agree before they are written.
 
 ## 1. Install the skill
 
-Run this from a checkout of the repository you want to test:
+Run this from a checkout of the repository you want to test. It uses the
+[skills](https://github.com/vercel-labs/skills) command line, which needs
+Node.js:
 
 | Agent | Command | Installed to |
 | --- | --- | --- |
-| Claude Code | `redpact connect` | `.claude/skills/redpact/` |
-| Codex | `redpact skills install --target codex --scope repo` | `.agents/skills/redpact/` |
+| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
+| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
+
+Add `-g` to install the skill for your user, under your home folder, instead
+of one repository. Without Node.js, copy
+[`skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/skills/redpact/SKILL.md)
+to the folder in the table yourself.
 
 The skill is short: it tells the agent to run `redpact guide`, which prints
-the instructions that match the installed `redpact` version.
+the instructions that match the installed `redpact` version. So an older copy
+of the skill keeps working after you update Redpact, and you may edit it:
+Redpact never writes or replaces it.
 
-`redpact skills install` can also install the skill for your user instead of
-one repository:
-
-```sh
-redpact skills install --target claude --scope user
-redpact skills install --target codex --scope user
-```
-
-`--target` is `claude` (the default) or `codex`. `--scope` is `user` (the
-default), which installs under your home folder for every project, or `repo`,
-which installs into the repository that contains the current folder.
-
-Redpact marks the skill file it writes and replaces only a file with that
-mark. If another file is in the way, move or delete it and run the command
-again. Delete the marker line at the top of the skill to keep your own edits.
+`redpact connect`, run in the repository, says whether it has the skill for
+Claude Code and settings yet, and what to do next. The Agents › Skills page
+of the dashboard shows the same for every repository and agent, with the
+command that installs the skill where it is missing.
 
 ## 2. Ask the agent to set Redpact up
 
@@ -62,8 +60,8 @@ several repositories. See [Services](./settings.md#services).
 Commit what the setup added, so every clone and every agent gets it:
 
 - `.redpact/settings.json`: the tests Redpact runs.
-- The repository skill, if you installed it with `--scope repo` or
-  `redpact connect`: `.claude/skills/redpact/` or `.agents/skills/redpact/`.
+- The repository skill, if you installed it without `-g`:
+  `.claude/skills/redpact/` or `.agents/skills/redpact/`.
 - `.redpact/stack.json`, if the agent saved a shared project into this
   repository.
 - `.redpact/instructions/`, if you added your own

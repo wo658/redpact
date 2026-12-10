@@ -16,7 +16,7 @@ import {
   useUpdate,
 } from "../../api/queries";
 import { useClient } from "../../api/context";
-import type { DeclaredTest, MachineSettings, Project, Repo, RepoTests } from "../../api/types";
+import type { DeclaredTest, MachineSettings, Project, Repo, RepoTests, SkillPlace } from "../../api/types";
 import { routeHref, settingsTabs, type SettingsTab } from "../../model/route";
 import { DEFAULT_TEXT_SCALE, TEXT_SCALES, scaleLabel, type TextScale } from "../../model/textSize";
 import { copyText } from "../../ui/clipboard";
@@ -649,21 +649,18 @@ function PullRequests({ repos }: { repos: Repo[] }) {
   );
 }
 
-// AgentSkills: where the connector skill is installed for you, and the
-// command that installs it for every project. Agents › Skills installs it
-// per repository.
+// AgentSkills: whether the entry skill is installed for you, and the
+// command that installs it for every project. Agents › Skills shows it per
+// repository.
 const skillStateLabels: Record<string, string> = {
   installed: "Installed",
-  update_available: "Update available",
   not_installed: "Not installed",
-  conflict: uiCopy.settingsPage.skillConflict,
-  not_supported: "Not supported yet",
   no_worktree: "Folder is gone",
 };
 
 function AgentSkills({ project }: { project: Project }) {
   const { data } = useSkills(project.id);
-  const stateFor = (target: string) => data?.agents.find((a) => a.target === target)?.places.find((p) => p.scope === "user")?.state;
+  const userPlace = (target: string) => data?.agents.find((a) => a.target === target)?.places.find((p) => p.scope === "user");
   return (
     <Group
       id="s-skills"
@@ -675,14 +672,15 @@ function AgentSkills({ project }: { project: Project }) {
         </a>
       }
     >
-      <InstallRow target="claude" state={stateFor("claude")} />
-      <InstallRow target="codex" state={stateFor("codex")} />
+      <InstallRow target="claude" place={userPlace("claude")} />
+      <InstallRow target="codex" place={userPlace("codex")} />
     </Group>
   );
 }
 
-function InstallRow({ target, state }: { target: "claude" | "codex"; state?: string }) {
-  const userInstall = `redpact skills install --target ${target} --scope user`;
+function InstallRow({ target, place }: { target: "claude" | "codex"; place?: SkillPlace }) {
+  const state = place?.state;
+  const userInstall = place?.install ?? "";
   const [copied, setCopied] = useState(false);
   const copy = () =>
     copyText(userInstall).then(
@@ -695,7 +693,7 @@ function InstallRow({ target, state }: { target: "claude" | "codex"; state?: str
       main={
         <>
           {state && <span>{skillStateLabels[state] ?? state} for you</span>}
-          <Code>{userInstall}</Code>
+          {userInstall && <Code>{userInstall}</Code>}
         </>
       }
       end={

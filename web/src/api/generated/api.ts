@@ -174,29 +174,10 @@ export interface PROption {
   remote: string;
 }
 /**
- * SkillsOverview lists the connector skill's install places per agent.
+ * SkillsOverview lists where the entry skill is per agent and how to install it.
  */
 export interface SkillsOverview {
   agents: setup.Group[];
-}
-/**
- * SkillInstallRequest asks to install the connector skill for one target;
- * Repo is a repository id, required in repo scope.
- */
-export interface SkillInstallRequest {
-  target: setup.Target;
-  scope: setup.Scope;
-  repo?: string;
-}
-/**
- * SkillInstall is the answer to installing the connector skill.
- */
-export interface SkillInstall {
-  target: setup.Target;
-  scope: setup.Scope;
-  repo?: string;
-  path: string;
-  action: setup.ConnectorAction;
 }
 /**
  * DiagramView is a diagram's record and where its page is served.

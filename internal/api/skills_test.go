@@ -23,19 +23,11 @@ func (f *fakeSkills) List(_ context.Context, projectID string) ([]setup.Group, e
 	}
 	return []setup.Group{
 		{Target: setup.TargetClaude, Places: []setup.Place{
-			{Scope: setup.ScopeUser, Path: "/home/me/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateInstalled},
-			{Scope: setup.ScopeRepo, RepoID: "r1", RepoName: "shop", Path: "/src/shop/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateConflict},
+			{Scope: setup.ScopeUser, Path: "/home/me/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateInstalled, Install: "npx skills add wo658/redpact --skill redpact -a claude-code -g"},
+			{Scope: setup.ScopeRepo, RepoID: "r1", RepoName: "shop", Path: "/src/shop/.claude/skills/redpact/SKILL.md", State: setup.ConnectorStateNotInstalled, Install: "npx skills add wo658/redpact --skill redpact -a claude-code"},
 		}},
-		{Target: setup.TargetCodex, Places: []setup.Place{{Scope: setup.ScopeUser, Path: "/home/me/.agents/skills/redpact/SKILL.md", State: setup.ConnectorStateNotInstalled}}},
+		{Target: setup.TargetCodex, Places: []setup.Place{{Scope: setup.ScopeUser, Path: "/home/me/.agents/skills/redpact/SKILL.md", State: setup.ConnectorStateNotInstalled, Install: "npx skills add wo658/redpact --skill redpact -a codex -g"}}},
 	}, nil
-}
-
-func (f *fakeSkills) Install(_ context.Context, req setup.InstallRequest) (setup.ConnectorResult, error) {
-	f.calls = append(f.calls, "install "+string(req.Target)+" "+string(req.Scope)+" "+req.Repo)
-	if f.err != nil {
-		return setup.ConnectorResult{}, f.err
-	}
-	return setup.ConnectorResult{Path: "/src/shop/.claude/skills/redpact/SKILL.md", Action: setup.ConnectorActionUpdated}, nil
 }
 
 func TestSkillRoutes(t *testing.T) {
@@ -52,20 +44,12 @@ func TestSkillRoutes(t *testing.T) {
 		wantBody string
 	}{
 		{name: "list", method: "GET", path: "/api/v1/skills?project=commerce", want: 200, wantCall: "list commerce",
-			wantBody: `{"agents":[{"target":"claude","places":[{"scope":"user","path":"/home/me/.claude/skills/redpact/SKILL.md","state":"installed"},{"scope":"repo","repoId":"r1","repoName":"shop","path":"/src/shop/.claude/skills/redpact/SKILL.md","state":"conflict"}]},{"target":"codex","places":[{"scope":"user","path":"/home/me/.agents/skills/redpact/SKILL.md","state":"not_installed"}]}]}`},
+			wantBody: `{"agents":[{"target":"claude","places":[{"scope":"user","path":"/home/me/.claude/skills/redpact/SKILL.md","state":"installed","install":"npx skills add wo658/redpact --skill redpact -a claude-code -g"},{"scope":"repo","repoId":"r1","repoName":"shop","path":"/src/shop/.claude/skills/redpact/SKILL.md","state":"not_installed","install":"npx skills add wo658/redpact --skill redpact -a claude-code"}]},{"target":"codex","places":[{"scope":"user","path":"/home/me/.agents/skills/redpact/SKILL.md","state":"not_installed","install":"npx skills add wo658/redpact --skill redpact -a codex -g"}]}]}`},
 		{name: "list without a project", method: "GET", path: "/api/v1/skills", want: 200, wantCall: "list "},
 		{name: "list an unknown project", method: "GET", path: "/api/v1/skills?project=nope", err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "list nope"},
 		{name: "list with a broken disk", method: "GET", path: "/api/v1/skills", err: errors.New("disk"), want: 500, wantCode: "internal", wantCall: "list "},
-		{name: "install", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, want: 200, wantCall: "install claude repo r1",
-			wantBody: `{"target":"claude","scope":"repo","repo":"r1","path":"/src/shop/.claude/skills/redpact/SKILL.md","action":"updated"}`},
-		{name: "install for the user", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"user"}`, want: 200, wantCall: "install claude user ",
-			wantBody: `{"target":"claude","scope":"user","path":"/src/shop/.claude/skills/redpact/SKILL.md","action":"updated"}`},
-		{name: "install without JSON", method: "POST", path: "/api/v1/skills:install", body: `nope`, want: 400, wantCode: "invalid_request"},
-		{name: "install over someone else's file", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.Conflict), want: 409, wantCode: "skill_conflict", wantCall: "install claude repo r1"},
-		{name: "install for codex", method: "POST", path: "/api/v1/skills:install", body: `{"target":"codex","scope":"user"}`, want: 200, wantCall: "install codex user "},
-		{name: "install into a missing folder", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r1"}`, err: refused(setup.ConnectorNoWorktree), want: 422, wantCode: "no_worktree", wantCall: "install claude repo r1"},
-		{name: "install into an unknown repository", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo","repo":"r9"}`, err: refused(setup.NotFound), want: 404, wantCode: "not_found", wantCall: "install claude repo r9"},
-		{name: "install without a repository", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"repo"}`, err: refused(setup.Invalid), want: 400, wantCode: "invalid_request", wantCall: "install claude repo "},
+		// Redpact no longer writes the skill; the person installs it.
+		{name: "no install route", method: "POST", path: "/api/v1/skills:install", body: `{"target":"claude","scope":"user"}`, want: 404, wantCode: "not_found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

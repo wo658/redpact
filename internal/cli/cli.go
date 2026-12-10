@@ -42,10 +42,8 @@ type Env struct {
 	Stderr  io.Writer
 	Version string
 	Tester  Tester
-	// Home is the user's home folder, where user-scope skills go.
-	Home      string
-	Skills    fs.FS
-	Installer Installer
+	// Manual is the guide `redpact guide` prints (internal/guide).
+	Manual    fs.FS
 	Connector Connector
 	// Scanner guesses test commands in this process.
 	Scanner Scanner
@@ -139,8 +137,6 @@ commands:
                    print the JSON Schema of .redpact/settings.json, the
                    machine's config.json or a project's stack.json, or
                    list their names
-  skills install [--target claude|codex] [--scope user|repo]
-                   install a skill that tells agents to run redpact guide
   open             open the web UI in a browser
   serve            run the runtime (started for you by test and open)
   update [--check] install the newest build of main, or with --check only
@@ -194,11 +190,9 @@ func Run(ctx context.Context, args []string, env Env) int {
 	case "status":
 		return status(ctx, args[1:], env)
 	case "guide":
-		return guide(ctx, args[1:], env)
+		return guideCommand(ctx, args[1:], env)
 	case "schema":
 		return schemaCommand(args[1:], env)
-	case "skills":
-		return skillsCommand(ctx, args[1:], env)
 	case "env":
 		return envCommand(ctx, args[1:], env)
 	case "release":

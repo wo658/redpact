@@ -19,12 +19,12 @@ import (
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
+	"github.com/wo658/redpact/internal/guide"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/skills"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
@@ -47,7 +47,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "redpact: %v\n", err)
 		return cli.ExitEnv
 	}
-	// A missing home only matters to user-scope skill installs, which report it.
+	// A missing home only matters to the runtime's user-scope skill check,
+	// which reports it.
 	userHome, _ := os.UserHomeDir()
 	// Without its own path this binary cannot be replaced, so it has no
 	// updates, and a dev build keeps its plain version.
@@ -60,13 +61,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	tests := testRunner("", nil)
 	env := cli.Env{
-		Dir:       dir,
-		Stdout:    stdout,
-		Stderr:    stderr,
-		Version:   current,
-		Home:      userHome,
-		Skills:    skills.FS(),
-		Installer: setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
+		Dir:     dir,
+		Stdout:  stdout,
+		Stderr:  stderr,
+		Version: current,
+		Manual:  guide.FS(),
 		Connector: setup.ProjectService{
 			Worktree: git.CLI{},
 			Files:    store.FS{},
@@ -86,7 +85,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Updater = updates
 	}
 	// Only the commands that record or reach the runtime need the data
-	// folder, so guide and skills still work without one.
+	// folder, so guide and connect still work without one.
 	home, err := store.Home()
 	machineHome := home
 	if err != nil {

@@ -1,8 +1,3 @@
----
-name: redpact-report
-description: How to make a Redpact work report's HTML page the way Claude makes an artifact - what the page is for, a plan, the picture, colour, type, layout, building it not to break, light and dark - so a person understands the work quickly.
----
-
 # Making a report page
 
 `redpact guide` says what a work report holds and what Redpact gives the

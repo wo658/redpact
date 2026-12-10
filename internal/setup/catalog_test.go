@@ -24,7 +24,13 @@ var commerce = checkout.Project{ID: "commerce", Name: "Commerce", Repos: []check
 }}
 
 func TestCatalogList(t *testing.T) {
-	codexUserPlace := Place{Scope: ScopeUser, Path: codexUser, State: ConnectorStateNotInstalled}
+	const (
+		claudeUserCmd = "npx skills add wo658/redpact --skill redpact -a claude-code -g"
+		claudeRepoCmd = "npx skills add wo658/redpact --skill redpact -a claude-code"
+		codexUserCmd  = "npx skills add wo658/redpact --skill redpact -a codex -g"
+		codexRepoCmd  = "npx skills add wo658/redpact --skill redpact -a codex"
+	)
+	codexUserPlace := Place{Scope: ScopeUser, Path: codexUser, State: ConnectorStateNotInstalled, Install: codexUserCmd}
 	tests := []struct {
 		name     string
 		project  string
@@ -36,30 +42,28 @@ func TestCatalogList(t *testing.T) {
 			name:    "every target of a project",
 			project: "commerce",
 			existing: map[string]string{
-				codexShop: content,
-				userSkill: content,
-				shopSkill: "old\n" + Marker + " -->\n",
-				webSkill:  "my own skill\n",
+				codexShop: "Run `redpact guide`.\n",
+				userSkill: "Run `redpact guide`.\n",
 			},
 			want: []Group{
 				{Target: TargetClaude, Places: []Place{
-					{Scope: ScopeUser, Path: userSkill, State: ConnectorStateInstalled},
-					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: shopSkill, State: ConnectorStateUpdateAvailable},
-					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: webSkill, State: ConnectorStateConflict},
-					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree},
+					{Scope: ScopeUser, Path: userSkill, State: ConnectorStateInstalled, Install: claudeUserCmd},
+					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: shopSkill, State: ConnectorStateNotInstalled, Install: claudeRepoCmd},
+					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: webSkill, State: ConnectorStateNotInstalled, Install: claudeRepoCmd},
+					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree, Install: claudeRepoCmd},
 				}},
 				{Target: TargetCodex, Places: []Place{
 					codexUserPlace,
-					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: codexShop, State: ConnectorStateInstalled},
-					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: "/src/web/.agents/skills/redpact/SKILL.md", State: ConnectorStateNotInstalled},
-					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree},
+					{Scope: ScopeRepo, RepoID: "r-shop", RepoName: "shop", Path: codexShop, State: ConnectorStateInstalled, Install: codexRepoCmd},
+					{Scope: ScopeRepo, RepoID: "r-web", RepoName: "web", Path: "/src/web/.agents/skills/redpact/SKILL.md", State: ConnectorStateNotInstalled, Install: codexRepoCmd},
+					{Scope: ScopeRepo, RepoID: "r-gone", RepoName: "gone", State: ConnectorStateNoWorktree, Install: codexRepoCmd},
 				}},
 			},
 		},
 		{
 			name: "no project lists the user scope only",
 			want: []Group{
-				{Target: TargetClaude, Places: []Place{{Scope: ScopeUser, Path: userSkill, State: ConnectorStateNotInstalled}}},
+				{Target: TargetClaude, Places: []Place{{Scope: ScopeUser, Path: userSkill, State: ConnectorStateNotInstalled, Install: claudeUserCmd}}},
 				{Target: TargetCodex, Places: []Place{codexUserPlace}},
 			},
 		},
@@ -67,7 +71,7 @@ func TestCatalogList(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, files := newCatalog(tt.existing)
+			c := newCatalog(tt.existing)
 			got, err := c.List(context.Background(), tt.project)
 			if tt.wantCode != "" {
 				var cerr *ConnectorError
@@ -82,60 +86,11 @@ func TestCatalogList(t *testing.T) {
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("groups =\n%+v\nwant\n%+v", got, tt.want)
 			}
-			if len(files) != len(tt.existing) {
-				t.Fatalf("files = %v, want nothing written", files)
-			}
 		})
 	}
 }
 
-func TestCatalogInstall(t *testing.T) {
-	tests := []struct {
-		name       string
-		req        InstallRequest
-		existing   map[string]string
-		wantPath   string
-		wantAction ConnectorAction
-		wantCode   ConnectorCode
-		wantFile   string
-	}{
-		{name: "user scope", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser}, wantPath: userSkill, wantAction: ConnectorActionCreated, wantFile: content},
-		{name: "a project's repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-shop"}, existing: map[string]string{shopSkill: "old\n" + Marker + " -->\n"}, wantPath: shopSkill, wantAction: ConnectorActionUpdated, wantFile: content},
-		{name: "already there", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser}, existing: map[string]string{userSkill: content}, wantPath: userSkill, wantAction: ConnectorActionUnchanged, wantFile: content},
-		{name: "never overwrites a foreign file", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-web"}, existing: map[string]string{webSkill: "my own skill\n"}, wantPath: webSkill, wantCode: Conflict, wantFile: "my own skill\n"},
-		{name: "repository folder gone", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "r-gone"}, wantCode: ConnectorNoWorktree},
-		{name: "unknown repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo, Repo: "nope"}, wantCode: NotFound},
-		{name: "repo scope without a repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeRepo}, wantCode: Invalid},
-		{name: "user scope with a repository", req: InstallRequest{Target: TargetClaude, Scope: ScopeUser, Repo: "r-shop"}, wantCode: Invalid},
-		{name: "codex user", req: InstallRequest{Target: TargetCodex, Scope: ScopeUser}, wantPath: codexUser, wantAction: ConnectorActionCreated, wantFile: content},
-		{name: "codex repository", req: InstallRequest{Target: TargetCodex, Scope: ScopeRepo, Repo: "r-shop"}, wantPath: codexShop, wantAction: ConnectorActionCreated, wantFile: content},
-		{name: "unknown target", req: InstallRequest{Target: "unknown", Scope: ScopeUser}, wantCode: ConnectorNotSupported},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c, files := newCatalog(tt.existing)
-			got, err := c.Install(context.Background(), tt.req)
-			if tt.wantCode != "" {
-				var cerr *ConnectorError
-				if !errors.As(err, &cerr) || cerr.Code != tt.wantCode {
-					t.Fatalf("err = %v, want code %s", err, tt.wantCode)
-				}
-			} else if err != nil {
-				t.Fatalf("err = %v", err)
-			} else if got.Path != tt.wantPath || got.Action != tt.wantAction {
-				t.Fatalf("result = %+v, want path %s and action %s", got, tt.wantPath, tt.wantAction)
-			}
-			if tt.wantFile != "" && string(files[tt.wantPath]) != tt.wantFile {
-				t.Fatalf("file = %q, want %q", files[tt.wantPath], tt.wantFile)
-			}
-			if tt.wantFile == "" && len(files) != len(tt.existing) {
-				t.Fatalf("files = %v, want nothing written", files)
-			}
-		})
-	}
-}
-
-func newCatalog(existing map[string]string) (Catalog, fakeConnectorFiles) {
+func newCatalog(existing map[string]string) Catalog {
 	files := fakeConnectorFiles{}
 	for path, data := range existing {
 		files[path] = []byte(data)
@@ -144,9 +99,8 @@ func newCatalog(existing map[string]string) (Catalog, fakeConnectorFiles) {
 		Service:  ConnectorService{Worktree: folderWorktree{missing: "/src/gone"}, Files: files},
 		Projects: fakeProjects{commerce},
 		Home:     "/home/me",
-		Content:  []byte(content),
 	}
-	return c, files
+	return c
 }
 
 // folderWorktree treats every folder as its own worktree root, except one.

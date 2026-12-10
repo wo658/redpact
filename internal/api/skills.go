@@ -8,10 +8,10 @@ import (
 	"github.com/wo658/redpact/internal/setup"
 )
 
-// Skills lists and installs the connector skill for each install target.
+// Skills lists where the entry skill is for each install target and how to
+// install it. Redpact never writes the skill itself.
 type Skills interface {
 	List(ctx context.Context, projectID string) ([]setup.Group, error)
-	Install(ctx context.Context, req setup.InstallRequest) (setup.ConnectorResult, error)
 }
 
 func (h *handler) listSkills(w http.ResponseWriter, r *http.Request) {
@@ -19,16 +19,7 @@ func (h *handler) listSkills(w http.ResponseWriter, r *http.Request) {
 	writeSkills(w, SkillsOverview{Agents: groups}, err)
 }
 
-func (h *handler) installSkill(w http.ResponseWriter, r *http.Request) {
-	var req SkillInstallRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	res, err := h.Skills.Install(r.Context(), setup.InstallRequest{Target: req.Target, Scope: req.Scope, Repo: req.Repo})
-	writeSkills(w, SkillInstall{Target: req.Target, Scope: req.Scope, Repo: req.Repo, Path: res.Path, Action: res.Action}, err)
-}
-
-// writeSkills writes v or maps the connector's refusal to a status.
+// writeSkills writes v or maps a refusal to a status.
 func writeSkills(w http.ResponseWriter, v any, err error) {
 	if err == nil {
 		writeJSON(w, http.StatusOK, v)
@@ -41,16 +32,8 @@ func writeSkills(w http.ResponseWriter, v any, err error) {
 	}
 	status := http.StatusInternalServerError
 	switch refused.Code {
-	case setup.Invalid:
-		status = http.StatusBadRequest
 	case setup.NotFound:
 		status = http.StatusNotFound
-	case setup.Conflict:
-		status = http.StatusConflict
-	case setup.ConnectorNoWorktree:
-		status = http.StatusUnprocessableEntity
-	case setup.ConnectorNotSupported:
-		status = http.StatusNotImplemented
 	}
 	writeError(w, status, string(refused.Code), refused.Err.Error())
 }

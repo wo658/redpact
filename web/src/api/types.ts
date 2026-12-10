@@ -14,8 +14,6 @@ export type {
   DiagramView as Diagram,
   Health,
   LimitsView as AgentLimits,
-  SkillInstall,
-  SkillInstallRequest,
   SkillsOverview,
 } from "./generated/api";
 export type {

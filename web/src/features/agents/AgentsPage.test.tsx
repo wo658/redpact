@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type Client } from "../../api/client";
+import type { Client } from "../../api/client";
 import { ClientProvider } from "../../api/provider";
 import { createMockClient } from "../../mock/client";
 import { mockProjects } from "../../mock/projects";
@@ -66,47 +66,33 @@ describe("AgentsPage", () => {
   });
 
   describe("Skills", () => {
-    it("groups the installs by agent and installs or updates where it may", async () => {
+    it("groups the skill by agent and gives the install command where it is missing", async () => {
       mount("skills");
       const table = await screen.findByRole("table", { name: "Connector skill" });
       await within(table).findByText("Claude Code");
       expect(within(table).getByText("Codex")).toBeTruthy();
       const claude = within(table).getByRole("rowgroup", { name: "Claude Code" });
       const codex = within(table).getByRole("rowgroup", { name: "Codex" });
+
+      const shop = within(claude)
+        .getByRole("rowheader", { name: /^shop-api/ })
+        .closest("tr")!;
+      expect(within(shop).getByText("Installed")).toBeTruthy();
+      expect(within(shop).queryByRole("button")).toBeNull();
+
+      const billing = within(claude)
+        .getByRole("rowheader", { name: /^billing-api/ })
+        .closest("tr")!;
+      expect(within(billing).getByText("Not installed")).toBeTruthy();
+      expect(within(billing).getByText("npx skills add wo658/redpact --skill redpact -a claude-code")).toBeTruthy();
+      expect(within(billing).getByRole("button", { name: "Copy the install command for billing-api" })).toBeTruthy();
+
       const web = within(claude).getByRole("rowheader", { name: /^web/ }).closest("tr")!;
-      expect(within(web).getByText("Conflict")).toBeTruthy();
-      expect(within(web).getByText("Not written by Redpact: move it away, then install")).toBeTruthy();
+      expect(within(web).getByText("The repository's folder is no longer a worktree")).toBeTruthy();
       expect(within(web).queryByRole("button")).toBeNull();
 
-      const billing = within(claude)
-        .getByRole("rowheader", { name: /^billing-api/ })
-        .closest("tr")!;
-      await act(async () => {
-        fireEvent.click(within(billing).getByRole("button", { name: "Update the skill for billing-api" }));
-      });
-      await waitFor(() => expect(within(billing).getByText("Installed")).toBeTruthy());
-      const codexWeb = within(codex).getByRole("rowheader", { name: /^web/ }).closest("tr")!;
-      await act(async () => {
-        fireEvent.click(within(codexWeb).getByRole("button", { name: "Install the skill for web" }));
-      });
-      await waitFor(() => expect(within(codexWeb).getByText("Installed")).toBeTruthy());
-      expect(within(web).getByText("Conflict")).toBeTruthy();
-    });
-
-    it("says in plain words why an install was refused", async () => {
-      const client = createMockClient();
-      client.installSkill = async () => {
-        throw new ApiError("no_worktree", 422);
-      };
-      mount("skills", client);
-      const claude = await screen.findByRole("rowgroup", { name: "Claude Code" });
-      const billing = within(claude)
-        .getByRole("rowheader", { name: /^billing-api/ })
-        .closest("tr")!;
-      await act(async () => {
-        fireEvent.click(within(billing).getByRole("button", { name: "Update the skill for billing-api" }));
-      });
-      expect(await within(billing).findByText("The repository's folder is no longer a worktree.")).toBeTruthy();
+      const codexUser = within(codex).getByRole("rowheader", { name: /^User/ }).closest("tr")!;
+      expect(within(codexUser).getByText("npx skills add wo658/redpact --skill redpact -a codex -g")).toBeTruthy();
     });
   });
 

@@ -28,9 +28,9 @@ func (f fakeProjectFiles) ReadFile(path string) ([]byte, error) {
 
 type fakeSkill struct{ got *ConnectorRequest }
 
-func (s fakeSkill) Install(_ context.Context, req ConnectorRequest) (ConnectorResult, error) {
+func (s fakeSkill) Status(_ context.Context, req ConnectorRequest) (ConnectorStatus, error) {
 	*s.got = req
-	return ConnectorResult{Path: "/repo/.claude/skills/redpact/SKILL.md", Action: ConnectorActionCreated}, nil
+	return ConnectorStatus{Path: "/repo/.claude/skills/redpact/SKILL.md", State: ConnectorStateNotInstalled}, nil
 }
 
 const projectSettingsPath = "/repo/.redpact/settings.json"
@@ -48,17 +48,18 @@ func TestConnect(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var skillReq ConnectorRequest
 			s := ProjectService{Worktree: fakeProjectWorktree{root: "/repo"}, Files: tt.files, Skill: fakeSkill{got: &skillReq}}
-			res, err := s.Connect(context.Background(), Request{Dir: "/repo/sub", SkillContent: []byte("skill")})
+			res, err := s.Connect(context.Background(), Request{Dir: "/repo/sub"})
 			if err != nil {
 				t.Fatalf("Connect() error = %v", err)
 			}
 			if res.Root != "/repo" || res.SettingsPath != projectSettingsPath || res.SettingsFound != tt.wantFound {
 				t.Errorf("result = %+v", res)
 			}
-			if skillReq.Scope != ScopeRepo || skillReq.Target != TargetClaude || skillReq.Dir != "/repo" || string(skillReq.Content) != "skill" {
+			if skillReq.Scope != ScopeRepo || skillReq.Target != TargetClaude || skillReq.Dir != "/repo" {
 				t.Errorf("skill request = %+v", skillReq)
 			}
-			if res.Skill.Action != ConnectorActionCreated {
+			// Connect only looks: the person installs the skill.
+			if res.Skill.State != ConnectorStateNotInstalled {
 				t.Errorf("skill result = %+v", res.Skill)
 			}
 		})
@@ -67,7 +68,7 @@ func TestConnect(t *testing.T) {
 
 func TestConnectOutsideGit(t *testing.T) {
 	s := ProjectService{Worktree: fakeProjectWorktree{}, Files: fakeProjectFiles{}, Skill: fakeSkill{got: &ConnectorRequest{}}}
-	_, err := s.Connect(context.Background(), Request{Dir: "/tmp/x", SkillContent: []byte("skill")})
+	_, err := s.Connect(context.Background(), Request{Dir: "/tmp/x"})
 	var perr *ProjectError
 	if !errors.As(err, &perr) || perr.Code != ProjectNoWorktree {
 		t.Fatalf("Connect() error = %v, want %s", err, ProjectNoWorktree)

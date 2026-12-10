@@ -1,8 +1,3 @@
----
-name: redpact-setup
-description: Set Redpact up for a repository or for a project of several repositories that share services, through redpact setup and redpact project commands. Use when the user asks to set Redpact up, to connect repositories into one project, or to let one repository's tests use another repository's infrastructure or app.
----
-
 # Setting Redpact up
 
 Do this only when the user asks. Every agent, whether the user's own or one

@@ -2,23 +2,20 @@ import { messages } from "./messages";
 import type { SkillPlace, SkillState, SkillTarget } from "../api/types";
 import type { StateTone } from "./inbox";
 
-// The connector skill's installs, as the Agents page shows
-// them. An install never overwrites a file Redpact did not write, so a
-// conflict offers no button, only what to do.
+// Where the entry skill is, as the Agents page shows it. Redpact never
+// writes the skill: where it is missing, the page offers the command that
+// installs it (install).
 
 export interface SkillView {
   label: string;
   tone: StateTone;
-  action?: "Install" | "Update";
+  install?: true;
   note?: string;
 }
 
 const views: Record<SkillState, SkillView> = {
   installed: { label: "Installed", tone: "pass" },
-  update_available: { label: "Update available", tone: "run", action: "Update" },
-  not_installed: { label: "Not installed", tone: "idle", action: "Install" },
-  conflict: { label: "Conflict", tone: "warn", note: messages.skills.fileConflict },
-  not_supported: { label: "Not supported", tone: "idle" },
+  not_installed: { label: "Not installed", tone: "idle", install: true },
   no_worktree: { label: "No worktree", tone: "warn", note: messages.skills.missingWorktree },
 };
 
@@ -37,20 +34,4 @@ export function placeName(p: SkillPlace): { name: string; scope: string } {
 
 export function targetLabel(t: SkillTarget): string {
   return t === "claude" ? "Claude Code" : "Codex";
-}
-
-// installRefusal is a refused install in a reader's words.
-export function installRefusal(code: string): string {
-  switch (code) {
-    case "skill_conflict":
-      return messages.skills.moveFile;
-    case "no_worktree":
-      return messages.skills.worktreeGone;
-    case "not_supported":
-      return messages.skills.unsupportedAgent;
-    case "not_found":
-      return messages.skills.unknownRepository;
-    default:
-      return messages.runtimeRefused(code);
-  }
 }

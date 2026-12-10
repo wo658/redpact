@@ -68,12 +68,7 @@ export const messages = {
     repairPrompt: "Fix the proposal, or tell me what I need to do.",
   },
   skills: {
-    fileConflict: "Not written by Redpact: move it away, then install",
     missingWorktree: "The repository's folder is no longer a worktree",
-    moveFile: "A file Redpact did not write is in the way; move it away, then install.",
-    worktreeGone: "The repository's folder is no longer a worktree.",
-    unsupportedAgent: "Redpact cannot install for this agent yet.",
-    unknownRepository: "The runtime no longer knows this repository.",
   },
   stack: {
     dockerIsNotReachable: "Docker is not reachable",

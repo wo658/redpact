@@ -66,13 +66,6 @@ describe("http client", () => {
     { name: "inbox", call: (c) => c.getInbox("p1"), method: "GET", path: "/api/v1/projects/p1/inbox" },
     { name: "skills", call: (c) => c.listSkills("p 1"), method: "GET", path: "/api/v1/skills?project=p%201" },
     { name: "skills without a project", call: (c) => c.listSkills(), method: "GET", path: "/api/v1/skills" },
-    {
-      name: "skill install",
-      call: (c) => c.installSkill({ target: "claude", scope: "repo", repo: "r1" }),
-      method: "POST",
-      path: "/api/v1/skills:install",
-      body: { target: "claude", scope: "repo", repo: "r1" },
-    },
     { name: "agent sign-in", call: (c) => c.getAgentSignIn(), method: "GET", path: "/api/v1/agentSignIn" },
     {
       name: "setup token",

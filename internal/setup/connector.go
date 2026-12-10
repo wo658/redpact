@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -38,38 +37,42 @@ const (
 	ScopeRepo Scope = "repo"
 )
 
-// Marker starts the line that identifies a file Redpact wrote. Only such a
-// file is replaced; anything else belongs to the user.
-const Marker = "<!-- Written by redpact skills install."
+// SkillSource is the GitHub repository the entry skill installs from.
+const SkillSource = "wo658/redpact"
 
-// ConnectorService installs connector skills. Every field is required.
+// InstallCommand is how a person installs the entry skill for target in
+// scope with the skills CLI; empty for a target it cannot install for.
+// Redpact itself never writes the skill: it ships apart from the binary, and
+// `redpact guide` carries everything that changes with the version.
+func InstallCommand(target Target, scope Scope) string {
+	var agent string
+	switch target {
+	case TargetClaude:
+		agent = "claude-code"
+	case TargetCodex:
+		agent = "codex"
+	default:
+		return ""
+	}
+	cmd := "npx skills add " + SkillSource + " --skill redpact -a " + agent
+	if scope == ScopeUser {
+		cmd += " -g"
+	}
+	return cmd
+}
+
+// ConnectorService finds the entry skill. Every field is required.
 type ConnectorService struct {
-	Worktree Worktree `tstype:"-"`
-	Files    Files    `tstype:"-"`
+	Worktree Worktree     `tstype:"-"`
+	Files    ProjectFiles `tstype:"-"`
 }
 
-// ConnectorRequest asks to install Content for Target in Scope.
+// ConnectorRequest asks where the skill for Target in Scope is.
 type ConnectorRequest struct {
-	Target  Target
-	Scope   Scope
-	Dir     string
-	Home    string
-	Content []byte
-}
-
-// ConnectorAction is what Install did to the file.
-type ConnectorAction string
-
-const (
-	ConnectorActionCreated   ConnectorAction = "created"
-	ConnectorActionUpdated   ConnectorAction = "updated"
-	ConnectorActionUnchanged ConnectorAction = "unchanged"
-)
-
-// ConnectorResult is where the skill is and what Install did.
-type ConnectorResult struct {
-	Path   string
-	Action ConnectorAction
+	Target Target
+	Scope  Scope
+	Dir    string
+	Home   string
 }
 
 // ConnectorCode identifies why a request could not be done.
@@ -78,8 +81,6 @@ type ConnectorCode string
 const (
 	ConnectorNoWorktree   ConnectorCode = "no_worktree"
 	ConnectorNotSupported ConnectorCode = "not_supported"
-	// Conflict means a file Redpact did not write is in the way.
-	Conflict ConnectorCode = "skill_conflict"
 )
 
 // ConnectorError is a request that could not be done.
@@ -92,18 +93,12 @@ func (e *ConnectorError) Error() string { return string(e.Code) + ": " + e.Err.E
 
 func (e *ConnectorError) Unwrap() error { return e.Err }
 
-// ConnectorState is what a target holds compared with the embedded skill.
+// ConnectorState is whether a target holds the skill.
 type ConnectorState string
 
 const (
-	ConnectorStateInstalled ConnectorState = "installed"
-	// ConnectorStateUpdateAvailable is a file Redpact wrote whose content differs.
-	ConnectorStateUpdateAvailable ConnectorState = "update_available"
-	ConnectorStateNotInstalled    ConnectorState = "not_installed"
-	// ConnectorStateConflict is a file without Redpact's marker in the way.
-	ConnectorStateConflict ConnectorState = "conflict"
-	// ConnectorStateNotSupported is a target Redpact cannot install for yet.
-	ConnectorStateNotSupported ConnectorState = "not_supported"
+	ConnectorStateInstalled    ConnectorState = "installed"
+	ConnectorStateNotInstalled ConnectorState = "not_installed"
 	// ConnectorStateNoWorktree is a repository whose folder is no longer a worktree.
 	ConnectorStateNoWorktree ConnectorState = "no_worktree"
 )
@@ -114,64 +109,20 @@ type ConnectorStatus struct {
 	State ConnectorState
 }
 
-// ConnectorStatus reports what Install would find at the target, writing nothing.
-// A target Redpact cannot install for yet is Unsupported, not an error.
+// Status reports whether a skill file is at the target. Any file counts:
+// Redpact does not write it, so it does not judge what it holds.
 func (s ConnectorService) Status(ctx context.Context, req ConnectorRequest) (ConnectorStatus, error) {
-	if req.Target.skillDir() == "" {
-		return ConnectorStatus{State: ConnectorStateNotSupported}, nil
-	}
-	return s.inspect(ctx, req)
-}
-
-// Install writes the connector skill. It replaces only a file that carries
-// the marker and returns a Conflict error for any other existing file.
-func (s ConnectorService) Install(ctx context.Context, req ConnectorRequest) (ConnectorResult, error) {
-	// Without the marker the next install could never replace the file.
-	if !hasMarker(req.Content) {
-		return ConnectorResult{}, errors.New("connector content has no marker line")
-	}
-	st, err := s.inspect(ctx, req)
-	if err != nil {
-		return ConnectorResult{}, err
-	}
-	res := ConnectorResult{Path: st.Path}
-	switch st.State {
-	case ConnectorStateInstalled:
-		res.Action = ConnectorActionUnchanged
-		return res, nil
-	case ConnectorStateConflict:
-		return ConnectorResult{}, &ConnectorError{Code: Conflict, Err: fmt.Errorf("%s exists and was not written by Redpact; move it away or delete it, then install again", st.Path)}
-	case ConnectorStateUpdateAvailable:
-		res.Action = ConnectorActionUpdated
-	default:
-		res.Action = ConnectorActionCreated
-	}
-	if err := s.Files.WriteFile(st.Path, req.Content); err != nil {
-		return ConnectorResult{}, err
-	}
-	return res, nil
-}
-
-// inspect compares the file at the target with req.Content. It is the one
-// place Status and Install decide what a file is.
-func (s ConnectorService) inspect(ctx context.Context, req ConnectorRequest) (ConnectorStatus, error) {
 	path, err := s.path(ctx, req)
 	if err != nil {
 		return ConnectorStatus{}, err
 	}
-	st := ConnectorStatus{Path: path}
-	old, err := s.Files.ReadFile(path)
+	st := ConnectorStatus{Path: path, State: ConnectorStateInstalled}
+	_, err = s.Files.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		st.State = ConnectorStateNotInstalled
 	case err != nil:
 		return ConnectorStatus{}, err
-	case bytes.Equal(old, req.Content):
-		st.State = ConnectorStateInstalled
-	case !hasMarker(old):
-		st.State = ConnectorStateConflict
-	default:
-		st.State = ConnectorStateUpdateAvailable
 	}
 	return st, nil
 }
@@ -198,13 +149,4 @@ func (s ConnectorService) path(ctx context.Context, req ConnectorRequest) (strin
 		return "", &ConnectorError{Code: ConnectorNotSupported, Err: fmt.Errorf("scope %q is not supported", req.Scope)}
 	}
 	return filepath.Join(base, dir, "skills", "redpact", "SKILL.md"), nil
-}
-
-func hasMarker(data []byte) bool {
-	for line := range bytes.Lines(data) {
-		if bytes.HasPrefix(bytes.TrimSpace(line), []byte(Marker)) {
-			return true
-		}
-	}
-	return false
 }

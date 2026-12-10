@@ -3,10 +3,8 @@ package cli
 import (
 	"context"
 	"errors"
-	"io/fs"
 
 	"github.com/wo658/redpact/internal/setup"
-	"github.com/wo658/redpact/skills"
 )
 
 // Connector connects a repository to Redpact.
@@ -29,31 +27,30 @@ type connectSettings struct {
 	Found bool   `json:"found"`
 }
 
+// connectSkill is whether the repository holds the entry skill for Claude
+// Code and the command that installs it there.
 type connectSkill struct {
-	Path   string `json:"path"`
-	Action string `json:"action"`
+	Path      string `json:"path"`
+	Installed bool   `json:"installed"`
+	Install   string `json:"install"`
 }
 
 const (
-	connectNextSetup = "Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them. Commit .claude/skills/redpact/ so every clone gets the skill."
-	connectNextFound = "The repository already has settings. Run `redpact status` to check them, commit .claude/skills/redpact/ and start a new agent session so it loads the skill."
+	connectNextInstall = "Install the skill with the command in skill.install (`-a codex` for Codex) and commit what it writes so every clone gets it."
+	connectNextSetup   = "Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them."
+	connectNextFound   = "The repository already has settings. Run `redpact status` to check them."
 )
 
-// connect installs the connector skill inside the repository. Settings are
-// left to the user's coding agent and `redpact setup`.
+// connect finds the repository and says what it still needs: the entry
+// skill, which the person installs, and settings, which their coding agent
+// proposes through `redpact setup`. It writes nothing.
 func connect(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
 		return argumentError(env.Stderr, "redpact connect", "unexpected argument", args[0])
 	}
-	content, err := fs.ReadFile(env.Skills, skills.ConnectorPath)
-	if err != nil {
-		printJSON(env, connectOutput{Error: &errorOut{Code: "internal", Message: err.Error()}})
-		return ExitEnv
-	}
 
-	res, err := env.Connector.Connect(ctx, setup.Request{Dir: env.Dir, SkillContent: content})
+	res, err := env.Connector.Connect(ctx, setup.Request{Dir: env.Dir})
 	var perr *setup.ProjectError
-	var cerr *setup.ConnectorError
 	switch {
 	case errors.As(err, &perr):
 		printJSON(env, connectOutput{
@@ -61,26 +58,24 @@ func connect(ctx context.Context, args []string, env Env) int {
 			Next:  "Run `redpact connect` inside the git repository you want to connect.",
 		})
 		return ExitInput
-	case errors.As(err, &cerr):
-		printJSON(env, connectOutput{
-			Error: &errorOut{Code: string(cerr.Code), Message: cerr.Err.Error()},
-			Next:  "Move or delete the existing skill file, then run `redpact connect` again.",
-		})
-		return ExitInput
 	case err != nil:
 		printJSON(env, connectOutput{Error: &errorOut{Code: "internal", Message: err.Error()}})
 		return ExitEnv
 	}
 
+	installed := res.Skill.State == setup.ConnectorStateInstalled
 	next := connectNextSetup
 	if res.SettingsFound {
 		next = connectNextFound
+	}
+	if !installed {
+		next = connectNextInstall + " " + next
 	}
 	printJSON(env, connectOutput{
 		OK:       true,
 		Repo:     res.Root,
 		Settings: &connectSettings{Path: res.SettingsPath, Found: res.SettingsFound},
-		Skill:    &connectSkill{Path: res.Skill.Path, Action: string(res.Skill.Action)},
+		Skill:    &connectSkill{Path: res.Skill.Path, Installed: installed, Install: setup.InstallCommand(setup.TargetClaude, setup.ScopeRepo)},
 		Next:     next,
 	})
 	return ExitPassed

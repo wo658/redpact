@@ -585,7 +585,7 @@ describe("mock skills", () => {
   it("lists Claude in user scope and in each repository of the project, then Codex", async () => {
     const api = createMockClient();
     expect(states(await api.listSkills(COMMERCE))).toEqual([
-      ["claude", ["user:installed", "shop-api:installed", "billing-api:update_available", "web:conflict"]],
+      ["claude", ["user:installed", "shop-api:installed", "billing-api:not_installed", "web:no_worktree"]],
       ["codex", ["user:not_installed", "shop-api:not_installed", "billing-api:not_installed", "web:not_installed"]],
     ]);
     expect(states(await api.listSkills())).toEqual([
@@ -594,36 +594,13 @@ describe("mock skills", () => {
     ]);
   });
 
-  it("updates a file Redpact wrote, and then has nothing left to do", async () => {
+  it("gives each place the command that installs the skill there", async () => {
     const api = createMockClient();
-    const billing = mockRepos.find((r) => r.name === "billing-api")!.id;
-    const first = await api.installSkill({ target: "claude", scope: "repo", repo: billing });
-    expect(first.action).toBe("updated");
-    expect(first.path).toBe("~/src/billing-api/.claude/skills/redpact/SKILL.md");
-    expect((await api.installSkill({ target: "claude", scope: "repo", repo: billing })).action).toBe("unchanged");
-    const after = await api.listSkills(COMMERCE);
-    expect(after.agents[0].places.find((p) => p.repoId === billing)?.state).toBe("installed");
-  });
-
-  it("refuses what the runtime refuses and never overwrites a foreign file", async () => {
-    const api = createMockClient();
-    const web = mockRepos.find((r) => r.name === "web")!.id;
-    await expect(api.installSkill({ target: "claude", scope: "repo", repo: web })).rejects.toMatchObject({
-      code: "skill_conflict",
-      status: 409,
-    });
-    expect(await api.installSkill({ target: "codex", scope: "repo", repo: web })).toMatchObject({
-      path: "~/src/web/.agents/skills/redpact/SKILL.md",
-      action: "created",
-    });
-    await expect(api.installSkill({ target: "claude", scope: "repo" })).rejects.toMatchObject({ code: "invalid_request", status: 400 });
-    await expect(api.installSkill({ target: "claude", scope: "repo", repo: "nope" })).rejects.toMatchObject({
-      code: "not_found",
-      status: 404,
-    });
+    const [claude, codex] = (await api.listSkills(COMMERCE)).agents;
+    expect(claude.places[0].install).toBe("npx skills add wo658/redpact --skill redpact -a claude-code -g");
+    expect(claude.places[1].install).toBe("npx skills add wo658/redpact --skill redpact -a claude-code");
+    expect(codex.places[1].install).toBe("npx skills add wo658/redpact --skill redpact -a codex");
     await expect(api.listSkills("nope")).rejects.toMatchObject({ code: "not_found", status: 404 });
-    const after = await api.listSkills(COMMERCE);
-    expect(after.agents[0].places.find((p) => p.repoId === web)?.state).toBe("conflict");
   });
 });
 

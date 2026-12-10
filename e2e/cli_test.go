@@ -27,22 +27,20 @@ func TestUpdateRefusesASourceBuild(t *testing.T) {
 	}
 }
 
-// TestSkillsInstall checks that the binary installs its embedded connector
-// under HOME; internal/setup and internal/cli test the rules.
-func TestSkillsInstall(t *testing.T) {
+// TestGuideWithoutRuntime prints the embedded manual the way an agent does
+// from its sandbox, and checks the binary writes no skill: the person
+// installs the skill apart from Redpact.
+func TestGuideWithoutRuntime(t *testing.T) {
 	home := t.TempDir()
-	env := environ("HOME="+home, "REDPACT_HOME="+t.TempDir())
-	path := filepath.Join(home, ".claude", "skills", "redpact", "SKILL.md")
-	for _, want := range []string{"created", "unchanged"} {
-		r := redpact(t, t.TempDir(), env, "skills", "install")
-		var out struct{ Path, Action string }
-		if err := json.Unmarshal([]byte(r.stdout), &out); err != nil || r.code != 0 || out.Path != path || out.Action != want {
-			t.Fatalf("install = %d, %s; want 0, %s at %s", r.code, r.stdout, want, path)
-		}
+	parent := t.TempDir()
+	writeFile(t, parent, "hidden", "")
+	r := redpact(t, t.TempDir(), environ("HOME="+home, "REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "guide")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "# Redpact\n") || !strings.Contains(r.stdout, "## Starting a worktree") {
+		t.Fatalf("guide = %d, %.200q (stderr %q); want 0 and the manual", r.code, r.stdout, r.stderr)
 	}
-	data, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(data), "redpact guide") {
-		t.Fatalf("skill = %q, %v; want the connector", data, err)
+	entries, err := os.ReadDir(home)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("home = %v, %v; want nothing written", entries, err)
 	}
 }
 
