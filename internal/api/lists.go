@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"time"
@@ -42,7 +41,7 @@ type ProjectOutput struct {
 	Link      string     `json:"link,omitempty"`
 	Warnings  []string   `json:"warnings,omitempty"`
 	Error     *Problem   `json:"error,omitempty"`
-	Next      string     `json:"next,omitempty"`
+	Next      *Next      `json:"next,omitempty"`
 }
 
 // Passed says nothing failed: anything but a check that found problems.
@@ -117,16 +116,16 @@ var ProjectCodes = []string{
 	string(setup.ListExists), string(setup.NoList), string(setup.NotMember), string(setup.NoRemote), string(setup.StackExists), "internal",
 }
 
-var projectRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
-	string(setup.ProjectNoWorktree):  {0, "Pass folders inside the git repositories of the project, or run redpact inside one."},
-	string(setup.ListInvalid):        {0, "Fix the list as error.message says, then check it again."},
-	string(setup.ProjectNotChecked):  {http.StatusConflict, "Run `redpact project check` on exactly this file first."},
-	string(setup.ProjectCheckFailed): {http.StatusConflict, "Read the last `redpact project check` result, fix the list and check it again."},
-	string(setup.ListExists):         {http.StatusConflict, "This machine already has a project of that name. Pass --replace only if the user asked to replace it."},
-	string(setup.NoList):             {http.StatusNotFound, "Set the project up first: `redpact guide setup` says how."},
-	string(setup.NotMember):          {0, "Run redpact inside one of the project's repositories."},
-	string(setup.NoRemote):           {0, "Ask the user to add an origin remote to those repositories; a saved list names repositories by remote URL."},
-	string(setup.StackExists):        {http.StatusConflict, "The repository already has .redpact/stack.json. Pass --replace only if the user asked to replace it."},
+var projectRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusBadRequest, codes: map[string]refusal{
+	string(setup.ProjectNoWorktree):  {},
+	string(setup.ListInvalid):        {},
+	string(setup.ProjectNotChecked):  {http.StatusConflict},
+	string(setup.ProjectCheckFailed): {http.StatusConflict},
+	string(setup.ListExists):         {http.StatusConflict},
+	string(setup.NoList):             {http.StatusNotFound},
+	string(setup.NotMember):          {},
+	string(setup.NoRemote):           {},
+	string(setup.StackExists):        {http.StatusConflict},
 }}
 
 // ProjectRefusal is the answer to a list request that could not be done.
@@ -169,7 +168,7 @@ func projectScanAnswer(res setup.ProjectScanResult, err error) (int, ProjectOutp
 	for _, c := range res.Candidates {
 		out.Candidates = append(out.Candidates, ProjectCandidate(c))
 	}
-	out.Next = "The draft lists the Compose services found. Add the repositories' apps and the services no Compose file defines, drop what the tests do not need, write it to a file outside .redpact/ and run `redpact project check <file>`."
+	out.Next = &Next{Command: "redpact project check <file>", Guide: GuideSetupProject}
 	return http.StatusOK, out
 }
 
@@ -240,10 +239,10 @@ func projectCheckAnswer(res setup.ProjectCheckResult, err error, file string) (i
 		out.Tests = append(out.Tests, ProjectTest(t))
 	}
 	if res.State == setup.ListPassed {
-		out.Next = fmt.Sprintf("Show the user the list and this result, and ask whether to keep it. Only after they agree, run `redpact project apply %s`. The check starts nothing; `redpact test` starts the services each test uses.", file)
+		out.Next = &Next{Command: "redpact project apply " + file, Guide: GuideSetupProject}
 		return http.StatusOK, out
 	}
-	out.Next = "Fix every problem listed under repos, services and tests, then check again. Ask the user when a problem needs something only they can do, such as setting a variable or adding a remote."
+	out.Next = &Next{Command: "redpact project check " + file, Guide: GuideSetupProject}
 	return http.StatusOK, out
 }
 
@@ -262,7 +261,7 @@ func projectApplyAnswer(res setup.WriteResult, err error, content []byte) (int, 
 		Project: head.Name,
 		Path:    res.Path,
 		Action:  string(res.Action),
-		Next:    fmt.Sprintf("The project is kept on this machine. To share it, ask the user which repository should hold it, then run `redpact project save %s` inside that repository.", head.Name),
+		Next:    &Next{Command: "redpact project save " + head.Name, Guide: GuideSetupProject},
 	}
 }
 
@@ -276,7 +275,7 @@ func projectSaveAnswer(res setup.WriteResult, err error, name string) (int, Proj
 		Project: name,
 		Path:    res.Path,
 		Action:  string(res.Action),
-		Next:    "Tell the user to commit .redpact/stack.json.",
+		Next:    &Next{Guide: GuideSetupProject},
 	}
 }
 

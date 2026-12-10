@@ -79,7 +79,7 @@ func result(ctx context.Context, args []string, env Env) int {
 	if err != nil && (ctx.Err() != nil || errors.Is(err, context.Canceled)) {
 		printJSON(env, api.ResultOutput{
 			Error: &api.Problem{Code: "interrupted", Message: "interrupted while waiting for the runtime"},
-			Next:  "Run `redpact result` again to see whether the summary was stored.",
+			Next:  &api.Next{Guide: api.GuideErrors},
 		})
 		return ExitInterrupted
 	}

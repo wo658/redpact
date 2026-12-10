@@ -15,8 +15,8 @@ const (
 	// SetupPath is the guide to setting repositories and projects up that
 	// `redpact guide setup` prints.
 	SetupPath = "setup.md"
-	// ReportPath is the guide to making a work report's page, the way
-	// Claude makes an artifact, that `redpact guide report` prints.
+	// ReportPath is the guide to making a work report's page that
+	// `redpact guide report` prints.
 	ReportPath = "report.md"
 )
 

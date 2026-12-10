@@ -340,6 +340,16 @@ func (c Connector) awaitStart(ctx context.Context) (Client, error) {
 			return Client{}, err
 		}
 	}
+	// Nothing of this version answered. When something still holds the
+	// lock, it is a runtime that no longer answers, and the new one gave up
+	// on the lock: only stopping the old one helps.
+	release, err := Lock(c.Home)
+	if errors.Is(err, ErrLocked) {
+		return Client{}, &Error{Code: "runtime_mismatch", Message: fmt.Sprintf("another runtime holds %s and does not answer", filepath.Join(c.Home, "runtime.lock"))}
+	}
+	if err == nil {
+		release()
+	}
 	return Client{}, &Error{Code: "internal", Message: fmt.Sprintf("the runtime did not start; see %s", filepath.Join(c.Home, "runtime.log"))}
 }
 

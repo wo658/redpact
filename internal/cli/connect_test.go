@@ -32,8 +32,7 @@ func TestConnect(t *testing.T) {
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":false},
-				"skill":{"path":"` + skill + `","installed":false,"install":"` + install + `"},
-				"next":"Install the skill with the command in skill.install (` + "`-a codex`" + ` for Codex) and commit what it writes so every clone gets it. Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them."}`,
+				"skill":{"path":"` + skill + `","installed":false,"install":"` + install + `"}}`,
 		},
 		{
 			name:     "repository with settings and skill",
@@ -42,16 +41,14 @@ func TestConnect(t *testing.T) {
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":true},
-				"skill":{"path":"` + skill + `","installed":true,"install":"` + install + `"},
-				"next":"The repository already has settings. Run ` + "`redpact status`" + ` to check them."}`,
+				"skill":{"path":"` + skill + `","installed":true,"install":"` + install + `"}}`,
 		},
 		{
 			name:     "outside git",
 			args:     []string{"connect"},
 			err:      &setup.ProjectError{Code: setup.ProjectNoWorktree, Err: errors.New("not a git repository")},
 			wantCode: ExitInput,
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},
-				"next":"Run ` + "`redpact connect`" + ` inside the git repository you want to connect."}`,
+			want:     `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
 		},
 		{
 			name:     "unexpected error",

@@ -23,7 +23,7 @@ func TestGuide(t *testing.T) {
 			args:     []string{"guide"},
 			file:     "# Redpact\n",
 			wantCode: ExitPassed,
-			wantOut:  "# Redpact\n\n## Writing the report here\n\nWrite the report as one HTML page that helps a person understand the work, made as `redpact guide report` says. It comes from `report` in .redpact/settings.json or in the machine's config.json, and `next` repeats it.\n",
+			wantOut:  "# Redpact\n\n## Writing the report here\n\nWrite the report as one HTML page that helps a person understand the work, made as `redpact guide report` says. It comes from `report` in .redpact/settings.json or in the machine's config.json, and the `reportSettings` of an answer that asks for a report repeats it.\n",
 		},
 		{
 			name:     "setup prints the setup guide",

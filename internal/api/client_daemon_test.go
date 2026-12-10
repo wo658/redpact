@@ -123,7 +123,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		f.planned.Dir = "/" + r.PathValue("id")
 		if f.planned.Dir == "/unset" {
 			w.WriteHeader(422)
-			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":"Set it up."}}`)
+			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Set it up."}}}`)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})
@@ -241,6 +241,37 @@ func TestConnect(t *testing.T) {
 		var derr *Error
 		if !errors.As(err, &derr) || derr.Code != "runtime_mismatch" {
 			t.Fatalf("err = %v, want runtime_mismatch", err)
+		}
+	})
+
+	// A runtime that no longer answers but still holds the lock keeps the
+	// new one from starting: the user has to stop it, which is no bug.
+	t.Run("a runtime that holds the lock without answering", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			locked bool
+			want   string
+		}{
+			{name: "lock held", locked: true, want: "runtime_mismatch"},
+			{name: "lock free", locked: false, want: "internal"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				home := t.TempDir()
+				if tt.locked {
+					release, err := Lock(home)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(release)
+				}
+				c := Connector{Home: home, Version: "v1", StartTimeout: 50 * time.Millisecond, Spawn: func() error { return nil }}
+				_, err := c.Connect(ctx)
+				var derr *Error
+				if !errors.As(err, &derr) || derr.Code != tt.want {
+					t.Fatalf("err = %v, want %s", err, tt.want)
+				}
+			})
 		}
 	})
 }

@@ -13,25 +13,37 @@ import (
 // This file holds what every command routed through the runtime shares:
 // its table of error codes, the way its client asks, and its paths.
 
-// refusals are the error codes a command answers with: the HTTP status and
-// next step of each. One table serves the runtime's answer and the
-// client's own refusals, so both tell the agent the same.
+// refusals are the error codes a command answers with and the HTTP status
+// of each. One table serves the runtime's answer and the client's own
+// refusals, so both tell the agent the same; the manual's table of the
+// codes says what each means.
 type refusals struct {
 	// other is the status of a code the table gives none.
 	other int
-	codes map[string]refusal
+	// manual is the table of the manual that explains the codes; nil for
+	// the main guide's. setup says it is the setup guide's.
+	manual []ErrorCode
+	setup  bool
+	codes  map[string]refusal
 }
 
 // refusal is how a command answers one error code; a zero status means the
 // table's other.
 type refusal struct {
 	status int
-	next   string
 }
 
 // answer is the status, problem and next step of a refusal with code.
-func (t refusals) answer(code, message string) (int, *Problem, string) {
-	return t.status(code), &Problem{Code: code, Message: message}, t.codes[code].next
+func (t refusals) answer(code, message string) (int, *Problem, *Next) {
+	return t.status(code), &Problem{Code: code, Message: message}, t.guide()
+}
+
+// guide points at the manual's table of the codes, which says what to do.
+func (t refusals) guide() *Next {
+	if t.setup {
+		return &Next{Guide: GuideSetupErrors}
+	}
+	return &Next{Guide: GuideErrors}
 }
 
 // status is the HTTP status of a refusal with code; internal is always a
@@ -46,18 +58,18 @@ func (t refusals) status(code string) int {
 	return t.other
 }
 
-// next is the next step of a refusal; "" for none.
-func (t refusals) next(p *Problem) string {
+// next is the next step of a refusal; nil for none.
+func (t refusals) next(p *Problem) *Next {
 	if p == nil {
-		return ""
+		return nil
 	}
-	return t.codes[p.Code].next
+	return t.guide()
 }
 
 // coded answers err with t when it is the service's refusal E, whose code
 // and cause code reads, and as internal otherwise. The type is matched
 // exactly, so a refusal of another service wrapped inside stays internal.
-func coded[E error](t refusals, err error, code func(E) (string, error)) (int, *Problem, string) {
+func coded[E error](t refusals, err error, code func(E) (string, error)) (int, *Problem, *Next) {
 	var refused E
 	if !errors.As(err, &refused) {
 		return t.answer("internal", err.Error())

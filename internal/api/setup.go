@@ -36,7 +36,7 @@ type SetupOutput struct {
 	Path       string              `json:"path,omitempty"`
 	Action     string              `json:"action,omitempty"`
 	Error      *Problem            `json:"error,omitempty"`
-	Next       string              `json:"next,omitempty"`
+	Next       *Next               `json:"next,omitempty"`
 }
 
 // Passed says nothing failed: a scan, a write or a check whose tests all
@@ -124,14 +124,14 @@ type setupCheckLine struct {
 // SetupCodes are the error codes a settings check or write answers with.
 var SetupCodes = []string{string(setup.NoWorktree), string(setup.SettingsInvalid), string(setup.NotSupported), string(setup.NotChecked), string(setup.CheckFailed), string(setup.SettingsExist), "internal"}
 
-var setupRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
-	string(setup.NoWorktree):      {http.StatusNotFound, "Run redpact inside the git repository you are setting up."},
-	string(runner.GitMissing):     {http.StatusServiceUnavailable, GitMissingNext},
-	string(setup.SettingsInvalid): {0, "Fix the proposal as error.message says, then check it again."},
-	string(setup.NotSupported):    {0, "Leave out out-of-process tests for now; to start the app for a test, name it with uses (`redpact guide setup`)."},
-	string(setup.NotChecked):      {http.StatusConflict, "Run `redpact setup check` on exactly this file first."},
-	string(setup.CheckFailed):     {http.StatusConflict, "Read the last `redpact setup check` result: fix the proposal and check again, or pass --accept-failed only if the user agreed to keep failing tests."},
-	string(setup.SettingsExist):   {http.StatusConflict, "The repository already has settings. Pass --replace only if the user asked to replace them."},
+var setupRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusBadRequest, codes: map[string]refusal{
+	string(setup.NoWorktree):      {http.StatusNotFound},
+	string(runner.GitMissing):     {http.StatusServiceUnavailable},
+	string(setup.SettingsInvalid): {},
+	string(setup.NotSupported):    {},
+	string(setup.NotChecked):      {http.StatusConflict},
+	string(setup.CheckFailed):     {http.StatusConflict},
+	string(setup.SettingsExist):   {http.StatusConflict},
 }}
 
 func (h *handler) askSetup(w http.ResponseWriter, r *http.Request) {
@@ -146,8 +146,6 @@ func (h *handler) askSetup(w http.ResponseWriter, r *http.Request) {
 	rec, err := h.Questions.Setup(context.WithoutCancel(r.Context()), r.PathValue("id"), req.Session, req.Message)
 	writeAgent(w, http.StatusAccepted, rec, err)
 }
-
-const setupScanNext = "These are guesses from the build files. Check them against the project's README, scripts and CI, add what they miss (integration tests, linters, builds), write the proposal to a file outside .redpact/ and run `redpact setup check <file>`."
 
 // SetupScanner guesses test commands from a worktree's build files;
 // internal/setup satisfies it.
@@ -184,10 +182,7 @@ func setupScanAnswer(res setup.ScanResult, err error) SetupOutput {
 		Repo:       res.Root,
 		Settings:   &SetupSettings{Path: res.SettingsPath, Found: res.SettingsFound},
 		Candidates: &candidates,
-		Next:       setupScanNext,
-	}
-	if !res.SettingsFound {
-		out.Next = "New settings run in a container by default. Set workspace.image to choose the image or workspace to null to run on the host. " + out.Next
+		Next:       &Next{Command: "redpact setup check <file>", Guide: GuideSetupSettings},
 	}
 	return out
 }
@@ -252,11 +247,12 @@ func setupCheckAnswer(res setup.CheckResult, err error, file string) (int, Setup
 	out := SetupOutput{OK: true, Repo: res.Root, State: res.State, Tests: &tests, Warnings: list(res.Warnings)}
 	switch res.State {
 	case setup.StatePassed:
-		out.Next = fmt.Sprintf("Show the user the proposed settings and this result, and ask whether to write them. Only after they agree, run `redpact setup apply %s`.", file)
+		out.Next = &Next{Command: "redpact setup apply " + file, Guide: GuideSetupSettings}
 	case setup.StateFailing:
-		out.Next = fmt.Sprintf("Some tests failed. If a command is wrong, fix the proposal and check again. If the code itself fails, show the user which tests fail and why; only if they agree to keep those tests, run `redpact setup apply %s --accept-failed`.", file)
+		// Keeping failing tests is the user's call, so no command.
+		out.Next = &Next{Guide: GuideSetupSettings}
 	default:
-		out.Next = "Some commands could not run: not found, not executable, timed out or canceled. Fix the proposal, or ask the user to install what is missing, then check again."
+		out.Next = &Next{Command: "redpact setup check " + file, Guide: GuideSetupSettings}
 	}
 	return http.StatusOK, out
 }
@@ -270,7 +266,7 @@ func setupApplyAnswer(res setup.ApplyResult, err error) (int, SetupOutput) {
 		OK:     true,
 		Path:   res.Path,
 		Action: string(res.Action),
-		Next:   "Commit .redpact/settings.json. From now on run `redpact test`.",
+		Next:   &Next{Guide: GuideSetupSettings},
 	}
 }
 

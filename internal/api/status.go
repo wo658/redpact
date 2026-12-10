@@ -26,7 +26,7 @@ type StatusOutput struct {
 	// Report is set once a report is stored for the worktree.
 	Report *StatusReport `json:"report,omitempty"`
 	Error  *Problem      `json:"error,omitempty"`
-	Next   string        `json:"next,omitempty"`
+	Next   *Next         `json:"next,omitempty"`
 }
 
 // StatusAnswer is what the runtime answers a checkout's status with: the
@@ -59,11 +59,8 @@ type StatusReport struct {
 // statusKnown is what the runtime keeps of a worktree for status.
 type statusKnown struct {
 	// Report is nil when no report is stored, or it cannot be read.
-	Report *StatusReport
-	// AskedByRedpact holds the bodies of the open requests the merge
-	// manager added, so next does not put them in a person's mouth.
-	AskedByRedpact []string
-	Services       map[string]map[int]string
+	Report   *StatusReport
+	Services map[string]map[int]string
 	// ServicesError says why the services could not be listed.
 	ServicesError string
 }
@@ -74,10 +71,10 @@ var StatusCodes = []string{string(runner.NoWorktree), string(runner.GitMissing),
 // statusRefusals has no statuses: a status the runtime could take is
 // answered with 200, its refusal in the body.
 var statusRefusals = refusals{codes: map[string]refusal{
-	string(runner.NoWorktree):      {0, "Run redpact inside a git worktree."},
-	string(runner.GitMissing):      {0, GitMissingNext},
-	string(runner.NotSetup):        {0, "Redpact is not set up here. Tell the user; set it up only if they ask, as `redpact guide setup` describes."},
-	string(runner.SettingsInvalid): {0, "Fix .redpact/settings.json as error.message says, then run `redpact status` again."},
+	string(runner.NoWorktree):      {},
+	string(runner.GitMissing):      {},
+	string(runner.NotSetup):        {},
+	string(runner.SettingsInvalid): {},
 }}
 
 // storedStatus is what status tells of a stored report as of the code the
@@ -90,37 +87,27 @@ func storedStatus(stored report.Report, now evidence.SourceState) statusKnown {
 	if d := report.Standing(stored, now); d.State != evidence.DeliveryStateNone {
 		out.Report.Delivery = &d
 	}
-	for _, c := range stored.ChangeRequests {
-		if c.Open && c.By == report.ByRedpact {
-			out.AskedByRedpact = append(out.AskedByRedpact, c.Body)
-		}
-	}
 	return out
 }
 
-// statusOf is the answer for a worktree's settings as read (loaded, err),
-// what the runtime keeps of it, and how its reports are written. A
-// delivery comes first in next, then open change requests.
-func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.Report) StatusOutput {
-	var asked, merge string
-	if stored := known.Report; stored != nil {
-		people, redpact := askedBy(stored, known.AskedByRedpact)
-		asked = changeRequestsNext(people, redpact)
-		if stored.Delivery != nil {
-			merge = mergeNext(stored.State, *stored.Delivery, people, redpact)
-		}
-		if merge != "" {
-			// The delivery's text names the open requests itself.
-			asked = merge
-		}
-	}
+// statusOf is the answer for a worktree's settings as read (loaded, err)
+// and what the runtime keeps of it. A delivery comes first in next, then
+// open change requests.
+func statusOf(loaded runner.Loaded, err error, known statusKnown) StatusOutput {
 	if err == nil {
-		next := "Run `redpact test` to run the tests your changes touch."
-		switch {
-		case merge != "":
-			next = merge
-		case asked != "":
-			next = asked + " Make them, then run `redpact test --full` and submit a new summary with " + SummaryHint + "."
+		next := &Next{Command: TestCommand, Guide: GuideWorkflow}
+		if stored := known.Report; stored != nil {
+			asked := len(stored.ChangeRequests) > 0
+			var d evidence.Delivery
+			if stored.Delivery != nil {
+				d = *stored.Delivery
+			}
+			switch merge := deliveryNext(stored.State, d, asked); {
+			case merge != nil:
+				next = merge
+			case asked:
+				next = runTests
+			}
 		}
 		return StatusOutput{
 			OK:       true,
@@ -128,7 +115,7 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 			Settings: &StatusSettings{Found: true, Valid: true, Tests: nonNil(loaded.TestNames()), Warnings: nonNil(loaded.Warnings)},
 			Services: known.Services,
 			Report:   known.Report,
-			Next:     WithStyle(next, style),
+			Next:     next,
 		}
 	}
 	var rerr *runner.Error
@@ -139,7 +126,7 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown, style config.R
 		Worktree: loaded.Root,
 		Report:   known.Report,
 		Error:    &Problem{Code: string(rerr.Code), Message: rerr.Err.Error()},
-		Next:     join(asked, statusRefusals.codes[string(rerr.Code)].next),
+		Next:     statusRefusals.guide(),
 	}
 	if loaded.Root != "" {
 		out.Settings = &StatusSettings{Found: rerr.Code != runner.NotSetup, Tests: []string{}, Warnings: []string{}}
@@ -154,7 +141,7 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 	}
 	loaded, err := h.Worktrees.Settings(r.Context(), c.Path)
 	known := h.known(r.Context(), loaded, err)
-	answer := StatusAnswer{StatusOutput: statusOf(loaded, err, known, h.reportStyle(loaded.Settings))}
+	answer := StatusAnswer{StatusOutput: statusOf(loaded, err, known)}
 	if known.ServicesError != "" {
 		answer.Warning = "cannot list session services: " + known.ServicesError
 	}

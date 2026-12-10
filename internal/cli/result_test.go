@@ -85,7 +85,7 @@ func TestResultRequest(t *testing.T) {
 // A summary file that cannot be read is read here, where the file is, but
 // the runtime refuses it, the way it tells other bad summaries.
 func TestResultUnreadableSummaryFile(t *testing.T) {
-	refused := api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "cannot read the summary file: file does not exist"}, Next: "Write it."}
+	refused := api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "cannot read the summary file: file does not exist"}, Next: &api.Next{Guide: "Write it."}}
 	reporter := &fakeReporter{answer: refused}
 	var stdout, stderr bytes.Buffer
 	env := Env{Dir: "/repo", Stdout: &stdout, Stderr: &stderr, Reporter: reporter, ReadFile: func(string) ([]byte, error) { return nil, fs.ErrNotExist }}
@@ -95,7 +95,7 @@ func TestResultUnreadableSummaryFile(t *testing.T) {
 	if want := (api.ResultRequest{Dir: "/repo", File: "notes.md", FileError: "file does not exist", Submit: true}); reporter.req != want {
 		t.Fatalf("request = %+v, want %+v", reporter.req, want)
 	}
-	assertJSON(t, stdout.Bytes(), `{"ok": false, "error": {"code": "invalid_request", "message": "cannot read the summary file: file does not exist"}, "next": "Write it."}`)
+	assertJSON(t, stdout.Bytes(), `{"ok": false, "error": {"code": "invalid_request", "message": "cannot read the summary file: file does not exist"}, "next":{"guide":"Write it."}}`)
 }
 
 // The runtime's answer is printed as it came; its error code sets the
@@ -103,7 +103,7 @@ func TestResultUnreadableSummaryFile(t *testing.T) {
 func TestResultPrintsTheAnswer(t *testing.T) {
 	// The report arrives as JSON, so the test builds it from JSON too.
 	var reported api.ResultOutput
-	if err := json.Unmarshal([]byte(`{"ok":true,"id":"816fc349d3fa","checkoutId":"816fc349d3fa","state":"review","changeRequests":[],"versions":[],"next":"Wait.","link":"LINK"}`), &reported); err != nil {
+	if err := json.Unmarshal([]byte(`{"ok":true,"id":"816fc349d3fa","checkoutId":"816fc349d3fa","state":"review","changeRequests":[],"versions":[],"next":{"guide":"Work report"},"link":"LINK"}`), &reported); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
@@ -112,8 +112,8 @@ func TestResultPrintsTheAnswer(t *testing.T) {
 		wantCode int
 	}{
 		{name: "a report", answer: reported, wantCode: ExitPassed},
-		{name: "no run yet", answer: api.ResultOutput{Error: &api.Problem{Code: "not_tested", Message: "no run"}, Next: "Run `redpact test` first."}, wantCode: ExitInput},
-		{name: "a refused summary", answer: api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "the summary is empty"}, Next: "Write it."}, wantCode: ExitInput},
+		{name: "no run yet", answer: api.ResultOutput{Error: &api.Problem{Code: "not_tested", Message: "no run"}, Next: &api.Next{Guide: "Run `redpact test` first."}}, wantCode: ExitInput},
+		{name: "a refused summary", answer: api.ResultOutput{Error: &api.Problem{Code: "invalid_request", Message: "the summary is empty"}, Next: &api.Next{Guide: "Write it."}}, wantCode: ExitInput},
 		{name: "changes not committed", answer: api.ResultOutput{Error: &api.Problem{Code: "uncommitted", Message: "commit"}}, wantCode: ExitInput},
 		{name: "outside a worktree", answer: api.ResultOutput{Error: &api.Problem{Code: "no_worktree", Message: "not a git repository"}}, wantCode: ExitInput},
 		{name: "git cannot run", answer: api.ResultOutput{Error: &api.Problem{Code: "git_missing", Message: "git cannot run"}}, wantCode: ExitEnv},
@@ -167,7 +167,7 @@ func TestResultInterrupted(t *testing.T) {
 	if exit != ExitInterrupted {
 		t.Fatalf("exit code = %d, want %d", exit, ExitInterrupted)
 	}
-	assertJSON(t, stdout.Bytes(), `{"ok":false,"error":{"code":"interrupted","message":"interrupted while waiting for the runtime"},"next":"Run `+"`redpact result`"+` again to see whether the summary was stored."}`)
+	assertJSON(t, stdout.Bytes(), `{"ok":false,"error":{"code":"interrupted","message":"interrupted while waiting for the runtime"},"next":{"guide":"Error codes"}}`)
 }
 
 func TestResultWithoutAReporter(t *testing.T) {

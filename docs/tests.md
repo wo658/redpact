@@ -76,7 +76,8 @@ stderr. The main fields:
 - `verdict`: `state` and `reasons`, as above.
 - `tests[]`: one entry per test with `name`, `command`, `result`,
   `exitCode`, `durationMs`, `state` and, after a comparison, `base`.
-- `next`: what to do next.
+- `next`: the command to run next (`command`) and the section of
+  `redpact guide` that says how to act on the answer (`guide`).
 - `link`: the run's page in the dashboard.
 
 The full shape is the `TestOutput` type in
@@ -90,7 +91,7 @@ The full shape is the `TestOutput` type in
 | 1 | A test failed or could not run to its end: read `tests[]`. |
 | 2 | An input or settings problem: read `error.code`. |
 | 3 | An environment problem, such as Docker not running, or an internal error. |
-| 130 | Interrupted. The run goes on in the runtime; `next` says where to find it. |
+| 130 | Interrupted. The run goes on in the runtime; `link` opens it when the run had started. |
 
 ## When a test cannot start
 

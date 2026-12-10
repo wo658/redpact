@@ -40,7 +40,7 @@ func TestStatusRoute(t *testing.T) {
 	asked := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a test", At: at, Open: true}}}
 	askedOnce := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}}
 	settings := `"settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":[]}`
-	runTest := `"next":"Run ` + "`redpact test`" + ` to run the tests your changes touch."`
+	runTest := `"next":{"command":"redpact test","guide":"Workflow"}`
 	tests := []struct {
 		name      string
 		loaded    runner.Loaded
@@ -64,13 +64,13 @@ func TestStatusRoute(t *testing.T) {
 		{
 			name: "open change requests come first", loaded: valid, stored: asked,
 			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it","add a test"]},
-				"next":"A person asked for changes: \"rename it\"; \"add a test\". Make them, then run ` + "`redpact test --full`" + ` and submit a new summary with ` + SummaryHint + `.` + howToWrite + `"}`,
+				"next":{"command":"redpact test --full","guide":"Work report"}}`,
 		},
 		{
 			name:   "the repository says how to write the report",
 			loaded: runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Report: config.Report{Language: "ko", Format: config.FormatHTML}}}, stored: askedOnce,
 			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
-				"next":"A person asked for changes: \"rename it\". Make them, then run ` + "`redpact test --full`" + ` and submit a new summary with ` + SummaryHint + `. Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as ` + "`redpact guide report`" + ` says."}`,
+				"next":{"command":"redpact test --full","guide":"Work report"}}`,
 		},
 		{name: "a report that cannot be read is left out", loaded: valid, storedErr: errors.New("disk on fire"), want: `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`},
 		{
@@ -78,21 +78,21 @@ func TestStatusRoute(t *testing.T) {
 			want: `{"ok":false,"worktree":"/repo","settings":{"found":true,"valid":false,"tests":[],"warnings":[]},
 				"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
 				"error":{"code":"settings_invalid","message":"bad key"},
-				"next":"A person asked for changes: \"rename it\". Fix .redpact/settings.json as error.message says, then run ` + "`redpact status`" + ` again."}`,
+				"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "no settings file: no report either", loaded: runner.Loaded{Root: root}, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, stored: askedOnce,
 			want: `{"ok":false,"worktree":"/repo","settings":{"found":false,"valid":false,"tests":[],"warnings":[]},
 				"error":{"code":"not_setup","message":"missing"},
-				"next":"Redpact is not set up here. Tell the user; set it up only if they ask, as ` + "`redpact guide setup`" + ` describes."}`,
+				"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "outside a worktree", loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside a git worktree."}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"Error codes"}}`,
 		},
 		{
 			name: "git cannot run", loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")},
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":"` + GitMissingNext + `"}`,
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}`,
 		},
 		{name: "unexpected error", loadErr: errors.New("disk on fire"), want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`},
 		{
@@ -141,7 +141,7 @@ func TestStatusRoute(t *testing.T) {
 }
 
 func TestStoredStatus(t *testing.T) {
-	if got := storedStatus(report.Report{}, evidence.SourceState{}); got.Report != nil || got.AskedByRedpact != nil {
+	if got := storedStatus(report.Report{}, evidence.SourceState{}); got.Report != nil {
 		t.Fatalf("a report nobody wrote to = %+v, want none", got)
 	}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

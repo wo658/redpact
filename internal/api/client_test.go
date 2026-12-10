@@ -76,48 +76,46 @@ func clientCommands() []clientCommand {
 	ctx := context.Background()
 	return []clientCommand{
 		{
-			name: "status", path: "GET /api/v1/checkouts/abc/status", sent: `null`, worktree: true, next: "Run redpact inside a git worktree.",
+			name: "status", path: "GET /api/v1/checkouts/abc/status", sent: `null`, worktree: true, next: `{"guide":"Error codes"}`,
 			call: func(c Client, dir string) (any, error) { return c.Status(ctx, dir) },
 		},
 		{
 			name: "release", path: "POST /api/v1/checkouts/abc:release", sent: `null`, worktree: true,
-			next: "Run redpact release inside the worktree whose volume you want to release.",
+			next: `{"guide":"Error codes"}`,
 			call: func(c Client, dir string) (any, error) { return c.Release(ctx, dir) },
 		},
 		{
 			name: "result", path: "POST /api/v1/agent/checkouts/abc:submitReport", sent: `{"file":"notes.md","submit":true,"summary":"s"}`, worktree: true,
-			next: "Run redpact inside a git worktree.",
+			next: `{"guide":"Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.Result(ctx, ResultRequest{Dir: dir, Summary: "s", File: "notes.md", Submit: true})
 			},
 		},
 		{
 			name: "env list", path: "GET /api/v1/repos/r1/localValues", sent: `null`, worktree: true,
-			next: "Run redpact env inside the repository the values are for.",
 			call: func(c Client, dir string) (any, error) { return c.LocalValueNames(ctx, dir) },
 		},
 		{
 			name: "env unset", path: "DELETE /api/v1/repos/r1/localValues/A", sent: `null`, worktree: true,
-			next: "Run redpact env inside the repository the values are for.",
 			call: func(c Client, dir string) (any, error) { return c.UnsetLocalValue(ctx, dir, "A") },
 		},
 		{
 			name: "setup check", path: "POST /api/v1/checkouts/abc:checkSettings", sent: `{"file":"p.json","settings":"{}"}`, worktree: true,
-			next: "Run redpact inside the git repository you are setting up.",
+			next: `{"guide":"setup: Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.CheckSetup(ctx, SetupCheckRequest{Dir: dir, Settings: "{}", File: "p.json"}, nil)
 			},
 		},
 		{
 			name: "setup apply", path: "POST /api/v1/checkouts/abc:applySettings", sent: `{"acceptFailed":false,"replace":true,"settings":"{}"}`, worktree: true,
-			next: "Run redpact inside the git repository you are setting up.",
+			next: `{"guide":"setup: Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.ApplySetup(ctx, SetupApplyRequest{Dir: dir, Settings: "{}", Replace: true})
 			},
 		},
 		{
 			name: "project diagram", path: "POST /api/v1/agent/checkouts/abc:uploadDiagram", sent: `{"file":"arch.html","html":"x"}`, worktree: true,
-			next: "Run redpact inside one of the project's repositories.",
+			next: `{"guide":"setup: Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.Diagram(ctx, DiagramRequest{Dir: dir, HTML: "x", File: "arch.html"})
 			},
@@ -191,7 +189,7 @@ func TestClientCommands(t *testing.T) {
 		{name: "so is the router's", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}`, wantAsked: true, wantCode: "unauthorized"},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, wantAsked: true, wantErr: true},
 		{name: "a folder outside a repository", dir: "/tmp", worktree: true, wantCode: "no_worktree", wantNext: "command"},
-		{name: "a git that cannot run", dir: "/nogit", worktree: true, wantCode: "git_missing", wantNext: GitMissingNext},
+		{name: "a git that cannot run", dir: "/nogit", worktree: true, wantCode: "git_missing", wantNext: "command"},
 		{name: "a runtime that cannot register the folder", dir: "/broken", worktree: true, wantErr: true},
 	}
 	for _, cmd := range clientCommands() {
@@ -227,15 +225,20 @@ func TestClientCommands(t *testing.T) {
 					t.Fatal(err)
 				}
 				var got struct {
-					OK    bool     `json:"ok"`
-					Error *Problem `json:"error"`
-					Next  string   `json:"next"`
+					OK    bool            `json:"ok"`
+					Error *Problem        `json:"error"`
+					Next  json.RawMessage `json:"next"`
 				}
 				data, _ := json.Marshal(out)
 				_ = json.Unmarshal(data, &got)
+				said := string(got.Next)
 				wantNext := tc.wantNext
 				if wantNext == "command" {
 					wantNext = cmd.next
+				}
+				if _, env := out.(EnvOutput); env {
+					// People read env's answers: the code and message say it.
+					wantNext = ""
 				}
 				if _, explore := out.(ExploreOutput); explore {
 					// `redpact explore` prints a refusal's message alone.
@@ -246,8 +249,8 @@ func TestClientCommands(t *testing.T) {
 					t.Fatalf("answer %s, want ok", data)
 				case tc.wantCode != "" && (got.Error == nil || got.Error.Code != tc.wantCode || got.Error.Message == ""):
 					t.Fatalf("answer %s, want %s with its message", data, tc.wantCode)
-				case got.Next != wantNext:
-					t.Fatalf("next %q, want %q", got.Next, wantNext)
+				case said != wantNext:
+					t.Fatalf("next %s, want %s", said, wantNext)
 				}
 			})
 		}
@@ -262,7 +265,7 @@ func TestClientDiagramKeepsAPageTooLarge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rt.paths) != 0 || out.Error == nil || out.Error.Code != "too_large" || !strings.Contains(out.Next, "smaller") {
+	if len(rt.paths) != 0 || out.Error == nil || out.Error.Code != "too_large" || out.Next == nil || out.Next.Guide != GuideSetupErrors {
 		t.Fatalf("asked %q, answer %+v; want too_large before any request", rt.paths, out)
 	}
 }

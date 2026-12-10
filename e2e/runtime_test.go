@@ -128,9 +128,10 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 			Body string
 			Open bool
 		}
-		Next  string
-		Link  string
-		Error struct{ Code string }
+		Next           struct{ Command, Guide string }
+		ReportSettings *struct{ Format string }
+		Link           string
+		Error          struct{ Code string }
 	}
 	resultIn := func(dir string, wantExit int, args ...string) view {
 		t.Helper()
@@ -157,19 +158,19 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 	if draft.Facts.Verdict == nil || draft.Facts.Verdict.State != "ready" || draft.Facts.RunID == "" || draft.Facts.Head == "" {
 		t.Fatalf("facts = %+v, want the ready verdict of the run", draft.Facts)
 	}
-	if !strings.HasPrefix(draft.Next, "Submit your summary with") || draft.Link != "http://"+info.Addr+"/#/reports/"+checkoutID {
-		t.Fatalf("next %q, link %q", draft.Next, draft.Link)
+	if draft.Next.Command != "redpact result --summary-file <file>" || draft.ReportSettings == nil || draft.ReportSettings.Format != "html" || draft.Link != "http://"+info.Addr+"/#/reports/"+checkoutID {
+		t.Fatalf("next %+v, reportSettings %+v, link %q", draft.Next, draft.ReportSettings, draft.Link)
 	}
 	if empty := result(2, "--summary", "  "); empty.Error.Code != "invalid_request" {
 		t.Fatalf("empty summary: %+v, want invalid_request", empty)
 	}
 
 	// Without report settings reports are HTML.
-	if markdown := result(2, "--summary", "Added the env test."); markdown.Error.Code != "invalid_request" || !strings.Contains(markdown.Next, "one HTML page that helps a person understand the work") {
+	if markdown := result(2, "--summary", "Added the env test."); markdown.Error.Code != "invalid_request" || markdown.Next.Guide != "Error codes" || markdown.ReportSettings == nil || markdown.ReportSettings.Format != "html" {
 		t.Fatalf("markdown summary: %+v, want invalid_request asking for HTML", markdown)
 	}
 	submitted := result(0, "--summary", "<p>Added the env test, because secrets must not reach tests.</p>")
-	if submitted.State != "review" || submitted.Version != 1 || submitted.Summary == nil || submitted.Summary.Format != "html" || submitted.Summary.Stale || !strings.Contains(submitted.Next, "waiting for a person") {
+	if submitted.State != "review" || submitted.Version != 1 || submitted.Summary == nil || submitted.Summary.Format != "html" || submitted.Summary.Stale || submitted.Next.Command != "" || submitted.Next.Guide != "Work report" {
 		t.Fatalf("after the summary: %+v", submitted)
 	}
 	var checkout struct {
@@ -197,7 +198,7 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 		t.Fatalf("after an edit not committed: %+v, want it still in review", after)
 	}
 	// A report covers committed work only.
-	if dirty := result(2, "--summary", "<p>With notes.</p>"); dirty.Error.Code != "uncommitted" || !strings.HasPrefix(dirty.Next, "Commit the tested changes") {
+	if dirty := result(2, "--summary", "<p>With notes.</p>"); dirty.Error.Code != "uncommitted" || dirty.Next.Guide != "Error codes" {
 		t.Fatalf("summary on changes not committed: %+v, want uncommitted", dirty)
 	}
 	// A commit after the summary leaves it in review, marked stale.
@@ -222,7 +223,7 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 			Version        int
 			ChangeRequests []string
 		}
-		Next string
+		Next struct{ Command, Guide string }
 	}
 	if err := json.Unmarshal([]byte(r.stdout), &status); err != nil {
 		t.Fatal(err)
@@ -230,8 +231,8 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 	if status.Report == nil || status.Report.State != "draft" || status.Report.Version != 1 || len(status.Report.ChangeRequests) != 1 || status.Report.ChangeRequests[0] != "Explain the env test." {
 		t.Fatalf("status report = %+v", status.Report)
 	}
-	if !strings.HasPrefix(status.Next, `A person asked for changes: "Explain the env test."`) {
-		t.Fatalf("status next = %q, want the change request first", status.Next)
+	if status.Next.Command != "redpact test --full" {
+		t.Fatalf("status next = %+v, want a full run for the change request", status.Next)
 	}
 	// A new summary closes it.
 	if again := result(0, "--summary", "<p>Explained.</p>"); again.State != "review" || again.Version != 2 || again.ChangeRequests[0].Open {
@@ -241,7 +242,7 @@ func reportFlow(t *testing.T, info api.Info, env []string, dir, checkoutID strin
 	// A worktree without a run has no report.
 	other := t.TempDir()
 	gitIn(t, other, "init", "-q")
-	if untested := resultIn(other, 2); untested.OK || untested.Error.Code != "not_tested" || !strings.Contains(untested.Next, "redpact test") {
+	if untested := resultIn(other, 2); untested.OK || untested.Error.Code != "not_tested" || untested.Next.Guide != "Error codes" {
 		t.Fatalf("result without a run = %+v, want not_tested", untested)
 	}
 }

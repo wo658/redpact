@@ -130,7 +130,6 @@ export interface Environment {
   runtime: Runtime;
   docker: Engine;
   checks: Check[];
-  next: string;
   /**
    * Unset are known repositories without .redpact/settings.json.
    */
@@ -202,7 +201,11 @@ export interface Check {
 export interface Report {
   ok: boolean;
   checks: Check[];
-  next?: string;
+  /**
+   * Unchecked says why the test programs were not checked, if they
+   * were not.
+   */
+  unchecked?: string;
 }
 /**
  * Platform is the machine install hints are written for.

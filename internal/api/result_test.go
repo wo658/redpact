@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -42,9 +42,6 @@ func (f *fakeWorktrees) Check(_ context.Context, req runner.Request) (runner.Pla
 // defaultStyle is how reports are written when nothing says otherwise.
 var defaultStyle = config.Report{}.Over(config.Report{})
 
-// howToWrite is what a next asking for a summary ends with by default.
-const howToWrite = " Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."
-
 func TestResultOf(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
@@ -78,7 +75,7 @@ func TestResultOf(t *testing.T) {
 		"versions": [],
 		"delivery": {"state": "none", "how": "", "into": "", "head": "", "commit": "", "runId": "", "reason": "", "detail": "", "conflicts": [], "agentId": "", "url": ""},
 		"submittedAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z",
-		"next": "The report is waiting for a person to review it at http://127.0.0.1:1/#/reports/816fc349d3fa. Wait for their decision; never merge your own work.",
+		"next": {"guide": "Work report"},
 		"link": "http://127.0.0.1:1/#/reports/816fc349d3fa"
 	}`)
 }
@@ -99,29 +96,23 @@ func TestResultNext(t *testing.T) {
 	failedThenAsked.Delivery = &evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonCanceled, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1}
 	failedThenAsked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}
 	asked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a \"test\"", At: at, Open: true}}
-	summary := SummaryHint
 	tests := []struct {
 		name    string
 		stored  report.Report
 		now     evidence.SourceState
 		verdict *evidence.Verdict
-		want    string
+		want    *Next
 	}{
-		{name: "draft, ready", stored: report.Report{}, now: codeA, verdict: ready, want: "Submit your summary with " + summary + "."},
-		{name: "draft, ready, changes not committed", stored: report.Report{}, now: editedA, verdict: ready, want: "Commit the tested changes as they are, then submit your summary with " + summary + ". A report covers committed work only."},
-		{name: "draft, no finished run", stored: report.Report{}, now: codeA, want: "No full run has finished here yet. Run `redpact test --full`, then submit your summary with " + summary + "."},
-		{name: "draft, verdict not ready", stored: report.Report{}, now: codeA, verdict: blocked, want: "The verdict is blocked (new_failures), not ready. Fix what `redpact test --full` reports and run it again, then submit your summary with " + summary + "."},
-		{
-			name: "open change requests come first", stored: asked, now: codeA, verdict: stale,
-			want: `A person asked for changes: "rename it"; "add a \"test\"". Make them, run ` + "`redpact test --full`" + `, then submit a new summary with ` + summary + ".",
-		},
-		{
-			name: "a failed merge, then a person's request", stored: failedThenAsked, now: codeA, verdict: ready,
-			want: `A person asked for changes: "rename it". Make them, run ` + "`redpact test --full`" + `, then submit a new summary with ` + summary + ".",
-		},
-		{name: "review", stored: submitted, now: codeA, verdict: ready, want: "The report is waiting for a person to review it at LINK. Wait for their decision; never merge your own work."},
-		{name: "review, verdict not ready", stored: submitted, now: codeA, verdict: blocked, want: "The verdict is blocked (new_failures), not ready. Fix what `redpact test --full` reports and run it again, then submit a new summary with " + summary + ". The report is waiting for a person, who sees this verdict."},
-		{name: "review, code changed since the summary", stored: submitted, now: codeB, verdict: stale, want: "The code changed after the summary was written, and the verdict is stale (source_changed, base_moved), not ready. Run `redpact test --full`, then submit a new summary with " + summary + "."},
+		{name: "draft, ready", stored: report.Report{}, now: codeA, verdict: ready, want: submit},
+		// Committing first is the manual's step; submitting is the command.
+		{name: "draft, ready, changes not committed", stored: report.Report{}, now: editedA, verdict: ready, want: submit},
+		{name: "draft, no finished run", stored: report.Report{}, now: codeA, want: runTests},
+		{name: "draft, verdict not ready", stored: report.Report{}, now: codeA, verdict: blocked, want: runTests},
+		{name: "open change requests come first", stored: asked, now: codeA, verdict: stale, want: runTests},
+		{name: "a failed merge, then a person's request", stored: failedThenAsked, now: codeA, verdict: ready, want: runTests},
+		{name: "review", stored: submitted, now: codeA, verdict: ready, want: waitHere},
+		{name: "review, verdict not ready", stored: submitted, now: codeA, verdict: blocked, want: runTests},
+		{name: "review, code changed since the summary", stored: submitted, now: codeB, verdict: stale, want: runTests},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -129,13 +120,8 @@ func TestResultNext(t *testing.T) {
 			if !out.OK || out.Error != nil {
 				t.Fatalf("ok %v, error %+v; want ok whatever the state", out.OK, out.Error)
 			}
-			// Every next that asks for a summary says how to write it.
-			want := tt.want
-			if strings.Contains(want, summary) {
-				want += howToWrite
-			}
-			if out.Next != want {
-				t.Fatalf("next =\n%s\nwant\n%s", out.Next, want)
+			if !reflect.DeepEqual(out.Next, tt.want) {
+				t.Fatalf("next = %+v, want %+v", out.Next, tt.want)
 			}
 		})
 	}
@@ -160,8 +146,9 @@ func TestResultRoute(t *testing.T) {
 		want      int
 		wantCode  string
 		wantMsg   string
-		wantNext  string
-		wantCall  string
+		// wantFormat is the format reportSettings names, "" for none.
+		wantFormat string
+		wantCall   string
 	}{
 		{name: "read", body: `{}`, loaded: valid, want: 200, wantCall: "get " + id},
 		{name: "submit a summary", body: `{"summary":"<p>done</p>","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<p>done</p>" html`},
@@ -171,60 +158,56 @@ func TestResultRoute(t *testing.T) {
 		{
 			name: "an empty summary", body: `{"summary":" \n","submit":true}`, loaded: valid, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
-			wantNext: "Write the report to a file and pass it with " + SummaryHint + "." + howToWrite,
+			wantFormat: "html",
 		},
 		{
 			name: "a summary file the CLI could not read", body: `{"file":"notes.md","fileError":"open /wt/a/notes.md: no such file or directory","submit":true}`, loaded: korean, want: 400,
 			wantCode: "invalid_request", wantMsg: "cannot read the summary file: open /wt/a/notes.md: no such file or directory",
-			wantNext: "Write the report to a file and pass its path: " + SummaryHint + ". Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says.",
+			wantFormat: "html",
 		},
 		{
 			name: "an empty summary outside a worktree is refused as empty", body: `{"summary":"","submit":true}`,
 			loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")}, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
-			wantNext: "Write the report to a file and pass it with " + SummaryHint + "." + howToWrite,
+			wantFormat: "html",
 		},
 		{
 			name: "markdown where the settings ask for html", body: `{"summary":"## Done","file":"notes.md","submit":true}`, loaded: korean, want: 400,
 			wantCode: "invalid_request", wantMsg: "the settings ask for html reports, and notes.md is markdown",
-			wantNext: "Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says. Pass it with `redpact result --summary-file report.html`.",
+			wantFormat: "html",
 		},
 		{
 			name: "html where the settings ask for markdown", body: `{"summary":"<p>done</p>","submit":true}`, loaded: markdown, want: 400,
 			wantCode: "invalid_request", wantMsg: "the settings ask for markdown reports, and the summary is html",
-			wantNext: "Write the report as one Markdown file. Pass it with `redpact result --summary-file report.md`.",
+			wantFormat: "markdown",
 		},
 		{name: "reading needs no format", body: `{}`, loaded: markdown, want: 200, wantCall: "get " + id},
 		{
 			name: "outside a worktree", body: `{}`, loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")}, want: 422,
-			wantCode: "no_worktree", wantMsg: "not a git repository", wantNext: "Run redpact inside a git worktree.",
+			wantCode: "no_worktree", wantMsg: "not a git repository",
 		},
 		{
 			name: "git cannot run", body: `{}`, loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
-			wantCode: "git_missing", wantMsg: "git cannot run", wantNext: GitMissingNext,
+			wantCode: "git_missing", wantMsg: "git cannot run",
 		},
 		{name: "a worktree not set up still has its report", body: `{}`, loaded: valid, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, want: 200, wantCall: "get " + id},
 		{
 			name: "no run yet", body: `{}`, loaded: valid, reportErr: report.ErrNotFound, want: 422, wantCall: "get " + id,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
-			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
 		{
 			name: "a summary before any run", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCall: `submit /wt/a "<p>s</p>" html`,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
-			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
 		{
 			name: "changes not committed", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCall: `submit /wt/a "<p>s</p>" html`,
 			wantCode: "uncommitted",
-			wantNext: "Commit the tested changes as they are, then submit again with " + SummaryHint + ". Committing them as they are keeps the verdict, so no new run is needed." + howToWrite,
 		},
 		{name: "a broken store", body: `{}`, loaded: valid, reportErr: errors.New("disk on fire"), want: 500, wantCall: "get " + id, wantCode: "internal", wantMsg: "disk on fire"},
 		{
 			// Finding the checkout adds it; a report still sums up tested work.
 			name: "a checkout never tested", checkout: "cccccccccccc", body: `{}`, loaded: runner.Loaded{Root: "/wt/c"}, want: 422,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/c",
-			wantNext: "This worktree has no run yet, so it has no report. Run `redpact test` first, then `redpact result` again.",
 		},
 	}
 	for _, tt := range tests {
@@ -258,17 +241,25 @@ func TestResultRoute(t *testing.T) {
 					t.Fatalf("answer = %s, want a report", body)
 				}
 				link := s.URL + "/#/reports/" + out.ID
-				if !out.OK || out.Error != nil || out.Link != link || out.Next == "" {
+				if !out.OK || out.Error != nil || out.Link != link || out.Next == nil {
 					t.Fatalf("answer = %s, want ok with link %s and a next", body, link)
 				}
 				return
 			}
-			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Next != tt.wantNext || out.View != nil {
-				t.Fatalf("answer = %s, want error %s with next %q", body, tt.wantCode, tt.wantNext)
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || !reflect.DeepEqual(out.Next, errorNext) || out.View != nil || formatOf(out) != tt.wantFormat {
+				t.Fatalf("answer = %s, want error %s with reportSettings for %q", body, tt.wantCode, tt.wantFormat)
 			}
 			if tt.wantMsg != "" && out.Error.Message != tt.wantMsg {
 				t.Fatalf("message = %q, want %q", out.Error.Message, tt.wantMsg)
 			}
 		})
 	}
+}
+
+// formatOf is the format an answer's reportSettings names, "" for none.
+func formatOf(out ResultOutput) string {
+	if out.ReportSettings == nil {
+		return ""
+	}
+	return out.ReportSettings.Format
 }

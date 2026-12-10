@@ -1,15 +1,10 @@
 # Making a report page
 
-`redpact guide` says what a work report holds and what Redpact gives the
-page. This guide says how to make the page, and it follows how Claude
-makes an artifact: decide what the reader needs, plan the page in six
-lines, carry it with one picture, and build it so it holds at every width.
-
-If your session has Claude's own artifact guide (the `guide` tool of
-Claude's artifacts, topic `design`), read it and make the page by it, as
-you would an artifact. This guide is the same logic for a report; where the
-two differ on what the page can load, link or call, this guide and
-`redpact guide` win, because the page runs in Redpact, not on claude.ai.
+`redpact guide` says how to submit a work report and what Redpact gives
+the page. This guide says how to make the page: decide what the reader
+needs, plan the page in six lines, carry it with one picture, and build it
+so it holds at every width. Follow it over any other design guide your
+session has: only this one matches where the page runs.
 
 ## Who decides
 
@@ -42,7 +37,7 @@ Write for that person:
 - **What is left**: risks, what you could not verify, follow-ups. Mark it
   so it stands out.
 
-Do not put code diffs in the page; the reader reads them in the Changes
+Do not put code diffs in the page; the reader reads them in the Diff
 tab. Link a file there with `data-file` when the text names it. Do not restate the verdict, the
 commit list or the file list. Cut every sentence that does not help the
 reader decide.
@@ -56,7 +51,7 @@ build to it:
 /* VOICE   work: dense, exact, calm
    IDEA    the real thing from this work's world the page behaves like
    PICTURE the one large custom graphic and what it shows
-   COLOUR  ground, ink, two or three working colours
+   COLOUR  two or three working colours on the app's ground and ink
    TYPE    a display face and a text face
    LAYOUT  how the page uses a wide pane, beside Ask, and under 600px */
 ```
@@ -89,11 +84,11 @@ build to it:
 
   Each section below may have its own small graphic where prose would
   describe a sequence, a structure or a quantity.
-- **COLOUR.** If the work has colours of its own (the product's UI, a
-  brand in the repository), they lead. Otherwise commit: one dominant
-  colour, one support, one sharp accent on what changed or must be read
-  now; neutrals lean toward the dominant hue. Text is plainly dark on
-  light or light on dark.
+- **COLOUR.** The page's ground and text are the app's (`--rp-bg`,
+  `--rp-fg`, see Light and dark). If the work has colours of its own (the
+  product's UI, a brand in the repository), they lead the rest. Otherwise
+  commit: one dominant colour, one support, one sharp accent on what
+  changed or must be read now.
 - **TYPE.** Four sizes at most. Titles 28 to 44px, `line-height` about
   1.1, `text-wrap: balance`; body 15 to 17px, each paragraph in lines
   under 70 characters (a limit on paragraphs, not on the page); nothing
@@ -180,11 +175,12 @@ removes. If a sentence says it faster, write the sentence.
 Redpact sets `data-theme="light"` or `"dark"` on `<html>` and changes it
 when the reader switches, without reloading. The `--rp-*` variables hold
 the app's own colours and fonts in the current theme: `--rp-bg` is the
-surface the report sits on. Build on them by default, so the report reads
-as part of the app rather than a panel inside it. Give the work's own hue
-to what the report is about, and paint a background of your own only when
-the subject calls for one. Define each colour once for both themes, and
-give the body an explicit background:
+surface the report sits on. The page's ground is always `--rp-bg` and its
+text `--rp-fg`, so the report reads as part of the app rather than a panel
+inside it. Bands may tint that ground with `--rp-soft`, and a figure that
+draws a real thing, such as a screen, may have the background that thing
+has. Give the work's own hue to what the report is about. Define each
+colour once for both themes, and give the body an explicit background:
 
 ```css
 :root { color-scheme: light dark; --bg: var(--rp-bg); --ink: var(--rp-fg); --accent: light-dark(#0b6bcb, #5aa2f0); }
@@ -231,20 +227,18 @@ These make a page look generated rather than made for its work:
 ## When the work has no look of its own
 
 Back-end, infrastructure and tooling work brings no colours or lettering,
-and left alone such pages all come out white with one timid accent. Pick
-one of these and use its type, ground and colours as written, in the
-spirit of its layout:
+and left alone such pages all come out with one timid accent. Pick one of
+these and use its type and working colours as written, on the app's ground
+and ink, in the spirit of its layout:
 
 - **Signal box.** Type: IBM Plex Sans 700 + IBM Plex Sans (IBM Plex Sans KR
-  for Korean). Colour: warm
-  white `#fbfaf7` ground, ink `#14171a`, signal red `#d7261e`, track grey
-  `#8a9199`; night `#14171a`. Layout: one wide route diagram across the
+  for Korean). Colour: signal red `#d7261e` on what changed, track grey
+  `#8a9199` on what stays. Layout: one wide route diagram across the
   first screen, the text beneath in two columns.
 - **Field notebook.** Type: Source Sans 3 800 + Source Sans 3 (Noto Sans KR
-  for Korean). Colour:
-  graph-paper white `#f7f9fb`, ink `#1b2430`, blue pencil `#1f5fbf`, marker
-  yellow `#ffd84d` behind what changed; night `#10161d`. Layout: the
-  picture as a ruled plate with numbered notes beside it.
+  for Korean). Colour: blue pencil `#1f5fbf`, marker yellow `#ffd84d`
+  behind what changed. Layout: the picture as a ruled plate with numbered
+  notes beside it.
 
 Anything with a world of its own, the person's own words on style, a
 style file or a design system ignores these.

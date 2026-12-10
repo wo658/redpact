@@ -13,7 +13,6 @@ type Environment struct {
 	Runtime   Runtime   `json:"runtime"`
 	Docker    Engine    `json:"docker"`
 	Checks    []Check   `json:"checks"`
-	Next      string    `json:"next"`
 	// Unset are known repositories without .redpact/settings.json.
 	Unset []Unset `json:"unset"`
 }
@@ -50,7 +49,6 @@ func NewEnvironment(r Report, rt Runtime, unset []Unset, at time.Time) Environme
 		Runtime:   rt,
 		Docker:    engine(r.Checks),
 		Checks:    append([]Check{}, r.Checks...),
-		Next:      r.Next,
 		Unset:     append([]Unset{}, unset...),
 	}
 	e.OK = r.OK && e.Docker.Reachable && len(e.Unset) == 0

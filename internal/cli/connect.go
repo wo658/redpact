@@ -19,7 +19,6 @@ type connectOutput struct {
 	Settings *connectSettings `json:"settings,omitempty"`
 	Skill    *connectSkill    `json:"skill,omitempty"`
 	Error    *errorOut        `json:"error,omitempty"`
-	Next     string           `json:"next,omitempty"`
 }
 
 type connectSettings struct {
@@ -35,15 +34,8 @@ type connectSkill struct {
 	Install   string `json:"install"`
 }
 
-const (
-	connectNextInstall = "Install the skill with the command in skill.install (`-a codex` for Codex) and commit what it writes so every clone gets it."
-	connectNextSetup   = "Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them."
-	connectNextFound   = "The repository already has settings. Run `redpact status` to check them."
-)
-
-// connect finds the repository and says what it still needs: the entry
-// skill, which the person installs, and settings, which their coding agent
-// proposes through `redpact setup`. It writes nothing.
+// connect finds the repository and reports what it has: settings and the
+// entry skill, with the command that installs it. It writes nothing.
 func connect(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
 		return argumentError(env.Stderr, "redpact connect", "unexpected argument", args[0])
@@ -55,7 +47,6 @@ func connect(ctx context.Context, args []string, env Env) int {
 	case errors.As(err, &perr):
 		printJSON(env, connectOutput{
 			Error: &errorOut{Code: string(perr.Code), Message: perr.Err.Error()},
-			Next:  "Run `redpact connect` inside the git repository you want to connect.",
 		})
 		return ExitInput
 	case err != nil:
@@ -64,19 +55,11 @@ func connect(ctx context.Context, args []string, env Env) int {
 	}
 
 	installed := res.Skill.State == setup.ConnectorStateInstalled
-	next := connectNextSetup
-	if res.SettingsFound {
-		next = connectNextFound
-	}
-	if !installed {
-		next = connectNextInstall + " " + next
-	}
 	printJSON(env, connectOutput{
 		OK:       true,
 		Repo:     res.Root,
 		Settings: &connectSettings{Path: res.SettingsPath, Found: res.SettingsFound},
 		Skill:    &connectSkill{Path: res.Skill.Path, Installed: installed, Install: setup.InstallCommand(setup.TargetClaude, setup.ScopeRepo)},
-		Next:     next,
 	})
 	return ExitPassed
 }

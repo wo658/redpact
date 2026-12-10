@@ -29,6 +29,12 @@ there.
 Command output and progress go to stderr; stdout holds only the JSON. Always
 run from inside the worktree you are changing.
 
+Every answer holds facts. Its `next` says what follows: `command` is the
+command to run next, when there is one, and `guide` names the section of
+this guide that says how to act on the answer; a `guide` that starts with
+`setup: ` is a section of `redpact guide setup`. Read that section and act
+on the facts as it says. The rules are in this guide, not in the answers.
+
 ## Exploratory HTTP checks
 
 When you want a reviewable record of requests to a running application,
@@ -74,7 +80,7 @@ the name as it is and put the purpose in the first commit.
 ```json
 {"ok": true, "worktree": "/path/to/worktree",
  "settings": {"found": true, "valid": true, "tests": ["unit"], "warnings": []},
- "next": "Run `redpact test` to run the tests your changes touch."}
+ "next": {"command": "redpact test", "guide": "Workflow"}}
 ```
 
 `settings.found` is false when `.redpact/settings.json` is missing;
@@ -85,8 +91,7 @@ services by name and maps each container TCP port to its host address.
 Once the worktree has a work report, status adds `report`: `state`,
 `version` and `changeRequests`, the changes asked for that you have not
 answered yet, and `delivery` while the work is being merged or after that
-ended. `next` speaks of the delivery first, then of the change
-requests.
+ended. `next` follows the delivery first, then the change requests.
 
 ## `redpact doctor`
 
@@ -151,8 +156,9 @@ Show its `install` lines to the user; never run them yourself.
   `redpact doctor`; a fresh worktree may also lack installed dependencies
   such as `node_modules`.
 - `warnings`: settings that work but should be written differently.
-- `next`: the next action. Follow it. It is left out when every test passed
-  and nothing is left to do.
+- `next`: see Workflow. After a full run that passes, it names
+  `redpact result --summary-file <file>`, and `reportSettings` says how to
+  write the report (`language`, `format`, `style`).
 - `id`, `checkoutId`, `status`, `startedAt`, `finishedAt`: the run and the
   worktree it belongs to. `source` is the commit and a hash of uncommitted
   changes at the start and end of the run. `link` opens the run in the web
@@ -174,42 +180,21 @@ decision.
    `--summary "<text>"` passes short text inline.
 3. Follow `next`. In `review` the report waits for a person: stop and wait.
 4. When a person asks for changes, `redpact status` and `redpact result`
-   list them and quote them first in `next`. Make the changes, run
+   list them in `changeRequests`. Make the changes, run
    `redpact test --full`, commit, then submit a new summary, which answers
    the requests.
 
 ### Writing the report
 
 A person reads the report to decide whether the work goes in, often without
-reading the diff. The Diff tab already shows the diff, and Redpact shows
-the verdict, the commits and the changed files beside the page, so do not
-repeat them. Make the page the way Claude makes an artifact, for that person,
-not for another agent: it helps them understand the work quickly. It fills
-the report pane, runs its own scripts and can be opened full screen.
-
-Start from what the reader must understand, not from a list of headings:
-
-1. **What was asked and what is now true**, in a sentence or two at the top.
-2. **How it works now**, with the one picture that makes it click: the
-   flow, the screen, the states, the numbers, drawn in HTML, CSS or inline
-   SVG.
-3. **What you decided and what you left out**, each choice with its
-   alternative, in a few lines or a table.
-4. **What to check by hand**, as a short list with checkboxes.
-5. **What is left**: risks, and anything you could not verify. Mark it so
-   it stands out.
-
-Leave code diffs out of the page: the reader reads them in the Diff tab,
-and code in the page makes it harder to read. Name a file with a link that
-opens it there (below) when the text needs it. Keep prose short. Run `redpact guide report`
-before you make the page: it says how to plan it, pick its picture, draw
-diagrams, follow the reader's theme and keep it from breaking. No style is
-imposed; a project may describe its own in a file that `report.style`
-names.
+reading the diff. Run `redpact guide report` and read all of it before you
+make the page: it says what the page holds and how to make it. A project
+may describe its own style in a file that `report.style` names.
 
 The `report` settings say in which language and format to write, and for
 an HTML page which style file to follow, if any; the end of
-`redpact guide` and every `next` that asks for a summary repeat them.
+`redpact guide` and the `reportSettings` of an answer whose `next`
+submits a report repeat them.
 `redpact result` refuses a summary in another format with `invalid_request`.
 
 - **html** (the default): one self-contained HTML page in a `.html` file,
@@ -266,28 +251,23 @@ out as a pull request, fetch origin and merge `origin/<target>` into your
 branch, resolve any conflicts and commit before `redpact test --full`, so
 the code people review on GitHub is the code your run tested. Never
 merge, push or otherwise deliver the work yourself, and never ask the
-runtime to. What `delivery` asks of you is in `next`:
+runtime to. What each delivery means:
 
-- `merging`: leave the worktree as it is until the merge ends.
-- `merged`: the work is on `delivery.into`. Nothing more to do.
+- `merging`: the merge is running on the commit the person asked for.
+- `merged`: the work is on `delivery.into`.
 - `pr_open`: a pull request is open at `delivery.url`; people review and
-  merge it on GitHub. Nothing more to do unless they ask for changes. Never
-  push the branch yourself.
-- `merge_failed`: nothing was merged; `delivery.reason` and `delivery.detail`
-  say why. After a `conflict` Redpact opens a change request (`"by":
-  "redpact"`) naming the paths: merge the target branch into your branch,
-  resolve the conflicts, commit, run `redpact test --full` and submit a new summary,
-  which a person reviews again. After `tests_failed` the change request
-  names the tests the merge broke: merge the target branch in, fix them and
-  do the same. `agent_failed` and `agent_overreach` ask the same of you. After `target_moved`,
-  `target_dirty` or `canceled` your code is fine: tell the user, who can ask
-  Redpact to merge it again, and leave the code as it is. After `stale` the
-  code, the summary or the change requests moved on while the merge waited;
-  `next` says what is open. After `base_not_merged` no pull request was
-  opened: your branch lacks `origin/<target>` as it is now. The change
-  request says what to do: fetch origin, merge `origin/<target>` in,
-  resolve the conflicts, commit, run `redpact test --full` and submit a new
-  summary.
+  merge it on GitHub.
+- `merge_failed`: nothing was merged; `delivery.reason` and
+  `delivery.detail` say why, and a change request (`"by": "redpact"`)
+  names what the branch must change when the code is the cause
+  (`conflict`, `tests_failed`, `agent_failed`, `agent_overreach`,
+  `uncommitted`, `base_not_merged`). Any change goes through a new full
+  run and a new summary, which a person reviews again. After
+  `target_moved`, `target_dirty` or `canceled` the code is not the cause.
+  After `stale` the code, the summary or the change requests moved on
+  while the merge waited. After `remote_diverged`, `push_failed`,
+  `gh_failed`, `pr_closed` or `internal` the remote or Redpact failed;
+  what happens to the branch is the user's call.
 
 - A merge is bound to the commit the worktree held when the person asked for
   it. A commit after that ends the merge with `stale`, so leave the code as
@@ -326,27 +306,11 @@ For `redpact test`; the other commands use 0, 2 and 3 the same way.
 | 1 | a test failed or a runner failed: read `tests[]` |
 | 2 | input or settings problem: read `error.code` |
 | 3 | environment problem or internal error |
-| 130 | interrupted (Ctrl-C); the run goes on in the runtime: read `next` |
+| 130 | interrupted (Ctrl-C); the run goes on in the runtime: see `interrupted` under Error codes |
 
 ## Error codes
 
-| Code | Meaning | What to do |
-|---|---|---|
-| `no_worktree` | the folder is not inside a git worktree | `cd` into the worktree and run again |
-| `git_missing` | git is not installed or cannot run | ask the user to run `redpact doctor` and install what it lists; do not install it yourself |
-| `not_setup` | `.redpact/settings.json` is missing | tell the user; set Redpact up only if they ask (`redpact guide setup`) |
-| `settings_invalid` | the settings file cannot be used; `message` says where | report it to the user, or fix it only if setting Redpact up is your task |
-| `no_tests_matched` | a name you passed is not in `tests` | use a name from `redpact status`, or pass no names |
-| `not_tested` | `redpact result` in a worktree with no run yet | run `redpact test` first |
-| `uncommitted` | `redpact result` in a worktree with changes that are not committed | commit the tested changes as they are and submit again |
-| `invalid_request` | `redpact result` got an empty summary, a file it cannot read, or a format the settings do not ask for | write the report as `next` says and submit it again |
-| `not_supported` | this Redpact version cannot do what was asked | tell the user; do not work around it |
-| `docker_unavailable` | Docker is not running or not reachable | ask the user to start Docker |
-| `busy` | `redpact release` while a test run of the worktree is queued or running | wait for the run to end, then release again |
-| `partial` | `redpact release` removed some of the worktree's containers and volumes, not all; `failed` lists the rest | run `redpact release` again; if it keeps failing, tell the user |
-| `runtime_mismatch` | the background runtime could not be replaced with this version | ask the user to stop the old runtime |
-| `interrupted` | `redpact test` was stopped while waiting; the run was not canceled | follow `next`: the result appears at `link` |
-| `internal` | a Redpact bug | report `message` to the user |
+{{error codes}}
 
 ## Setting Redpact up
 

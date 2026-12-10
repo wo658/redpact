@@ -3,11 +3,10 @@ package cli
 import (
 	"context"
 	"fmt"
-	"io"
-	"io/fs"
-
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/guide"
+	"io"
 )
 
 // guide prints the embedded guide so agents always read the instructions of
@@ -24,7 +23,7 @@ func guideCommand(ctx context.Context, args []string, env Env) int {
 	case len(args) > 0:
 		return argumentError(env.Stderr, "redpact guide", "unexpected argument", args[0], "setup", "report")
 	}
-	data, err := fs.ReadFile(env.Manual, path)
+	data, err := api.Manual(env.Manual, path)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "redpact guide: %v\n", err)
 		return ExitEnv
@@ -33,7 +32,7 @@ func guideCommand(ctx context.Context, args []string, env Env) int {
 	if path == guide.MainPath {
 		// The settings of the folder the agent works in, not only the
 		// general rules, so it writes the report as its reader asked.
-		fmt.Fprintf(env.Stdout, "\n## Writing the report here\n\n%s It comes from `report` in .redpact/settings.json or in the machine's config.json, and `next` repeats it.\n", env.reportStyle(ctx).Instruction())
+		fmt.Fprintf(env.Stdout, "\n## Writing the report here\n\n%s It comes from `report` in .redpact/settings.json or in the machine's config.json, and the `reportSettings` of an answer that asks for a report repeats it.\n", env.reportStyle(ctx).Instruction())
 	}
 	// The person's own instructions come after the built-in text, never
 	// in its place.

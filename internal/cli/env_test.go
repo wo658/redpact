@@ -54,7 +54,7 @@ func runEnv(t *testing.T, v *fakeVault, secret string, args ...string) (int, str
 
 func TestEnvSetReadsTheValueAndHandsItOver(t *testing.T) {
 	names := []string{"DATABASE_URL"}
-	v := &fakeVault{out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names, Next: "Every test"}}
+	v := &fakeVault{out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names}}
 	code, out, prompt := runEnv(t, v, "postgres://secret", "set", "DATABASE_URL")
 	if code != ExitPassed {
 		t.Fatalf("exit %d, output %s", code, out)
@@ -65,7 +65,7 @@ func TestEnvSetReadsTheValueAndHandsItOver(t *testing.T) {
 	if !strings.Contains(prompt, "DATABASE_URL") {
 		t.Errorf("prompt %q does not name the variable", prompt)
 	}
-	want := "{\n  \"ok\": true,\n  \"repo\": \"/repo\",\n  \"names\": [\n    \"DATABASE_URL\"\n  ],\n  \"next\": \"Every test\"\n}\n"
+	want := "{\n  \"ok\": true,\n  \"repo\": \"/repo\",\n  \"names\": [\n    \"DATABASE_URL\"\n  ]\n}\n"
 	if out != want {
 		t.Fatalf("output = %q, want the answer as it is: %q", out, want)
 	}
@@ -83,7 +83,7 @@ func TestEnvPrintsTheAnswer(t *testing.T) {
 		want     string
 	}{
 		{name: "list", args: []string{"list"}, out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names}, wantCall: "names /repo/sub", wantCode: ExitPassed, want: `"names": [`},
-		{name: "unset", args: []string{"unset", "A"}, out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names, Next: "Removed A"}, wantCall: "unset /repo/sub A", wantCode: ExitPassed, want: "Removed A"},
+		{name: "unset", args: []string{"unset", "A"}, out: api.EnvOutput{OK: true, Repo: "/repo", Names: &names}, wantCall: "unset /repo/sub A", wantCode: ExitPassed, want: `"names": [`},
 		{name: "outside git", args: []string{"list"}, out: api.EnvOutput{Error: &api.Problem{Code: "no_worktree", Message: "no"}}, wantCall: "names /repo/sub", wantCode: ExitInput, want: `"code": "no_worktree"`},
 		{name: "invalid name", args: []string{"set", "1A"}, out: api.EnvOutput{Error: &api.Problem{Code: "invalid_name", Message: "bad"}}, wantCall: "set /repo/sub 1A", wantCode: ExitInput, want: `"code": "invalid_name"`},
 		{name: "git cannot run", args: []string{"list"}, out: api.EnvOutput{Error: &api.Problem{Code: "git_missing", Message: "no git"}}, wantCall: "names /repo/sub", wantCode: ExitEnv, want: `"code": "git_missing"`},

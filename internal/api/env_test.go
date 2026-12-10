@@ -72,7 +72,6 @@ func TestLocalValues(t *testing.T) {
 		wantStatus int
 		wantNames  []string
 		wantErr    string
-		wantNext   string
 	}{
 		{
 			name:       "lists names",
@@ -81,7 +80,6 @@ func TestLocalValues(t *testing.T) {
 			path:       "/api/v1/repos/r1/localValues",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"A", "B"},
-			wantNext:   "Every test of this repository gets these values",
 		},
 		{
 			name:       "lists none",
@@ -90,7 +88,6 @@ func TestLocalValues(t *testing.T) {
 			path:       "/api/v1/repos/r1/localValues",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{},
-			wantNext:   "No local values yet.",
 		},
 		{
 			name:       "sets a value",
@@ -100,7 +97,6 @@ func TestLocalValues(t *testing.T) {
 			body:       `{"value":"` + secretValue + `"}`,
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"DATABASE_URL"},
-			wantNext:   "Every test of this repository gets DATABASE_URL from now on",
 		},
 		{
 			name:       "unsets a value",
@@ -109,7 +105,6 @@ func TestLocalValues(t *testing.T) {
 			path:       "/api/v1/repos/r1/localValues/A",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{"B"},
-			wantNext:   "Removed A; tests no longer get it.",
 		},
 		{
 			name:       "unsets a value that was not set",
@@ -118,7 +113,6 @@ func TestLocalValues(t *testing.T) {
 			path:       "/api/v1/repos/r1/localValues/A",
 			wantStatus: http.StatusOK,
 			wantNames:  []string{},
-			wantNext:   "A was not set; nothing changed.",
 		},
 		{
 			name:       "an unknown repository",
@@ -145,7 +139,6 @@ func TestLocalValues(t *testing.T) {
 			body:       `{"value":"v"}`,
 			wantStatus: http.StatusBadRequest,
 			wantErr:    "invalid_name",
-			wantNext:   "Use a name such as DATABASE_URL",
 		},
 		{
 			name:       "the store fails",
@@ -178,9 +171,6 @@ func TestLocalValues(t *testing.T) {
 				}
 			} else if out.OK || out.Error == nil || out.Error.Code != tt.wantErr {
 				t.Fatalf("answer = %s, want error %s", body, tt.wantErr)
-			}
-			if !strings.Contains(out.Next, tt.wantNext) {
-				t.Fatalf("next = %q, want %q", out.Next, tt.wantNext)
 			}
 		})
 	}
@@ -245,7 +235,6 @@ func TestClientLocalValues(t *testing.T) {
 		wantSent  map[string]any
 		wantOK    bool
 		wantErr   string
-		wantNext  string
 		callErr   bool
 	}{
 		{
@@ -255,11 +244,11 @@ func TestClientLocalValues(t *testing.T) {
 		},
 		{
 			name: "an invalid name never leaves the shell with the value", call: set("/wt", "A/B"),
-			wantErr: "invalid_name", wantNext: "Use a name such as DATABASE_URL",
+			wantErr: "invalid_name",
 		},
 		{
 			name: "an empty name to remove", call: func(c Client) (EnvOutput, error) { return c.UnsetLocalValue(context.Background(), "/wt", "") },
-			wantErr: "invalid_name", wantNext: "Use a name such as DATABASE_URL",
+			wantErr: "invalid_name",
 		},
 		{
 			name: "no JSON is an error that does not hold the value", status: 502, body: `bad gateway`,
@@ -291,9 +280,6 @@ func TestClientLocalValues(t *testing.T) {
 			}
 			if out.OK != tt.wantOK || (tt.wantErr != "" && (out.Error == nil || out.Error.Code != tt.wantErr)) {
 				t.Fatalf("output %+v", out)
-			}
-			if !strings.Contains(out.Next, tt.wantNext) {
-				t.Fatalf("next = %q, want %q", out.Next, tt.wantNext)
 			}
 			if data, _ := json.Marshal(out); strings.Contains(string(data), secretValue) {
 				t.Fatalf("output holds the value: %s", data)

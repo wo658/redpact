@@ -884,12 +884,9 @@ function Machine() {
           label="Tools"
           main={
             env.data ? (
-              <>
-                <span className={env.data.ok ? undefined : "tone-warn"}>
-                  {env.data.checks.map((c) => `${c.name} ${c.level === "ok" ? "found" : c.level}`).join(", ")}
-                </span>
-                {env.data.next && <Meta>{env.data.next}</Meta>}
-              </>
+              <span className={env.data.ok ? undefined : "tone-warn"}>
+                {env.data.checks.map((c) => `${c.name} ${c.level === "ok" ? "found" : c.level}`).join(", ")}
+              </span>
             ) : (
               <Meta>{env.error ? `Could not check: ${String(env.error)}` : "Checking…"}</Meta>
             )

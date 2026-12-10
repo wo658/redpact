@@ -158,9 +158,6 @@ func TestDiagnose(t *testing.T) {
 		if got.OK || !reflect.DeepEqual(got.Checks[1], want) {
 			t.Fatalf("Diagnose = %+v, want not OK with %+v", got, want)
 		}
-		if got.Next != "Install what is marked error, then run `redpact doctor` again." {
-			t.Fatalf("Next = %q", got.Next)
-		}
 	})
 
 	t.Run("docker and agents only warn", func(t *testing.T) {
@@ -177,7 +174,7 @@ func TestDiagnose(t *testing.T) {
 
 	t.Run("unread settings are reported", func(t *testing.T) {
 		got := Diagnose(Facts{Platform: mac, Git: goodGit, Docker: docker, Agents: agents, SettingsProblem: ".redpact/settings.json not found"})
-		if !got.OK || got.Next != "Test programs were not checked: .redpact/settings.json not found" {
+		if !got.OK || got.Unchecked != ".redpact/settings.json not found" {
 			t.Fatalf("Diagnose = %+v", got)
 		}
 	})

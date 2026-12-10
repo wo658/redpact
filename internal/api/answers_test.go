@@ -36,9 +36,9 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			name: "status", codes: StatusCodes, nexts: keys(statusRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
-					return statusOf(runner.Loaded{}, fail, statusKnown{}, defaultStyle).Error
+					return statusOf(runner.Loaded{}, fail, statusKnown{}).Error
 				}
-				return statusOf(runner.Loaded{}, &runner.Error{Code: runner.Code(c), Err: fail}, statusKnown{}, defaultStyle).Error
+				return statusOf(runner.Loaded{}, &runner.Error{Code: runner.Code(c), Err: fail}, statusKnown{}).Error
 			},
 		},
 		{
@@ -142,7 +142,7 @@ func TestGuidesListEveryErrorCode(t *testing.T) {
 // "## Error codes" table.
 func guideCodes(t *testing.T, path string) []string {
 	t.Helper()
-	data, err := fs.ReadFile(guide.FS(), path)
+	data, err := Manual(guide.FS(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,4 +166,52 @@ func guideCodes(t *testing.T, path string) []string {
 
 func second[A, B any](_ A, b B) B {
 	return b
+}
+
+// The manual's error code tables come from GuideCodes and SetupGuideCodes
+// alone: the Markdown holds only where they go.
+func TestManualTablesComeFromCode(t *testing.T) {
+	for _, path := range []string{guide.MainPath, guide.SetupPath} {
+		t.Run(path, func(t *testing.T) {
+			raw, err := fs.ReadFile(guide.FS(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, section, _ := strings.Cut(string(raw), "\n## Error codes\n")
+			section, _, _ = strings.Cut(section, "\n## ")
+			if strings.Contains(section, "| `") || !strings.Contains(section, codesMarker) {
+				t.Fatalf("%s writes its own error code table:\n%s", path, section)
+			}
+			got, err := Manual(guide.FS(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(got), "{{") || !strings.Contains(string(got), "| `no_worktree` |") {
+				t.Fatalf("Manual(%s) did not fill in the table", path)
+			}
+		})
+	}
+}
+
+// A refusal's next says what the manual's table says of its code, so the
+// two never disagree.
+func TestRefusalsFollowTheManual(t *testing.T) {
+	tables := map[string]refusals{
+		"test": testRefusals, "status": statusRefusals, "result": resultRefusals, "release": releaseRefusals,
+		"setup": setupRefusals, "project": projectRefusals, "diagram": diagramRefusals,
+	}
+	for name, table := range tables {
+		for code := range table.codes {
+			t.Run(name+"/"+code, func(t *testing.T) {
+				_, _, next := table.answer(code, "x")
+				want := GuideErrors
+				if table.setup {
+					want = GuideSetupErrors
+				}
+				if next == nil || next.Guide != want || !listed(table.manual, code) {
+					t.Fatalf("next = %+v, want %s, which explains %s", next, want, code)
+				}
+			})
+		}
+	}
 }

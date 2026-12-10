@@ -165,7 +165,6 @@ func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 // The runtime answers what `redpact project diagram` prints: it finds the
 // worktree, checks the page, keeps it and writes next.
 func TestSubmitDiagramAnswers(t *testing.T) {
-	const drew = "one self-contained HTML file of at most 1024 KiB: inline SVG and CSS, no scripts and nothing loaded from elsewhere"
 	root := runner.Loaded{Root: "/wt/a"}
 	tests := []struct {
 		name       string
@@ -182,19 +181,19 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 			name: "a page kept", body: `{"html":"<p>x</p>","file":"arch.html"}`, loaded: root,
 			wantStatus: 200, wantCall: `submit /wt/a "<p>x</p>"`,
 			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/v1/projects/community/diagram:render?v=1796374800000",
-				"next":"The diagram replaced the project's previous one; people see it under Infra, Architecture. Draw it again and submit it when the project's repositories or services change."}`,
+				"next":{"guide":"setup: Drawing the architecture"}}`,
 		},
 		{
 			name: "outside a worktree", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
 			wantStatus: 422,
-			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":"Run redpact inside one of the project's repositories."}`,
+			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "git missing", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.GitMissing, Err: errors.New("no git")},
 			wantStatus: 503,
-			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"},"next":"` + GitMissingNext + `"}`,
+			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "a worktree without settings still has a project", body: `{"html":"x","file":"arch.html"}`,
@@ -204,18 +203,18 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 		{
 			name: "an empty page", body: `{"html":"","file":"arch.html"}`, loaded: root, submitErr: diagram.ErrEmpty,
 			wantStatus: 400, wantCall: `submit /wt/a ""`,
-			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"},"next":"The page is empty. Write the diagram as ` + drew + `."}`,
+			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{
 			name: "a page over the limit", body: `{"html":"` + strings.Repeat("a", diagram.MaxBytes+1) + `","file":"huge.html"}`, loaded: root,
 			wantStatus: 413,
-			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"},"next":"Make the page smaller: %s. Draw with SVG shapes rather than embedded images."}`,
-				diagram.MaxBytes+1, diagram.MaxBytes, drew),
+			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"},"next":{"guide":"setup: Error codes"}}`,
+				diagram.MaxBytes+1, diagram.MaxBytes),
 		},
 		{
 			name: "a broken store", body: `{"html":"x","file":"arch.html"}`, loaded: root, submitErr: errors.New("disk on fire"),
 			wantStatus: 500, wantCall: `submit /wt/a "x"`,
-			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"},"next":{"guide":"setup: Error codes"}}`,
 		},
 		{name: "no JSON", body: `nope`, wantStatus: 400},
 	}
@@ -266,7 +265,7 @@ func TestDiagramRefusal(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := DiagramRefusal(tt.err)
-			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Error.Message != tt.err.Error() || (out.Next != "") != tt.wantNext {
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Error.Message != tt.err.Error() || out.Next == nil || out.Next.Guide != GuideSetupErrors {
 				t.Fatalf("DiagramRefusal = %+v", out)
 			}
 		})
