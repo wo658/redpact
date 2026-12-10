@@ -35,7 +35,7 @@
         "style": {
           "type": "string",
           "pattern": "^[^/\\\\].*\\.md$",
-          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as `redpact guide report` says, with no house style.",
+          "description": "A Markdown file in the repository, such as .redpact/report-style.md, that describes the project's own look for HTML reports. Unset, the agent makes each page as the redpact skill's report reference says, with no house style.",
           "examples": [".redpact/report-style.md"]
         }
       }

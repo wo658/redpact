@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -76,7 +77,7 @@ func TestSkillSpeaksWithOneVoice(t *testing.T) {
 		{name: "one name for the diff tab", missing: "Changes tab"},
 		{name: "no unfilled table", missing: "{{"},
 	}
-	err := fs.WalkDir(Files, skillDir, func(path string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(Files, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -90,6 +91,24 @@ func TestSkillSpeaksWithOneVoice(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// What people read before they install the plugin, and the schemas'
+// descriptions agents read while editing settings, name no manual either.
+func TestNothingPointsAtTheManual(t *testing.T) {
+	paths, err := filepath.Glob("../schema/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range append(paths, "../.claude-plugin/marketplace.json") {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "redpact guide") {
+			t.Errorf("%s points at `redpact guide`, which no longer exists", path)
+		}
 	}
 }
 
