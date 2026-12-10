@@ -61,7 +61,8 @@ describe("InfraPage", () => {
     expect(arch.parentElement).toBe(services.parentElement);
     expect(arch.parentElement?.classList.contains("infra-split")).toBe(true);
     expect(within(services).getByRole("heading", { name: "Services" })).toBeTruthy();
-    expect(within(arch).getByRole("heading", { name: "Architecture" })).toBeTruthy();
+    // The frame names the half; the heading is there for screen readers.
+    expect(within(arch).getByRole("heading", { name: "Architecture" }).classList.contains("sr-only")).toBe(true);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(await within(services).findByRole("listitem", { name: "postgres" })).toBeTruthy();
     expect(await within(arch).findByTitle("Commerce architecture")).toBeTruthy();
@@ -84,5 +85,17 @@ describe("InfraPage", () => {
     expect(screen.getByText("redpact project diagram <file.html>")).toBeTruthy();
     expect(screen.getByText("Ask your coding agent to draw one.").previousElementSibling?.tagName).toBe("BR");
     expect(screen.queryByTitle(/architecture$/)).toBeNull();
+    // The empty diagram keeps its frame, so the half still reads as a screen.
+    expect(screen.getByText("No architecture diagram yet").closest(".arch-frame")).toBeTruthy();
+  });
+
+  it("says in one quiet line that there are no services, where the list would be", async () => {
+    const client = createMockClient();
+    vi.spyOn(client, "getStack").mockResolvedValue({ projectId: ledger.id, services: [] });
+    mount(ledger, client);
+    const services = await screen.findByRole("region", { name: "Services" });
+    const line = await within(services).findByText(/^No services yet\./);
+    expect(line.textContent).toBe("No services yet. An agent sets them up with redpact project.");
+    expect(services.querySelector(".state")).toBeNull();
   });
 });
