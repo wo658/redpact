@@ -24,14 +24,17 @@ const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "
 // for leases, so the page does not list them yet.
 export function InfraPage({ project, tab }: { project: Project; tab: InfraTab }) {
   return (
-    <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page"}>
-      <PageHeader title="Infra">
-        <Tabs
-          label="Infra"
-          panel="infra-panel"
-          tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
-        />
-      </PageHeader>
+    <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page page-wide"}>
+      <PageHeader
+        title="Infra"
+        views={
+          <Tabs
+            label="Infra"
+            panel="infra-panel"
+            tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
+          />
+        }
+      />
       {tab === "architecture" ? <Architecture project={project} /> : <Services projectId={project.id} />}
     </div>
   );
@@ -82,7 +85,6 @@ function Services({ projectId }: { projectId: string }) {
 function ServiceRow({ s }: { s: StackService }) {
   return (
     <li className="list-row svc-row" aria-label={s.name}>
-      <StateBadge label={serviceLabel[s.state]} tone={serviceTone[s.state]} />
       <span className="svc-name">
         <span className="t-strong">{s.name}</span>
         <span className="t-meta ell">
@@ -94,6 +96,7 @@ function ServiceRow({ s }: { s: StackService }) {
           ))}
         </span>
       </span>
+      <StateBadge label={serviceLabel[s.state]} tone={serviceTone[s.state]} />
     </li>
   );
 }

@@ -3,7 +3,7 @@
 // same page. Anything unknown opens History.
 
 export const workTabs = ["report", "tests", "changes"] as const;
-export const historyTabs = ["commit", "changes", "tree"] as const;
+export const historyTabs = ["changes", "tree", "commit"] as const;
 export const agentsTabs = ["runs", "skills", "permissions"] as const;
 export const infraTabs = ["services", "architecture"] as const;
 export const settingsTabs = ["repository", "app"] as const;
@@ -44,7 +44,7 @@ export function parseRoute(hash: string): Route {
   switch (page) {
     case "work": {
       if (!a) {
-        return { page: "history", tab: "commit" };
+        return { page: "history", tab: "changes" };
       }
       const tab = tabOf(workTabs, b);
       if (tab === "tests" && c === "run" && id) {
@@ -69,7 +69,7 @@ export function parseRoute(hash: string): Route {
     case "start":
       return { page };
     default:
-      return { page: "history", tab: "commit" };
+      return { page: "history", tab: "changes" };
   }
 }
 

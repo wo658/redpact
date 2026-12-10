@@ -14,6 +14,16 @@ const entries = [
 const rows = () => screen.getAllByRole("treeitem").map((r) => r.textContent);
 
 describe("FileTree", () => {
+  // Selection follows focus, as macOS: the page's main list draws its picked
+  // row blue until another list takes focus; any other list draws it grey.
+  it.each([
+    [true, "main"],
+    [false, ""],
+  ])("marks itself as the page's main list: %s", (main, want) => {
+    render(<FileTree label="Files" entries={entries} selected={undefined} onSelect={() => {}} main={main} />);
+    expect(screen.getByRole("tree", { name: "Files" }).getAttribute("data-list")).toBe(want);
+  });
+
   it("opens the folders on the way to the selected file; a closed folder counts its changed files", () => {
     render(<FileTree label="Files" entries={entries} selected="src/users/User.kt" onSelect={() => {}} />);
     expect(screen.getByRole("tree", { name: "Files" })).toBeTruthy();

@@ -14,7 +14,7 @@ import { CommitInfo } from "./CommitInfo";
 import { GraphPane } from "./GraphPane";
 import { pickRow, selectRowFor, useGraphData } from "./graphData";
 
-const tabLabels: Record<HistoryTab, string> = { commit: "Commit", changes: "Changes", tree: "File tree" };
+const tabLabels: Record<HistoryTab, string> = { changes: "Changes", tree: "File tree", commit: "Commit" };
 
 // HistoryPage: a repository's commit graph with the agents' worktrees on it,
 // and under it the selected commit, its changes and the files at it. The
@@ -58,7 +58,7 @@ export function HistoryPage({
 
   return (
     <div className="page compact-page page-wide page-fill">
-      <PageHeader title="History">{picker}</PageHeader>
+      <PageHeader title="History" views={picker} />
       {!d || !repo ? (
         <Status loading={loading} error={error} />
       ) : !hasData ? (

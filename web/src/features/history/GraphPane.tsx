@@ -50,7 +50,7 @@ export function GraphPane({
   const now = fixedNow ?? clock;
   const list = useRef<HTMLUListElement>(null);
   const width = graphWidth(d.lanes);
-  const columns = `${width}px minmax(0, 1fr) 64px 64px 80px`;
+  const columns = `${width}px minmax(0, 1fr) 96px 96px 80px`;
 
   // Selection made outside the list (the sidebar, a parent link) scrolls to it.
   useEffect(() => {
@@ -74,7 +74,7 @@ export function GraphPane({
   };
 
   return (
-    <ul ref={list} aria-label="Commits" onKeyDown={onKeyDown}>
+    <ul ref={list} aria-label="Commits" data-list="main" onKeyDown={onKeyDown}>
       {d.rows.map((r, i) => {
         const c = r.commit;
         const on = r.sha === selected;
@@ -113,7 +113,7 @@ export function GraphPane({
                 {!r.wip && <AuthorAvatar name={c.author} />}
                 {c.author}
               </span>
-              <span className="t-meta t-num">{ago(c.at, now)}</span>
+              <span className="t-meta t-num ell">{ago(c.at, now)}</span>
               <span className="g-sha t-meta">
                 {c.verdict && !labelled && (
                   <span

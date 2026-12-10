@@ -21,12 +21,17 @@ export function AskPanel({
   checkoutId,
   version,
   onUseAnswer,
+  request = null,
 }: {
   checkoutId: string;
   // The report version under review; undefined when the report did not load.
   version: number | undefined;
   // Opens the change request dialog with an answer.
   onUseAnswer: ((text: string) => void) | null;
+  // Asking the agent to change its work starts here, beside the question:
+  // "Request a fix…" while the work is blocked, "Request changes…" while it
+  // waits for a decision. Each opens its dialog.
+  request?: { label: string; onSelect: () => void } | null;
 }) {
   const client = useClient();
   const agents = useAgents(checkoutId);
@@ -150,6 +155,11 @@ export function AskPanel({
             }
           }}
         />
+        {request && (
+          <Button type="button" className="ask-request" color="secondary" variant="ghost" size="xs" pill onClick={request.onSelect}>
+            {request.label}
+          </Button>
+        )}
         <Button
           type="submit"
           color="secondary"

@@ -145,3 +145,37 @@
 :root {
   --scroll-thumb-ink: var(--text);
 }
+
+/* Xcode's code review: one gutter of new line numbers, a 3px blue bar beside
+   each changed block, faint green and red rows, no +/- marks. */
+.diff-xcode .diff-gutter-col:first-child,
+.diff-xcode .diff-line > .diff-gutter:first-child {
+  display: none;
+}
+.diff-xcode .diff-gutter {
+  padding-right: 0.75rem;
+  text-align: right;
+  color: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+.diff-xcode .diff-gutter-insert,
+.diff-xcode .diff-gutter-delete {
+  box-shadow: inset 3px 0 0 var(--color-background-primary-solid);
+}
+.diff-xcode .diff-gutter-insert,
+.diff-xcode .diff-code-insert {
+  background: color-mix(in oklch, var(--diff-insert) 12%, transparent);
+}
+.diff-xcode .diff-gutter-delete,
+.diff-xcode .diff-code-delete {
+  background: color-mix(in oklch, var(--diff-delete) 12%, transparent);
+}
+.diff-xcode .diff-code {
+  font-size: 0.75rem;
+}
+.diff-fold {
+  display: block;
+  padding: 4px 0 4px 5.25rem;
+  font: 0.75rem/1.125rem var(--font-sans);
+  color: var(--muted);
+  user-select: none;
+}

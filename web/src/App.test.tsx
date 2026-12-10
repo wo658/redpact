@@ -172,19 +172,14 @@ describe("App", () => {
     const review = await screen.findByRole("link", { name: "Open the review" });
     await go(review.getAttribute("href")!);
     expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
-    expect(screen.getByText("Ready")).toBeTruthy();
     const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Diff+312 −10"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
-    // The More actions menu holds the other ways on, then copies the branch and the worktree path.
-    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
-      "Request changes…",
-      "Copy branch name",
-      "Copy worktree path",
-    ]);
+    // No More menu: the branch's own menu copies its name and the worktree path.
+    fireEvent.keyDown(screen.getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
   });
 
   it("shows the last run's new failures in the Tests tab", async () => {
@@ -205,12 +200,13 @@ describe("App", () => {
     expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
   });
 
-  it("shows the branch's changes in Changes as a unified diff, with no view to pick", async () => {
+  it("shows the branch's changes in Changes as one diff with no @@ headers, with no view to pick", async () => {
     mount();
     const panel = await openWork("co-1", "changes");
     expect(await within(panel).findByRole("tree", { name: "Changed files" })).toBeTruthy();
     expect(within(panel).queryByRole("radiogroup", { name: "View" })).toBeNull();
-    expect(within(panel).getAllByText(/^@@ -\d+,\d+ \+\d+,\d+ @@$/).length).toBeGreaterThan(0);
+    // No @@ header: the gutter already numbers the lines.
+    expect(within(panel).queryAllByText(/^@@ /)).toEqual([]);
   });
 
   it("keeps the commit list above the selected commit on wide screens", async () => {
@@ -230,7 +226,7 @@ describe("App", () => {
       within(screen.getByRole("tablist", { name: "Commit" }))
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Commit", "Changes", "File tree"]);
+    ).toEqual(["Changes", "File tree", "Commit"]);
     await go("#/history/tree");
     expect(await screen.findByRole("tree", { name: /^Files at / })).toBeTruthy();
   });

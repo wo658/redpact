@@ -26,7 +26,8 @@ describe("StateMessage", () => {
     expect(screen.getByRole("heading", { name: "Could not load the report" })).toBeTruthy();
     expect(screen.getByText("The runtime answered 500.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(document.querySelector("[data-color]")?.getAttribute("data-color")).toBe("danger");
+    // Red is kept for what blocks a merge; a load error is grey.
+    expect(document.querySelector("[data-color]")?.getAttribute("data-color")).toBe("secondary");
   });
 });
 

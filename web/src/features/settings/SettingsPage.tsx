@@ -2,7 +2,8 @@ import { uiCopy } from "../../ui/copy";
 import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import { Check, ChevronRight, ChevronsUpDown, Copy } from "lucide-react";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   useAgentLimits,
@@ -39,15 +40,17 @@ export type SignInGroup = ComponentType<{ group?: boolean }>;
 
 export function SettingsPage({ project, repos, tab, signIn }: { project: Project; repos: Repo[]; tab: SettingsTab; signIn: SignInGroup }) {
   return (
-    <div className="page page-narrow">
-      <header className="work-head">
-        <PageHeader title="Settings" />
-        <Tabs
-          label="Settings"
-          panel="settings-panel"
-          tabs={settingsTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "settings", tab: t }), current: t === tab }))}
-        />
-      </header>
+    <div className="page compact-page page-read">
+      <PageHeader
+        title="Settings"
+        views={
+          <Tabs
+            label="Settings"
+            panel="settings-panel"
+            tabs={settingsTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "settings", tab: t }), current: t === tab }))}
+          />
+        }
+      />
       <div id="settings-panel" role="tabpanel" aria-label={tabLabels[tab]} className="set-panel">
         {tab === "repository" ? (
           <RepositoryTab project={project} repos={repos} />
@@ -230,14 +233,25 @@ function RepositoryTab({ project, repos }: { project: Project; repos: Repo[] }) 
             <h2 className="t-section" id="scope-repo">
               Repository
             </h2>
+            {/* A choice inside a view: a pop-up button, not a second row of segments. */}
             {repos.length > 1 && (
-              <SegmentedControl aria-label="Repository" value={repo.id} onChange={setRepoId} size="sm">
-                {repos.map((r) => (
-                  <SegmentedControl.Option key={r.id} value={r.id}>
-                    {r.name}
-                  </SegmentedControl.Option>
-                ))}
-              </SegmentedControl>
+              <Menu>
+                <Menu.Trigger>
+                  <Button color="secondary" variant="outline" size="sm" pill className="popup-button" title="Repository">
+                    {repo.name}
+                    <ChevronsUpDown className="icon icon-sm" aria-hidden="true" />
+                  </Button>
+                </Menu.Trigger>
+                <Menu.Content align="end" minWidth={180}>
+                  <Menu.RadioGroup<string> value={repo.id} onChange={setRepoId}>
+                    {repos.map((r) => (
+                      <Menu.RadioItem key={r.id} value={r.id}>
+                        {r.name}
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </Menu.Content>
+              </Menu>
             )}
           </div>
           <RepoSettings key={repo.id} repo={repo} />

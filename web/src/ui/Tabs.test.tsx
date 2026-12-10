@@ -27,4 +27,13 @@ describe("Tabs", () => {
     expect(tabs[0].getAttribute("aria-controls")).toBe("work-panel");
     expect(tabs[0].className).toContain("is-on");
   });
+
+  // The Tests tab says why work is blocked before it is opened: a red dot
+  // and the count of new failures, named for screen readers.
+  it("marks a tab with its new failures", () => {
+    render(<Tabs label="Work" panel="p" tabs={[{ label: "Tests", href: "#/t", failures: 2 }]} />);
+    const tab = screen.getByRole("tab");
+    expect(tab.textContent).toBe("Tests2");
+    expect(screen.getByRole("img", { name: "2 new failures" }).closest(".tab")).toBe(tab);
+  });
 });

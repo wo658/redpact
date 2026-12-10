@@ -9,64 +9,53 @@ afterEach(() => {
 });
 
 describe("WorkHeader", () => {
-  const props = {
-    branch: "feat/order-refund",
-    path: "/w/shop-api-refund",
-    crumb: [{ label: "Inbox", href: "#/inbox" }, { label: "shop-api" }],
-  };
+  const props = { branch: "feat/order-refund", path: "/w/shop-api-refund" };
 
-  it("names the branch in the heading, beside its state", () => {
-    render(<WorkHeader {...props} state={{ label: "Ready", tone: "pass" }} />);
+  it("names the branch in the heading, alone", () => {
+    render(<WorkHeader {...props} />);
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("feat/order-refund");
-    const title = h1.closest(".ph-title") as HTMLElement;
-    expect(within(title).getByText("Ready")).toBeTruthy();
-    expect(title.querySelector(".tone-pass")).toBeTruthy();
-    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(crumb).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("#/inbox");
-    expect(within(crumb).getByText("shop-api")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 
-  it("puts a line under the heading that the primary action can point to", () => {
-    render(<WorkHeader {...props} sub="main moved 20m ago" />);
-    const sub = screen.getByText("main moved 20m ago");
-    expect(sub.id).not.toBe("");
-    expect(sub.closest(".ph-text")).toBeTruthy();
-  });
-
-  it("keeps More actions by the title and puts the views, then the actions, on the row under it", () => {
+  // One row, as Xcode's toolbar: the branch, the views in the middle, then
+  // the tab's tools, the decision and Ask at the right end.
+  it("puts the views in the middle and the tools, then the actions, on the right", () => {
     render(
       <WorkHeader
         {...props}
         views={<nav aria-label="Work">tabs</nav>}
+        tools={<Button color="secondary">Run tests</Button>}
         actions={
           <>
-            <Button color="primary">Merge</Button>
+            <Button color="secondary">Merge</Button>
             <Button color="secondary">Ask</Button>
           </>
         }
       />,
     );
-    const title = screen.getByRole("heading", { level: 1 }).closest(".ph-title") as HTMLElement;
-    expect(within(title).getByRole("button", { name: "More actions" })).toBeTruthy();
-    const row = screen.getByRole("navigation", { name: "Work" }).parentElement as HTMLElement;
-    expect(row.className).toBe("work-views");
-    const actions = within(row)
-      .getAllByRole("button")
-      .map((b) => b.textContent);
-    expect(actions).toEqual(["Merge", "Ask"]);
+    const parts = Array.from(screen.getByRole("banner").children).map((el) => el.className);
+    expect(parts).toEqual(["ph-text", "ph-views", "ph-actions"]);
+    expect(screen.getByRole("navigation", { name: "Work" }).closest(".ph-views")).toBeTruthy();
+    const right = screen.getByRole("banner").querySelector(".ph-actions") as HTMLElement;
+    expect(
+      within(right)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Run tests", "Merge", "Ask"]);
   });
 
-  it("copies the branch name and the worktree path from More actions, after the screen's own items", async () => {
+  it("copies the branch name and the worktree path from the branch's own menu", async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     const copied = vi.fn();
-    const merge = vi.fn();
-    render(<WorkHeader {...props} menu={[{ label: "Merge anyway", onSelect: merge }]} onCopied={copied} />);
+    render(<WorkHeader {...props} onCopied={copied} />);
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+    const h1 = screen.getByRole("heading", { level: 1 });
+    fireEvent.keyDown(within(h1).getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Merge anyway", "Copy branch name", "Copy worktree path"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy worktree path" }));
     expect(writeText).toHaveBeenCalledWith("/w/shop-api-refund");

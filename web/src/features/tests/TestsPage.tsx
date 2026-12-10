@@ -207,7 +207,7 @@ function TestList({ run, base }: { run: Run; base: string }) {
     setOpen(next);
   };
   return (
-    <section className="card list" aria-label="Tests in this run">
+    <section className="card list" aria-label="Tests in this run" data-list="main">
       {run.tests.map((t) => (
         <Fragment key={t.name}>
           <div className="list-row test-row">

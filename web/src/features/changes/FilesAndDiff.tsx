@@ -1,11 +1,9 @@
 import { uiCopy } from "../../ui/copy";
-import { Button } from "@openai/apps-sdk-ui/components/Button";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useCommitChanges } from "../../api/queries";
 import type { FileChange } from "../../api/types";
 import { lineDiff } from "../../model/diff";
-import { CodeDiff, FileIcon, statusLetter, WrapToggle } from "../../ui/code";
+import { CodeDiff, statusLetter } from "../../ui/code";
 import { FileTree, type TreeEntry } from "../../ui/FileTree";
 import { StateMessage } from "../../ui/StateMessage";
 import { historyFiles, SideSplitter, useSideSplit } from "../../ui/split";
@@ -25,15 +23,12 @@ function useChangedFiles(data: FileChange[], initial?: string) {
 }
 
 // ChangedFiles lays a change out as one pane filling the page: the changed
-// files as a tree with their counts and change letters, totalled at the top,
-// beside the open file's diff. The tree can be resized, or hidden to give the
-// diff the width.
+// files as a tree with their counts and change letters beside the open
+// file's diff. The tree can be resized; it has no hide toggle, as Xcode's.
 // file, when given, is the one to open first, as a report links to it.
 export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file?: string }) {
   const { entries, file, select } = useChangedFiles(data, initial);
-  const [tree, setTree] = useState(true);
   const split = useSideSplit({ name: "work-files", initial: 260, min: 180, mainMin: 360, side: "left" });
-  const [wrap, setWrap] = useState(true);
   if (data.length === 0) {
     return (
       <section className="card">
@@ -41,46 +36,31 @@ export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file
       </section>
     );
   }
-  const name = file.path.split("/").at(-1)!;
-  const toggleTree = (
-    <Button
-      color="secondary"
-      variant="ghost"
-      size="sm"
-      uniform
-      aria-label={tree ? "Hide files" : "Show files"}
-      aria-expanded={tree}
-      onClick={() => setTree(!tree)}
-    >
-      {tree ? <PanelLeftClose className="icon" aria-hidden="true" /> : <PanelLeftOpen className="icon" aria-hidden="true" />}
-    </Button>
-  );
   return (
     <div className="card files" style={{ ...split.style, flex: "1 1 0", minHeight: 360, overflow: "hidden" }}>
-      {tree && (
-        <section className="files-side" aria-labelledby="files-title">
-          {/* The totals are on the Diff tab, so the list starts with the files. */}
-          <h2 className="sr-only" id="files-title">
-            Files
-          </h2>
-          <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll />
-        </section>
-      )}
-      {tree && <SideSplitter label="Resize files" {...split} />}
-      <section className="viewer" aria-labelledby="file-title">
-        <div className="viewer-bar has-lead">
-          {toggleTree}
-          <span className="file-label" style={{ minWidth: 0 }}>
-            <FileIcon path={file.path} />
-            <h2 className="t-section ell" id="file-title" title={file.path}>
-              {name}
-            </h2>
-          </span>
-          <WrapToggle wrap={wrap} onChange={setWrap} />
-        </div>
-        <CodeDiff change={file} wrap={wrap} />
+      <section className="files-side" aria-labelledby="files-title">
+        {/* The totals are on the Diff tab, so the list starts with the files. */}
+        <h2 className="sr-only" id="files-title">
+          Files
+        </h2>
+        <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll main />
       </section>
+      <SideSplitter label="Resize files" {...split} />
+      <FileDiff file={file} />
     </div>
+  );
+}
+
+// FileDiff is the open file's diff, named by the file for screen readers.
+function FileDiff({ file }: { file: FileChange }) {
+  const id = useId();
+  return (
+    <section className="viewer" aria-labelledby={id}>
+      <h2 className="sr-only" id={id} title={file.path}>
+        {file.path.split("/").at(-1)}
+      </h2>
+      <CodeDiff change={file} />
+    </section>
   );
 }
 
@@ -88,32 +68,15 @@ export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file
 // a commit's files in History.
 export function FilesAndDiff({ data }: { data: FileChange[] }) {
   const { entries, file, select } = useChangedFiles(data);
-  const [wrap, setWrap] = useState(true);
   const split = useSideSplit(historyFiles);
   if (data.length === 0) {
     return <StateMessage title={uiCopy.filesAndDiff.noFileChanges} />;
   }
-  const stat = entries.find((e) => e.path === file.path)!;
-
   return (
     <div className="files" style={{ ...split.style, flex: "1 1 0", minHeight: 360 }}>
       <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll />
       <SideSplitter label="Resize files" {...split} />
-      <section className="viewer" aria-label={`File ${file.path}`}>
-        <div className="viewer-bar">
-          <span className="file-label" style={{ flex: "0 1 auto" }}>
-            <FileIcon path={file.path} />
-            <code className="ell" title={file.path}>
-              {file.path}
-            </code>
-          </span>
-          <span className="tree-stat" style={{ marginLeft: "auto" }}>
-            <span className="add">+{stat.additions}</span> <span className="del">−{stat.deletions}</span>
-          </span>
-          <WrapToggle wrap={wrap} onChange={setWrap} />
-        </div>
-        <CodeDiff change={file} wrap={wrap} />
-      </section>
+      <FileDiff file={file} />
     </div>
   );
 }
