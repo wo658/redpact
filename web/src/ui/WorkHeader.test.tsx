@@ -67,7 +67,6 @@ describe("WorkHeader", () => {
   // as the sidebar lists them, so the sidebar can stay folded.
   it("lists the worktrees above the copy items and marks the branch's state", async () => {
     const nav: HeaderNav = {
-      pages: [],
       work: [
         {
           title: "Needs you",

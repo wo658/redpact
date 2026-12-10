@@ -2496,8 +2496,8 @@
     padding: 0;
     font: 500 0.75rem/1 var(--mono);
   }
-  /* Every toolbar's title is a chip: a page's name or a work's branch,
-     opening a menu of where else to go. It is drawn as the toolbar's other
+  /* A work's branch is the window's title: a chip opening the other
+     worktrees and its copy items. It is drawn as the toolbar's other
      groups are, one grey capsule of their height. */
   .head-chip {
     display: inline-flex;
@@ -2523,9 +2523,6 @@
     flex: none;
     color: var(--muted);
   }
-  .head-chip .head-chip-lead {
-    color: var(--text);
-  }
   .head-chip .state-dot {
     flex: none;
   }
@@ -2533,12 +2530,6 @@
     min-width: 0;
     display: flex;
     align-items: center;
-  }
-  .ph-trail-sep {
-    padding: 0 8px;
-    color: var(--muted);
-    font-weight: 400;
-    white-space: pre;
   }
   .head-menu-row {
     width: 100%;

@@ -1,7 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { Bot, Database, History, ListChecks } from "lucide-react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { type HeaderNav, HeaderNavContext } from "./HeaderNav";
+import { HeaderNavContext } from "./HeaderNav";
 import { PageHeader } from "./PageHeader";
 import { StateBadge, StateDot } from "./StateBadge";
 
@@ -60,52 +59,16 @@ describe("StateBadge and StateDot", () => {
   });
 });
 
-describe("PageHeader with the shell's pages", () => {
-  const nav: HeaderNav = {
-    pages: [
-      { label: "History", icon: History, href: "#/history", current: false },
-      { label: "Agents", icon: Bot, href: "#/agents", current: false },
-      { label: "Infra", icon: Database, href: "#/infra", current: true, word: "1 down" },
-      { label: "Set up", icon: ListChecks, href: "#/setup", current: false },
-    ],
-    work: [],
-  };
-
-  // The left end is the same chip on every page: where you are, and a menu
-  // of the pages beside it, so the sidebar can stay folded.
-  it("makes the title a chip that moves between the pages", async () => {
+// A page's name is a plain word: the sidebar already moves between pages.
+// Only a work's branch is a chip, whose menu moves between worktrees.
+describe("PageHeader under the shell", () => {
+  it("keeps the page's name plain with the worktrees known", () => {
     render(
-      <HeaderNavContext.Provider value={nav}>
+      <HeaderNavContext.Provider value={{ work: [] }}>
         <PageHeader title="Infra" />
       </HeaderNavContext.Provider>,
     );
-    const h1 = screen.getByRole("heading", { level: 1, name: "Infra" });
-    fireEvent.keyDown(within(h1).getByRole("button", { name: "Infra" }), { key: "Enter" });
-    const items = await screen.findAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["History", "Agents", "Infra1 down", "Set up"]);
-    expect(items.map((i) => i.getAttribute("href"))).toEqual(["#/history", "#/agents", "#/infra", "#/setup"]);
-    expect(items[2].getAttribute("aria-current")).toBe("page");
-  });
-
-  it("follows the chip with the page's trail", () => {
-    render(
-      <HeaderNavContext.Provider value={{ ...nav, pages: nav.pages.map((p) => ({ ...p, current: p.label === "Set up" })) }}>
-        <PageHeader title="Set up" trail="shop-api" />
-      </HeaderNavContext.Provider>,
-    );
-    const h1 = screen.getByRole("heading", { level: 1 });
-    expect(within(h1).getByRole("button", { name: "Set up" })).toBeTruthy();
-    expect(h1.textContent).toBe("Set up / shop-api");
-  });
-
-  // A page that is none of the four, such as Get started, keeps its name.
-  it("keeps a plain title on a page the menu does not list", () => {
-    render(
-      <HeaderNavContext.Provider value={{ ...nav, pages: nav.pages.map((p) => ({ ...p, current: false })) }}>
-        <PageHeader title="Get started" />
-      </HeaderNavContext.Provider>,
-    );
-    expect(screen.getByRole("heading", { level: 1, name: "Get started" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -13,21 +13,10 @@ const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
   { page: "setup", label: "Set up", icon: ListChecks, to: { page: "setup" } },
 ];
 
-// headerNav is the sidebar's pages and worktrees for the toolbars' chips:
-// the same lists, words and links, so a folded sidebar loses no way on.
-export function headerNav(
-  route: Route,
-  inbox: Inbox | undefined,
-  words: { infra: { word: string } | null; setup: { word: string } | null },
-): HeaderNav {
+// headerNav is the sidebar's worktrees for a work's branch chip: the same
+// groups, words and links, so a folded sidebar loses no way on.
+export function headerNav(route: Route, inbox: Inbox | undefined): HeaderNav {
   return {
-    pages: nav.map((n) => ({
-      label: n.label,
-      icon: n.icon,
-      href: routeHref(n.to),
-      current: route.page === n.page,
-      word: n.page === "infra" || n.page === "setup" ? words[n.page]?.word : undefined,
-    })),
     work: workGroups(inbox?.rows ?? []).map((g) => ({
       title: g.title,
       rows: g.rows.map((r) => {

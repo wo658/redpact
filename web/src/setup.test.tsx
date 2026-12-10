@@ -47,7 +47,7 @@ describe("set up", () => {
     // A repository the runtime knows no worktree of cannot be set up here yet.
     expect(repos.textContent).toContain("billing-apiHas settingsNo worktree yet");
     expect(within(repos).getByRole("link", { current: true }).textContent).toContain("web");
-    expect(await screen.findByRole("heading", { level: 1, name: /^Set up ?\/ ?web$/ })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Set up / web" })).toBeTruthy();
     // Suggested questions fill the box.
     fireEvent.click(screen.getByRole("button", { name: "Set web up so its tests run under Redpact" }));
     expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(

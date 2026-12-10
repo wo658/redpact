@@ -100,8 +100,6 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const { data: stack } = useStack(project?.id);
   const { data: repoTests } = useReposTests(repos.map((r) => r.id));
   const offline = Boolean(health.error) && !health.data;
-  const infra = infraStatus(stack?.services ?? []);
-  const setup = setupStatus(repoTests ?? []);
 
   const query = "(max-width: 960px)";
   const [compact, setCompact] = useState(() => window.matchMedia?.(query).matches ?? false);
@@ -191,9 +189,9 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     // A machine with no repository yet starts here.
     content = <GetStartedPage signIn={LoginDialog} />;
   } else {
-    // The toolbars' chips move between the sidebar's own pages and worktrees.
+    // A work's branch chip moves between the sidebar's own worktrees.
     content = (
-      <HeaderNavContext.Provider value={headerNav(route, inbox, { infra, setup })}>
+      <HeaderNavContext.Provider value={headerNav(route, inbox)}>
         <PageFor
           route={route}
           project={project}
@@ -262,8 +260,8 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
             }
           }}
           inbox={inbox}
-          infra={infra}
-          setup={setup}
+          infra={infraStatus(stack?.services ?? [])}
+          setup={setupStatus(repoTests ?? [])}
           showStart={!offline && Boolean(known) && (!project || route.page === "start")}
           offline={offline}
           onOpenSettings={openSettings}
