@@ -11,7 +11,11 @@ export const badgeColor = {
   fail: "danger",
   warn: "secondary",
   run: "info",
+  busy: "warning",
   info: "secondary",
+  // The SDK has no yellow badge: kit.css recolors this one by its class.
+  caution: "warning",
+  draft: "discovery",
   idle: "secondary",
 } as const satisfies Record<StateTone, string>;
 
@@ -46,17 +50,19 @@ export function badgeIcon(label: string): LucideIcon | undefined {
 
 // StateBadge names where work stands; work under way spins.
 export function StateBadge({ label, tone }: { label: string; tone: StateTone }) {
-  const icon = tone === "run" ? undefined : badgeIcon(label);
+  const spins = tone === "run" || tone === "busy";
+  const icon = spins ? undefined : badgeIcon(label);
   return (
-    <Badge color={badgeColor[tone]} variant="soft" size="sm" className="state-badge">
-      {tone === "run" && <LoadingIndicator aria-hidden="true" />}
+    <Badge color={badgeColor[tone]} variant="soft" size="sm" className={`state-badge badge-${tone}`}>
+      {spins && <LoadingIndicator aria-hidden="true" />}
       {icon && createElement(icon, { className: "state-badge-icon", "aria-hidden": true })}
       <span>{label}</span>
     </Badge>
   );
 }
 
-// StateDot is the same tone as an 8px dot, for the sidebar.
+// StateDot is the same tone as an 8px dot, for the sidebar. Dots take the
+// solid shades: text shades are too dark to tell red from orange at 8px.
 export function StateDot({ label, tone }: { label: string; tone: StateTone }) {
   return <span className={`state-dot tone-${tone}`} role="img" aria-label={label} />;
 }

@@ -77,7 +77,7 @@ describe("GraphPane", () => {
     const chip = within(rowOf("a2aaaaaaa")).getByText("feat/a").closest(".chip")!;
     expect(chip.classList.contains("ref")).toBe(true);
     expect(chip.textContent).toBe("feat/a·ready");
-    expect(chip.querySelector(".tone-pass")?.textContent).toBe("ready");
+    expect(chip.querySelector(".tone-info")?.textContent).toBe("ready");
     expect([...chip.classList].some((k) => k.startsWith("ln-"))).toBe(true);
   });
 

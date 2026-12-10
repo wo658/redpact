@@ -65,6 +65,8 @@
        surfaces; one lighter SDK step passes. */
     --warn: light-dark(var(--color-text-warning), var(--orange-300));
     --info: var(--color-text-info);
+    --caution: light-dark(var(--yellow-700), var(--yellow-400));
+    --draft: var(--color-text-discovery);
     --ok-bg: var(--color-background-success-soft-alpha);
     --bad-bg: var(--color-background-danger-soft-alpha);
     --warn-bg: var(--color-background-warning-soft-alpha);
@@ -170,8 +172,19 @@
   .tone-fail {
     color: var(--bad);
   }
-  .tone-warn {
+  .tone-warn,
+  .tone-busy {
     color: var(--warn);
+  }
+  .tone-caution {
+    color: var(--caution);
+  }
+  .tone-draft {
+    color: var(--draft);
+  }
+  .Badge.badge-caution {
+    --badge-background-color: var(--color-background-caution-soft-alpha);
+    --badge-text-color: var(--caution);
   }
   .tone-run,
   .tone-info {
@@ -2828,21 +2841,38 @@
     border-radius: 50%;
     background: light-dark(#c7c7cc, #48484a);
   }
+  /* Work states are fully coloured, in macOS system colours: blue waits
+     for a person, orange is under way, red blocks, yellow proves nothing,
+     green is done and purple was never handed in. */
   .state-dot.tone-pass {
-    background: color-mix(in srgb, var(--muted) 35%, transparent);
+    background: light-dark(#34c759, #30d158);
   }
   .state-dot.tone-fail {
     background: light-dark(#ff383c, #ff4245);
   }
-  .state-dot.tone-warn {
-    background: light-dark(#6e6e73, #aeaeb2);
+  .state-dot.tone-warn,
+  .state-dot.tone-busy {
+    background: light-dark(#ff8d28, #ff9230);
   }
-  .state-dot.tone-run {
-    background: var(--color-background-primary-solid);
-  }
+  .state-dot.tone-run,
   .state-dot.tone-info {
-    background: none;
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent);
+    background: light-dark(#0088ff, #0091ff);
+  }
+  .state-dot.tone-caution {
+    background: light-dark(#ffcc00, #ffd600);
+  }
+  .state-dot.tone-draft {
+    background: light-dark(#cb30e0, #db34f2);
+  }
+  /* A branch's state on the graph takes the same colours as its dot. */
+  .ref > .tone-pass {
+    color: var(--ok);
+  }
+  .ref > .tone-warn {
+    color: var(--warn);
+  }
+  .ref > .tone-info {
+    color: var(--info);
   }
   /* Badges: 24px pills, 12px medium text, 14px icons. */
   .Badge[data-size="sm"] {
