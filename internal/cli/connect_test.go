@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"testing/fstest"
 
 	"github.com/wo658/redpact/internal/setup"
 )
@@ -15,7 +14,9 @@ func TestConnect(t *testing.T) {
 		settings = "/repo/.redpact/settings.json"
 		skill    = "/repo/.claude/skills/redpact/SKILL.md"
 	)
-	installed := setup.ConnectorResult{Path: skill, Action: setup.ConnectorActionCreated}
+	missing := setup.ConnectorStatus{Path: skill, State: setup.ConnectorStateNotInstalled}
+	present := setup.ConnectorStatus{Path: skill, State: setup.ConnectorStateInstalled}
+	const install = "npx skills add wo658/redpact --skill redpact -a claude-code"
 	tests := []struct {
 		name     string
 		args     []string
@@ -25,24 +26,24 @@ func TestConnect(t *testing.T) {
 		want     string
 	}{
 		{
-			name:     "repository without settings",
+			name:     "repository without settings or skill",
 			args:     []string{"connect"},
-			result:   setup.Result{Root: "/repo", SettingsPath: settings, Skill: installed},
+			result:   setup.Result{Root: "/repo", SettingsPath: settings, Skill: missing},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":false},
-				"skill":{"path":"` + skill + `","action":"created"},
-				"next":"Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them. Commit .claude/skills/redpact/ so every clone gets the skill."}`,
+				"skill":{"path":"` + skill + `","installed":false,"install":"` + install + `"},
+				"next":"Install the skill with the command in skill.install (` + "`-a codex`" + ` for Codex) and commit what it writes so every clone gets it. Start a new coding agent session in this repository and ask it to set Redpact up. It proposes settings, Redpact runs them once to check them, and the agent asks you before writing them."}`,
 		},
 		{
-			name:     "repository with settings",
+			name:     "repository with settings and skill",
 			args:     []string{"connect"},
-			result:   setup.Result{Root: "/repo", SettingsPath: settings, SettingsFound: true, Skill: installed},
+			result:   setup.Result{Root: "/repo", SettingsPath: settings, SettingsFound: true, Skill: present},
 			wantCode: ExitPassed,
 			want: `{"ok":true,"repo":"/repo",
 				"settings":{"path":"` + settings + `","found":true},
-				"skill":{"path":"` + skill + `","action":"created"},
-				"next":"The repository already has settings. Run ` + "`redpact status`" + ` to check them, commit .claude/skills/redpact/ and start a new agent session so it loads the skill."}`,
+				"skill":{"path":"` + skill + `","installed":true,"install":"` + install + `"},
+				"next":"The repository already has settings. Run ` + "`redpact status`" + ` to check them."}`,
 		},
 		{
 			name:     "outside git",
@@ -51,14 +52,6 @@ func TestConnect(t *testing.T) {
 			wantCode: ExitInput,
 			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},
 				"next":"Run ` + "`redpact connect`" + ` inside the git repository you want to connect."}`,
-		},
-		{
-			name:     "someone else's skill is in the way",
-			args:     []string{"connect"},
-			err:      &setup.ConnectorError{Code: setup.Conflict, Err: errors.New("exists")},
-			wantCode: ExitInput,
-			want: `{"ok":false,"error":{"code":"skill_conflict","message":"exists"},
-				"next":"Move or delete the existing skill file, then run ` + "`redpact connect`" + ` again."}`,
 		},
 		{
 			name:     "unexpected error",
@@ -73,9 +66,8 @@ func TestConnect(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := &fakeConnector{result: tt.result, err: tt.err}
-			skills := fstest.MapFS{"connector/SKILL.md": {Data: []byte("connector")}}
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), tt.args, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Skills: skills, Connector: c})
+			code := Run(context.Background(), tt.args, Env{Dir: "/repo/sub", Stdout: &stdout, Stderr: &stderr, Connector: c})
 			if code != tt.wantCode {
 				t.Fatalf("exit code = %d, want %d (stderr %q)", code, tt.wantCode, stderr.String())
 			}
@@ -85,7 +77,7 @@ func TestConnect(t *testing.T) {
 				}
 				return
 			}
-			if c.req.Dir != "/repo/sub" || string(c.req.SkillContent) != "connector" {
+			if c.req.Dir != "/repo/sub" {
 				t.Fatalf("request = %+v", c.req)
 			}
 			assertJSON(t, stdout.Bytes(), tt.want)

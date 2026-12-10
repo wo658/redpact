@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"runtime"
 	"time"
@@ -20,7 +19,6 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/skills"
 	"github.com/wo658/redpact/web"
 )
 
@@ -90,9 +88,10 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	// the rest of the service is filled in below.
 	repoService := checkout.NewService(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
-	skillCatalog, err := connectorCatalog(repoService, p.userHome)
-	if err != nil {
-		return api.Built{}, err
+	skillCatalog := setup.Catalog{
+		Service:  setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
+		Projects: repoService,
+		Home:     p.userHome,
 	}
 	bus.Before = func(e evidence.Event) {
 		checkouts.Heard(e)
@@ -279,20 +278,5 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			followTicker.Stop()
 			updateTicker.Stop()
 		},
-	}, nil
-}
-
-// connectorCatalog lets the web UI install the connector skill the way
-// `redpact skills install` does.
-func connectorCatalog(projects setup.Projects, userHome string) (setup.Catalog, error) {
-	content, err := fs.ReadFile(skills.FS(), skills.ConnectorPath)
-	if err != nil {
-		return setup.Catalog{}, err
-	}
-	return setup.Catalog{
-		Service:  setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
-		Projects: projects,
-		Home:     userHome,
-		Content:  content,
 	}, nil
 }

@@ -90,7 +90,7 @@ func readInputs() error {
 			return err
 		}
 	}
-	for _, root := range []string{"cmd", "internal", "skills", "web"} {
+	for _, root := range []string{"cmd", "internal", "web"} {
 		err := filepath.WalkDir(filepath.Join("..", root), func(path string, d fs.DirEntry, err error) error {
 			switch {
 			case err != nil:

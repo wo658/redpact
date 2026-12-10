@@ -1,42 +1,31 @@
 import { Button } from "@openai/apps-sdk-ui/components/Button";
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { ApiError } from "../../api/client";
-import { useClient } from "../../api/context";
 import { useSkills } from "../../api/queries";
 import type { Project, SkillPlace, SkillTarget } from "../../api/types";
-import { installRefusal, placeName, skillView, targetLabel } from "../../model/skills";
+import { placeName, skillView, targetLabel } from "../../model/skills";
+import { copyText } from "../../ui/clipboard";
 import { StateBadge } from "../../ui/StateBadge";
 import { Status } from "../../ui/status";
 
 const keyOf = (target: SkillTarget, p: SkillPlace) => `${target}:${p.scope}:${p.repoId ?? ""}`;
 
-// SkillsTab: where the connector skill is installed, by
-// coding agent, with Install or Update where Redpact may write. A file
-// Redpact did not write is never overwritten.
+// SkillsTab: where the entry skill is installed, by coding agent. Redpact
+// never writes the skill; where it is missing, the row gives the command
+// that installs it, run in the repository for a repository's row.
 export function SkillsTab({ project }: { project: Project }) {
-  const client = useClient();
-  const { data, loading, error, refresh } = useSkills(project.id);
-  const [busy, setBusy] = useState<string>();
-  const [refusals, setRefusals] = useState<Record<string, string>>({});
+  const { data, loading, error } = useSkills(project.id);
+  const [copied, setCopied] = useState<string>();
 
   if (!data) {
     return <Status loading={loading} error={error} />;
   }
 
-  const install = async (target: SkillTarget, p: SkillPlace) => {
-    const key = keyOf(target, p);
-    setBusy(key);
-    setRefusals((r) => ({ ...r, [key]: "" }));
-    try {
-      await client.installSkill({ target, scope: p.scope, repo: p.scope === "repo" ? p.repoId : undefined });
-      await refresh();
-    } catch (e) {
-      const text = installRefusal(e instanceof ApiError ? e.code : String(e));
-      setRefusals((r) => ({ ...r, [key]: text }));
-    } finally {
-      setBusy(undefined);
-    }
-  };
+  const copy = (key: string, command: string) =>
+    copyText(command).then(
+      () => setCopied(key),
+      () => setCopied(undefined),
+    );
 
   return (
     <section className="card" aria-label="Connector skill">
@@ -60,7 +49,6 @@ export function SkillsTab({ project }: { project: Project }) {
               const key = keyOf(a.target, p);
               const name = placeName(p);
               const view = skillView(p.state);
-              const refusal = refusals[key];
               const forWhom = p.scope === "user" ? "user scope" : name.name;
               return (
                 <tr key={key}>
@@ -71,7 +59,11 @@ export function SkillsTab({ project }: { project: Project }) {
                     </span>
                   </th>
                   <td>
-                    {p.path ? (
+                    {view.install ? (
+                      <code className="ell" style={{ display: "block", maxWidth: "30vw" }} title={p.install}>
+                        {p.install}
+                      </code>
+                    ) : p.path ? (
                       <code className="ell" style={{ display: "block", maxWidth: "30vw" }} title={p.path}>
                         {p.path.replace(/^.*?(?=\.(?:agents|claude|codex)\/skills\/)/, "")}
                       </code>
@@ -83,25 +75,20 @@ export function SkillsTab({ project }: { project: Project }) {
                     <div className="stack">
                       <StateBadge label={view.label} tone={view.tone} />
                       {view.note && <span className="t-meta">{view.note}</span>}
-                      {refusal && (
-                        <span className="t-meta tone-fail" role="status">
-                          {refusal}
-                        </span>
-                      )}
                     </div>
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    {view.action && (
+                    {view.install && (
                       <Button
                         color="secondary"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         pill
-                        disabled={busy !== undefined}
-                        aria-label={`${view.action} the skill for ${forWhom}`}
-                        onClick={() => void install(a.target, p)}
+                        uniform
+                        aria-label={copied === key ? "Copied" : `Copy the install command for ${forWhom}`}
+                        onClick={() => void copy(key, p.install)}
                       >
-                        {view.action}
+                        {copied === key ? <Check className="icon" aria-hidden="true" /> : <Copy className="icon" aria-hidden="true" />}
                       </Button>
                     )}
                   </td>

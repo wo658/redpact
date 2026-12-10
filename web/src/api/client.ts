@@ -22,8 +22,6 @@ import type {
   Run,
   RuntimeEvent,
   SetupCheck,
-  SkillInstall,
-  SkillInstallRequest,
   SkillsOverview,
   Stack,
   UpdateView,
@@ -151,14 +149,10 @@ export interface Client {
   // The review inbox: every checkout of a project's repositories, grouped
   // by what it needs from a person.
   getInbox(projectId: string): Promise<Inbox>;
-  // Each agent's connector skill in user scope and in each project repository.
+  // Whether each agent has the entry skill in user scope and in each project
+  // repository, with the command that installs it; Redpact never writes it.
   // An empty project lists user scope only. An unknown project is not_found (404).
   listSkills(projectId?: string): Promise<SkillsOverview>;
-  // Run `redpact skills install` for one target. Refused with
-  // skill_conflict (409) when a file Redpact did not write is in the way,
-  // which is never overwritten; not_supported (501) for unknown targets;
-  // invalid_request (400); not_found (404); no_worktree (422).
-  installSkill(req: SkillInstallRequest): Promise<SkillInstall>;
   // A project's architecture diagram, or null when no agent drew one.
   getDiagram(projectId: string): Promise<Diagram | null>;
   subscribe(onEvent: (e: RuntimeEvent) => void): () => void;
@@ -282,7 +276,6 @@ export function createHttpClient(base = ""): Client {
     getStack: (p) => call("GET", `/api/v1/projects/${id(p)}/stack`),
     getInbox: async (p) => wholeInbox(await call("GET", `/api/v1/projects/${id(p)}/inbox`)),
     listSkills: (p) => call("GET", p ? `/api/v1/skills?project=${id(p)}` : "/api/v1/skills"),
-    installSkill: (req) => call("POST", "/api/v1/skills:install", req),
     getDiagram: async (p) => {
       try {
         return await call<Diagram>("GET", `/api/v1/projects/${id(p)}/diagram`);

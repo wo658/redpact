@@ -257,7 +257,9 @@ describe("App", () => {
     });
     expect(document.documentElement.style.fontSize).toBe("18px");
     expect(
-      within(await screen.findByRole("listitem", { name: "claude" })).getByText("redpact skills install --target claude --scope user"),
+      within(await screen.findByRole("listitem", { name: "claude" })).getByText(
+        "npx skills add wo658/redpact --skill redpact -a claude-code -g",
+      ),
     ).toBeTruthy();
     await go("#/settings/repository");
     expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();

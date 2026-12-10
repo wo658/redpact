@@ -51,26 +51,9 @@ type PROption struct {
 	Remote string `json:"remote"`
 }
 
-// SkillsOverview lists the connector skill's install places per agent.
+// SkillsOverview lists where the entry skill is per agent and how to install it.
 type SkillsOverview struct {
 	Agents []setup.Group `json:"agents"`
-}
-
-// SkillInstallRequest asks to install the connector skill for one target;
-// Repo is a repository id, required in repo scope.
-type SkillInstallRequest struct {
-	Target setup.Target `json:"target"`
-	Scope  setup.Scope  `json:"scope"`
-	Repo   string       `json:"repo,omitempty"`
-}
-
-// SkillInstall is the answer to installing the connector skill.
-type SkillInstall struct {
-	Target setup.Target          `json:"target"`
-	Scope  setup.Scope           `json:"scope"`
-	Repo   string                `json:"repo,omitempty"`
-	Path   string                `json:"path"`
-	Action setup.ConnectorAction `json:"action"`
 }
 
 // DiagramView is a diagram's record and where its page is served.

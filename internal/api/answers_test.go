@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/guide"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
-	"github.com/wo658/redpact/skills"
 )
 
 // Each list of error codes is what its command's answer can carry: a code
@@ -117,14 +117,14 @@ func keys[K ~string, V any](m map[K]V) []string {
 // can print is in its guide's table, or in the main guide's for the codes
 // every command shares. `redpact env` is for people, who read its next.
 func TestGuidesListEveryErrorCode(t *testing.T) {
-	main := guideCodes(t, skills.GuidePath)
+	main := guideCodes(t, guide.MainPath)
 	tests := []struct {
 		name  string
 		path  string
 		codes [][]string
 	}{
-		{name: "guide", path: skills.GuidePath, codes: [][]string{TestCodes, StatusCodes, ResultCodes, ReleaseCodes}},
-		{name: "setup guide", path: skills.SetupPath, codes: [][]string{SetupCodes, ProjectCodes, DiagramCodes}},
+		{name: "guide", path: guide.MainPath, codes: [][]string{TestCodes, StatusCodes, ResultCodes, ReleaseCodes}},
+		{name: "setup guide", path: guide.SetupPath, codes: [][]string{SetupCodes, ProjectCodes, DiagramCodes}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestGuidesListEveryErrorCode(t *testing.T) {
 // "## Error codes" table.
 func guideCodes(t *testing.T, path string) []string {
 	t.Helper()
-	data, err := fs.ReadFile(skills.FS(), path)
+	data, err := fs.ReadFile(guide.FS(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

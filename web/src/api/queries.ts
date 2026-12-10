@@ -91,11 +91,11 @@ export function useStack(projectId: string | undefined): Loaded<Stack> & { refre
   return { ...loaded(r), refresh: () => void r.mutate() };
 }
 
-// Where the connector skill is installed; `refresh` after an install.
-export function useSkills(projectId: string | undefined): Loaded<SkillsOverview> & { refresh: () => Promise<unknown> } {
+// Where the entry skill is installed, and how to install it where it is not.
+export function useSkills(projectId: string | undefined): Loaded<SkillsOverview> {
   const client = useClient();
   const r = useSWR(projectId ? ["skills", projectId] : null, () => client.listSkills(projectId));
-  return { ...loaded(r), refresh: () => r.mutate() };
+  return loaded(r);
 }
 
 // How agents sign in; `set` keeps the state a store or remove answered.

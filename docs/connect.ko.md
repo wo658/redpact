@@ -11,30 +11,28 @@ skill을 설치하고, 에이전트에게 Redpact 설정을 요청합니다. 설
 ## 1. skill 설치
 
 테스트할 저장소의 체크아웃 안에서 실행합니다.
+[skills](https://github.com/vercel-labs/skills) 명령줄 도구를 쓰므로 Node.js가
+필요합니다.
 
 | 에이전트 | 명령 | 설치 위치 |
 | --- | --- | --- |
-| Claude Code | `redpact connect` | `.claude/skills/redpact/` |
-| Codex | `redpact skills install --target codex --scope repo` | `.agents/skills/redpact/` |
+| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
+| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
+
+`-g`를 붙이면 저장소 하나가 아니라 홈 폴더 아래에 설치해 사용자 전체가
+씁니다. Node.js가 없다면
+[`skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/skills/redpact/SKILL.md)를
+표의 위치에 직접 복사하세요.
 
 skill 내용은 짧습니다. 에이전트에게 `redpact guide`를 실행하라고 알려 주고,
-이 명령은 설치된 `redpact` 버전에 맞는 안내를 출력합니다.
+이 명령은 설치된 `redpact` 버전에 맞는 안내를 출력합니다. 그래서 Redpact를
+업데이트해도 예전에 설치한 skill이 그대로 동작하고, 직접 고쳐 써도 됩니다.
+Redpact는 이 파일을 쓰거나 교체하지 않습니다.
 
-`redpact skills install`로 저장소 하나가 아니라 사용자 전체에 skill을 설치할
-수도 있습니다.
-
-```sh
-redpact skills install --target claude --scope user
-redpact skills install --target codex --scope user
-```
-
-`--target`은 `claude`(기본값) 또는 `codex`입니다. `--scope`는 홈 폴더 아래에
-설치해 모든 프로젝트에서 쓰는 `user`(기본값)와, 현재 폴더가 속한 저장소에
-설치하는 `repo` 중 하나입니다.
-
-Redpact는 자신이 쓴 skill 파일에 표시를 남기고, 그 표시가 있는 파일만
-교체합니다. 다른 파일이 그 자리에 있으면 옮기거나 지운 뒤 다시 실행하세요.
-skill을 직접 고쳐 쓰고 싶다면 맨 위의 표시 줄을 지우면 됩니다.
+저장소에서 `redpact connect`를 실행하면 Claude Code용 skill과 설정이 있는지,
+다음에 무엇을 할지 알려 줍니다. 대시보드의 Agents › Skills 화면은 모든 저장소와
+에이전트에 대해 같은 내용을 보여 주고, skill이 없는 곳에는 설치 명령을
+보여 줍니다.
 
 ## 2. 에이전트에게 설정 요청
 
@@ -61,7 +59,7 @@ skill을 불러오도록 저장소에서 새 에이전트 세션을 열고, Redp
 설정 과정에서 생긴 파일을 커밋해 모든 클론과 에이전트가 쓰게 합니다.
 
 - `.redpact/settings.json`: Redpact가 실행할 테스트
-- `--scope repo`나 `redpact connect`로 설치했다면 저장소의 skill:
+- `-g` 없이 설치했다면 저장소의 skill:
   `.claude/skills/redpact/` 또는 `.agents/skills/redpact/`
 - 에이전트가 공유 프로젝트를 이 저장소에 저장했다면 `.redpact/stack.json`
 - 직접 추가한 [에이전트 지침](./settings.md#에이전트-지침)이 있다면

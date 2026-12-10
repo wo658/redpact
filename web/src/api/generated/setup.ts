@@ -8,30 +8,24 @@
  */
 export const NotFound: ConnectorCode = "not_found";
 /**
- * Invalid is a request whose fields do not fit together.
- */
-export const Invalid: ConnectorCode = "invalid_request";
-/**
  * Projects lists the projects whose repositories can hold the skill.
  */
 export type Projects = unknown;
 /**
- * Catalog lists and installs the connector skill for every target the
- * runtime knows: the user's home and each repository of a project. Every
- * field is required.
+ * Catalog lists where the entry skill is for every target the runtime
+ * knows: the user's home and each repository of a project, with the command
+ * that installs it. Every field is required.
  */
 export interface Catalog {
   Service: ConnectorService;
   Projects: Projects;
   Home: string;
-  /**
-   * Content is the embedded connector skill.
-   */
-  Content: string /* []byte */;
 }
 /**
  * Place is one install target and what it holds. RepoID and RepoName are
- * set in repo scope; Path is empty when Redpact cannot install there.
+ * set in repo scope; Path is empty when the repository's folder is gone.
+ * Install is the command a person runs there (in repo scope, inside the
+ * repository) to install the skill.
  */
 export interface Place {
   scope: Scope;
@@ -39,6 +33,7 @@ export interface Place {
   repoName?: string;
   path?: string;
   state: ConnectorState;
+  install: string;
 }
 /**
  * Group is one coding agent's targets.
@@ -46,15 +41,6 @@ export interface Place {
 export interface Group {
   target: Target;
   places: Place[];
-}
-/**
- * InstallRequest names one target. Repo is a repository ID, required in
- * repo scope and refused in user scope.
- */
-export interface InstallRequest {
-  Target: Target;
-  Scope: Scope;
-  Repo: string;
 }
 
 //////////
@@ -79,38 +65,22 @@ export const ScopeUser = "user";
 export const ScopeRepo = "repo";
 export type Scope = typeof ScopeUser | typeof ScopeRepo;
 /**
- * Marker starts the line that identifies a file Redpact wrote. Only such a
- * file is replaced; anything else belongs to the user.
+ * SkillSource is the GitHub repository the entry skill installs from.
  */
-export const Marker = "<!-- Written by redpact skills install.";
+export const SkillSource = "wo658/redpact";
 /**
- * ConnectorService installs connector skills. Every field is required.
+ * ConnectorService finds the entry skill. Every field is required.
  */
 export interface ConnectorService {
 }
 /**
- * ConnectorRequest asks to install Content for Target in Scope.
+ * ConnectorRequest asks where the skill for Target in Scope is.
  */
 export interface ConnectorRequest {
   Target: Target;
   Scope: Scope;
   Dir: string;
   Home: string;
-  Content: string /* []byte */;
-}
-/**
- * ConnectorAction is what Install did to the file.
- */
-export const ConnectorActionCreated = "created";
-export const ConnectorActionUpdated = "updated";
-export const ConnectorActionUnchanged = "unchanged";
-export type ConnectorAction = typeof ConnectorActionCreated | typeof ConnectorActionUpdated | typeof ConnectorActionUnchanged;
-/**
- * ConnectorResult is where the skill is and what Install did.
- */
-export interface ConnectorResult {
-  Path: string;
-  Action: ConnectorAction;
 }
 /**
  * ConnectorCode identifies why a request could not be done.
@@ -119,37 +89,21 @@ export type ConnectorCode = string;
 export const ConnectorNoWorktree: ConnectorCode = "no_worktree";
 export const ConnectorNotSupported: ConnectorCode = "not_supported";
 /**
- * Conflict means a file Redpact did not write is in the way.
- */
-export const Conflict: ConnectorCode = "skill_conflict";
-/**
  * ConnectorError is a request that could not be done.
  */
 export interface ConnectorError {
   Code: ConnectorCode;
 }
 /**
- * ConnectorState is what a target holds compared with the embedded skill.
+ * ConnectorState is whether a target holds the skill.
  */
 export const ConnectorStateInstalled = "installed";
-/**
- * ConnectorStateUpdateAvailable is a file Redpact wrote whose content differs.
- */
-export const ConnectorStateUpdateAvailable = "update_available";
 export const ConnectorStateNotInstalled = "not_installed";
-/**
- * ConnectorStateConflict is a file without Redpact's marker in the way.
- */
-export const ConnectorStateConflict = "conflict";
-/**
- * ConnectorStateNotSupported is a target Redpact cannot install for yet.
- */
-export const ConnectorStateNotSupported = "not_supported";
 /**
  * ConnectorStateNoWorktree is a repository whose folder is no longer a worktree.
  */
 export const ConnectorStateNoWorktree = "no_worktree";
-export type ConnectorState = typeof ConnectorStateInstalled | typeof ConnectorStateUpdateAvailable | typeof ConnectorStateNotInstalled | typeof ConnectorStateConflict | typeof ConnectorStateNotSupported | typeof ConnectorStateNoWorktree;
+export type ConnectorState = typeof ConnectorStateInstalled | typeof ConnectorStateNotInstalled | typeof ConnectorStateNoWorktree;
 /**
  * ConnectorStatus is where a target's skill file is and what it holds.
  */

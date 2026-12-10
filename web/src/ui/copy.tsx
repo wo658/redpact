@@ -147,7 +147,6 @@ export const uiCopy = {
     pullRequestsTitle: "Pull requests",
     pushConsent: "The first pull request to an origin asks before it pushes the branch.",
     noPushes: "No pull request has pushed from this browser yet.",
-    skillConflict: "Another file is in the way",
     agentLimits: "Fixed by Redpact; no setting widens them.",
     configError: (detail: ReactNode) => <>Could not read ~/.redpact/config.json: {detail}</>,
     configSource: (

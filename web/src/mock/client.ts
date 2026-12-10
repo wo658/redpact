@@ -1363,7 +1363,6 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       return clone(s);
     },
     listSkills: async (projectId) => skills.list(projectId),
-    installSkill: async (req) => skills.install(req),
     getDiagram: async (projectId) => {
       const d = mockDiagramPages[projectId];
       if (!d) {

@@ -74,8 +74,9 @@ test:
 Install Redpact and set it up for this repository.
 1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
    Put the folder it reports on PATH if needed and check with `redpact version`.
-2. Install the skill in this repository: `redpact connect` for Claude Code, or
-   `redpact skills install --target codex --scope repo` for Codex.
+2. Install the skill in this repository:
+   `npx skills add wo658/redpact --skill redpact -a claude-code` for Claude Code,
+   or `-a codex` for Codex.
 3. Read `redpact guide setup` and follow it. Ask me before applying the settings.
 ```
 
@@ -137,10 +138,12 @@ Skip this if your agent already did it. From the checkout you want to test, inst
 
 | Agent | Command | Installed directory |
 | --- | --- | --- |
-| Claude Code | `redpact connect` | `.claude/skills/redpact/` |
-| Codex | `redpact skills install --target codex --scope repo` | `.agents/skills/redpact/` |
+| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
+| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
 
-For a user-wide Codex installation, use `--scope user`.
+Add `-g` to install it for your user instead. The skill only tells the agent
+to run `redpact guide`, which matches the installed version, so Redpact never
+needs to rewrite it.
 
 Start a new agent session in the repository and ask
 it to set Redpact up. The agent reads the project and proposes the test
