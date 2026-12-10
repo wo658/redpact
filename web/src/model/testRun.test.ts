@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Run, TestCase, TestRun } from "../api/types";
-import { ago, excerpt, failureCards, runHeading, testBadge } from "./testRun";
+import { ago, excerpt, failureCards, testBadge } from "./testRun";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const at = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -87,78 +87,14 @@ describe("failureCards", () => {
   });
 });
 
-describe("runHeading", () => {
-  it.each<[string, Run, { files: number; at: string } | null, { title: string; sha: string; meta: string[] }]>([
-    [
-      "new failures, against the base, with later uncommitted work",
-      run(
-        [
-          mk({ caseCounts: { passed: 12, failed: 0, skipped: 1 } }),
-          failed({
-            name: "api",
-            caseCounts: { passed: 3, failed: 3, skipped: 0 },
-            cases: [
-              kase("A", "a", { state: "new_failure" }),
-              kase("B", "b", { state: "new_failure" }),
-              kase("C", "c", { state: "broken_on_base" }),
-            ],
-            newFailures: 2,
-            baseFailures: 1,
-          }),
-        ],
-        { verdict: { state: "blocked", reasons: ["new_failures"] } },
-      ),
-      { files: 1, at: at(25) },
-      {
-        title: "2 new failures vs main",
-        sha: "23ce7d9",
-        meta: ["15 passed", "1 also fails on main", "1 uncommitted file, not in this run"],
-      },
-    ],
-    [
-      "one new failure without cases; uncommitted work the run saw",
-      run([mk({}), failed({ name: "api" })], { verdict: { state: "blocked", reasons: ["new_failures"] } }),
-      { files: 2, at: at(40) },
-      { title: "1 new failure vs main", sha: "23ce7d9", meta: ["1 passed"] },
-    ],
-    [
-      "a test that did not finish",
-      run([mk({}), mk({ name: "api", result: "runner_failed", state: undefined, exitCode: undefined, detail: "exit 126" })], {
-        verdict: { state: "unverified", reasons: ["not_run"] },
-      }),
-      null,
-      { title: "api could not run", sha: "23ce7d9", meta: ["not_run"] },
-    ],
-    [
-      "running",
-      run([mk({}), mk({ name: "api", status: "running", result: undefined, state: undefined })], {
-        status: "running",
-        finishedAt: undefined,
-        result: undefined,
-      }),
-      null,
-      { title: "Run on", sha: "23ce7d9", meta: ["Running"] },
-    ],
-    ["every test passed", run([mk({}), mk({ name: "api" })]), null, { title: "All 2 tests passed", sha: "23ce7d9", meta: [] }],
-    [
-      "failures the base shares too",
-      run([failed({ state: "broken_on_base" })]),
-      null,
-      { title: "No new failures vs main", sha: "23ce7d9", meta: ["1 also fails on main"] },
-    ],
-  ])("%s", (_, r, uncommitted, want) => {
-    expect(runHeading(r, "main", uncommitted)).toEqual(want);
-  });
-});
-
 describe("testBadge", () => {
   it.each<[string, Partial<TestRun>, { label: string; tone: string }]>([
     ["passed", {}, { label: "Passed", tone: "pass" }],
     ["new failure", { result: "failed", state: "new_failure" }, { label: "New failure", tone: "fail" }],
     ["fails on base", { result: "failed", state: "broken_on_base" }, { label: "Fails on main too", tone: "warn" }],
     ["flaky", { result: "failed", state: "flaky" }, { label: "Flaky", tone: "warn" }],
-    ["uncompared", { result: "failed", state: "not_compared", exitCode: 2 }, { label: "Exit 2", tone: "fail" }],
-    ["did not finish", { result: "runner_failed" }, { label: "Did not finish", tone: "fail" }],
+    ["uncompared", { result: "failed", state: "not_compared", exitCode: 2 }, { label: "Exit 2", tone: "warn" }],
+    ["did not finish", { result: "runner_failed" }, { label: "Did not finish", tone: "warn" }],
     ["running", { status: "running", result: undefined }, { label: "Running", tone: "run" }],
     ["queued", { status: "queued", result: undefined }, { label: "Queued", tone: "idle" }],
     ["canceled", { status: "canceled", result: undefined }, { label: "Canceled", tone: "idle" }],

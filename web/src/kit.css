@@ -1028,40 +1028,71 @@
   #work-panel[aria-label="Report"] .artifact > .report-body {
     padding-inline: max(32px, calc((100% - 720px) / 2 + 32px));
   }
-  #work-panel[aria-label="Tests"] .work-content > .stack {
-    width: min(100%, 1200px);
-    margin-inline: auto;
+  /* Tests: the run's tests beside the picked one's log. No rule between
+     them: space and the log's own well tell them apart. */
+  .tests {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 360px;
+    overflow: hidden;
   }
-  /* Align the name, outcome and log control across the run. */
-  .test-row {
-    grid-template-columns: minmax(0, 1fr) minmax(88px, 20%) minmax(64px, auto);
-    min-height: 44px;
-    padding-block: 8px;
-    border-bottom: 1px solid var(--border);
+  .tests-side {
+    flex: 0 0 var(--side, 360px);
+    min-height: 0;
+    overflow: auto;
+    padding: 8px;
   }
-  .test-row h3,
-  .test-name {
+  .tests-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .test-pick {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: none;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .test-pick:disabled {
+    cursor: default;
+  }
+  .test-pick:disabled:hover {
+    background: none;
+  }
+  .test-pick.is-case {
+    padding-inline-start: 24px;
+  }
+  .test-text {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .failure-details {
-    padding: 0 var(--card-x) 12px;
+  .test-pick .mono {
+    font-size: 0.8125rem;
   }
-  .failure-details > .row {
-    justify-content: flex-end;
+  .test-pick.is-on .tone-fail {
+    color: inherit;
   }
-  @container (max-width: 400px) {
-    .test-row {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 4px;
-    }
+  .tests > .side-splitter {
+    width: 8px;
   }
-  .failure-list,
-  .work-content > .list {
-    container-type: inline-size;
+  .tests-log {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 8px 8px 0;
   }
-  .test-row > :last-child {
-    justify-self: end;
+  .tests-log > .log {
+    min-height: 100%;
+    overflow: visible;
   }
   /* Service row and the worktree copies table. */
   /* Name and its line on the left, the state at the far right. */
@@ -2033,10 +2064,7 @@
   .compact-page.page-wide {
     --content-max: none;
   }
-  .compact-page.work-tests {
-    --content-max: 1200px;
-  }
-  .page.compact-page:where(:not(.page-wide, .work-tests)) {
+  .page.compact-page:where(:not(.page-wide)) {
     --content-max: 960px;
   }
   .page.compact-page {
@@ -2170,7 +2198,9 @@
     max-width: 760px;
     margin-inline: auto;
   }
-  #agents-panel.is-split {
+  /* The runs layout asks its panel's width, not the window's, whether the
+     list fits beside the output. */
+  .tab-panel.is-split {
     container-type: inline-size;
   }
   .runs-layout {
@@ -2187,7 +2217,7 @@
       flex-direction: row;
     }
     .runs-layout > .ag-list {
-      width: min(var(--side, 680px), calc(100% - 360px));
+      width: min(var(--side, 600px), calc(100% - 360px));
       max-height: none !important;
     }
     .runs-layout > .splitter {
@@ -3105,10 +3135,6 @@
     padding: 0 16px;
     background: color-mix(in srgb, #ff383c 10%, transparent);
     box-shadow: inset 2px 0 0 #ff383c;
-  }
-  .test-row h3,
-  .test-row .mono {
-    font-size: 0.8125rem;
   }
 }
 

@@ -166,19 +166,23 @@ describe("App", () => {
   it("shows the last run's new failures in the Tests tab", async () => {
     mount();
     const panel = await openWork("co-2", "tests");
-    expect(await within(panel).findByRole("heading", { name: "2 new failures vs main" })).toBeTruthy();
-    expect(within(panel).getByRole("region", { name: "capture_is_idempotent" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "2 new failures" })).toBeTruthy();
+    expect(await within(panel).findByRole("button", { name: "capture_is_idempotent, PaymentClientTest" })).toBeTruthy();
   });
 
-  it("gives Changes and Report the whole window and keeps Tests in a column", async () => {
+  it("counts a running run's finished tests on the Tests tab", async () => {
     mount();
-    for (const tab of ["changes", "report"] as const) {
+    await openWork("co-3", "tests");
+    expect(await screen.findByLabelText("1 of 2 tests finished")).toBeTruthy();
+  });
+
+  it("gives every tab the whole window, so a test's log fills its pane", async () => {
+    mount();
+    for (const tab of ["changes", "report", "tests"] as const) {
       const page = (await openWork("co-1", tab)).closest(".page")!;
       expect(page.classList.contains("page-wide")).toBe(true);
       expect(page.classList.contains("page-fill")).toBe(true);
     }
-    const tests = await openWork("co-1", "tests");
-    expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
   });
 
   it("shows the branch's changes in Changes as one diff with no @@ headers, with no view to pick", async () => {
