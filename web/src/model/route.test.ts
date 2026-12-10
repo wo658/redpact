@@ -14,8 +14,6 @@ describe("routes", () => {
     ["#/agents", { page: "agents" }],
     ["#/infra/services", { page: "infra", tab: "services" }],
     ["#/infra/architecture", { page: "infra", tab: "architecture" }],
-    ["#/settings/repository", { page: "settings", tab: "repository" }],
-    ["#/settings/app", { page: "settings", tab: "app" }],
     ["#/setup", { page: "setup" }],
     ["#/setup/co-1", { page: "setup", checkout: "co-1" }],
   ];
@@ -43,7 +41,9 @@ describe("routes", () => {
     ["#/agents/skills", { page: "agents" }],
     ["#/agents/permissions", { page: "agents" }],
     ["#/infra", { page: "infra", tab: "services" }],
-    ["#/settings", { page: "settings", tab: "repository" }],
+    // Settings is a window over a page now, not a page of its own.
+    ["#/settings", { page: "history", tab: "changes" }],
+    ["#/settings/app", { page: "history", tab: "changes" }],
     ["#/work/a%2Fb/tests", { page: "work", checkout: "a/b", tab: "tests" }],
     // Only the Diff tab opens on a file.
     ["#/work/co-1/tests/a.ts", { page: "work", checkout: "co-1", tab: "tests" }],

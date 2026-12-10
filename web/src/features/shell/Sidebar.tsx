@@ -23,6 +23,7 @@ export function Sidebar({
   sample,
   offline,
   showStart,
+  onOpenSettings,
 }: {
   route: Route;
   projects: Project[];
@@ -36,6 +37,7 @@ export function Sidebar({
   offline: boolean;
   // Get started is listed until the first repository is added, or while open.
   showStart?: boolean;
+  onOpenSettings: () => void;
 }) {
   const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});
   return (
@@ -43,7 +45,9 @@ export function Sidebar({
       {/* The shell's round sidebar button floats over the room kept at the
           head's right end, beside the project. */}
       <div className="side-head">
-        {!offline && project && <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />}
+        {!offline && project && (
+          <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} onSettings={onOpenSettings} />
+        )}
       </div>
 
       <div className="side-nav">
@@ -104,14 +108,10 @@ export function Sidebar({
       {(offline || !project || sample) && (
         <div className="side-foot t-meta">
           {(offline || !project) && (
-            <a
-              className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
-              href={routeHref({ page: "settings", tab: "repository" })}
-              {...current(route.page === "settings")}
-            >
+            <button type="button" className="side-foot-link" onClick={onOpenSettings}>
               <Settings className="icon icon-sm" aria-hidden="true" />
               Settings
-            </a>
+            </button>
           )}
           {offline ? (
             <span className="tone-idle">runtime unreachable</span>
@@ -151,7 +151,17 @@ function BranchName({ branch }: { branch: string }) {
 
 // ProjectSwitcher heads the sidebar: the current project, and a menu of the
 // others. Projects change rarely, so they live here rather than in a header.
-function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; current: Project; onPick: (id: string) => void }) {
+function ProjectSwitcher({
+  projects,
+  current,
+  onPick,
+  onSettings,
+}: {
+  projects: Project[];
+  current: Project;
+  onPick: (id: string) => void;
+  onSettings: () => void;
+}) {
   const repos = (n: number) => (n === 1 ? "1 repository" : `${n} repositories`);
   return (
     <Menu>
@@ -177,7 +187,7 @@ function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; c
           </Menu.Item>
         ))}
         <Menu.Separator />
-        <Menu.Item onSelect={() => (window.location.hash = routeHref({ page: "settings", tab: "repository" }))}>
+        <Menu.Item onSelect={onSettings}>
           <span className="row" style={{ width: "100%" }}>
             <span style={{ flex: "1 1 auto" }}>Settings…</span>
             <kbd className="t-meta">⌘,</kbd>
