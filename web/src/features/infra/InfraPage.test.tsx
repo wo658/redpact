@@ -45,7 +45,7 @@ describe("InfraPage", () => {
     const client = createMockClient();
     const getStack = vi.spyOn(client, "getStack");
     mount(ledger, "services", client);
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByRole("status", { name: "Docker is not reachable" });
     expect(within(alert).getByText("Docker is not reachable")).toBeTruthy();
     expect(within(alert).getByText(/Docker Desktop, OrbStack or colima/)).toBeTruthy();
     expect(within(await screen.findByRole("listitem", { name: "postgres" })).getByText("Down")).toBeTruthy();

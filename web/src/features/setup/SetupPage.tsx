@@ -487,7 +487,7 @@ function Proposal({
           </span>
           {result ? (
             <span className="setup-proposal-state">
-              <span className={`t-meta tone-${result.state === "passed" ? "pass" : "fail"}`}>Checked · {result.state}</span>
+              <span className="t-meta">Checked · {result.state}</span>
               <Button color="secondary" variant="ghost" size="sm" pill aria-expanded={shown} onClick={() => setShown(!shown)}>
                 {shown ? "Hide" : "Show"}
               </Button>
@@ -622,9 +622,9 @@ function Proposal({
           title={`Settings written to ${repo.name}`}
           description={uiCopy.setupPage.commitSettings(repo.name)}
           actions={
-            <Button color="secondary" variant="outline" size="sm" pill onClick={() => void copyText(written)}>
+            <button type="button" className="toast-link" onClick={() => void copyText(written)}>
               Copy path
-            </Button>
+            </button>
           }
         />
       )}

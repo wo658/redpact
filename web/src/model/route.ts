@@ -4,13 +4,11 @@
 
 export const workTabs = ["report", "tests", "changes"] as const;
 export const historyTabs = ["changes", "tree", "commit"] as const;
-export const agentsTabs = ["runs", "skills", "permissions"] as const;
 export const infraTabs = ["services", "architecture"] as const;
 export const settingsTabs = ["repository", "app"] as const;
 
 export type WorkTab = (typeof workTabs)[number];
 export type HistoryTab = (typeof historyTabs)[number];
-export type AgentsTab = (typeof agentsTabs)[number];
 export type InfraTab = (typeof infraTabs)[number];
 export type SettingsTab = (typeof settingsTabs)[number];
 
@@ -18,7 +16,7 @@ export type Route =
   // file: on the Diff tab, the changed file to open, as a report links it.
   | { page: "work"; checkout: string; tab: WorkTab; file?: string; run?: string }
   | { page: "history"; tab: HistoryTab; repo?: string; sha?: string; checkout?: string }
-  | { page: "agents"; tab: AgentsTab }
+  | { page: "agents" }
   | { page: "infra"; tab: InfraTab }
   | { page: "setup"; checkout?: string }
   | { page: "settings"; tab: SettingsTab }
@@ -58,8 +56,9 @@ export function parseRoute(hash: string): Route {
         tab: tabOf(historyTabs, a),
         ...(b && c === "worktree" && id ? { repo: b, checkout: id } : b && c ? { repo: b, sha: c } : {}),
       };
+    // Agents once had tabs; an old link's tab is ignored.
     case "agents":
-      return { page, tab: tabOf(agentsTabs, a) };
+      return { page };
     case "infra":
       return { page, tab: tabOf(infraTabs, a) };
     case "setup":
@@ -85,7 +84,6 @@ export function routeHref(r: Route): string {
         return `#/history/${r.tab}/${encodeURIComponent(r.repo)}/worktree/${encodeURIComponent(r.checkout)}`;
       }
       return `#/history/${r.tab}` + (r.repo && r.sha ? `/${encodeURIComponent(r.repo)}/${encodeURIComponent(r.sha)}` : "");
-    case "agents":
     case "infra":
     case "settings":
       return `#/${r.page}/${r.tab}`;

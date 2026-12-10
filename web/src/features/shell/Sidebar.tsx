@@ -7,7 +7,7 @@ import { StateDot } from "../../ui/StateBadge";
 
 const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
   { page: "history", label: "History", icon: History, to: { page: "history", tab: "changes" } },
-  { page: "agents", label: "Agents", icon: Bot, to: { page: "agents", tab: "runs" } },
+  { page: "agents", label: "Agents", icon: Bot, to: { page: "agents" } },
   { page: "infra", label: "Infra", icon: Database, to: { page: "infra", tab: "services" } },
   { page: "setup", label: "Set up", icon: ListChecks, to: { page: "setup" } },
 ];
@@ -124,9 +124,11 @@ export function Sidebar({
   );
 }
 
-function SideWord({ word, tone }: { word: string; tone: string }) {
+// SideWord is a page's state beside its link, grey as the sidebar's other
+// words: a service down or a repository to set up blocks no merge.
+function SideWord({ word }: { word: string; tone: string }) {
   return (
-    <span className={`t-meta tone-${tone}`} style={{ marginLeft: "auto" }}>
+    <span className="t-meta" style={{ marginLeft: "auto" }}>
       {word}
     </span>
   );
