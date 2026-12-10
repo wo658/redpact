@@ -1,12 +1,11 @@
 import { uiCopy } from "./copy";
-import { Button } from "@openai/apps-sdk-ui/components/Button";
-import { WrapText } from "lucide-react";
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { Decoration, Diff, Hunk, parseDiff, tokenize, type HunkData } from "react-diff-view";
 import refractor from "refractor";
 import type { FileChange } from "../api/types";
 import { fileIconUrl, folderIconUrl } from "../model/fileIcons";
 import { languageFor, toUnifiedDiff } from "../model/unifiedDiff";
+import { FileBar } from "./FileBar";
 
 // Code views built on the libraries the earlier Redpact web app used:
 // react-diff-view for diffs, refractor for highlighting and @headless-tree for
@@ -60,45 +59,101 @@ function highlight(hunks: HunkData[], path: string) {
   return tokenize(hunks, { highlight: true, language, refractor: refractor as never });
 }
 
-// WrapToggle turns line wrapping in a code view on and off. Wrapping is the
-// default: a line cut at the viewer's edge can hide the very change under
-// review.
-export function WrapToggle({ wrap, onChange }: { wrap: boolean; onChange: (wrap: boolean) => void }) {
-  return (
-    <Button color="secondary" variant="ghost" size="sm" uniform aria-label="Wrap lines" aria-pressed={wrap} onClick={() => onChange(!wrap)}>
-      <WrapText className="icon" aria-hidden="true" />
-    </Button>
-  );
+// changeRuns counts a diff's changes as Xcode does: each block of added or
+// removed lines between unchanged ones counts once.
+export function changeRuns(hunks: HunkData[]): number {
+  let runs = 0;
+  for (const h of hunks) {
+    let inRun = false;
+    for (const c of h.changes) {
+      const changed = c.type !== "normal";
+      if (changed && !inRun) {
+        runs++;
+      }
+      inRun = changed;
+    }
+  }
+  return runs;
 }
 
-// CodeDiff shows one file's change as a unified diff.
-export function CodeDiff({ change, wrap = true }: { change: FileChange; wrap?: boolean }) {
+// unchangedBefore is how many unchanged lines the diff leaves out before
+// hunk i, counted on the side the file has.
+function unchangedBefore(hunks: HunkData[], i: number): number {
+  const h = hunks[i];
+  const prev = hunks[i - 1];
+  if (h.newLines > 0) {
+    return h.newStart - (prev ? prev.newStart + prev.newLines : 1);
+  }
+  return h.oldStart - (prev ? prev.oldStart + prev.oldLines : 1);
+}
+
+// CodeDiff shows one file's change as Xcode's code review does, under the
+// file's bar: one gutter of new line numbers (a removed line has none), a
+// blue bar beside each changed block, faint green and red rows and no +/-
+// marks. The unchanged lines it leaves out fold into one "N unchanged
+// lines" row in place of git's @@ header, whose numbers the gutter already
+// shows. Lines always wrap: a line cut at the edge can hide the change.
+export function CodeDiff({ change }: { change: FileChange }) {
   const file = useMemo(() => parseDiff(toUnifiedDiff(change))[0], [change]);
   const tokens = useMemo(() => (file ? highlight(file.hunks, change.path) : undefined), [file, change.path]);
+  const box = useRef<HTMLDivElement>(null);
+  const at = useRef(-1);
+  const runs = file ? changeRuns(file.hunks) : 0;
+  // step scrolls to the previous or next changed block, wrapping around.
+  const step = (by: 1 | -1) => {
+    const starts: HTMLElement[] = [];
+    let prev = false;
+    for (const row of box.current?.querySelectorAll<HTMLElement>("tr") ?? []) {
+      const changed = row.querySelector(".diff-code-insert, .diff-code-delete") !== null;
+      if (changed && !prev) {
+        starts.push(row);
+      }
+      prev = changed;
+    }
+    if (starts.length === 0) {
+      return;
+    }
+    at.current = (at.current + by + starts.length) % starts.length;
+    starts[at.current].scrollIntoView?.({ block: "center" });
+  };
+  const bar = <FileBar path={change.path} changes={runs} onPrevious={() => step(-1)} onNext={() => step(1)} />;
   if (!file || file.hunks.length === 0) {
-    return <p className="p-3 text-sm text-muted">{uiCopy.code.noTextChanges}</p>;
+    return (
+      <>
+        {bar}
+        <p className="p-3 text-sm text-muted">{uiCopy.code.noTextChanges}</p>
+      </>
+    );
   }
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-surface">
-      <Diff className={wrap ? "diff-wrap" : undefined} viewType="unified" diffType={file.type} hunks={file.hunks} tokens={tokens}>
-        {(hunks) =>
-          hunks.map((h) => (
-            <Fragment key={h.content}>
-              <Decoration>
-                <span className="block bg-hover px-3 py-1 font-mono text-xs text-muted">{h.content}</span>
-              </Decoration>
-              <Hunk hunk={h} />
-            </Fragment>
-          ))
-        }
-      </Diff>
-    </div>
+    <>
+      {bar}
+      <div ref={box} className="min-h-0 flex-1 overflow-auto bg-surface">
+        <Diff className="diff-xcode diff-wrap" viewType="unified" diffType={file.type} hunks={file.hunks} tokens={tokens}>
+          {(hunks) =>
+            hunks.map((h, i) => {
+              const gap = unchangedBefore(hunks, i);
+              return (
+                <Fragment key={h.content}>
+                  {gap > 0 && (
+                    <Decoration>
+                      <span className="diff-fold">⋯ {gap === 1 ? "1 unchanged line" : `${gap} unchanged lines`}</span>
+                    </Decoration>
+                  )}
+                  <Hunk hunk={h} />
+                </Fragment>
+              );
+            })
+          }
+        </Diff>
+      </div>
+    </>
   );
 }
 
 // CodeSource shows a whole file with line numbers and highlighting; lines a
 // change added can be marked.
-export function CodeSource({ path, lines, added, wrap = true }: { path: string; lines: string[]; added?: Set<number>; wrap?: boolean }) {
+export function CodeSource({ path, lines, added }: { path: string; lines: string[]; added?: Set<number> }) {
   const hunks = useMemo<HunkData[]>(
     () =>
       lines.length === 0
@@ -125,7 +180,7 @@ export function CodeSource({ path, lines, added, wrap = true }: { path: string; 
   }
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-surface">
-      <Diff className={wrap ? "diff-source diff-wrap" : "diff-source"} viewType="unified" diffType="modify" hunks={hunks} tokens={tokens}>
+      <Diff className="diff-source diff-xcode diff-wrap" viewType="unified" diffType="modify" hunks={hunks} tokens={tokens}>
         {(hs) => hs.map((h) => <Hunk key={h.content} hunk={h} />)}
       </Diff>
     </div>

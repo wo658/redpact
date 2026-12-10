@@ -11,13 +11,9 @@ describe("routes", () => {
     ["#/history/commit", { page: "history", tab: "commit" }],
     ["#/history/changes", { page: "history", tab: "changes" }],
     ["#/history/tree", { page: "history", tab: "tree" }],
-    ["#/agents/runs", { page: "agents", tab: "runs" }],
-    ["#/agents/skills", { page: "agents", tab: "skills" }],
-    ["#/agents/permissions", { page: "agents", tab: "permissions" }],
+    ["#/agents", { page: "agents" }],
     ["#/infra/services", { page: "infra", tab: "services" }],
     ["#/infra/architecture", { page: "infra", tab: "architecture" }],
-    ["#/settings/repository", { page: "settings", tab: "repository" }],
-    ["#/settings/app", { page: "settings", tab: "app" }],
     ["#/setup", { page: "setup" }],
     ["#/setup/co-1", { page: "setup", checkout: "co-1" }],
   ];
@@ -32,17 +28,22 @@ describe("routes", () => {
   });
 
   it.each([
-    ["#/inbox", { page: "history", tab: "commit" }],
-    ["", { page: "history", tab: "commit" }],
-    ["#/", { page: "history", tab: "commit" }],
-    ["#/nowhere", { page: "history", tab: "commit" }],
+    ["#/inbox", { page: "history", tab: "changes" }],
+    ["", { page: "history", tab: "changes" }],
+    ["#/", { page: "history", tab: "changes" }],
+    ["#/nowhere", { page: "history", tab: "changes" }],
     ["#/work/co-1", { page: "work", checkout: "co-1", tab: "report" }],
     ["#/work/co-1/deliver", { page: "work", checkout: "co-1", tab: "report" }],
-    ["#/work", { page: "history", tab: "commit" }],
-    ["#/history", { page: "history", tab: "commit" }],
-    ["#/agents", { page: "agents", tab: "runs" }],
+    ["#/work", { page: "history", tab: "changes" }],
+    ["#/history", { page: "history", tab: "changes" }],
+    // Agents had Runs, Skills and Permissions tabs; old links open the page.
+    ["#/agents/runs", { page: "agents" }],
+    ["#/agents/skills", { page: "agents" }],
+    ["#/agents/permissions", { page: "agents" }],
     ["#/infra", { page: "infra", tab: "services" }],
-    ["#/settings", { page: "settings", tab: "repository" }],
+    // Settings is a window over a page now, not a page of its own.
+    ["#/settings", { page: "history", tab: "changes" }],
+    ["#/settings/app", { page: "history", tab: "changes" }],
     ["#/work/a%2Fb/tests", { page: "work", checkout: "a/b", tab: "tests" }],
     // Only the Diff tab opens on a file.
     ["#/work/co-1/tests/a.ts", { page: "work", checkout: "co-1", tab: "tests" }],

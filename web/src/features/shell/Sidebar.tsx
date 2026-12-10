@@ -6,8 +6,8 @@ import { routeHref, type Page, type Route } from "../../model/route";
 import { StateDot } from "../../ui/StateBadge";
 
 const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
-  { page: "history", label: "History", icon: History, to: { page: "history", tab: "commit" } },
-  { page: "agents", label: "Agents", icon: Bot, to: { page: "agents", tab: "runs" } },
+  { page: "history", label: "History", icon: History, to: { page: "history", tab: "changes" } },
+  { page: "agents", label: "Agents", icon: Bot, to: { page: "agents" } },
   { page: "infra", label: "Infra", icon: Database, to: { page: "infra", tab: "services" } },
   { page: "setup", label: "Set up", icon: ListChecks, to: { page: "setup" } },
 ];
@@ -20,14 +20,11 @@ export function Sidebar({
   inbox,
   infra,
   setup,
-  version,
-  update,
   sample,
   offline,
   showStart,
-  toggle,
+  onOpenSettings,
 }: {
-  toggle?: React.ReactNode;
   route: Route;
   projects: Project[];
   project: Project | undefined;
@@ -35,24 +32,23 @@ export function Sidebar({
   inbox: Inbox | undefined;
   infra: { word: string; tone: string } | null;
   setup: { word: string; tone: string } | null;
-  version: string | undefined;
-  // update names a newer release, when there is one to install.
-  update?: string;
   // The client is the mock: the page shows sample data, not a runtime's.
   sample?: boolean;
   offline: boolean;
   // Get started is listed until the first repository is added, or while open.
   showStart?: boolean;
+  onOpenSettings: () => void;
 }) {
   const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});
   return (
     <nav className="side" aria-label="Workspace">
-      {!offline && project && (
-        <div className="side-project-row">
-          <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />
-          {toggle}
-        </div>
-      )}
+      {/* The shell's round sidebar button floats over the room kept at the
+          head's right end, beside the project. */}
+      <div className="side-head">
+        {!offline && project && (
+          <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} onSettings={onOpenSettings} />
+        )}
+      </div>
 
       <div className="side-nav">
         {showStart && (
@@ -94,7 +90,7 @@ export function Sidebar({
                   {...current(on)}
                 >
                   <StateDot label={state.label} tone={state.tone} />
-                  <span className="ell">{r.branch}</span>
+                  <BranchName branch={r.branch} />
                   {state.note && (
                     <span className="t-meta" style={{ marginLeft: "auto", flex: "none" }}>
                       {state.note}
@@ -106,45 +102,66 @@ export function Sidebar({
           </section>
         ))}
 
-      <div className="side-foot t-meta">
-        <a
-          className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
-          href={routeHref({ page: "settings", tab: "repository" })}
-          {...current(route.page === "settings")}
-        >
-          <Settings className="icon icon-sm" aria-hidden="true" />
-          Settings
-        </a>
-        {offline ? (
-          <span className="tone-fail">runtime unreachable</span>
-        ) : sample ? (
-          <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
-            Sample data
-          </span>
-        ) : update ? (
-          <a className="side-foot-link tone-info" href={routeHref({ page: "settings", tab: "app" })}>
-            {update} available
-          </a>
-        ) : (
-          <span>{version}</span>
-        )}
-        {(offline || !project) && toggle}
-      </div>
+      {/* The design's sidebar has no foot. The version and any update are in
+          Settings; Settings itself is in the project menu, so it stays here
+          only when there is no menu to hold it. */}
+      {(offline || !project || sample) && (
+        <div className="side-foot t-meta">
+          {(offline || !project) && (
+            <button type="button" className="side-foot-link" onClick={onOpenSettings}>
+              <Settings className="icon icon-sm" aria-hidden="true" />
+              Settings
+            </button>
+          )}
+          {offline ? (
+            <span className="tone-idle">runtime unreachable</span>
+          ) : (
+            sample && (
+              <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
+                Sample data
+              </span>
+            )
+          )}
+        </div>
+      )}
     </nav>
   );
 }
 
-function SideWord({ word, tone }: { word: string; tone: string }) {
+// SideWord is a page's state beside its link, grey as the sidebar's other
+// words: a service down or a repository to set up blocks no merge.
+function SideWord({ word }: { word: string; tone: string }) {
   return (
-    <span className={`t-meta tone-${tone}`} style={{ marginLeft: "auto" }}>
+    <span className="t-meta" style={{ marginLeft: "auto" }}>
       {word}
+    </span>
+  );
+}
+
+// BranchName greys a branch's prefix (feat/, fix/) so the name reads first.
+function BranchName({ branch }: { branch: string }) {
+  const cut = branch.lastIndexOf("/") + 1;
+  return (
+    <span className="ell">
+      {cut > 0 && <span className="branch-prefix">{branch.slice(0, cut)}</span>}
+      <span className="branch-name">{branch.slice(cut)}</span>
     </span>
   );
 }
 
 // ProjectSwitcher heads the sidebar: the current project, and a menu of the
 // others. Projects change rarely, so they live here rather than in a header.
-function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; current: Project; onPick: (id: string) => void }) {
+function ProjectSwitcher({
+  projects,
+  current,
+  onPick,
+  onSettings,
+}: {
+  projects: Project[];
+  current: Project;
+  onPick: (id: string) => void;
+  onSettings: () => void;
+}) {
   const repos = (n: number) => (n === 1 ? "1 repository" : `${n} repositories`);
   return (
     <Menu>
@@ -157,7 +174,7 @@ function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; c
           <ChevronsUpDown className="icon" aria-hidden="true" />
         </button>
       </Menu.Trigger>
-      <Menu.Content align="start" minWidth={220}>
+      <Menu.Content align="start" minWidth={256}>
         {projects.map((p) => (
           <Menu.Item key={p.id} onSelect={() => onPick(p.id)}>
             <span className="row" style={{ width: "100%" }}>
@@ -169,6 +186,13 @@ function ProjectSwitcher({ projects, current, onPick }: { projects: Project[]; c
             </span>
           </Menu.Item>
         ))}
+        <Menu.Separator />
+        <Menu.Item onSelect={onSettings}>
+          <span className="row" style={{ width: "100%" }}>
+            <span style={{ flex: "1 1 auto" }}>Settings…</span>
+            <kbd className="t-meta">⌘,</kbd>
+          </span>
+        </Menu.Item>
       </Menu.Content>
     </Menu>
   );

@@ -149,13 +149,13 @@ export function LoginDialog({ onClose, onDone }: { onClose: () => void; onDone: 
           </p>
         )}
         {(login.status === "failed" || login.status === "canceled") && (
-          <p className="t-meta tone-fail" role="alert">
+          <p className="t-meta tone-idle" role="alert">
             {login.error ?? "The sign-in stopped."}
           </p>
         )}
         <p className="t-meta">{uiCopy.loginDialog.tokenPrivacy}</p>
         {error && (
-          <p className="t-meta tone-fail" role="alert">
+          <p className="t-meta tone-idle" role="alert">
             {error}
           </p>
         )}

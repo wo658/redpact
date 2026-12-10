@@ -10,6 +10,42 @@
 @layer app {
   /* Tokens: the app's names pointing at the SDK's semantic tokens, so both
      themes come from the SDK. */
+  /* macOS system colours, read from AppKit (aqua and darkAqua, in sRGB):
+     neutral greys, and systemBlue for controls. The SDK's own tokens point
+     at them so its parts follow. The sidebar sits on the window's grey
+     canvas and the content runs flat beside it; in dark the sidebar is the
+     lighter of the two, as in Finder. Secondary text is one step darker
+     than secondaryLabelColor in light, which is under 4.5:1 on white. */
+  :root {
+    --color-surface: light-dark(#ffffff, #1e1e1e);
+    --color-surface-secondary: light-dark(#eff2f3, #282828);
+    --color-surface-tertiary: light-dark(#f2f2f2, #2f2f2f);
+    --color-surface-elevated: light-dark(#ffffff, #2a2a2a);
+    --color-surface-elevated-secondary: light-dark(#f5f5f5, #323232);
+    --color-text: light-dark(#262626, #dddddd);
+    --color-text-secondary: light-dark(#6e6e6e, #9a9a9a);
+    --color-text-tertiary: light-dark(#8a8a8a, #7a7a7a);
+    --color-border: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 12%));
+    --color-ring: #007aff;
+    --color-background-primary-solid: #007aff;
+    --color-background-primary-solid-hover: light-dark(#0068da, #1a88ff);
+    --color-background-primary-solid-active: light-dark(#005bc0, #3395ff);
+    --color-text-primary-solid: #ffffff;
+    --link-primary-text-color: light-dark(#0068da, #3b9dff);
+    /* Controls as macOS sizes them: 24, 32, 36 and 40px, 13px text and 16px
+       icons, 12px from a pill's side to its word. */
+    --control-size-xs: 1.5rem;
+    --control-size-sm: 2rem;
+    --control-size-md: 2.25rem;
+    --control-size-lg: 2.5rem;
+    --control-font-size-md: 0.8125rem;
+    --control-icon-size-sm: 1rem;
+    --control-icon-size-md: 1rem;
+    --control-gutter-xs: 0.625rem;
+    --control-gutter-sm: 0.75rem;
+    --control-gutter-md: 0.75rem;
+    --control-gutter-pill-scaling: 1;
+  }
   :root {
     --font-sans: "Inter Variable", Inter, ui-sans-serif, -apple-system, system-ui, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -29,6 +65,8 @@
        surfaces; one lighter SDK step passes. */
     --warn: light-dark(var(--color-text-warning), var(--orange-300));
     --info: var(--color-text-info);
+    --caution: light-dark(var(--yellow-700), var(--yellow-400));
+    --draft: var(--color-text-discovery);
     --ok-bg: var(--color-background-success-soft-alpha);
     --bad-bg: var(--color-background-danger-soft-alpha);
     --warn-bg: var(--color-background-warning-soft-alpha);
@@ -58,7 +96,7 @@
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font: 400 0.875rem/1.25rem var(--sans);
+    font: 400 0.8125rem/1.125rem var(--sans);
     -webkit-font-smoothing: antialiased;
   }
   /* Not the SDK's link buttons: this layer wins over theirs. */
@@ -91,8 +129,8 @@
     font-weight: 600;
   }
   .t-body {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
   }
   .t-strong {
     font-weight: 600;
@@ -134,8 +172,19 @@
   .tone-fail {
     color: var(--bad);
   }
-  .tone-warn {
+  .tone-warn,
+  .tone-busy {
     color: var(--warn);
+  }
+  .tone-caution {
+    color: var(--caution);
+  }
+  .tone-draft {
+    color: var(--draft);
+  }
+  .Badge.badge-caution {
+    --badge-background-color: var(--color-background-caution-soft-alpha);
+    --badge-text-color: var(--caution);
   }
   .tone-run,
   .tone-info {
@@ -150,18 +199,6 @@
     display: flex;
     min-height: 100vh;
   }
-  .workspace-bar {
-    position: fixed;
-    z-index: 12;
-    top: 4px;
-    left: 6px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    max-width: calc(100% - 12px);
-    background: var(--bg);
-  }
   .sidebar-toggle {
     display: grid;
     place-items: center;
@@ -174,19 +211,15 @@
   .sidebar-toggle:hover {
     background: var(--surface);
   }
-  @media (min-width: 961px) {
-    .workspace-bar {
-      position: sticky;
-      top: 8px;
-      align-self: flex-start;
-      margin: 8px 0 0 8px;
-    }
-  }
+  /* The content runs flat to the window's edges beside the sidebar, parted
+     from it by one hairline: nothing floats, as in Finder and Xcode. */
   .shell-main {
     flex: 1 1 0;
     min-width: 0;
     display: flex;
     flex-direction: column;
+    background: var(--surface);
+    border-inline-start: 1px solid var(--border);
   }
   /* Every page has the same frame: its header spans the page and stays
      pinned at the top, so the title, tabs and actions never move between
@@ -214,7 +247,7 @@
     z-index: 5;
     margin: -28px 0 calc(-1 * var(--page-gap));
     padding: 28px 0 var(--header-gap);
-    background: var(--bg);
+    background: var(--surface);
   }
   /* Menus and popovers open above that band: Radix copies the content's
      z-index (auto) onto its wrapper, which left them under the header. */
@@ -268,50 +301,27 @@
     top: 0;
     height: 100vh;
     overflow-y: auto;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
+    background: var(--bg);
     display: flex;
     flex-direction: column;
     padding: 16px 12px;
     gap: 16px;
   }
   @media (max-width: 960px) {
-    .workspace-bar {
-      inset: 0 0 auto;
-      height: 40px;
-      max-width: none;
-      padding-inline: 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    .shell-main {
-      padding-top: 40px;
-    }
-    .shell-main .page > header {
-      top: 40px;
-    }
-    .shell-main .page-fill {
-      height: calc(100vh - 40px);
-    }
     .sidebar-backdrop {
       position: fixed;
-      inset: 40px 0 0;
+      inset: 0;
       z-index: 10;
       background: rgb(0 0 0 / 25%);
     }
     .side {
       position: fixed;
       z-index: 11;
-      top: 40px;
+      top: 0;
       bottom: 0;
       height: auto;
       max-width: 100%;
-      padding-top: 16px;
     }
-  }
-  .side-project-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
   }
   .side-project {
     min-width: 0;
@@ -346,8 +356,7 @@
     background: var(--hover);
   }
   .side-link.is-on {
-    background: var(--selected);
-    font-weight: 600;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .side-count {
     margin-left: auto;
@@ -376,7 +385,7 @@
     color: var(--text);
   }
   .side-item.is-on {
-    background: var(--selected);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .side-item:hover {
     background: var(--hover);
@@ -394,11 +403,12 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
     color: inherit;
-  }
-  .side-foot-link.is-on {
-    color: var(--text);
-    font-weight: 600;
+    font: inherit;
+    cursor: pointer;
   }
 
   /* Branch and ref chips */
@@ -557,30 +567,11 @@
     gap: 4px;
     min-width: 0;
   }
-  .ph-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
   .ph-actions {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
     align-items: center;
-  }
-  .crumb {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .work-head {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
   }
 
   /* Tabs */
@@ -629,7 +620,9 @@
     gap: 16px;
     padding: var(--row-y) var(--card-x);
     border-top: 1px solid var(--border);
-    color: inherit !important;
+    /* Important so a link row is not link-coloured; --text rather than
+       inherit so a picked row's white (it sets --text) still gets through. */
+    color: var(--text) !important;
   }
   .list-row:first-child {
     border-top: 0;
@@ -913,19 +906,6 @@
     display: flex;
     flex-direction: column;
   }
-  .viewer-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--card-head-h);
-    padding: 0 var(--card-x-tools) 0 var(--card-x);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-2);
-  }
-  /* A bar that starts with an icon button. */
-  .viewer-bar.has-lead {
-    padding-left: var(--card-x-tools);
-  }
   .code {
     flex: 1 1 auto;
     min-height: 0;
@@ -1064,44 +1044,120 @@
   #work-panel[aria-label="Report"] .artifact > .report-body {
     padding-inline: max(32px, calc((100% - 720px) / 2 + 32px));
   }
-  #work-panel[aria-label="Tests"] .work-content > .stack {
-    width: min(100%, 1200px);
-    margin-inline: auto;
+  /* Tests: the run's tests beside the picked one's log. No rule between
+     them: space and the log's own well tell them apart. */
+  .tests {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 360px;
+    overflow: hidden;
   }
-  /* Align the name, outcome and log control across the run. */
-  .test-row {
-    grid-template-columns: minmax(0, 1fr) minmax(88px, 20%) minmax(64px, auto);
-    min-height: 44px;
-    padding-block: 8px;
-    border-bottom: 1px solid var(--border);
+  .tests-side {
+    flex: 0 0 var(--side, 360px);
+    min-height: 0;
+    overflow: auto;
+    padding: 8px;
   }
-  .test-row h3,
-  .test-name {
+  .tests-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .test-pick {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: none;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .test-pick:disabled {
+    cursor: default;
+  }
+  .test-pick:disabled:hover {
+    background: none;
+  }
+  /* A test's failed cases hang off a guide line under it, as in an outline,
+     so they read as its children rather than as more tests. */
+  .test-cases {
+    margin-inline-start: 12px;
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--border-strong);
+  }
+  .test-text {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .failure-details {
-    padding: 0 var(--card-x) 12px;
+  .test-pick .mono {
+    font-size: 0.8125rem;
   }
-  .failure-details > .row {
-    justify-content: flex-end;
+  .test-pick.is-on .tone-fail {
+    color: inherit;
   }
-  @container (max-width: 400px) {
-    .test-row {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 4px;
-    }
+  .tests > .side-splitter {
+    width: 8px;
   }
-  .failure-list,
-  .work-content > .list {
-    container-type: inline-size;
+  .tests-log {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 8px 8px 0;
   }
-  .test-row > :last-child {
-    justify-self: end;
+  .tests-log > .log {
+    min-height: 100%;
+    overflow: visible;
   }
   /* Service row and the worktree copies table. */
+  /* Name and its line on the left, the state at the far right. */
+  /* As the design draws Services: rows on hairlines inset 16px from the
+     panel's edges, 48px high, the name 13px/500, a 96px state badge. */
+  .svc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 16px 16px;
+  }
+  .svc-panel.is-centered {
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 52px);
+    box-sizing: border-box;
+  }
+  .svc-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .svc-row {
-    grid-template-columns: 96px minmax(0, 1fr);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+  .svc-row:first-child {
+    border-top: 0;
+  }
+  .svc-title {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .svc-row > .Badge {
+    width: 96px;
+    justify-content: flex-start;
   }
   .svc-name {
     display: flex;
@@ -1168,7 +1224,6 @@
   .ag-pane > .log {
     flex: 1 1 auto;
     min-height: 0;
-    border-radius: 0 0 var(--r-lg) var(--r-lg);
   }
   .ag-list {
     flex: none;
@@ -1241,16 +1296,7 @@
       white-space: normal;
     }
   }
-  /* Settings: a scope (Project, App) of titled groups of rows. */
-  .set-scope {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .set-scope + .set-scope {
-    padding-top: var(--page-gap);
-    border-top: 1px solid var(--border);
-  }
+  /* Settings: titled groups of rows in a pane of the settings window. */
   .set-row {
     grid-template-columns: 120px minmax(0, 1fr) auto;
   }
@@ -1268,17 +1314,9 @@
     align-items: center;
     flex-wrap: wrap;
   }
-  .set-panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--page-gap);
-  }
-  /* A group's note sits under its title, a scope's note close to its heading. */
+  /* A group's note sits under its title. */
   .set-note {
     margin: -4px 0 8px;
-  }
-  .set-scope > .set-note {
-    margin: -8px 0 0;
   }
   .set-row {
     align-items: start;
@@ -1921,7 +1959,7 @@
   }
   .g-row {
     display: grid;
-    grid-template-columns: 88px minmax(0, 1fr) 64px 64px 80px;
+    grid-template-columns: 88px minmax(0, 1fr) 96px 96px 80px;
     align-items: center;
     gap: 12px;
     width: 100%;
@@ -2016,7 +2054,7 @@
     --badge-text-color: light-dark(var(--orange-700), var(--orange-300));
   }
   /* The SDK's danger icon badge keeps a light fill in dark mode. */
-  [data-theme="dark"] .EmptyMessage-IconBadge[data-color="danger"] {
+  [data-theme="dark"] .state-icon.is-danger {
     --badge-background-color: var(--color-background-danger-soft-alpha);
   }
   /* Verdict banners: only the title and icon carry the color. */
@@ -2029,10 +2067,7 @@
   .compact-page.page-wide {
     --content-max: none;
   }
-  .compact-page.work-tests {
-    --content-max: 1200px;
-  }
-  .page.compact-page:where(:not(.page-wide, .work-tests)) {
+  .page.compact-page:where(:not(.page-wide)) {
     --content-max: 960px;
   }
   .page.compact-page {
@@ -2063,23 +2098,8 @@
   .compact-page .tab {
     padding-block: 8px;
   }
-  .compact-page .work-head {
-    gap: 0;
-  }
-  .work-head .ph-text,
-  .work-views {
-    display: flex;
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .work-head .ph-actions,
   .report-tools {
     margin-left: auto;
-  }
-  .work-views {
-    min-height: 40px;
-    padding-inline: var(--card-x);
   }
   .compact-page .card,
   .compact-page .artifact {
@@ -2147,9 +2167,6 @@
   .compact-page .work-content {
     gap: 12px;
   }
-  .work-content .viewer-bar > :last-child {
-    margin-left: auto;
-  }
   .work-content .files-side .card-head {
     justify-content: space-between;
   }
@@ -2164,10 +2181,6 @@
   }
   .history-panes.side-by-side {
     flex-direction: row;
-  }
-  .work-head .ph-actions .Button {
-    min-height: 26px;
-    height: 26px;
   }
 }
 
@@ -2188,14 +2201,9 @@
     max-width: 760px;
     margin-inline: auto;
   }
-  .work-head .ph .Badge {
-    height: 26px;
-    font-size: 12px;
-  }
-  .work-head .ph .Button {
-    font-size: 12px;
-  }
-  #agents-panel.is-split {
+  /* The runs layout asks its panel's width, not the window's, whether the
+     list fits beside the output. */
+  .tab-panel.is-split {
     container-type: inline-size;
   }
   .runs-layout {
@@ -2207,12 +2215,12 @@
   .runs-layout > .side-splitter {
     display: none;
   }
-  @container (min-width: 1300px) {
+  @container (min-width: 860px) {
     .runs-layout {
       flex-direction: row;
     }
     .runs-layout > .ag-list {
-      width: min(var(--side, 760px), calc(100% - 400px));
+      width: min(var(--side, 600px), calc(100% - 360px));
       max-height: none !important;
     }
     .runs-layout > .splitter {
@@ -2220,8 +2228,8 @@
     }
     .runs-layout > .side-splitter {
       display: block;
-      width: 1px;
-      background: var(--border);
+      width: 8px;
+      background: transparent;
     }
     .runs-layout > .side-splitter::after {
       content: "";
@@ -2287,125 +2295,1539 @@
   line-height: 1;
 }
 
-/* Work header, two rows in the way Linear heads a pull request: the first
-   says where the work is (repo, branch, state, More actions) over a hairline;
-   the second holds the tabs and their tools, then the one decision and Ask.
-   Every control there is a 28px pill so the row reads as one set. */
-@layer app {
-  .work-head .ph {
-    min-height: 44px;
-    border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  }
-  .work-head .ph-text {
-    gap: 4px;
-  }
-  .work-head .crumb {
-    gap: 4px;
-    font-size: 0.8125rem;
-  }
-  .work-head .ph-title {
-    gap: 4px;
-  }
-  .work-head .ph-title > .icon {
-    width: 15px;
-    height: 15px;
-  }
-  .work-head .t-title {
-    font: 500 0.8125rem/1.25rem var(--sans);
-  }
-  .ph-state {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    margin-left: 2px;
-    font-size: 0.8125rem;
-    color: var(--muted);
-  }
-  .work-views {
-    min-height: 44px;
-  }
-  .work-views .ph-actions {
-    margin-left: auto;
-    gap: 8px;
-  }
-  .work-views .tabs {
-    gap: 8px;
-  }
-  .work-views .tab {
-    height: 26px;
-    padding: 0 12px;
-    margin: 0;
-    border: 0;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
-    font: 500 0.78125rem/1 var(--sans);
-  }
-  .work-views .tab.is-on {
-    box-shadow: none;
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-    font-weight: 500;
-  }
-  .work-views .tab-count {
-    background: none;
-    padding: 0;
-    font-weight: 500;
-  }
-  .work-views .report-tools {
-    margin-left: 0;
-  }
-  .work-views .ph-actions .Button,
-  .work-views .report-tools .Button,
-  .work-views .report-tools [class*="SelectControl"] {
-    min-height: 28px;
-    height: 28px;
-    font-size: 0.78125rem;
-  }
-  .work-views .split-btn {
-    gap: 0;
-  }
-  .work-views .split-btn > .Button:nth-child(2) {
-    margin-left: -1px;
-  }
-}
-
 /* Under the work header the tabs' content shares the header's surface: no
    grey bar or rule starts a second band, the way Linear's diff sits under
    its tabs. Only the file list keeps a faint line beside the diff. */
 @layer app {
-  .work-content .viewer-bar {
-    border-bottom: 0;
-    background: transparent;
-  }
   .work-content .files-side {
     border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
   }
   .work-content .files-side > .tree {
     padding-top: 4px;
   }
-  .work-views .tab-count .add,
-  .work-views .tab-count .del {
-    font-size: 0.75rem;
-  }
 }
 
 /* On the Report tab its own tools follow the tabs after a short rule: the
    version and Copy belong to the report, not to the work. */
 @layer app {
-  .work-views .report-tools:not(:empty) {
+  .report-version {
+    padding: 0 8px 0 12px;
+    font: 500 0.75rem/1 var(--mono);
+    color: var(--muted);
+  }
+  /* The version sits in the tool group as a borderless pill, in mono. */
+  .report-version-slot {
+    position: relative;
+    display: inline-flex;
+  }
+  .report-version-slot .SelectControl {
+    min-height: 28px;
+    height: 28px;
+    font: 500 0.75rem/1 var(--mono);
+  }
+  /* The worktree changed after this version was written. */
+  .stale-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--muted);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+}
+
+/* Toolbar: one 52px row, as Xcode's. The page's name on the left, its view
+   switch in the middle, its tools on the right. No line at rest: an edge
+   and a soft shadow show only once content scrolls under it. */
+@layer app {
+  .page > header.ph {
+    padding: 0 16px;
+    margin: 0;
+    background: var(--surface);
+    animation: toolbar-edge linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 8px;
+  }
+  @keyframes toolbar-edge {
+    to {
+      box-shadow:
+        0 1px 0 var(--border),
+        0 8px 16px -12px rgb(0 0 0 / 25%);
+    }
+  }
+  /* Toolbar groups are filled grey capsules with no edge, as Fork draws
+     them, so they stand apart from the white bar rather than melt into it.
+     In light they take the sidebar's cool grey one step darker, so the bar
+     and the sidebar read as one family; the sidebar's own grey is too
+     faint on white. */
+  .page .ph {
+    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 5%, var(--bg)), rgb(255 255 255 / 9%));
+    /* What is on rises out of the grey track, as a macOS segmented control
+       draws its picked segment: white with a soft shadow, a lighter grey at
+       night. */
+    --toolbar-on: light-dark(var(--surface), rgb(255 255 255 / 20%));
+    --toolbar-on-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 0 0 0.5px rgb(0 0 0 / 6%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding-inline: 16px;
+  }
+  .page .ph .t-title {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .page .ph-text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .page .ph-views {
+    justify-self: center;
+    display: flex;
+  }
+  .page .ph-actions {
+    justify-self: end;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .page .ph-views:empty,
+  .page .ph-actions:empty {
+    display: block;
+  }
+
+  /* The view switch: segments in one grey track; the shown one is raised. */
+  .ph-views .tabs,
+  .ph-views .repo-picker {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    height: 36px;
+    align-items: center;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--toolbar-fill);
+  }
+  /* Wide segments, as a macOS window's view switch, so each view's name
+     reads at a glance; a narrow window gets the compact ones back. */
+  .ph-views .tab,
+  .ph-views .repo-picker button {
+    justify-content: center;
+    min-width: 128px;
+    height: 32px;
+    padding: 0 20px;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    font: 500 0.8125rem/1 var(--sans);
+    color: color-mix(in srgb, var(--text) 60%, transparent) !important;
+  }
+  @media (max-width: 1100px) {
+    .ph-views .tab,
+    .ph-views .repo-picker button {
+      min-width: 76px;
+      padding: 0 16px;
+    }
+  }
+  .ph-views .tab:hover,
+  .ph-views .repo-picker button:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .ph-views .tab.is-on,
+  .ph-views .repo-picker button[aria-pressed="true"] {
+    background: var(--toolbar-on);
+    box-shadow: var(--toolbar-on-shadow);
+    font-weight: 500;
+    color: var(--text) !important;
+  }
+}
+
+/* Toolbar groups: grey capsules on the bar (--toolbar-fill). A button in one
+   is a ghost; a button that is on is raised as the view switch's segment. */
+@layer app {
+  .page .ph-actions {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .work-views .report-tools:not(:empty)::before {
-    content: "";
+  .tool-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--toolbar-fill);
+  }
+  .tool-group .Button {
+    min-height: 32px;
+    height: 32px;
+    font-size: 0.8125rem;
+  }
+  .tool-group .Button svg {
+    width: 16px;
+    height: 16px;
+  }
+  /* A split button: the decision, a hairline, then its options. */
+  .tool-group.split-btn {
+    gap: 0;
+  }
+  .tool-group.split-btn > .Button:last-child {
+    width: 28px;
+    min-width: 28px;
+  }
+  .split-sep {
     width: 1px;
     height: 16px;
-    margin-inline: 4px;
-    background: color-mix(in srgb, var(--text) 20%, transparent);
+    background: var(--border);
   }
-  .report-version {
-    padding: 0 4px;
-    font: 500 0.78125rem/1 var(--sans);
+  .tool-group .Button[aria-pressed="true"] {
+    background: var(--toolbar-on);
+    box-shadow: var(--toolbar-on-shadow);
+  }
+  .tool-group.split-btn > .Button:first-child {
+    padding-inline: 12px;
+  }
+  .ph-views .tab-count {
+    background: none;
+    padding: 0;
+    font: 500 0.75rem/1 var(--mono);
+  }
+  /* The branch is the window's title; it opens its own copy menu. It is
+     drawn as the toolbar's other groups are, one grey capsule of their
+     height. */
+  .branch-menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px 0 16px;
+    border-radius: 999px;
+    background: var(--toolbar-fill);
+    font: 600 0.8125rem/1.125rem var(--mono);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .branch-menu:hover,
+  .branch-menu[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--text) 6%, var(--toolbar-fill));
+  }
+  .branch-menu .icon {
+    flex: none;
     color: var(--muted);
+  }
+  .ph .t-title:has(> .branch-menu) {
+    min-width: 0;
+    display: flex;
+  }
+  .ask-compose {
+    position: relative;
+  }
+  .ask-compose .ask-request {
+    color: var(--muted);
+  }
+}
+@layer app {
+  .tool-group.split-btn > .Button {
+    border-radius: 999px;
+  }
+  .ask-compose:has(> .ask-request) {
+    flex-wrap: wrap;
+  }
+  .ask-compose:has(> .ask-request) > .Textarea-Container {
+    flex-basis: 100%;
+  }
+  .ask-compose > .ask-request {
+    margin-right: auto;
+  }
+}
+
+/* A reading column (Settings, Get started): one column, at most 720px,
+   starting 32px under the toolbar, in the middle of the panel. */
+@layer app {
+  .page.compact-page.page-read {
+    --content-max: 720px;
+  }
+  .page-read > :not(header) {
+    padding-top: 32px;
+    padding-bottom: 40px;
+  }
+}
+@layer app {
+  .start-overview {
+    margin: 0 0 24px;
+    white-space: pre-line;
+  }
+}
+
+/* Selection follows focus, as macOS draws it: the picked row of the list
+   that has focus is blue with white text. Until another list takes focus,
+   the page's main list (data-list="main") counts as focused. A picked row
+   anywhere else is grey. Inside a blue row, buttons and badges turn to a
+   white wash so they stay visible. */
+@layer app {
+  :root {
+    --pick: color-mix(in srgb, var(--text) 7%, transparent);
+  }
+  .list-row.is-on,
+  .tree-row[aria-selected="true"],
+  .ag-table tr.is-on,
+  .g-row.is-on {
+    background: var(--pick);
+  }
+  [data-list]:focus-within :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on),
+  .page:not(:has([data-list]:focus-within))
+    [data-list="main"]
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on) {
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 80%);
+    --diff-insert: #ffffff;
+    --diff-delete: #ffffff;
+    --border: rgb(255 255 255 / 25%);
+    background: var(--color-background-primary-solid);
+    color: #ffffff;
+  }
+  [data-list]:focus-within
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on)
+    :is(.Badge, .Button, .chip, .tree-mark),
+  .page:not(:has([data-list]:focus-within))
+    [data-list="main"]
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on)
+    :is(.Badge, .Button, .chip, .tree-mark) {
+    background: rgb(255 255 255 / 20%);
+    border-color: transparent;
+    box-shadow: none;
+    color: #ffffff;
+  }
+  /* Rows are at least 36px high. The commit graph keeps its own row height,
+     which its lanes are drawn to. */
+  .list-row,
+  .ag-table tr {
+    min-height: 36px;
+  }
+}
+
+/* The bar over an open file, as Xcode's jump bar: the path, folders grey and
+   the file in the text colour, then a diff's change count and steppers. No
+   line under it; the code's own surface parts it. */
+@layer app {
+  .file-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 8px 0 16px;
+  }
+  .file-path {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font: 400 0.8125rem/1.125rem var(--sans);
+    color: var(--muted);
+  }
+  .file-path-sep {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: color-mix(in srgb, var(--muted) 60%, transparent);
+  }
+  .file-path-name {
+    font-weight: 500;
+    color: var(--text);
+  }
+  .file-bar-changes {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .file-bar-changes > span {
+    margin-right: 4px;
+  }
+}
+
+/* Beside the picked run, the list keeps the columns a person scans: the
+   run's kind, branch, state, start and its Stop. The rest shows in the run. */
+@layer app {
+  /* As the design draws Runs: a 600px list of rounded rows, no rules
+     between them, beside the picked run's output. */
+  .ag-list {
+    padding: 8px 16px 16px;
+  }
+  .ag-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ag-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto auto auto auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 8px 10px; /* off-grid: the design's run row inset */
+    border-radius: 14px;
+    cursor: pointer;
+    font-size: 0.8125rem;
+  }
+  .ag-row:hover {
+    background: var(--hover);
+  }
+  .ag-row.is-on {
+    background: var(--pick);
+  }
+  [data-list]:focus-within .ag-row.is-on,
+  .page:not(:has([data-list]:focus-within)) [data-list="main"] .ag-row.is-on {
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 80%);
+    background: var(--color-background-primary-solid);
+    color: #ffffff;
+  }
+  [data-list]:focus-within .ag-row.is-on :is(.Badge, .Button),
+  .page:not(:has([data-list]:focus-within)) [data-list="main"] .ag-row.is-on :is(.Badge, .Button) {
+    background: rgb(255 255 255 / 20%);
+    border-color: transparent;
+    box-shadow: none;
+    color: #ffffff;
+  }
+  .ag-role,
+  .ag-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ag-role {
+    gap: 0;
+  }
+  .ag-role .ag-pick {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .ag-work {
+    display: flex;
+    align-items: center;
+    gap: 6px; /* off-grid: the design's gap before a version */
+    min-width: 0;
+  }
+  .ag-branch {
+    font: 400 0.8125rem/1.125rem var(--mono);
+  }
+  .ag-branch .branch-prefix {
+    color: var(--muted);
+  }
+  .ag-branch .branch-name {
+    font-weight: 500;
+  }
+  .ag-num {
+    font: 400 0.75rem/1rem var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .ag-stop {
+    display: flex;
+    justify-content: flex-end;
+    width: 56px;
+  }
+  .ag-pane {
+    gap: 8px;
+    padding: 16px 16px 16px 8px;
+  }
+  .ag-pane-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 4px;
+    min-width: 0;
+  }
+  .ag-pane-head h2 {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .ag-pane > .log {
+    border-radius: 18px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+    padding: 12px 16px;
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+}
+@layer app {
+  .tab-failures {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+    color: var(--bad);
+  }
+  .tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-background-danger-solid, #ff383c);
+  }
+}
+
+/* Get started reads as one column: the five steps in a row across its top,
+   as a setup assistant numbers them, then the shown step, its title at 17px
+   and its buttons at the bottom right. */
+@layer app {
+  .page-read .start {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .page-read .start-steps {
+    border: 0;
+    background: none;
+  }
+  .page-read .start-steps ol {
+    display: flex;
+    gap: 4px;
+    padding: 0;
+  }
+  .page-read .start-steps li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .page-read .start-step {
+    justify-content: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .page-read .start-step > .t-meta {
+    display: none;
+  }
+  .page-read .start-step.is-on {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  .page-read .start-body {
+    max-width: none;
+  }
+  .page-read .start-body h2 {
+    font: 600 1.0625rem/1.5rem var(--sans);
+  }
+  .page-read .start-body .start-actions,
+  .page-read .start-body .row:last-child:has(> .Button) {
+    justify-content: flex-end;
+  }
+}
+
+/* Sizes and colours taken from the design boards (macOS on shadcn Luma).
+   Later rules in this layer win, so this block restates what the boards
+   measure rather than editing each older rule. */
+@layer app {
+  :root {
+    /* Hover and a picked row are grey, never a blue tint. */
+    --hover: color-mix(in srgb, var(--text) 5%, transparent);
+    --selected: color-mix(in srgb, var(--text) 7%, transparent);
+    --term-bg: light-dark(#f5f5f7, #18181a);
+  }
+  /* Status words: red only for what blocks a merge, so passing, warning and
+     informational words are grey. */
+  .tone-pass,
+  .tone-warn,
+  .tone-info {
+    color: var(--muted);
+  }
+  /* A state as an 8px dot. */
+  .state-dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: light-dark(#c7c7cc, #48484a);
+  }
+  /* Work states are fully coloured, in macOS system colours: blue waits
+     for a person, orange is under way, red blocks, yellow proves nothing,
+     green is done and purple was never handed in. */
+  .state-dot.tone-pass {
+    background: light-dark(#34c759, #30d158);
+  }
+  .state-dot.tone-fail {
+    background: light-dark(#ff383c, #ff4245);
+  }
+  .state-dot.tone-warn,
+  .state-dot.tone-busy {
+    background: light-dark(#ff8d28, #ff9230);
+  }
+  .state-dot.tone-run,
+  .state-dot.tone-info {
+    background: light-dark(#0088ff, #0091ff);
+  }
+  .state-dot.tone-caution {
+    background: light-dark(#ffcc00, #ffd600);
+  }
+  .state-dot.tone-draft {
+    background: light-dark(#cb30e0, #db34f2);
+  }
+  /* A branch's state on the graph takes the same colours as its dot. */
+  .ref > .tone-pass {
+    color: var(--ok);
+  }
+  .ref > .tone-warn {
+    color: var(--warn);
+  }
+  .ref > .tone-info {
+    color: var(--info);
+  }
+  /* Badges: 24px pills, 12px medium text, 14px icons. */
+  .Badge[data-size="sm"] {
+    height: 24px;
+    gap: 6px; /* off-grid: the design's badge spacing */
+    padding: 0 10px 0 8px; /* off-grid: the design's badge padding */
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .Badge[data-size="sm"] svg,
+  .Badge[data-size="sm"] .icon {
+    width: 14px;
+    height: 14px;
+  }
+  /* Small icon buttons (steppers, copy): 24px with 12px icons. */
+  .Button[data-size="xs"] svg,
+  .Button[data-size="2xs"] svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* Sidebar. */
+  .side {
+    padding: 12px;
+  }
+  .side-project {
+    height: 44px;
+    padding: 0 8px;
+    border-radius: 14px;
+  }
+  .side-project .t-strong {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+  .side-link,
+  .side-item {
+    gap: 10px; /* off-grid: the design's sidebar row spacing */
+    border-radius: 14px;
+  }
+  .side-link {
+    font: 500 0.8125rem/1.125rem var(--sans);
+  }
+  .side-link .icon {
+    color: var(--muted);
+  }
+  .side-group-title {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 8px;
+    font: 600 0.6875rem/0.875rem var(--sans);
+    color: var(--muted);
+  }
+  .side-item {
+    font: 400 0.8125rem/1.125rem var(--mono);
+  }
+  .side-item .branch-name {
+    font-weight: 500;
+  }
+  .side-item .branch-prefix {
+    color: var(--muted);
+  }
+  .side-link:hover,
+  .side-item:hover,
+  .side-project:hover {
+    background: var(--hover);
+  }
+  .side-link.is-on,
+  .side-item.is-on {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  /* The sidebar is a list too: its picked row is blue while it has focus. */
+  .side:focus-within .side-item.is-on,
+  .side:focus-within .side-link.is-on {
+    background: var(--color-background-primary-solid);
+    color: #fff !important;
+  }
+  .side:focus-within :is(.side-item, .side-link).is-on :is(.icon, .t-meta, .branch-prefix) {
+    color: rgb(255 255 255 / 80%);
+  }
+  .side-foot {
+    border-top: 0;
+  }
+
+  /* In a narrow window the drawer's button sits at the toolbar's left end,
+     as Finder's does. */
+  .ph-text > .sidebar-toggle {
+    margin-left: -8px;
+  }
+  .sidebar-toggle {
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .sidebar-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .ph-text .side-count {
+    margin-left: 0;
+    background: none;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* Lists: grey hover. */
+  .list-row:hover,
+  .ag-table tbody tr:hover {
+    background: var(--hover);
+  }
+
+  /* Empty, loading and error states. */
+  .state {
+    padding: 40px 24px;
+  }
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .state-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .state-icon > svg {
+    width: 24px;
+    height: 24px;
+  }
+  .state-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 384px;
+  }
+  .state-title {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .state-desc {
+    font-size: 0.8125rem;
+    line-height: 1.625;
+    color: var(--muted);
+  }
+  .state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* Pane dividers are invisible at rest. */
+  .side-by-side > .side-splitter {
+    border: 0;
+  }
+  .side-by-side > .side-splitter:hover,
+  .side-by-side > .side-splitter:focus-visible {
+    background: transparent;
+  }
+  .side-by-side > .side-splitter::before {
+    content: "";
+    width: 4px;
+    height: 32px;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .side-by-side > .side-splitter:hover::before,
+  .side-by-side > .side-splitter:focus-visible::before,
+  .side-by-side > .side-splitter:active::before {
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+}
+
+/* With no page (runtime unreachable), an empty toolbar holds the sidebar's
+   open button above the message. */
+@layer app {
+  .page-bare {
+    flex: none;
+  }
+  .page-bare + .offline {
+    min-height: calc(100vh - 52px);
+  }
+}
+
+/* Ask panel, Tests log and Report tools at the design's sizes. */
+@layer app {
+  .compact-page .review > .side-splitter {
+    margin-inline: 0;
+  }
+  .compact-page .review > .ask,
+  .review > .ask {
+    border-inline-start: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .ask > .card-head {
+    min-height: 44px;
+    padding: 0 8px;
+    border-bottom: 0;
+  }
+  .ask > .card-head h2,
+  .ask > .card-head .t-section {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .ask-head-tools .Button {
+    height: 32px;
+    min-height: 32px;
+  }
+  .ask-head-tools .Button[data-uniform] {
+    width: 32px;
+  }
+  .conv-content {
+    gap: 20px;
+    padding: 8px 12px;
+  }
+  .conv-empty {
+    padding: 24px;
+  }
+  .msg-user > .msg-content {
+    max-width: 85%;
+    padding: 8px 14px; /* off-grid: the design's bubble padding */
+    border-radius: 16px 16px 4px 16px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    font-size: 0.8125rem;
+    line-height: 1.625;
+  }
+  .msg-assistant {
+    padding-left: 34px; /* off-grid: the 24px mark, then 10px to the text */
+  }
+  .msg-assistant > .msg-content {
+    padding: 2px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.625;
+  }
+  .ask-avatar {
+    width: 24px;
+    height: 24px;
+  }
+  /* The composer: the request button and Send sit inside the text box. */
+  .ask-compose {
+    display: block;
+    padding: 8px;
+    border-top: 0;
+  }
+  .ask-compose .Textarea-Container {
+    border-radius: 16px;
+  }
+  .ask-compose textarea {
+    min-height: 88px;
+    padding: 12px 48px 40px 12px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .ask-compose > .ask-request {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    margin: 0;
+  }
+  .ask-compose > .Button[type="submit"] {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+
+  /* Logs: a grey well with 20px lines; the failing line is tinted red
+     with a rule at its start. */
+  .log {
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--term-bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+    line-height: 1.25rem;
+  }
+  .log .hl {
+    margin: 0 -16px;
+    padding: 0 16px;
+    background: color-mix(in srgb, #ff383c 10%, transparent);
+    box-shadow: inset 2px 0 0 #ff383c;
+  }
+}
+
+/* Diff and History at the design's sizes. */
+@layer app {
+  .tree-row {
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px 0 calc(var(--depth) * 12px + 8px);
+    border-radius: 12px;
+  }
+  .tree-row[aria-selected="true"] .tree-name {
+    font-weight: 500;
+  }
+  .tree-stat {
+    display: flex;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+  .tree-mark {
+    font-weight: 600;
+  }
+  .file-bar {
+    padding: 0 8px;
+  }
+  .file-path {
+    padding: 0 4px;
+  }
+  .file-bar .Button {
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+  }
+
+  /* History: flat panes, the picked commit a rounded row. */
+  .g-row {
+    grid-template-columns: 88px minmax(0, 1fr) 96px 64px 96px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 0.8125rem;
+  }
+  .g-row.is-on .g-msg {
+    font-weight: 500;
+  }
+  .g-row .chip,
+  .g-msg .chip {
+    padding: 0 8px;
+    border-radius: 8px;
+    font-weight: 500;
+  }
+  .commit-info {
+    padding: 16px 20px;
+  }
+  .commit-info .t-meta {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
+/* Settings and Set up at the design's sizes: groups are rows on hairlines,
+   not cards; labels are grey 13px in a 180px column. */
+@layer app {
+  .page-read > :not(header) {
+    padding-inline: 24px;
+    padding-bottom: 32px;
+  }
+  .set-title,
+  .set-title :is(h2, h3, .t-body, .t-strong) {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .compact-page .set-title,
+  .set-title {
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+  }
+  .set-note {
+    margin: 0 0 4px;
+    line-height: 1.375;
+  }
+  .set-list {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .set-list > .list-row,
+  .set-list > li {
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .set-row {
+    grid-template-columns: 180px minmax(0, 1fr) auto;
+    gap: 16px;
+    min-height: 36px;
+    padding: 10px 0; /* off-grid: the design's row padding */
+    font-size: 0.8125rem;
+  }
+  .set-row > :first-child {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .set-main {
+    font-size: 0.8125rem;
+  }
+  .set-main .t-meta {
+    line-height: 1.375;
+  }
+  .set-end {
+    align-self: start;
+  }
+  .set-row code {
+    font-size: 0.8125rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .set-chip {
+    padding: 2px 6px; /* off-grid: the design's chip padding */
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    line-height: 1rem;
+  }
+  .set-kv {
+    grid-template-columns: 72px minmax(0, 1fr);
+    margin-top: 4px;
+  }
+  .set-link {
+    font-size: 0.75rem;
+    color: var(--accent-text) !important;
+  }
+
+  /* The settings window: over the dimmed, blurred page as macOS Settings,
+     a sidebar that picks the part beside the pane that shows it. */
+  .set-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%));
+    backdrop-filter: blur(4px);
+  }
+  .set-win {
+    display: flex;
+    width: min(760px, 100%);
+    height: min(720px, 100%);
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8125rem;
+    box-shadow:
+      0 16px 48px rgb(0 0 0 / 20%),
+      0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .set-win:focus {
+    outline: none;
+  }
+  .set-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 196px;
+    flex: none;
+    padding: 12px;
+    overflow-y: auto;
+    background: var(--bg);
+  }
+  .set-side-title {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 8px;
+    margin-bottom: 4px;
+  }
+  .set-side-group {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 8px;
+    margin-top: 8px;
+    font: 600 0.6875rem/0.875rem var(--sans);
+    color: var(--muted);
+  }
+  .set-side-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: 500 0.8125rem/1.125rem var(--sans);
+    text-align: left;
+    cursor: pointer;
+  }
+  .set-side-item .icon {
+    color: var(--muted);
+  }
+  .set-side-item:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .set-side-item.is-on {
+    background: var(--color-background-primary-solid);
+    color: #fff;
+  }
+  .set-side-item.is-on .icon {
+    color: #fff;
+  }
+  .set-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    border-left: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .set-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    flex: none;
+    padding: 0 10px 0 20px; /* off-grid: the close button's hit area centres on the design's 20px inset */
+  }
+  .set-head-title {
+    margin: 0;
+    font: 600 0.9375rem/1.25rem var(--sans);
+  }
+  .set-head-title.mono {
+    font: 600 0.8125rem/1.125rem var(--mono);
+  }
+  .set-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .set-icon-button:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text);
+  }
+  .set-back {
+    margin-left: -8px;
+  }
+  .set-close {
+    margin-left: auto;
+  }
+  .set-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px; /* off-grid: the design's gap between groups */
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 20px 28px; /* off-grid: the design's pane inset */
+  }
+  /* Rows sit in a faint rounded box; a group with no rows draws none. */
+  .set-body .set-list {
+    margin-top: 4px;
+    padding: 0 14px; /* off-grid: the design's box inset */
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text) 3.5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .set-body .set-list:empty {
+    display: none;
+  }
+  .set-body .set-list > :last-child {
+    border-bottom: 0;
+  }
+  .set-body .set-row {
+    grid-template-columns: 128px minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 40px;
+  }
+  .set-body .set-row > :first-child {
+    color: var(--text);
+  }
+  .set-body .set-named {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .set-repo {
+    width: 100%;
+    align-items: center;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .set-repo:hover > :first-child {
+    text-decoration: underline;
+  }
+  .set-repo > .icon,
+  .set-row > .icon {
+    color: var(--muted);
+  }
+  .set-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .set-choice {
+    min-width: 96px;
+    justify-content: space-between;
+  }
+
+  /* Set up: the repository list is a plain 260px column. */
+  .setup {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .compact-page .setup-repos,
+  .setup-repos {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 12px;
+  }
+  .setup-repos > .card-head {
+    min-height: 28px;
+    padding: 0 8px;
+    border-bottom: 0;
+  }
+  .setup-repos > .card-head :is(h2, .t-section) {
+    font: 600 0.6875rem/0.875rem var(--sans);
+    color: var(--muted);
+  }
+  .setup-repos > .list {
+    gap: 2px;
+  }
+  .wt-row {
+    padding: 6px 10px; /* off-grid: the design's row padding */
+    border-top: 0;
+    border-radius: 14px;
+  }
+  .setup-repo-line .t-strong {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .wt-row .mono {
+    font-size: 0.8125rem;
+  }
+  .setup .ask-list,
+  .setup .ask-compose {
+    max-width: none;
+  }
+  .setup .ask {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .proposal {
+    border: 0;
+    border-radius: 18px;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .proposal > .card-head {
+    min-height: 0;
+    padding: 14px; /* off-grid: the design's card padding */
+    border-bottom: 0;
+  }
+  .proposal > .log {
+    max-height: none;
+    margin: 0 14px 14px; /* off-grid: the design's card padding */
+    border-radius: 14px;
+  }
+  .proposal-foot {
+    border-top: 0;
+    gap: 12px;
+  }
+}
+
+/* Dialogs at the design's sizes: 448px wide, 24px in, the title with no
+   rule under it, the page blurred behind. */
+@layer app {
+  .dialog-backdrop {
+    backdrop-filter: blur(4px);
+  }
+  .compact-page .dialog,
+  .dialog {
+    width: min(448px, 100%);
+    border: 0;
+    border-radius: 28px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .dialog > .card-head {
+    min-height: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .dialog > .card-head :is(h2, .t-section) {
+    font: 500 1rem/1.5rem var(--sans);
+  }
+  .dialog-body {
+    gap: 24px;
+    padding: 0;
+    font-size: 0.8125rem;
+  }
+  .dialog-field > :is(span, legend):first-child {
+    font: 500 0.8125rem/1.125rem var(--sans);
+  }
+  .dialog textarea {
+    min-height: 120px;
+    font-size: 0.8125rem;
+  }
+  .dialog .Textarea-Container {
+    border-radius: 16px;
+  }
+}
+
+/* Toasts as the design draws them: an inverted box at the bottom right,
+   dark on the light theme and a raised grey on the dark one, so it stands
+   off any page; the kind's mark, a 13px title and grey text, actions as
+   links. Menus and popovers stay light. */
+@layer app {
+  .toast-region {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+  .toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 400px;
+    max-width: 100%;
+    flex: none;
+    padding: 14px 8px 14px 14px; /* off-grid: the design's toast padding */
+    border-radius: 18px; /* off-grid: the design's rounded-2xl */
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 70%);
+    --hover: rgb(255 255 255 / 12%);
+    --accent-text: #5aa9ff;
+    background: light-dark(#1d1d1f, #3a3a3c);
+    color: var(--text);
+    box-shadow:
+      0 8px 24px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 50%)),
+      0 0 0 1px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%));
+  }
+  .toast-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    color: rgb(255 255 255 / 80%);
+  }
+  .toast-mark .icon,
+  .toast-mark .toast-spin {
+    width: 16px;
+    height: 16px;
+  }
+  .toast-mark.tone-fail {
+    color: #ff6961;
+  }
+  .toast-mark.tone-run {
+    color: var(--accent-text);
+  }
+  .toast-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .toast-title {
+    font: 600 0.8125rem/1.25rem var(--sans);
+  }
+  .toast-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px; /* off-grid: the design's toast text spacing */
+    font-size: 0.8125rem;
+    line-height: 1.375;
+    color: var(--muted);
+  }
+  .toast-text p,
+  .toast-text ul {
+    margin: 0;
+  }
+  .toast a:not(.toast-btn),
+  .toast-link {
+    width: fit-content;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 500 0.8125rem/1.25rem var(--sans);
+    color: var(--accent-text) !important;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .toast a:not(.toast-btn):hover,
+  .toast-link:hover {
+    text-decoration: underline;
+  }
+  .toast-actions {
+    display: flex;
+    gap: 12px;
+  }
+  .toast-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .toast-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .toast-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* Badges carry their state's icon, 14px, as the design draws them. */
+@layer app {
+  .state-badge > .state-badge-icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+}
+
+/* Folding the sidebar. The frame narrows to nothing while the sidebar keeps
+   its width inside it, so the rows slide out rather than squeeze, and the
+   one round button glides from beside the project to the toolbar's left
+   end on the same curve; the toolbar's title makes room for it. */
+@layer app {
+  .shell {
+    --side-width: 240px;
+    --side-ease: 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .side-frame {
+    flex: none;
+    width: var(--side-width);
+    overflow: clip;
+    transition:
+      width var(--side-ease),
+      visibility 0s;
+  }
+  .side-frame.is-collapsed {
+    width: 0;
+    visibility: hidden;
+    transition:
+      width var(--side-ease),
+      visibility 0s 280ms;
+  }
+  /* The head is the toolbar's 52px row, from the window's top, so the
+     project, the button and the page's title share one centre line and
+     the button only slides sideways. It cancels the sidebar's top padding. */
+  .side-head {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: var(--toolbar-height);
+    margin-top: -12px;
+    padding-right: 40px;
+  }
+  .side-head > .side-project {
+    flex: 1 1 auto;
+  }
+  .sidebar-toggle-float {
+    position: fixed;
+    z-index: 6;
+    top: var(--toggle-top);
+    left: var(--toggle-left-open);
+    /* It takes the colour of the ground it sits on: the sidebar's while
+       beside the project, the toolbar's once it has moved there. */
+    border: 1px solid var(--border);
+    background: var(--bg);
+    transition:
+      left var(--side-ease),
+      background-color var(--side-ease),
+      color 120ms;
+  }
+  .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  }
+  .shell.is-collapsed .sidebar-toggle-float {
+    background: var(--surface);
+  }
+  .shell.is-collapsed .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  }
+  .shell {
+    --toolbar-height: 52px;
+    --toggle-top: calc((var(--toolbar-height) - 32px) / 2);
+    --toggle-left-open: calc(var(--side-width) - 12px - 32px);
+    --toggle-left-shut: 12px;
+  }
+  .shell.is-collapsed .sidebar-toggle-float {
+    left: var(--toggle-left-shut);
+  }
+  .shell .page .ph-text {
+    transition: padding-left var(--side-ease);
+  }
+  .shell.is-collapsed .page .ph-text {
+    padding-left: 36px;
+  }
+  .shell.is-collapsed .shell-main {
+    border-inline-start-color: transparent;
+  }
+  @media (max-width: 960px) {
+    .side-frame {
+      width: auto;
+      overflow: visible;
+    }
+    .side-head {
+      height: auto;
+      margin-top: 0;
+      padding-right: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .side-frame,
+    .sidebar-toggle-float,
+    .shell .page .ph-text {
+      transition: none;
+    }
   }
 }

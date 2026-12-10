@@ -1,10 +1,9 @@
-import { EmptyMessage } from "@openai/apps-sdk-ui/components/EmptyMessage";
 import { CircleAlert, Inbox, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 // StateMessage stands in for content that is not there: an empty list
 // ("Nothing to review") or a failure ("Could not load the report"), with
-// what to do about it. It is the SDK's EmptyMessage with the app's icons.
+// what to do about it. It is drawn as the Luma design's empty state.
 export function StateMessage({
   kind = "empty",
   title,
@@ -24,18 +23,18 @@ export function StateMessage({
 }) {
   const Icon = icon ?? (kind === "error" ? CircleAlert : Inbox);
   const H = `h${heading}` as const;
+  // As the design draws it: a 48px grey tile with a 24px icon, an 18px
+  // title and one grey sentence, all centred.
   return (
     <div className="state">
-      <EmptyMessage fill="static">
-        <EmptyMessage.Icon size={heading === 1 ? "md" : "sm"} color={kind === "error" ? "danger" : "secondary"}>
-          <Icon aria-hidden="true" />
-        </EmptyMessage.Icon>
-        <EmptyMessage.Title>
-          <H style={{ font: "inherit" }}>{title}</H>
-        </EmptyMessage.Title>
-        {description && <EmptyMessage.Description>{description}</EmptyMessage.Description>}
-        {action && <EmptyMessage.ActionRow>{action}</EmptyMessage.ActionRow>}
-      </EmptyMessage>
+      <span className="state-icon" aria-hidden="true">
+        <Icon />
+      </span>
+      <div className="state-text">
+        <H className="state-title">{title}</H>
+        {description && <div className="state-desc">{description}</div>}
+      </div>
+      {action && <div className="state-actions">{action}</div>}
     </div>
   );
 }

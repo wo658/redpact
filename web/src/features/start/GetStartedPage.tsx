@@ -60,46 +60,49 @@ export function GetStartedPage({ signIn: LoginDialog }: { signIn: SignInDialog }
   const next = (from: StepId) => setPicked(order[order.indexOf(from) + 1]);
 
   return (
-    <div className="page">
-      <PageHeader title={uiCopy.getStartedPage.title} description={uiCopy.getStartedPage.overview} />
-      <div className="start">
-        <nav className="card start-steps" aria-label="Get started steps">
-          <ol>
-            {order.map((s, i) => {
-              const state = s === "done" ? undefined : done[s] ? "Done" : s === shown ? undefined : "To do";
-              return (
-                <li key={s}>
-                  <button
-                    type="button"
-                    className={`start-step${s === shown ? " is-on" : ""}`}
-                    aria-current={s === shown ? "step" : undefined}
-                    onClick={() => setPicked(s)}
-                  >
-                    <StepMark done={Boolean(done[s])} number={i + 1} />
-                    <span className="t-strong">{stepNames[s]}</span>
-                    {state && <span className={`t-meta${state === "Done" ? " tone-pass" : ""}`}>{state}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-        <section className="card card-pad start-body">
-          {!shown && <Status loading />}
-          {shown === "machine" && <MachineStep env={env.data} error={env.error} onRefresh={env.refresh} onNext={() => next("machine")} />}
-          {shown === "claude" && (
-            <ClaudeStep
-              check={check.data}
-              loading={check.loading}
-              onRefresh={check.refresh}
-              dialog={LoginDialog}
-              onNext={() => next("claude")}
-            />
-          )}
-          {shown === "repos" && <ReposStep rows={rows} onNext={() => next("repos")} />}
-          {shown === "tests" && <TestsStep rows={rows} loading={tests.loading} onNext={() => next("tests")} />}
-          {shown === "done" && <DoneStep />}
-        </section>
+    <div className="page compact-page page-read">
+      <PageHeader title={uiCopy.getStartedPage.title} />
+      <div className="start-read">
+        <p className="t-meta start-overview">{uiCopy.getStartedPage.overview}</p>
+        <div className="start">
+          <nav className="card start-steps" aria-label="Get started steps">
+            <ol>
+              {order.map((s, i) => {
+                const state = s === "done" ? undefined : done[s] ? "Done" : s === shown ? undefined : "To do";
+                return (
+                  <li key={s}>
+                    <button
+                      type="button"
+                      className={`start-step${s === shown ? " is-on" : ""}`}
+                      aria-current={s === shown ? "step" : undefined}
+                      onClick={() => setPicked(s)}
+                    >
+                      <StepMark done={Boolean(done[s])} number={i + 1} />
+                      <span className="t-strong">{stepNames[s]}</span>
+                      {state && <span className={`t-meta${state === "Done" ? " tone-pass" : ""}`}>{state}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          <section className="card card-pad start-body">
+            {!shown && <Status loading />}
+            {shown === "machine" && <MachineStep env={env.data} error={env.error} onRefresh={env.refresh} onNext={() => next("machine")} />}
+            {shown === "claude" && (
+              <ClaudeStep
+                check={check.data}
+                loading={check.loading}
+                onRefresh={check.refresh}
+                dialog={LoginDialog}
+                onNext={() => next("claude")}
+              />
+            )}
+            {shown === "repos" && <ReposStep rows={rows} onNext={() => next("repos")} />}
+            {shown === "tests" && <TestsStep rows={rows} loading={tests.loading} onNext={() => next("tests")} />}
+            {shown === "done" && <DoneStep />}
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -165,7 +168,7 @@ function LevelIcon({ level }: { level: "ok" | "error" | "warning" }) {
   }
   return (
     <CircleAlert
-      className={`icon ${level === "error" ? "tone-fail" : "tone-warn"}`}
+      className={`icon ${level === "error" ? "tone-idle" : "tone-warn"}`}
       aria-label={level === "error" ? "Missing" : "Warning"}
     />
   );
@@ -329,7 +332,7 @@ function ReposStep({ rows, onNext }: { rows: RepoRow[]; onNext: () => void }) {
           </Button>
         </div>
         {error && (
-          <p className="t-meta tone-fail" role="alert">
+          <p className="t-meta tone-idle" role="alert">
             {error}
           </p>
         )}
@@ -424,7 +427,7 @@ function DoneStep() {
     <>
       <StepHead title={uiCopy.getStartedPage.doneTitle}>{uiCopy.getStartedPage.nextSteps}</StepHead>
       <div className="start-actions">
-        <a className="start-link is-primary" href={routeHref({ page: "history", tab: "commit" })}>
+        <a className="start-link is-primary" href={routeHref({ page: "history", tab: "changes" })}>
           Open History
         </a>
       </div>

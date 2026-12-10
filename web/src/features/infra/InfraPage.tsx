@@ -1,7 +1,6 @@
 import { uiCopy } from "../../ui/copy";
 import { Toast } from "../../ui/Toast";
-import { Button } from "@openai/apps-sdk-ui/components/Button";
-import { Network, RotateCcw } from "lucide-react";
+import { Database, Network } from "lucide-react";
 import { Fragment } from "react";
 import { useDiagram, useStack } from "../../api/queries";
 import type { Project, ServiceState, StackService } from "../../api/types";
@@ -16,7 +15,8 @@ import { Status } from "../../ui/status";
 import { Tabs } from "../../ui/Tabs";
 
 const tabLabels: Record<InfraTab, string> = { services: "Services", architecture: "Architecture" };
-const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "fail" };
+// A service down blocks no merge, so it is grey as the design draws it.
+const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "idle" };
 const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "Starting", down: "Down" };
 
 // InfraPage: the project's services and an agent-drawn
@@ -24,14 +24,17 @@ const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "
 // for leases, so the page does not list them yet.
 export function InfraPage({ project, tab }: { project: Project; tab: InfraTab }) {
   return (
-    <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page"}>
-      <PageHeader title="Infra">
-        <Tabs
-          label="Infra"
-          panel="infra-panel"
-          tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
-        />
-      </PageHeader>
+    <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page page-wide"}>
+      <PageHeader
+        title="Infra"
+        views={
+          <Tabs
+            label="Infra"
+            panel="infra-panel"
+            tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
+          />
+        }
+      />
       {tab === "architecture" ? <Architecture project={project} /> : <Services projectId={project.id} />}
     </div>
   );
@@ -41,50 +44,52 @@ function Services({ projectId }: { projectId: string }) {
   const { data, loading, error, refresh } = useStack(projectId);
   if (!data) {
     return (
-      <div id="infra-panel" role="tabpanel" aria-label="Services">
+      <div id="infra-panel" role="tabpanel" aria-label="Services" className="tab-panel svc-panel is-centered">
         <Status loading={loading} error={error} />
       </div>
     );
   }
   const down = engineDown(data.services);
   return (
-    <div id="infra-panel" role="tabpanel" aria-label="Services" className="tab-panel">
+    <div
+      id="infra-panel"
+      role="tabpanel"
+      aria-label="Services"
+      className={data.services.length === 0 ? "tab-panel svc-panel is-centered" : "tab-panel svc-panel"}
+    >
       {down && (
+        // Grey, as the design draws it: no test of this work failed; the
+        // engine is away, and the note stays until it is back.
         <Toast
-          color="danger"
+          color="warning"
+          persist
           title={down}
           description={uiCopy.infraPage.dockerUnavailable}
           actions={
-            <Button color="secondary" variant="outline" size="sm" pill onClick={refresh}>
-              <RotateCcw className="icon" aria-hidden="true" />
+            <button type="button" className="toast-link" onClick={refresh}>
               Check again
-            </Button>
+            </button>
           }
         />
       )}
-      <section>
-        {data.services.length === 0 ? (
-          <div className="card">
-            <StateMessage title={uiCopy.infraPage.noServices} description={uiCopy.infraPage.servicesInstructions} />
-          </div>
-        ) : (
-          <ul className="card list" aria-label="Services">
-            {data.services.map((s) => (
-              <ServiceRow key={s.name} s={s} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {data.services.length === 0 ? (
+        <StateMessage icon={Database} title={uiCopy.infraPage.noServices} description={uiCopy.infraPage.servicesInstructions} />
+      ) : (
+        <ul className="svc-list" aria-label="Services">
+          {data.services.map((s) => (
+            <ServiceRow key={s.name} s={s} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 function ServiceRow({ s }: { s: StackService }) {
   return (
-    <li className="list-row svc-row" aria-label={s.name}>
-      <StateBadge label={serviceLabel[s.state]} tone={serviceTone[s.state]} />
+    <li className="svc-row" aria-label={s.name}>
       <span className="svc-name">
-        <span className="t-strong">{s.name}</span>
+        <span className="svc-title">{s.name}</span>
         <span className="t-meta ell">
           {serviceParts(s).map((p, i) => (
             <Fragment key={i}>
@@ -94,6 +99,7 @@ function ServiceRow({ s }: { s: StackService }) {
           ))}
         </span>
       </span>
+      <StateBadge label={serviceLabel[s.state]} tone={serviceTone[s.state]} />
     </li>
   );
 }

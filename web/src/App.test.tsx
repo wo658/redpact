@@ -59,27 +59,30 @@ describe("App", () => {
         <App sample={sample} />
       </ClientProvider>,
     );
-    await within(sidebar()).findByRole("link", { name: "Settings" });
+    await within(sidebar()).findByRole("button", { name: /switch project/ });
     expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
   });
 
-  it("remembers a collapsed workspace across visits", async () => {
-    const storage = new Map<string, string>();
+  it("hides the sidebar from its round button and keeps the choice", async () => {
+    // Node may lack storage; the choice lives in this one.
+    const kept = new Map<string, string>();
     vi.stubGlobal("localStorage", {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
     });
-    const first = mount();
-    await screen.findByRole("heading", { name: "History" });
-    const switcher = within(sidebar()).getByRole("button", { name: /switch project/ });
-    const close = within(sidebar()).getByRole("button", { name: "Close sidebar" });
-    expect(switcher.nextElementSibling).toBe(close);
-    fireEvent.click(close);
-    expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
-    first.unmount();
     mount();
-    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
-    expect(sidebar()).toBeTruthy();
+    await screen.findByRole("heading", { name: "History" });
+    // jsdom has no `inert` property, only the attribute.
+    const folded = () => document.getElementById("workspace-sidebar")!.hasAttribute("inert");
+    expect(folded()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(folded()).toBe(true);
+    cleanup();
+    mount();
+    await screen.findByRole("heading", { name: "History" });
+    expect(folded()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(folded()).toBe(false);
   });
 
   it("lays out the sidebar: project, pages, then worktree status groups", async () => {
@@ -101,7 +104,8 @@ describe("App", () => {
     expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
     // Set up counts the repositories that have no settings yet.
     expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
-    expect(await within(nav).findByText("v0.1.0")).toBeTruthy();
+    // The design's sidebar has no foot: the version is in Settings.
+    expect(within(nav).queryByText("v0.1.0")).toBeNull();
   });
 
   it("switches projects from the top of the sidebar", async () => {
@@ -137,8 +141,10 @@ describe("App", () => {
     let version = "v0.1.0";
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
-    mount({ ...client, getHealth: async () => ({ version }) });
-    expect(await within(sidebar()).findByText("v0.1.0")).toBeTruthy();
+    const getHealth = vi.fn(async () => ({ version }));
+    mount({ ...client, getHealth });
+    await screen.findByRole("heading", { level: 1, name: "History" });
+    await waitFor(() => expect(getHealth).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
     // `redpact update` and the next command restart the runtime; this page
     // still runs the old build's code.
@@ -155,16 +161,6 @@ describe("App", () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it("points to Settings when a newer release is published", async () => {
-    const client = createMockClient();
-    mount({
-      ...client,
-      getUpdate: async () => ({ current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: false }),
-    });
-    const link = await within(sidebar()).findByRole("link", { name: "v0.2.0 available" });
-    expect(link.getAttribute("href")).toBe("#/settings/app");
-  });
-
   it("opens work from History: the branch, its state, and Report, Tests and Diff tabs", async () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
@@ -172,45 +168,45 @@ describe("App", () => {
     const review = await screen.findByRole("link", { name: "Open the review" });
     await go(review.getAttribute("href")!);
     expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
-    expect(screen.getByText("Ready")).toBeTruthy();
     const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Diff+312 −10"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
-    // The More actions menu holds the other ways on, then copies the branch and the worktree path.
-    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
-      "Request changes…",
-      "Copy branch name",
-      "Copy worktree path",
-    ]);
+    // No More menu: the branch's own menu copies its name and the worktree path.
+    fireEvent.keyDown(screen.getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
   });
 
   it("shows the last run's new failures in the Tests tab", async () => {
     mount();
     const panel = await openWork("co-2", "tests");
-    expect(await within(panel).findByRole("heading", { name: "2 new failures vs main" })).toBeTruthy();
-    expect(within(panel).getByRole("region", { name: "capture_is_idempotent" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "2 new failures" })).toBeTruthy();
+    expect(await within(panel).findByRole("button", { name: "capture_is_idempotent, PaymentClientTest" })).toBeTruthy();
   });
 
-  it("gives Changes and Report the whole window and keeps Tests in a column", async () => {
+  it("counts a running run's finished tests on the Tests tab", async () => {
     mount();
-    for (const tab of ["changes", "report"] as const) {
+    await openWork("co-3", "tests");
+    expect(await screen.findByLabelText("1 of 2 tests finished")).toBeTruthy();
+  });
+
+  it("gives every tab the whole window, so a test's log fills its pane", async () => {
+    mount();
+    for (const tab of ["changes", "report", "tests"] as const) {
       const page = (await openWork("co-1", tab)).closest(".page")!;
       expect(page.classList.contains("page-wide")).toBe(true);
       expect(page.classList.contains("page-fill")).toBe(true);
     }
-    const tests = await openWork("co-1", "tests");
-    expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
   });
 
-  it("shows the branch's changes in Changes as a unified diff, with no view to pick", async () => {
+  it("shows the branch's changes in Changes as one diff with no @@ headers, with no view to pick", async () => {
     mount();
     const panel = await openWork("co-1", "changes");
     expect(await within(panel).findByRole("tree", { name: "Changed files" })).toBeTruthy();
     expect(within(panel).queryByRole("radiogroup", { name: "View" })).toBeNull();
-    expect(within(panel).getAllByText(/^@@ -\d+,\d+ \+\d+,\d+ @@$/).length).toBeGreaterThan(0);
+    // No @@ header: the gutter already numbers the lines.
+    expect(within(panel).queryAllByText(/^@@ /)).toEqual([]);
   });
 
   it("keeps the commit list above the selected commit on wide screens", async () => {
@@ -230,7 +226,7 @@ describe("App", () => {
       within(screen.getByRole("tablist", { name: "Commit" }))
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Commit", "Changes", "File tree"]);
+    ).toEqual(["Changes", "File tree", "Commit"]);
     await go("#/history/tree");
     expect(await screen.findByRole("tree", { name: /^Files at / })).toBeTruthy();
   });
@@ -245,34 +241,64 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "No agent works in billing-api yet" })).toBeTruthy();
   });
 
-  it("keeps settings at the bottom of the sidebar, text size among them", async () => {
+  // As a Mac app's Settings…: in the app's menu, the project menu here,
+  // and on ⌘, from anywhere; a window over the current screen, not a page.
+  it("opens settings over the current screen from the project menu and with ⌘,", async () => {
     mount();
-    await go("#/settings/app");
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(sidebar()).getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
-    const sizes = screen.getByRole("radiogroup", { name: "Text size" });
-    expect(within(sizes).getByRole("radio", { checked: true }).textContent).toBe("100%");
+    await go("#/history/changes");
+    const switcher = await within(sidebar()).findByRole("button", { name: /switch project/ });
+    expect(within(sidebar()).queryByRole("link", { name: "Settings" })).toBeNull();
+    fireEvent.keyDown(switcher, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: /Settings…/ });
+    expect(item.textContent).toContain("⌘,");
     await act(async () => {
-      fireEvent.click(within(sizes).getByRole("radio", { name: "113%" }));
+      fireEvent.click(item);
     });
-    expect(document.documentElement.style.fontSize).toBe("18px");
-    expect(
-      within(await screen.findByRole("listitem", { name: "claude" })).getByText(
-        "claude plugin install redpact --marketplace wo658/redpact --scope user",
-      ),
-    ).toBeTruthy();
-    await go("#/settings/repository");
-    expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();
+    const win = await screen.findByRole("dialog", { name: "Settings" });
+    expect(window.location.hash).toBe("#/history/changes");
+    expect(screen.getByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+    fireEvent.keyDown(win, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
+    await act(async () => {
+      fireEvent.keyDown(window, { key: ",", metaKey: true });
+    });
+    expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
+    // Following a link out of Settings closes it.
+    await go("#/infra/services");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
   });
 
-  it("shows Infra's services and Agents' tabs", async () => {
+  it("sets the text size in settings", async () => {
+    mount();
+    await within(sidebar()).findByRole("button", { name: /switch project/ });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: ",", metaKey: true });
+    });
+    const win = await screen.findByRole("dialog", { name: "Settings" });
+    fireEvent.click(within(win).getByRole("button", { name: "This browser" }));
+    const size = within(win).getByRole("button", { name: "Text size: 100%" });
+    fireEvent.keyDown(size, { key: "Enter" });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: "113%" }));
+    });
+    expect(document.documentElement.style.fontSize).toBe("18px");
+    fireEvent.click(within(win).getByRole("button", { name: "Agents" }));
+    expect(
+      within(await screen.findByRole("listitem", { name: "Codex" })).getByText(
+        "codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows Infra's services and the agents' runs", async () => {
     mount();
     await go("#/infra/services");
     expect(await screen.findByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
     expect(await screen.findByText("postgres")).toBeTruthy();
+    // An old link to a removed Agents tab still opens the page.
     await go("#/agents/skills");
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Skills");
+    expect(await screen.findByRole("list", { name: "Agents Redpact started" })).toBeTruthy();
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });

@@ -68,12 +68,16 @@ export function FileTree({
   onSelect,
   label,
   expandAll = false,
+  main = false,
 }: {
   entries: TreeEntry[];
   selected: string | undefined;
   onSelect: (path: string) => void;
   label: string;
   expandAll?: boolean;
+  // The page's main list: its picked row is blue until another list takes
+  // focus, as macOS draws the list that has focus.
+  main?: boolean;
 }) {
   const { nodes, folders } = useMemo(() => buildNodes(entries), [entries]);
   const openOnPath = useMemo(() => {
@@ -106,7 +110,7 @@ export function FileTree({
   }, [nodes, tree]);
 
   return (
-    <div {...tree.getContainerProps(label)} className="tree">
+    <div {...tree.getContainerProps(label)} className="tree" data-list={main ? "main" : ""}>
       {tree.getItems().map((item) => {
         const n = item.getItemData();
         const folder = n.kind === "folder";

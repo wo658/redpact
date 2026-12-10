@@ -84,7 +84,7 @@ function RepoList({ rows, current, loading }: { rows: Row[]; current?: string; l
           Repositories
         </h2>
       </div>
-      <div className="list">
+      <div className="list" data-list="main">
         {rows.length === 0 && <Status loading={loading} />}
         {rows.map(({ repo, tests, checkout }) => {
           const body = (
@@ -128,7 +128,7 @@ function SettingsWord({ tests }: { tests?: RepoTests }) {
     return <span className="t-meta tone-warn">No settings</span>;
   }
   if (!tests.valid) {
-    return <span className="t-meta tone-fail">Settings invalid</span>;
+    return <span className="t-meta tone-idle">Settings invalid</span>;
   }
   return <span className="t-meta tone-pass">Has settings</span>;
 }
@@ -262,7 +262,7 @@ function SetupChat({
           />
         ))}
         {refusal && (
-          <p role="alert" className="tone-fail">
+          <p role="alert" className="tone-idle">
             {refusal}
           </p>
         )}
@@ -376,14 +376,14 @@ function Turn({
             return null;
           }
           return (
-            <p key={i} className={p.kind === "text" ? "ask-text" : "ask-text mono tone-fail"}>
+            <p key={i} className={p.kind === "text" ? "ask-text" : "ask-text mono tone-idle"}>
               {text}
             </p>
           );
         })}
         {record.state === "running" && <p className="t-meta">Answering…</p>}
         {output.error && <Status loading={false} error={output.error} />}
-        {ended && <p className="tone-fail">{ended}</p>}
+        {ended && <p className="tone-idle">{ended}</p>}
       </article>
     </>
   );
@@ -399,10 +399,11 @@ function ToolLine({ item }: { item: AgentItem }) {
   );
 }
 
+// A check of proposed settings blocks no merge, so its result is grey.
 const CHECK_BADGE = {
-  passed: { label: "Passed", color: "success" },
-  failing: { label: "Failing", color: "danger" },
-  broken: { label: "Cannot run", color: "danger" },
+  passed: { label: "Passed", color: "secondary" },
+  failing: { label: "Failing", color: "secondary" },
+  broken: { label: "Cannot run", color: "secondary" },
 } as const satisfies Record<SetupCheck["state"], { label: string; color: string }>;
 
 // Proposal is settings the agent proposed, with Redpact's check and apply.
@@ -479,14 +480,14 @@ function Proposal({
             {result ? (
               <span className="t-meta">{label}</span>
             ) : (
-              <Badge color="secondary" variant="soft" size="sm">
+              <Badge color="secondary" variant="outline" size="sm">
                 {replaces ? "Replaces settings" : "New file"}
               </Badge>
             )}
           </span>
           {result ? (
             <span className="setup-proposal-state">
-              <span className={`t-meta tone-${result.state === "passed" ? "pass" : "fail"}`}>Checked · {result.state}</span>
+              <span className="t-meta">Checked · {result.state}</span>
               <Button color="secondary" variant="ghost" size="sm" pill aria-expanded={shown} onClick={() => setShown(!shown)}>
                 {shown ? "Hide" : "Show"}
               </Button>
@@ -524,7 +525,7 @@ function Proposal({
           </div>
         )}
         {refusal && !result && (
-          <p role="alert" className="tone-fail setup-refusal">
+          <p role="alert" className="tone-idle setup-refusal">
             {refusal}
           </p>
         )}
@@ -534,7 +535,7 @@ function Proposal({
           <div className="card-head">
             <span className="setup-proposal-name">
               <h3 className="t-strong t-body">Check of proposal {number}</h3>
-              <Badge color={CHECK_BADGE[result.state].color} variant="soft" size="sm">
+              <Badge color={CHECK_BADGE[result.state].color} variant="outline" size="sm">
                 {CHECK_BADGE[result.state].label}
               </Badge>
             </span>
@@ -550,7 +551,7 @@ function Proposal({
                     <CircleCheck className="icon" aria-hidden="true" />
                   </span>
                 ) : (
-                  <span role="img" aria-label="Failed" className="tone-fail" style={{ display: "flex" }}>
+                  <span role="img" aria-label="Failed" className="tone-idle" style={{ display: "flex" }}>
                     <CircleX className="icon" aria-hidden="true" />
                   </span>
                 )}
@@ -608,7 +609,7 @@ function Proposal({
             </div>
           )}
           {refusal && (
-            <p role="alert" className="tone-fail setup-refusal">
+            <p role="alert" className="tone-idle setup-refusal">
               {refusal}
             </p>
           )}
@@ -621,9 +622,9 @@ function Proposal({
           title={`Settings written to ${repo.name}`}
           description={uiCopy.setupPage.commitSettings(repo.name)}
           actions={
-            <Button color="secondary" variant="outline" size="sm" pill onClick={() => void copyText(written)}>
+            <button type="button" className="toast-link" onClick={() => void copyText(written)}>
               Copy path
-            </Button>
+            </button>
           }
         />
       )}

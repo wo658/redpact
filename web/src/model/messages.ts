@@ -67,9 +67,6 @@ export const messages = {
     unknownWorktree: "This worktree is no longer known to the runtime.",
     repairPrompt: "Fix the proposal, or tell me what I need to do.",
   },
-  skills: {
-    missingWorktree: "The repository's folder is no longer a worktree",
-  },
   stack: {
     dockerIsNotReachable: "Docker is not reachable",
   },

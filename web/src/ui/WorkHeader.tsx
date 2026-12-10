@@ -1,111 +1,78 @@
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
-import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
-import { ChevronRight, Ellipsis, GitPullRequestArrow } from "lucide-react";
-import { Fragment, useId, type ReactNode } from "react";
-import type { StateTone } from "../model/inbox";
+import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { copyText } from "./clipboard";
+import { SidebarToggleSlot } from "./sidebarToggle";
 
-export interface MenuAction {
-  label: string;
-  onSelect: () => void;
-}
-
-// WorkHeader heads a piece of work in two rows. The first says where it is:
-// the breadcrumb, the branch as the h1, its state, and the More actions menu,
-// which holds the screen's other actions, then copying the branch name and
-// the worktree path. The second says how it is seen and what to decide: the
-// screen's `views` (its tabs and their tools), then its `actions` at the end.
+// WorkHeader is a piece of work's toolbar, one row as Xcode's: the branch as
+// the window's title, alone (the sidebar row already shows its state, and
+// the Tests tab says why); the `views` (Report, Tests, Diff) in the middle;
+// on the right the shown tab's `tools`, then the `actions`: the decision and
+// Ask at the end. There is no More menu: the branch opens its own menu to
+// copy its name or the worktree path, running the tests again is a Tests
+// tool, and asking the agent for changes starts in the Ask panel.
 export function WorkHeader({
   branch,
   path,
-  state,
-  crumb = [],
-  sub,
-  subId,
   views,
+  tools,
   actions,
-  menu = [],
   onCopied,
 }: {
   branch: string;
   // The worktree's folder.
   path: string;
-  state?: { label: string; tone: StateTone };
-  // Links back up; the last part may have no link.
-  crumb?: { label: string; href?: string }[];
-  // A short line under the heading, such as how far the base moved; subId
-  // lets an action point to it with aria-describedby.
-  sub?: ReactNode;
-  subId?: string;
   views?: ReactNode;
+  tools?: ReactNode;
   actions?: ReactNode;
-  menu?: MenuAction[];
   // Told what was copied, for a toast; a failed copy tells nothing.
   onCopied?: (text: string) => void;
 }) {
-  const ownId = useId();
   const copy = (text: string) => () => {
     copyText(text).then(
       () => onCopied?.(text),
       () => {},
     );
   };
-  const more = (
-    <Menu>
-      <Menu.Trigger>
-        <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
-          <Ellipsis className="icon" aria-hidden="true" />
-        </Button>
-      </Menu.Trigger>
-      <Menu.Content align="start" minWidth={220}>
-        {menu.map((m) => (
-          <Menu.Item key={m.label} onSelect={m.onSelect}>
-            {m.label}
-          </Menu.Item>
-        ))}
-        <Menu.Item onSelect={copy(branch)}>Copy branch name</Menu.Item>
-        <Menu.Item onSelect={copy(path)}>Copy worktree path</Menu.Item>
-      </Menu.Content>
-    </Menu>
-  );
   return (
-    <>
-      <div className="ph">
-        <div className="ph-text">
-          {crumb.length > 0 && (
-            <nav className="crumb" aria-label="Breadcrumb">
-              {crumb.map((c) => (
-                <Fragment key={c.label}>
-                  {c.href ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}
-                  <ChevronRight className="icon icon-sm" aria-hidden="true" />
-                </Fragment>
-              ))}
-            </nav>
-          )}
-          <div className="ph-title">
-            {/* The state shows twice, as the icon's colour and as a quiet word, the way Linear marks a pull request. */}
-            <GitPullRequestArrow className={state ? `icon tone-${state.tone}` : "icon"} aria-hidden="true" />
-            <h1 className="t-title">{branch}</h1>
-            {state && (
-              <span className="ph-state">
-                {state.tone === "run" && <LoadingIndicator aria-hidden="true" />}
-                {state.label}
-              </span>
-            )}
-            {more}
-          </div>
-          {sub && (
-            <p className="t-meta" id={subId ?? ownId}>
-              {sub}
-            </p>
-          )}
-        </div>
+    <header className="ph">
+      <div className="ph-text">
+        <SidebarToggleSlot />
+        <h1 className="t-title">
+          <Menu>
+            <Menu.Trigger>
+              <button type="button" className="branch-menu" title="Copy branch name or worktree path">
+                <span className="ell">{branch}</span>
+                <ChevronDown className="icon icon-sm" aria-hidden="true" />
+              </button>
+            </Menu.Trigger>
+            <Menu.Content align="start" minWidth={220}>
+              <Menu.Item onSelect={copy(branch)}>Copy branch name</Menu.Item>
+              <Menu.Item onSelect={copy(path)}>Copy worktree path</Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </h1>
       </div>
-      <div className="work-views">
-        {views}
-        <div className="ph-actions">{actions}</div>
+      <div className="ph-views">{views}</div>
+      <div className="ph-actions">
+        {tools}
+        {actions}
       </div>
-    </>
+    </header>
+  );
+}
+
+// ToolbarButton is an icon tool in a toolbar: ghost, round, named for
+// screen readers since it shows no word.
+export function ToolbarButton({
+  label,
+  children,
+  ...rest
+}: { label: string; children: ReactNode } & Pick<Parameters<typeof Button>[0], "disabled" | "onClick" | "title" | "aria-pressed">) {
+  return (
+    <Button color="secondary" variant="ghost" size="sm" pill uniform aria-label={label} title={label} {...rest}>
+      {children}
+    </Button>
   );
 }

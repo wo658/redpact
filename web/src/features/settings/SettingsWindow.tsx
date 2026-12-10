@@ -1,59 +1,172 @@
 import { uiCopy } from "../../ui/copy";
 import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
-import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
-import { Check, ChevronRight, Copy } from "lucide-react";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import {
+  Bot,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  Copy,
+  GitBranch,
+  Monitor,
+  PanelsTopLeft,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import {
   useAgentLimits,
   useEnvironment,
   useHealth,
   useLocalValues,
   useMachine,
+  useReposTests,
   useRepoTests,
   useSkills,
   useStack,
   useUpdate,
 } from "../../api/queries";
 import { useClient } from "../../api/context";
-import type { DeclaredTest, MachineSettings, Project, Repo, RepoTests, SkillPlace } from "../../api/types";
-import { routeHref, settingsTabs, type SettingsTab } from "../../model/route";
+import type { AgentLimits, DeclaredTest, MachineSettings, Project, Repo, RepoTests, SkillAgent } from "../../api/types";
+import { limitsRow } from "../../model/limits";
+import { routeHref } from "../../model/route";
+import { skillSummary } from "../../model/skills";
+import { Status } from "../../ui/status";
 import { DEFAULT_TEXT_SCALE, TEXT_SCALES, scaleLabel, type TextScale } from "../../model/textSize";
 import { copyText } from "../../ui/clipboard";
-import { PageHeader } from "../../ui/PageHeader";
 import { resetSplits, savedSplits } from "../../ui/split";
-import { Tabs } from "../../ui/Tabs";
 import { forgetPush, pushConsents } from "../../ui/pushConsent";
 import { useTextScale } from "./textScale";
 import { THEMES, useTheme, type ThemeChoice } from "./theme";
 
-const tabLabels: Record<SettingsTab, string> = { repository: "Repository", app: "App" };
+// Settings, a window over the current screen as a Mac app's Settings: a
+// sidebar picks the part, grouped by where it lives. Repositories shows
+// what each repository's .redpact/settings.json says; This browser, Agents
+// and This machine what holds for every repository on this computer.
+// Settings files change through agents and review, so their rows only show
+// what they say. SignInGroup shows how agents sign in; the shell passes it,
+// since a feature never imports another.
+export type SignInGroup = ComponentType;
 
-// Settings, in two tabs: Repository shows what a repository's
-// .redpact/settings.json says, App what holds for every repository: this
-// browser, the agents and this machine's config.json. Settings files
-// change through agents and review, so their rows only show what they say.
-// SignInGroup shows how agents sign in; the shell passes it, since a
-// feature never imports another.
-export type SignInGroup = ComponentType<{ group?: boolean }>;
+export type SettingsPane = "Repositories" | "This browser" | "Agents" | "This machine";
 
-export function SettingsPage({ project, repos, tab, signIn }: { project: Project; repos: Repo[]; tab: SettingsTab; signIn: SignInGroup }) {
+const paneIcons: Record<SettingsPane, LucideIcon> = {
+  Repositories: GitBranch,
+  "This browser": PanelsTopLeft,
+  Agents: Bot,
+  "This machine": Monitor,
+};
+
+export function SettingsWindow({
+  project,
+  repos,
+  signIn: SignIn,
+  onClose,
+}: {
+  // No project yet, or no runtime to say which: only this computer's parts.
+  project?: Project;
+  repos: Repo[];
+  signIn: SignInGroup;
+  onClose: () => void;
+}) {
+  const [pane, setPane] = useState<SettingsPane>(project ? "Repositories" : "This browser");
+  const [repoId, setRepoId] = useState<string>();
+  const win = useRef<HTMLDivElement>(null);
+  const repo = pane === "Repositories" ? repos.find((r) => r.id === repoId) : undefined;
+  // Focus moves into the window and back to where it was once it closes.
+  useEffect(() => {
+    const before = document.activeElement;
+    win.current?.focus();
+    return () => {
+      if (before instanceof HTMLElement) {
+        before.focus();
+      }
+    };
+  }, []);
+  function escape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented) {
+      return;
+    }
+    // A dialog opened over Settings, such as the token's, closes first.
+    if (event.target instanceof Element && event.target.closest('[aria-modal="true"]') !== win.current) {
+      return;
+    }
+    event.preventDefault();
+    onClose();
+  }
+  const item = (p: SettingsPane) => {
+    const Icon = paneIcons[p];
+    return (
+      <button
+        type="button"
+        className={p === pane ? "set-side-item is-on" : "set-side-item"}
+        aria-current={p === pane ? "page" : undefined}
+        onClick={() => {
+          setPane(p);
+          setRepoId(undefined);
+        }}
+      >
+        <Icon className="icon icon-sm" aria-hidden="true" />
+        <span>{p}</span>
+      </button>
+    );
+  };
   return (
-    <div className="page page-narrow">
-      <header className="work-head">
-        <PageHeader title="Settings" />
-        <Tabs
-          label="Settings"
-          panel="settings-panel"
-          tabs={settingsTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "settings", tab: t }), current: t === tab }))}
-        />
-      </header>
-      <div id="settings-panel" role="tabpanel" aria-label={tabLabels[tab]} className="set-panel">
-        {tab === "repository" ? (
-          <RepositoryTab project={project} repos={repos} />
-        ) : (
-          <AppTab project={project} repos={repos} signIn={signIn} />
-        )}
+    <div className="set-backdrop">
+      <div ref={win} role="dialog" aria-modal="true" aria-label="Settings" className="set-win" tabIndex={-1} onKeyDown={escape}>
+        <nav aria-label="Settings" className="set-side">
+          <span className="set-side-title t-strong">Settings</span>
+          {project && (
+            <>
+              <span className="set-side-group">Project · {project.name}</span>
+              {item("Repositories")}
+            </>
+          )}
+          <span className="set-side-group">On this computer</span>
+          {item("This browser")}
+          {item("Agents")}
+          {item("This machine")}
+        </nav>
+        <div className="set-pane">
+          <header className="set-head">
+            {repo && (
+              <button
+                type="button"
+                className="set-icon-button set-back"
+                aria-label="Back to repositories"
+                onClick={() => setRepoId(undefined)}
+              >
+                <ChevronLeft className="icon" aria-hidden="true" />
+              </button>
+            )}
+            <h2 className={repo ? "set-head-title mono" : "set-head-title"}>{repo ? repo.name : pane}</h2>
+            <button type="button" className="set-icon-button set-close" aria-label="Close settings" onClick={onClose}>
+              <X className="icon" aria-hidden="true" />
+            </button>
+          </header>
+          <div className="set-body" key={repo ? `repo:${repo.id}` : pane}>
+            {pane === "Repositories" &&
+              project &&
+              (repo ? <RepoSettings repo={repo} /> : <RepositoriesPane project={project} repos={repos} onOpen={setRepoId} />)}
+            {pane === "This browser" && (
+              <>
+                <Appearance />
+                <Layout />
+                <PullRequests repos={repos} />
+              </>
+            )}
+            {pane === "Agents" && (
+              <>
+                <SignIn />
+                {project && <AgentSkills project={project} />}
+                <Limits />
+              </>
+            )}
+            {pane === "This machine" && <Machine />}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -71,7 +184,7 @@ function Group({
   title: string;
   note?: ReactNode;
   control?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <section aria-labelledby={id}>
@@ -82,7 +195,7 @@ function Group({
         {control}
       </div>
       {note && <p className="t-meta set-note">{note}</p>}
-      <ul className="card list">{children}</ul>
+      <ul className="list set-list">{children}</ul>
     </section>
   );
 }
@@ -155,20 +268,21 @@ function Meta({ children }: { children: ReactNode }) {
 }
 
 // Where a value comes from: the repository's settings win over the
-// machine's config.json, which wins over Redpact's default.
+// machine's config.json, which wins over Redpact's default. Each is a grey
+// tag; the word says which.
 type Source = "repository" | "machine" | "default";
 
 function SourceBadge({ source }: { source: Source }) {
   if (source === "repository") {
     return (
-      <Badge color="info" size="sm" variant="soft">
+      <Badge color="secondary" size="sm" variant="outline">
         Repository
       </Badge>
     );
   }
   if (source === "machine") {
     return (
-      <Badge color="discovery" size="sm" variant="soft">
+      <Badge color="secondary" size="sm" variant="outline">
         This machine
       </Badge>
     );
@@ -203,20 +317,23 @@ const formatLabels: Record<string, string> = {
   any: uiCopy.settingsPage.reportFormat,
 };
 
-// ---------- Repository tab ----------
+// ---------- Repositories ----------
 
-function RepositoryTab({ project, repos }: { project: Project; repos: Repo[] }) {
+// RepositoriesPane: the project's services, which belong to no one
+// repository, above its repositories, each with what its settings hold.
+function RepositoriesPane({ project, repos, onOpen }: { project: Project; repos: Repo[]; onOpen: (id: string) => void }) {
   const { data: stack } = useStack(project.id);
-  const [repoId, setRepoId] = useState(project.stackRepoId);
-  const repo = repos.find((r) => r.id === repoId) ?? repos[0];
+  const { data: tests, error } = useReposTests(repos.map((r) => r.id));
   const names = (stack?.services ?? []).map((s) => s.name);
   return (
     <>
-      <section aria-labelledby="scope-project" className="set-scope">
-        <h2 className="t-section" id="scope-project">
-          Project · {project.name}
-        </h2>
-        <div className="card list">
+      <section aria-labelledby="s-project">
+        <div className="section-title set-title">
+          <h3 className="t-body t-strong" id="s-project">
+            Project · {project.name}
+          </h3>
+        </div>
+        <div className="list set-list">
           <a className="list-row set-row" href={routeHref({ page: "infra", tab: "services" })}>
             <span className="t-strong">Services</span>
             <span className={names.length > 0 ? "ell" : "ell t-meta"}>{stack ? names.join(", ") || "None listed" : "…"}</span>
@@ -224,27 +341,50 @@ function RepositoryTab({ project, repos }: { project: Project; repos: Repo[] }) 
           </a>
         </div>
       </section>
-      {repo && (
-        <section aria-labelledby="scope-repo" className="set-scope">
-          <div className="section-title set-title">
-            <h2 className="t-section" id="scope-repo">
-              Repository
-            </h2>
-            {repos.length > 1 && (
-              <SegmentedControl aria-label="Repository" value={repo.id} onChange={setRepoId} size="sm">
-                {repos.map((r) => (
-                  <SegmentedControl.Option key={r.id} value={r.id}>
-                    {r.name}
-                  </SegmentedControl.Option>
-                ))}
-              </SegmentedControl>
-            )}
-          </div>
-          <RepoSettings key={repo.id} repo={repo} />
-        </section>
-      )}
+      <section aria-labelledby="s-repos">
+        <div className="section-title set-title">
+          <h3 className="t-body t-strong" id="s-repos">
+            Repositories
+          </h3>
+        </div>
+        <p className="t-meta set-note">
+          Each reads its own <code>.redpact/settings.json</code>. Add one in <a href={routeHref({ page: "setup" })}>Set up</a>.
+        </p>
+        <div className="list set-list">
+          {repos.map((r, i) => (
+            <button
+              key={r.id}
+              type="button"
+              className="list-row set-row set-repo"
+              aria-label={`Open ${r.name} settings`}
+              onClick={() => onOpen(r.id)}
+            >
+              <span className="mono ell t-strong">{r.name}</span>
+              <span className="ell t-meta">{error ? "Could not read them" : settingsSummary(tests?.[i])}</span>
+              <ChevronRight className="icon" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
     </>
   );
+}
+
+// settingsSummary says in a few words what a repository's settings hold;
+// a missing or broken file is said the same way, and its pane says why.
+function settingsSummary(t: RepoTests | undefined): string {
+  if (!t) {
+    return "Reading…";
+  }
+  if (!t.found) {
+    return "No settings file";
+  }
+  if (!t.valid) {
+    return "Settings cannot be used";
+  }
+  const all = t.tests.length;
+  const byDefault = t.tests.filter((x) => x.default).length;
+  return `${all === 1 ? "1 test" : `${all} tests`} · ${byDefault} run by default`;
 }
 
 // RepoSettings: what a repository's settings declare, read from its main
@@ -263,12 +403,14 @@ function RepoSettings({ repo }: { repo: Repo }) {
           : "";
   return (
     <>
-      <p className="t-meta set-note">
-        {uiCopy.settingsPage.settingsSource(
+      <Group
+        id="s-repo"
+        title="Repository"
+        note={uiCopy.settingsPage.settingsSource(
           <code>{repo.name}/.redpact/settings.json</code>,
           <a href={routeHref({ page: "setup" })}>Set up</a>,
         )}
-      </p>
+      />
       <TestsGroup data={note ? undefined : data} note={note || "Reading…"} repo={repo} />
       {!note && data && (
         <>
@@ -503,7 +645,7 @@ function LocalValues({ repo }: { repo: Repo }) {
   return (
     <Group id="s-local" title={uiCopy.settingsPage.localValuesTitle} note={uiCopy.settingsPage.localValuesSource(repo.name)}>
       {error ? (
-        <Row label="Error" main={<span className="t-meta tone-fail">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
+        <Row label="Error" main={<span className="t-meta tone-idle">{uiCopy.settingsPage.localValuesError(String(error))}</span>} />
       ) : !data ? (
         <Row label="Reading" main={<Meta>…</Meta>} />
       ) : data.length === 0 ? (
@@ -515,38 +657,44 @@ function LocalValues({ repo }: { repo: Repo }) {
   );
 }
 
-// ---------- App tab ----------
-
-function AppTab({ project, repos, signIn: SignIn }: { project: Project; repos: Repo[]; signIn: SignInGroup }) {
-  return (
-    <>
-      <section aria-labelledby="scope-browser" className="set-scope">
-        <h2 className="t-section" id="scope-browser">
-          This browser
-        </h2>
-        <Appearance />
-        <Layout />
-        <PullRequests repos={repos} />
-      </section>
-      <section aria-labelledby="scope-agents" className="set-scope">
-        <h2 className="t-section" id="scope-agents">
-          Agents
-        </h2>
-        <SignIn group />
-        <AgentSkills project={project} />
-        <Limits />
-      </section>
-      <section aria-labelledby="scope-machine" className="set-scope">
-        <h2 className="t-section" id="scope-machine">
-          This machine
-        </h2>
-        <Machine />
-      </section>
-    </>
-  );
-}
+// ---------- This browser ----------
 
 const themeLabels: Record<ThemeChoice, string> = { system: "System", light: "Light", dark: "Dark" };
+
+// Choice: a setting with a few fixed choices, as a dropdown that names
+// the value in effect.
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const current = options.find((o) => o.value === value)?.label ?? value;
+  return (
+    <Menu>
+      <Menu.Trigger>
+        <Button color="secondary" variant="outline" size="sm" pill className="popup-button set-choice" aria-label={`${label}: ${current}`}>
+          {current}
+          <ChevronsUpDown className="icon icon-sm" aria-hidden="true" />
+        </Button>
+      </Menu.Trigger>
+      <Menu.Content align="end" minWidth={160}>
+        <Menu.RadioGroup<T> value={value} onChange={onChange}>
+          {options.map((o) => (
+            <Menu.RadioItem key={o.value} value={o.value}>
+              {o.label}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </Menu.Content>
+    </Menu>
+  );
+}
 
 // Appearance is kept in this browser until the runtime stores app settings.
 function Appearance() {
@@ -556,27 +704,18 @@ function Appearance() {
     <Group id="s-look" title="Appearance">
       <Row
         label="Theme"
-        end={
-          <SegmentedControl aria-label="Theme" size="sm" value={theme} onChange={(v) => setTheme(v as ThemeChoice)}>
-            {THEMES.map((t) => (
-              <SegmentedControl.Option key={t} value={t}>
-                {themeLabels[t]}
-              </SegmentedControl.Option>
-            ))}
-          </SegmentedControl>
-        }
+        end={<Choice label="Theme" value={theme} options={THEMES.map((t) => ({ value: t, label: themeLabels[t] }))} onChange={setTheme} />}
       />
       <Row
         label="Text size"
         main={<Meta>Default {scaleLabel(DEFAULT_TEXT_SCALE)}</Meta>}
         end={
-          <SegmentedControl aria-label="Text size" size="sm" value={String(scale)} onChange={(v) => setScale(Number(v) as TextScale)}>
-            {TEXT_SCALES.map((s) => (
-              <SegmentedControl.Option key={s} value={String(s)}>
-                {scaleLabel(s)}
-              </SegmentedControl.Option>
-            ))}
-          </SegmentedControl>
+          <Choice
+            label="Text size"
+            value={String(scale)}
+            options={TEXT_SCALES.map((s) => ({ value: String(s), label: scaleLabel(s) }))}
+            onChange={(v) => setScale(Number(v) as TextScale)}
+          />
         }
       />
     </Group>
@@ -649,95 +788,130 @@ function PullRequests({ repos }: { repos: Repo[] }) {
   );
 }
 
-// AgentSkills: whether the entry skill is installed for you, and the
-// command that installs it for every project. Agents › Skills shows it per
-// repository.
-const skillStateLabels: Record<string, string> = {
-  installed: "Installed",
-  not_installed: "Not installed",
-  no_worktree: "Folder is gone",
-};
+// ---------- Agents ----------
 
+// AgentSkills: whether each coding agent finds the entry skill, and the
+// command that installs it for you where it does not. Redpact never writes
+// the skill.
 function AgentSkills({ project }: { project: Project }) {
   const { data } = useSkills(project.id);
-  const userPlace = (target: string) => data?.agents.find((a) => a.target === target)?.places.find((p) => p.scope === "user");
   return (
-    <Group
-      id="s-skills"
-      title="Skills"
-      control={
-        <a className="set-link" href={routeHref({ page: "agents", tab: "skills" })}>
-          Agents · Skills
-          <ChevronRight className="icon" aria-hidden="true" />
-        </a>
-      }
-    >
-      <InstallRow target="claude" place={userPlace("claude")} />
-      <InstallRow target="codex" place={userPlace("codex")} />
+    <Group id="s-skills" title="Skills" note={uiCopy.settingsPage.skillsHelp}>
+      {data?.agents.map((a) => (
+        <InstallRow key={a.target} agent={a} />
+      ))}
     </Group>
   );
 }
 
-function InstallRow({ target, place }: { target: "claude" | "codex"; place?: SkillPlace }) {
-  const state = place?.state;
-  const userInstall = place?.install ?? "";
+function InstallRow({ agent }: { agent: SkillAgent }) {
+  const s = skillSummary(agent);
   const [copied, setCopied] = useState(false);
-  const copy = () =>
-    copyText(userInstall).then(
+  const copy = (command: string) =>
+    copyText(command).then(
       () => setCopied(true),
       () => setCopied(false),
     );
   return (
     <Row
-      label={target}
+      label={s.label}
       main={
         <>
-          {state && <span>{skillStateLabels[state] ?? state} for you</span>}
-          {userInstall && <Code>{userInstall}</Code>}
+          <span>{s.state}</span>
+          {s.install && <Code>{s.install}</Code>}
+          {s.repos && <Meta>{s.repos}</Meta>}
         </>
       }
       end={
-        <Button
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          pill
-          uniform
-          aria-label={copied ? "Copied" : `Copy the ${target} install command`}
-          onClick={() => void copy()}
-        >
-          {copied ? <Check className="icon" aria-hidden="true" /> : <Copy className="icon" aria-hidden="true" />}
-        </Button>
+        s.install && (
+          <Button
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            pill
+            uniform
+            aria-label={copied ? "Copied" : `Copy the ${s.label} install command`}
+            onClick={() => void copy(s.install!)}
+          >
+            {copied ? <Check className="icon" aria-hidden="true" /> : <Copy className="icon" aria-hidden="true" />}
+          </Button>
+        )
       }
     />
   );
 }
 
+// Limits: what each agent Redpact starts may do. The runtime fixes them;
+// no setting widens them, so the table only shows them.
 function Limits() {
-  const { data } = useAgentLimits();
+  const { data, loading, error } = useAgentLimits();
   return (
-    <Group
-      id="s-limits"
-      title="Limits"
-      control={
-        <a className="set-link" href={routeHref({ page: "agents", tab: "permissions" })}>
-          Agents · Permissions
-          <ChevronRight className="icon" aria-hidden="true" />
-        </a>
-      }
-    >
-      <Row
-        label="Every agent"
-        main={
-          <>
-            <span>{data ? `${data.timeoutMinutes} min each · Redpact does every Git write` : "…"}</span>
-            <Meta>{uiCopy.settingsPage.agentLimits}</Meta>
-          </>
-        }
-      />
-    </Group>
+    <section aria-labelledby="s-limits">
+      <div className="section-title set-title">
+        <h3 className="t-body t-strong" id="s-limits">
+          Limits
+        </h3>
+      </div>
+      {data ? <LimitsTable limits={data} /> : <Status loading={loading} error={error} />}
+    </section>
   );
 }
+
+function LimitsTable({ limits }: { limits: AgentLimits }) {
+  return (
+    <>
+      <p className="t-meta set-note">{uiCopy.settingsPage.harnessLimits(limits.harness === "claude" ? "Claude Code" : limits.harness)}</p>
+      <div className="card">
+        <table className="ag-table" aria-label="Limits">
+          <thead>
+            <tr className="t-label">
+              <th scope="col">Role</th>
+              <th scope="col">Writes</th>
+              <th scope="col">Commands and tools</th>
+              <th scope="col">Network</th>
+              <th scope="col">Time limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {limits.roles.map((r) => {
+              const row = limitsRow(r, limits.timeoutMinutes);
+              return (
+                <tr key={r.role}>
+                  <th scope="row">{r.role}</th>
+                  <td>{row.writes}</td>
+                  <td style={{ whiteSpace: "normal" }}>
+                    {row.tools.map((t, i) => (
+                      <Fragment key={t.text}>
+                        {i > 0 && ", "}
+                        {t.code ? <code>{t.text}</code> : t.text}
+                      </Fragment>
+                    ))}
+                    {row.commits && "; Redpact commits"}
+                  </td>
+                  <td>{row.network}</td>
+                  <td>{row.time}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="t-meta card-note">
+        {uiCopy.settingsPage.unreadablePaths(
+          limits.unreadable.map((p, i) => (
+            <Fragment key={p}>
+              {i > 0 && ", "}
+              <code>{p}</code>
+            </Fragment>
+          )),
+          limits.dataFolderUnreadable && " and Redpact's data folder",
+        )}
+      </p>
+    </>
+  );
+}
+
+// ---------- This machine ----------
 
 // VersionRow shows the running build and offers the newest published one.
 // After an update the runtime restarts once its runs end; the page asks
@@ -800,12 +974,12 @@ function VersionRow() {
               {uiCopy.settingsPage.releaseNotes(u.latest)}
             </a>
           )}
-          {failed && <span className="t-meta tone-fail">{failed}</span>}
+          {failed && <span className="t-meta tone-idle">{failed}</span>}
         </>
       }
       end={
         <>
-          <span className={health.error && !restartingOn ? "mono tone-fail" : "mono"}>
+          <span className={health.error && !restartingOn ? "mono tone-idle" : "mono"}>
             {health.error && !restartingOn ? `Unreachable: ${health.error}` : (health.data?.version ?? "…")}
           </span>
           {u && !u.fromSource && !restartingOn && (
@@ -829,7 +1003,7 @@ function Machine() {
   const { data, error } = useMachine();
   const env = useEnvironment();
   if (error) {
-    return <p className="t-meta tone-fail">{uiCopy.settingsPage.configError(String(error))}</p>;
+    return <p className="t-meta tone-idle">{uiCopy.settingsPage.configError(String(error))}</p>;
   }
   const [format, formatFrom] = pick(undefined, data?.report?.format, "html");
   const [how, howFrom] = pick(undefined, data?.delivery?.how, "merge" as const);

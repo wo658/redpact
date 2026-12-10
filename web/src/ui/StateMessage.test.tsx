@@ -11,7 +11,8 @@ describe("StateMessage", () => {
     render(<StateMessage title="Nothing to review" />);
     const title = screen.getByRole("heading", { name: "Nothing to review" });
     expect(title.tagName).toBe("H2");
-    expect(document.querySelector("[data-color]")?.getAttribute("data-color")).toBe("secondary");
+    // The design's empty state: a grey 48px tile holding the icon.
+    expect(document.querySelector(".state > .state-icon > svg")).toBeTruthy();
   });
 
   it("says what failed, with what to do", () => {
@@ -26,7 +27,8 @@ describe("StateMessage", () => {
     expect(screen.getByRole("heading", { name: "Could not load the report" })).toBeTruthy();
     expect(screen.getByText("The runtime answered 500.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(document.querySelector("[data-color]")?.getAttribute("data-color")).toBe("danger");
+    // Red is kept for what blocks a merge; a load error is grey.
+    expect(document.querySelector(".state-icon.is-danger")).toBeNull();
   });
 });
 

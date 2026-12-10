@@ -7,7 +7,9 @@ import type { StateTone } from "./inbox";
 const badges: Record<AgentRunState, { label: string; tone: StateTone }> = {
   running: { label: "Running", tone: "run" },
   exited: { label: "Exited", tone: "idle" },
-  failed: { label: "Failed", tone: "fail" },
+  // An agent that stopped blocks no merge, so it is grey; red is kept for
+  // what does.
+  failed: { label: "Failed", tone: "idle" },
   cli_missing: { label: "CLI missing", tone: "warn" },
   not_signed_in: { label: "Not signed in", tone: "warn" },
 };
