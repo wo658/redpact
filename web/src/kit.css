@@ -3361,8 +3361,10 @@
   }
 }
 
-/* Toasts as the design draws them: a light box at the bottom right, the
-   kind's mark, a 13px title and grey text, actions as links. */
+/* Toasts as the design draws them: an inverted box at the bottom right,
+   dark on the light theme and a raised grey on the dark one, so it stands
+   off any page; the kind's mark, a 13px title and grey text, actions as
+   links. Menus and popovers stay light. */
 @layer app {
   .toast-region {
     position: fixed;
@@ -3386,16 +3388,15 @@
     flex: none;
     padding: 14px 8px 14px 14px; /* off-grid: the design's toast padding */
     border-radius: 18px; /* off-grid: the design's rounded-2xl */
-    background: light-dark(#fff, #2c2c2e);
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 70%);
+    --hover: rgb(255 255 255 / 12%);
+    --accent-text: #5aa9ff;
+    background: light-dark(#1d1d1f, #3a3a3c);
     color: var(--text);
     box-shadow:
-      0 10px 24px rgb(0 0 0 / 12%),
-      0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
-  }
-  .toast[data-color="danger"] {
-    box-shadow:
-      0 10px 24px rgb(0 0 0 / 12%),
-      0 0 0 1px color-mix(in srgb, #ff383c 25%, transparent);
+      0 8px 24px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 50%)),
+      0 0 0 1px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 10%));
   }
   .toast-mark {
     display: flex;
@@ -3405,6 +3406,7 @@
     width: 16px;
     height: 16px;
     margin-top: 2px;
+    color: rgb(255 255 255 / 80%);
   }
   .toast-mark .icon,
   .toast-mark .toast-spin {
@@ -3412,10 +3414,10 @@
     height: 16px;
   }
   .toast-mark.tone-fail {
-    color: light-dark(#ff383c, #ff4245);
+    color: #ff6961;
   }
   .toast-mark.tone-run {
-    color: var(--color-background-primary-solid);
+    color: var(--accent-text);
   }
   .toast-body {
     display: flex;
