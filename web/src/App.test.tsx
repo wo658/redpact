@@ -231,6 +231,22 @@ describe("App", () => {
     expect(await screen.findByRole("tree", { name: /^Files at / })).toBeTruthy();
   });
 
+  // A narrow window's toolbar counts the work that needs you beside the
+  // drawer's button. The words sit apart from the number so a pane too
+  // narrow for them keeps the number alone, still named in full.
+  it("counts work that needs you in a narrow window's toolbar, its words apart from the number", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    mount();
+    await screen.findByRole("heading", { level: 1, name: "History" });
+    const count = await waitFor(() => {
+      const found = document.querySelector(".ph-text .side-count");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(count.textContent).toMatch(/^\d+ need you$/);
+    expect(count.querySelector(".side-count-label")?.textContent).toBe(" need you");
+  });
+
   it("says when no agent works in a repository yet", async () => {
     mount();
     await go("#/history/commit");

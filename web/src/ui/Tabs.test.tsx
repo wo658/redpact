@@ -26,6 +26,8 @@ describe("Tabs", () => {
     ]);
     expect(tabs[0].getAttribute("aria-controls")).toBe("work-panel");
     expect(tabs[0].className).toContain("is-on");
+    // A narrow toolbar drops the line counts; the Diff tab shows them too.
+    expect(tabs[2].querySelector(".tab-lines")?.textContent).toBe("+312 −10");
   });
 
   // The Tests tab says why work is blocked before it is opened: a red dot
