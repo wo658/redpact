@@ -63,17 +63,17 @@ export function rowStrokes(prev: LaidOutRow | undefined, row: LaidOutRow): Strok
 }
 
 const verdictWords: Record<VerdictState, StateTone> = {
-  ready: "pass",
+  ready: "info",
   blocked: "fail",
   stale: "warn",
-  unverified: "idle",
+  unverified: "caution",
 };
 
 const deliveryWords: Partial<Record<DeliveryState, { word: string; tone: StateTone }>> = {
-  queued: { word: "queued", tone: "run" },
-  merging: { word: "merging", tone: "run" },
-  resolving: { word: "merging", tone: "run" },
-  merged: { word: "merged", tone: "idle" },
+  queued: { word: "queued", tone: "warn" },
+  merging: { word: "merging", tone: "busy" },
+  resolving: { word: "merging", tone: "busy" },
+  merged: { word: "merged", tone: "pass" },
   conflict: { word: "conflict", tone: "fail" },
   failed: { word: "merge failed", tone: "fail" },
 };
@@ -87,7 +87,7 @@ export function branchWord(w: Pick<WorkItem, "delivery" | "verdict">): { word: s
     return merge;
   }
   if (!w.verdict) {
-    return { word: "not tested", tone: "idle" };
+    return { word: "not tested", tone: "draft" };
   }
   return { word: w.verdict.state, tone: verdictWords[w.verdict.state] };
 }

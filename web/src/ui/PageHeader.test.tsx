@@ -44,6 +44,9 @@ describe("StateBadge and StateDot", () => {
     ["warn", "warning"],
     ["run", "info"],
     ["idle", "secondary"],
+    ["busy", "warning"],
+    ["caution", "warning"],
+    ["draft", "discovery"],
   ] as const)("draws %s as the SDK's %s", (tone, color) => {
     render(<StateBadge label="State" tone={tone} />);
     expect(screen.getByText("State").closest("[data-color]")?.getAttribute("data-color")).toBe(color);
@@ -51,6 +54,6 @@ describe("StateBadge and StateDot", () => {
 
   it("names a dot's state", () => {
     render(<StateDot label="Blocked" tone="fail" />);
-    expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("tone-fail");
+    expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("state-dot dot-fail");
   });
 });

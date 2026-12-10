@@ -52,6 +52,8 @@
        surfaces; one lighter SDK step passes. */
     --warn: light-dark(var(--color-text-warning), var(--orange-300));
     --info: var(--color-text-info);
+    --caution: light-dark(var(--yellow-700), var(--yellow-400));
+    --draft: var(--color-text-discovery);
     --ok-bg: var(--color-background-success-soft-alpha);
     --bad-bg: var(--color-background-danger-soft-alpha);
     --warn-bg: var(--color-background-warning-soft-alpha);
@@ -157,8 +159,42 @@
   .tone-fail {
     color: var(--bad);
   }
-  .tone-warn {
+  .tone-warn,
+  .tone-busy {
     color: var(--warn);
+  }
+  .tone-caution {
+    color: var(--caution);
+  }
+  .tone-draft {
+    color: var(--draft);
+  }
+  .dot-pass {
+    color: var(--color-background-success-solid);
+  }
+  .dot-fail {
+    color: var(--color-background-danger-solid);
+  }
+  .dot-warn,
+  .dot-busy {
+    color: var(--color-background-warning-solid);
+  }
+  .dot-run,
+  .dot-info {
+    color: var(--color-background-info-solid);
+  }
+  .dot-caution {
+    color: var(--color-background-caution-solid);
+  }
+  .dot-draft {
+    color: var(--color-background-discovery-solid);
+  }
+  .dot-idle {
+    color: var(--muted);
+  }
+  .Badge.badge-caution {
+    --badge-background-color: var(--color-background-caution-soft-alpha);
+    --badge-text-color: var(--caution);
   }
   .tone-run,
   .tone-info {

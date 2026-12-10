@@ -100,15 +100,15 @@ const work = (d: Delivery["state"], v: Verdict["state"] | null) => ({ delivery: 
 
 describe("branchWord", () => {
   const cases: { name: string; w: WorkItem; want: ReturnType<typeof branchWord> }[] = [
-    { name: "shows a ready verdict", w: work("none", "ready"), want: { word: "ready", tone: "pass" } },
+    { name: "shows a ready verdict", w: work("none", "ready"), want: { word: "ready", tone: "info" } },
     { name: "shows a blocked verdict", w: work("none", "blocked"), want: { word: "blocked", tone: "fail" } },
     { name: "shows a stale verdict", w: work("none", "stale"), want: { word: "stale", tone: "warn" } },
-    { name: "shows an unverified verdict", w: work("none", "unverified"), want: { word: "unverified", tone: "idle" } },
-    { name: "says not tested before the first verdict", w: work("none", null), want: { word: "not tested", tone: "idle" } },
-    { name: "says merging while the merge runs", w: work("merging", "ready"), want: { word: "merging", tone: "run" } },
-    { name: "says merging while an agent resolves", w: work("resolving", "ready"), want: { word: "merging", tone: "run" } },
-    { name: "says queued in the merge queue", w: work("queued", "ready"), want: { word: "queued", tone: "run" } },
-    { name: "says merged once landed", w: work("merged", "ready"), want: { word: "merged", tone: "idle" } },
+    { name: "shows an unverified verdict", w: work("none", "unverified"), want: { word: "unverified", tone: "caution" } },
+    { name: "says not tested before the first verdict", w: work("none", null), want: { word: "not tested", tone: "draft" } },
+    { name: "says merging while the merge runs", w: work("merging", "ready"), want: { word: "merging", tone: "busy" } },
+    { name: "says merging while an agent resolves", w: work("resolving", "ready"), want: { word: "merging", tone: "busy" } },
+    { name: "says queued in the merge queue", w: work("queued", "ready"), want: { word: "queued", tone: "warn" } },
+    { name: "says merged once landed", w: work("merged", "ready"), want: { word: "merged", tone: "pass" } },
     { name: "says conflict on a conflict", w: work("conflict", "ready"), want: { word: "conflict", tone: "fail" } },
   ];
   for (const c of cases) {
