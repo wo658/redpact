@@ -1,5 +1,6 @@
 import { PanelLeft } from "lucide-react";
 import { PageHeader } from "../../ui/PageHeader";
+import { HeaderNavContext } from "../../ui/HeaderNav";
 import { SidebarToggleContext } from "../../ui/sidebarToggle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHealth, useInbox, useProjects, useReposTests, useStack } from "../../api/queries";
@@ -27,7 +28,7 @@ import { SetupPage } from "../setup/SetupPage";
 import { GetStartedPage } from "../start/GetStartedPage";
 import { TestsPage } from "../tests/TestsPage";
 import { WorkPage } from "../work/WorkPage";
-import { Sidebar } from "./Sidebar";
+import { headerNav, Sidebar } from "./Sidebar";
 
 // What the toolbar calls each page when the page itself cannot draw.
 const pageNames: Record<Route["page"], string> = {
@@ -188,13 +189,16 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     // A machine with no repository yet starts here.
     content = <GetStartedPage signIn={LoginDialog} />;
   } else {
+    // A work's branch chip moves between the sidebar's own worktrees.
     content = (
-      <PageFor
-        route={route}
-        project={project}
-        repos={repos}
-        onCopied={(text) => setToast({ key: crypto.randomUUID(), text: `Copied ${text}` })}
-      />
+      <HeaderNavContext.Provider value={headerNav(route, inbox)}>
+        <PageFor
+          route={route}
+          project={project}
+          repos={repos}
+          onCopied={(text) => setToast({ key: crypto.randomUUID(), text: `Copied ${text}` })}
+        />
+      </HeaderNavContext.Provider>
     );
   }
 

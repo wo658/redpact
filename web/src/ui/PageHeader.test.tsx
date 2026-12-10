@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { HeaderNavContext } from "./HeaderNav";
 import { PageHeader } from "./PageHeader";
 import { StateBadge, StateDot } from "./StateBadge";
 
@@ -55,5 +56,19 @@ describe("StateBadge and StateDot", () => {
   it("names a dot's state", () => {
     render(<StateDot label="Blocked" tone="fail" />);
     expect(screen.getByRole("img", { name: "Blocked" }).className).toBe("state-dot tone-fail");
+  });
+});
+
+// A page's name is a plain word: the sidebar already moves between pages.
+// Only a work's branch is a chip, whose menu moves between worktrees.
+describe("PageHeader under the shell", () => {
+  it("keeps the page's name plain with the worktrees known", () => {
+    render(
+      <HeaderNavContext.Provider value={{ work: [] }}>
+        <PageHeader title="Infra" />
+      </HeaderNavContext.Provider>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

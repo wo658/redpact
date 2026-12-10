@@ -1,6 +1,7 @@
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type HeaderNav, HeaderNavContext } from "./HeaderNav";
 import { WorkHeader } from "./WorkHeader";
 
 afterEach(() => {
@@ -60,5 +61,32 @@ describe("WorkHeader", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy worktree path" }));
     expect(writeText).toHaveBeenCalledWith("/w/shop-api-refund");
     await vi.waitFor(() => expect(copied).toHaveBeenCalledWith("/w/shop-api-refund"));
+  });
+
+  // The branch's menu also moves to the other worktrees, in the sidebar's
+  // order with their state dots but without its group titles: the menu is
+  // for moving on, and the dots already say which need you.
+  it("lists the worktrees above the copy items and marks the branch's state", async () => {
+    const nav: HeaderNav = {
+      work: [
+        { id: "c1", branch: "feat/order-refund", href: "#/work/c1/report", state: { label: "Ready", tone: "pass" }, current: true },
+        { id: "c2", branch: "fix/cart", href: "#/work/c2/report", state: { label: "Ready", tone: "pass" }, current: false },
+        { id: "c3", branch: "docs", href: "#/work/c3/tests", state: { label: "Running", tone: "run" }, note: "2m", current: false },
+      ],
+    };
+    render(
+      <HeaderNavContext.Provider value={nav}>
+        <WorkHeader {...props} />
+      </HeaderNavContext.Provider>,
+    );
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.querySelector(".state-dot.tone-pass")?.getAttribute("title")).toBe("Ready");
+    expect(screen.getByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
+    fireEvent.keyDown(within(h1).getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["feat/order-refund", "fix/cart", "docs2m", "Copy branch name", "Copy worktree path"]);
+    expect(items[1].getAttribute("href")).toBe("#/work/c2/report");
+    expect(items[0].getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("group")).toBeNull();
   });
 });

@@ -173,9 +173,12 @@ describe("App", () => {
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
-    // No More menu: the branch's own menu copies its name and the worktree path.
+    // No More menu: the branch's own menu moves to the other worktrees and
+    // copies its name and the worktree path.
     fireEvent.keyDown(screen.getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
+    const items = (await screen.findAllByRole("menuitem")).map((m) => m.textContent);
+    expect(items.slice(-2)).toEqual(["Copy branch name", "Copy worktree path"]);
+    expect(items[0]).toBe("feat/order-refund");
   });
 
   it("shows the last run's new failures in the Tests tab", async () => {
