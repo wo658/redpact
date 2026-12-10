@@ -45,30 +45,29 @@ describe("ChangesPage", () => {
     expect(refund.textContent).toContain("class RefundService(");
   });
 
-  it("wraps long lines by default, and Wrap lines turns that off", async () => {
+  // As Xcode's code review: lines always wrap and the file list stays, so
+  // neither has a toggle.
+  it("always wraps lines and keeps the file list, with no toggles", async () => {
     await mount("feat/order-refund");
     const viewer = await screen.findByRole("region", { name: "V14__refund.sql" });
-    const wrap = within(viewer).getByRole("button", { name: "Wrap lines" });
-    expect(wrap.getAttribute("aria-pressed")).toBe("true");
     expect(viewer.querySelector(".diff-wrap")).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(wrap);
-    });
-    expect(wrap.getAttribute("aria-pressed")).toBe("false");
-    expect(viewer.querySelector(".diff-wrap")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Wrap lines" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /files$/ })).toBeNull();
   });
 
-  it("hides the file list to give the diff the width, and shows it again", async () => {
-    await mount("feat/order-refund");
-    await screen.findByRole("region", { name: "Files" });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Hide files" }));
-    });
-    expect(screen.queryByRole("region", { name: "Files" })).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Show files" }));
-    });
-    expect(screen.getByRole("region", { name: "Files" })).toBeTruthy();
+  // The bar names the file by its path, as Xcode's jump bar, and counts its
+  // changes with buttons to step through them. Unchanged lines left out of
+  // the diff fold into one row instead of git's @@ header.
+  it("counts the open file's changes and folds the lines it leaves out", async () => {
+    await mount("feat/order-refund", "src/orders/OrderController.kt");
+    const viewer = await screen.findByRole("region", { name: "OrderController.kt" });
+    const path = within(viewer).getByRole("navigation", { name: "Path" });
+    expect(Array.from(path.querySelectorAll("span")).map((s) => s.textContent)).toEqual(["src", "orders", "OrderController.kt"]);
+    expect(within(viewer).getByText(/^\d+ changes?$/)).toBeTruthy();
+    expect(within(viewer).getByRole("button", { name: "Previous change" })).toBeTruthy();
+    expect(within(viewer).getByRole("button", { name: "Next change" })).toBeTruthy();
+    expect(viewer.textContent).not.toMatch(/@@/);
+    expect(viewer.textContent).toMatch(/⋯ \d+ unchanged lines?/);
   });
 
   it("says when the branch changed no files", async () => {

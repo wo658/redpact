@@ -919,19 +919,6 @@
     display: flex;
     flex-direction: column;
   }
-  .viewer-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--card-head-h);
-    padding: 0 var(--card-x-tools) 0 var(--card-x);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-2);
-  }
-  /* A bar that starts with an icon button. */
-  .viewer-bar.has-lead {
-    padding-left: var(--card-x-tools);
-  }
   .code {
     flex: 1 1 auto;
     min-height: 0;
@@ -2138,9 +2125,6 @@
   .compact-page .work-content {
     gap: 12px;
   }
-  .work-content .viewer-bar > :last-child {
-    margin-left: auto;
-  }
   .work-content .files-side .card-head {
     justify-content: space-between;
   }
@@ -2271,10 +2255,6 @@
    grey bar or rule starts a second band, the way Linear's diff sits under
    its tabs. Only the file list keeps a faint line beside the diff. */
 @layer app {
-  .work-content .viewer-bar {
-    border-bottom: 0;
-    background: transparent;
-  }
   .work-content .files-side {
     border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
   }
@@ -2518,5 +2498,47 @@
   .g-row,
   .ag-table tr {
     min-height: 36px;
+  }
+}
+
+/* The bar over an open file, as Xcode's jump bar: the path, folders grey and
+   the file in the text colour, then a diff's change count and steppers. No
+   line under it; the code's own surface parts it. */
+@layer app {
+  .file-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 8px 0 16px;
+  }
+  .file-path {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font: 400 0.8125rem/1.125rem var(--sans);
+    color: var(--muted);
+  }
+  .file-path-sep {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: color-mix(in srgb, var(--muted) 60%, transparent);
+  }
+  .file-path-name {
+    font-weight: 500;
+    color: var(--text);
+  }
+  .file-bar-changes {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .file-bar-changes > span {
+    margin-right: 4px;
   }
 }

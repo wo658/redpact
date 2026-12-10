@@ -200,12 +200,13 @@ describe("App", () => {
     expect(tests.closest(".page")!.classList.contains("page-wide")).toBe(false);
   });
 
-  it("shows the branch's changes in Changes as a unified diff, with no view to pick", async () => {
+  it("shows the branch's changes in Changes as one diff with no @@ headers, with no view to pick", async () => {
     mount();
     const panel = await openWork("co-1", "changes");
     expect(await within(panel).findByRole("tree", { name: "Changed files" })).toBeTruthy();
     expect(within(panel).queryByRole("radiogroup", { name: "View" })).toBeNull();
-    expect(within(panel).getAllByText(/^@@ -\d+,\d+ \+\d+,\d+ @@$/).length).toBeGreaterThan(0);
+    // No @@ header: the gutter already numbers the lines.
+    expect(within(panel).queryAllByText(/^@@ /)).toEqual([]);
   });
 
   it("keeps the commit list above the selected commit on wide screens", async () => {
