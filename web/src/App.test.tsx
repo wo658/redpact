@@ -63,29 +63,11 @@ describe("App", () => {
     expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
   });
 
-  it("remembers a collapsed workspace across visits", async () => {
-    const storage = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    });
-    const first = mount();
-    await screen.findByRole("heading", { name: "History" });
-    const switcher = within(sidebar()).getByRole("button", { name: /switch project/ });
-    const close = within(sidebar()).getByRole("button", { name: "Close sidebar" });
-    expect(switcher.nextElementSibling).toBe(close);
-    fireEvent.click(close);
-    expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
-    first.unmount();
+  it("keeps the sidebar beside the page with no button to hide it", async () => {
     mount();
-    // Hidden, the sidebar opens from the toolbar's left end, as Finder's;
-    // nothing floats over the page.
-    const toolbar = (await screen.findByRole("heading", { name: "History" })).closest("header")!;
-    const open = within(toolbar).getByRole("button", { name: "Open sidebar" });
-    expect(toolbar.querySelector(".ph-text")?.firstElementChild).toBe(open);
-    expect(document.querySelector(".workspace-bar")).toBeNull();
-    fireEvent.click(open);
+    await screen.findByRole("heading", { name: "History" });
     expect(sidebar()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
   });
 
   it("lays out the sidebar: project, pages, then worktree status groups", async () => {
@@ -107,7 +89,8 @@ describe("App", () => {
     expect(await within(within(nav).getByRole("link", { name: /Infra/ }).parentElement!).findByText("starting")).toBeTruthy();
     // Set up counts the repositories that have no settings yet.
     expect(await within(within(nav).getByRole("link", { name: /Set up/ })).findByText("1 repo")).toBeTruthy();
-    expect(await within(nav).findByText("v0.1.0")).toBeTruthy();
+    // The design's sidebar has no foot: the version is in Settings.
+    expect(within(nav).queryByText("v0.1.0")).toBeNull();
   });
 
   it("switches projects from the top of the sidebar", async () => {
@@ -143,8 +126,10 @@ describe("App", () => {
     let version = "v0.1.0";
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
-    mount({ ...client, getHealth: async () => ({ version }) });
-    expect(await within(sidebar()).findByText("v0.1.0")).toBeTruthy();
+    const getHealth = vi.fn(async () => ({ version }));
+    mount({ ...client, getHealth });
+    await screen.findByRole("heading", { level: 1, name: "History" });
+    await waitFor(() => expect(getHealth).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
     // `redpact update` and the next command restart the runtime; this page
     // still runs the old build's code.
@@ -159,16 +144,6 @@ describe("App", () => {
     expect(within(notice).getByText(/v0.2.0/)).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Reload" }));
     expect(reload).toHaveBeenCalled();
-  });
-
-  it("points to Settings when a newer release is published", async () => {
-    const client = createMockClient();
-    mount({
-      ...client,
-      getUpdate: async () => ({ current: "v0.1.0", latest: "v0.2.0", available: true, fromSource: false, updating: false }),
-    });
-    const link = await within(sidebar()).findByRole("link", { name: "v0.2.0 available" });
-    expect(link.getAttribute("href")).toBe("#/settings/app");
   });
 
   it("opens work from History: the branch, its state, and Report, Tests and Diff tabs", async () => {
@@ -292,7 +267,7 @@ describe("App", () => {
     // An old link to a removed Agents tab still opens the page.
     await go("#/agents/skills");
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(await screen.findByRole("table", { name: "Agents Redpact started" })).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Agents Redpact started" })).toBeTruthy();
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });

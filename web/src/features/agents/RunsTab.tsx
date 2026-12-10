@@ -36,7 +36,7 @@ export function RunsTab({ project }: { project: Project }) {
   const limits = useAgentLimits();
   const [picked, setPicked] = useState<string>();
   const [height, split] = useSplit(200, 120, 640);
-  const side = useSideSplit({ name: "agent-runs", initial: 680, min: 360, mainMin: 360, side: "left" });
+  const side = useSideSplit({ name: "agent-runs", initial: 600, min: 360, mainMin: 360, side: "left" });
   const now = useNow(15_000);
 
   if (!checkouts.data || (mine.length > 0 && !agents.data)) {
@@ -56,37 +56,20 @@ export function RunsTab({ project }: { project: Project }) {
 
   return (
     <div className="runs-layout" style={side.style}>
-      <section className="card ag-list" aria-label="Agents Redpact started" style={{ maxHeight: height }}>
-        <table className="ag-table ag-runs" aria-label="Agents Redpact started" data-list="main">
-          <thead className="sr-only">
-            <tr className="t-label">
-              <th scope="col">Role</th>
-              <th scope="col">Work</th>
-              <th scope="col" className="c-opt">
-                CLI
-              </th>
-              <th scope="col">State</th>
-              <th scope="col">Started</th>
-              <th scope="col" className="c-opt">
-                Duration
-              </th>
-              <th scope="col" aria-label="Action" />
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((r) => (
-              <RunRow
-                key={r.id}
-                r={r}
-                branch={branchOf(r)}
-                now={now}
-                on={r.id === current.id}
-                onPick={() => setPicked(r.id)}
-                onStopped={agents.refresh}
-              />
-            ))}
-          </tbody>
-        </table>
+      <section className="ag-list" aria-label="Agents Redpact started" style={{ maxHeight: height }}>
+        <ul className="ag-rows" aria-label="Agents Redpact started" data-list="main">
+          {runs.map((r) => (
+            <RunRow
+              key={r.id}
+              r={r}
+              branch={branchOf(r)}
+              now={now}
+              on={r.id === current.id}
+              onPick={() => setPicked(r.id)}
+              onStopped={agents.refresh}
+            />
+          ))}
+        </ul>
       </section>
       <Splitter label="Resize agent list" {...split} />
       <SideSplitter label="Resize run list width" {...side} />
@@ -126,29 +109,29 @@ function RunRow({
       onStopped();
     }
   };
+  // One row as the design draws it: the role over its CLI, the branch, the
+  // state with what to do under it, start and duration, then Stop.
   return (
-    <tr className={on ? "is-on" : undefined} onClick={onPick}>
-      <td>
+    <li className={on ? "ag-row is-on" : "ag-row"} onClick={onPick}>
+      <span className="ag-role">
         <button type="button" className="ag-pick" aria-pressed={on} aria-label={`Show ${who}`} onClick={onPick}>
           {r.role}
         </button>
-      </td>
-      <td>
-        <code>{branch}</code>
-        {r.role === "ask" && r.reportVersion !== undefined && <span className="t-meta"> v{r.reportVersion}</span>}
-      </td>
-      <td className="c-opt">{r.cli}</td>
-      <td>
-        <span className="stack">
-          <StateBadge label={badge.label} tone={badge.tone} />
-          {hint && <span className="t-meta">{hint}</span>}
-        </span>
-      </td>
-      <td className="t-num">
-        <time dateTime={r.startedAt}>{clock(r.startedAt)}</time>
-      </td>
-      <td className="t-num c-opt">{elapsed(r.startedAt, r.endedAt ?? now)}</td>
-      <td style={{ textAlign: "right" }}>
+        <span className="t-meta">{r.cli}</span>
+      </span>
+      <span className="ag-work">
+        <BranchName branch={branch} />
+        {r.role === "ask" && r.reportVersion !== undefined && <span className="t-meta">v{r.reportVersion}</span>}
+      </span>
+      <span className="ag-state">
+        <StateBadge label={badge.label} tone={badge.tone} />
+        {hint && <span className="t-meta">{hint}</span>}
+      </span>
+      <time className="ag-num" dateTime={r.startedAt}>
+        {clock(r.startedAt)}
+      </time>
+      <span className="ag-num">{elapsed(r.startedAt, r.endedAt ?? now)}</span>
+      <span className="ag-stop">
         {r.state === "running" && (
           <Button
             color="secondary"
@@ -165,8 +148,19 @@ function RunRow({
             Stop
           </Button>
         )}
-      </td>
-    </tr>
+      </span>
+    </li>
+  );
+}
+
+// BranchName greys a branch's prefix (feat/, fix/) so the name reads first.
+function BranchName({ branch }: { branch: string }) {
+  const cut = branch.lastIndexOf("/") + 1;
+  return (
+    <span className="ell ag-branch">
+      {cut > 0 && <span className="branch-prefix">{branch.slice(0, cut)}</span>}
+      <span className="branch-name">{branch.slice(cut)}</span>
+    </span>
   );
 }
 
@@ -175,14 +169,12 @@ function OutputPane({ r, branch, timeout }: { r: AgentRecord; branch: string; ti
   const lines = data ? outputLines(data) : [];
   const sub = r.state === "running" ? `Stops by ${clock(stopsBy(r, timeout))}` : r.endedAt ? `Ended ${clock(r.endedAt)}` : "";
   return (
-    <section className="card ag-pane" aria-labelledby="agent-pane-title" style={{ flex: "1 1 0", minHeight: 160 }}>
-      <div className="card-head">
-        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-          <h2 className="t-section ell" id="agent-pane-title">
-            {r.role} · {branch}
-          </h2>
-          {sub && <span className="t-meta">{sub}</span>}
-        </div>
+    <section className="ag-pane" aria-labelledby="agent-pane-title">
+      <div className="ag-pane-head">
+        <h2 className="ell" id="agent-pane-title">
+          {r.role} · {branch}
+        </h2>
+        {sub && <span className="t-meta">{sub}</span>}
       </div>
       <LogView
         label={`Output of the ${r.role} agent for ${branch}`}
