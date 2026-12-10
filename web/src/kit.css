@@ -2575,3 +2575,49 @@
     background: var(--color-background-danger-solid, #ff383c);
   }
 }
+
+/* Get started reads as one column: the five steps in a row across its top,
+   as a setup assistant numbers them, then the shown step, its title at 17px
+   and its buttons at the bottom right. */
+@layer app {
+  .page-read .start {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .page-read .start-steps {
+    border: 0;
+    background: none;
+  }
+  .page-read .start-steps ol {
+    display: flex;
+    gap: 4px;
+    padding: 0;
+  }
+  .page-read .start-steps li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .page-read .start-step {
+    justify-content: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .page-read .start-step > .t-meta {
+    display: none;
+  }
+  .page-read .start-step.is-on {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  .page-read .start-body {
+    max-width: none;
+  }
+  .page-read .start-body h2 {
+    font: 600 1.0625rem/1.5rem var(--sans);
+  }
+  .page-read .start-body .start-actions,
+  .page-read .start-body .row:last-child:has(> .Button) {
+    justify-content: flex-end;
+  }
+}

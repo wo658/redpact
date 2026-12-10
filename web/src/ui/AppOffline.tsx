@@ -15,7 +15,7 @@ export function AppOffline({ onRetry }: { onRetry: () => void }) {
         title={uiCopy.appOffline.cantReachTheRedpactRuntime}
         description={uiCopy.appOffline.startItWith}
         action={
-          <Button color="primary" onClick={onRetry}>
+          <Button color="secondary" variant="outline" onClick={onRetry}>
             <RotateCcw className="icon" aria-hidden="true" />
             Try again
           </Button>

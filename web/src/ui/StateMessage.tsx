@@ -27,7 +27,7 @@ export function StateMessage({
   return (
     <div className="state">
       <EmptyMessage fill="static">
-        <EmptyMessage.Icon size={heading === 1 ? "md" : "sm"} color={kind === "error" ? "danger" : "secondary"}>
+        <EmptyMessage.Icon size={heading === 1 ? "md" : "sm"} color="secondary">
           <Icon aria-hidden="true" />
         </EmptyMessage.Icon>
         <EmptyMessage.Title>
