@@ -14,12 +14,11 @@ const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
 ];
 
 // headerNav is the sidebar's worktrees for a work's branch chip: the same
-// groups, words and links, so a folded sidebar loses no way on.
+// order, words and links, so a folded sidebar loses no way on.
 export function headerNav(route: Route, inbox: Inbox | undefined): HeaderNav {
   return {
-    work: workGroups(inbox?.rows ?? []).map((g) => ({
-      title: g.title,
-      rows: g.rows.map((r) => {
+    work: workGroups(inbox?.rows ?? []).flatMap((g) =>
+      g.rows.map((r) => {
         const state = workState(r);
         const on = route.page === "work" && route.checkout === r.checkoutId;
         return {
@@ -31,7 +30,7 @@ export function headerNav(route: Route, inbox: Inbox | undefined): HeaderNav {
           current: on,
         };
       }),
-    })),
+    ),
   };
 }
 

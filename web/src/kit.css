@@ -2541,10 +2541,6 @@
   .head-menu-label {
     flex: 1 1 auto;
   }
-  .head-menu-group {
-    padding: 8px 12px 4px;
-    color: var(--muted);
-  }
   .ask-compose {
     position: relative;
   }

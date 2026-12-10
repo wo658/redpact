@@ -63,24 +63,15 @@ describe("WorkHeader", () => {
     await vi.waitFor(() => expect(copied).toHaveBeenCalledWith("/w/shop-api-refund"));
   });
 
-  // The branch's menu also moves to the other worktrees, grouped and marked
-  // as the sidebar lists them, so the sidebar can stay folded.
+  // The branch's menu also moves to the other worktrees, in the sidebar's
+  // order with their state dots but without its group titles: the menu is
+  // for moving on, and the dots already say which need you.
   it("lists the worktrees above the copy items and marks the branch's state", async () => {
     const nav: HeaderNav = {
       work: [
-        {
-          title: "Needs you",
-          rows: [
-            { id: "c1", branch: "feat/order-refund", href: "#/work/c1/report", state: { label: "Ready", tone: "pass" }, current: true },
-            { id: "c2", branch: "fix/cart", href: "#/work/c2/report", state: { label: "Ready", tone: "pass" }, current: false },
-          ],
-        },
-        {
-          title: "In progress",
-          rows: [
-            { id: "c3", branch: "docs", href: "#/work/c3/tests", state: { label: "Running", tone: "run" }, note: "2m", current: false },
-          ],
-        },
+        { id: "c1", branch: "feat/order-refund", href: "#/work/c1/report", state: { label: "Ready", tone: "pass" }, current: true },
+        { id: "c2", branch: "fix/cart", href: "#/work/c2/report", state: { label: "Ready", tone: "pass" }, current: false },
+        { id: "c3", branch: "docs", href: "#/work/c3/tests", state: { label: "Running", tone: "run" }, note: "2m", current: false },
       ],
     };
     render(
@@ -96,7 +87,6 @@ describe("WorkHeader", () => {
     expect(items.map((i) => i.textContent)).toEqual(["feat/order-refund", "fix/cart", "docs2m", "Copy branch name", "Copy worktree path"]);
     expect(items[1].getAttribute("href")).toBe("#/work/c2/report");
     expect(items[0].getAttribute("aria-current")).toBe("page");
-    expect(screen.getByText("Needs you")).toBeTruthy();
-    expect(screen.getByText("In progress")).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
   });
 });

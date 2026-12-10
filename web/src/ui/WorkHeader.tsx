@@ -40,7 +40,7 @@ export function WorkHeader({
     );
   };
   const work = useContext(HeaderNavContext)?.work ?? [];
-  const state = work.flatMap((g) => g.rows).find((r) => r.current)?.state;
+  const state = work.find((r) => r.current)?.state;
   return (
     <header className="ph">
       <div className="ph-text">
