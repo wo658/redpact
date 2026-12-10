@@ -2372,7 +2372,12 @@
   /* Toolbar groups are filled grey capsules with no edge, as Fork draws
      them, so they stand apart from the white bar rather than melt into it. */
   .page .ph {
-    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 7%, var(--surface)), rgb(255 255 255 / 10%));
+    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 9%, var(--surface)), rgb(255 255 255 / 9%));
+    /* What is on rises out of the grey track, as a macOS segmented control
+       draws its picked segment: white with a soft shadow, a lighter grey at
+       night. */
+    --toolbar-on: light-dark(var(--surface), rgb(255 255 255 / 20%));
+    --toolbar-on-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 0 0 0.5px rgb(0 0 0 / 6%);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
@@ -2403,8 +2408,7 @@
     display: block;
   }
 
-  /* The view switch: segments in one grey capsule. The shown segment is a
-     darker grey, as any selection. */
+  /* The view switch: segments in one grey track; the shown one is raised. */
   .ph-views .tabs,
   .ph-views .repo-picker {
     display: inline-flex;
@@ -2435,14 +2439,15 @@
   }
   .ph-views .tab.is-on,
   .ph-views .repo-picker button[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--text) 10%, transparent);
+    background: var(--toolbar-on);
+    box-shadow: var(--toolbar-on-shadow);
     font-weight: 500;
     color: var(--text) !important;
   }
 }
 
 /* Toolbar groups: grey capsules on the bar (--toolbar-fill). A button in one
-   is a ghost; a button that is on is a darker grey, never white or blue. */
+   is a ghost; a button that is on is raised as the view switch's segment. */
 @layer app {
   .page .ph-actions {
     display: flex;
@@ -2480,7 +2485,8 @@
     background: var(--border);
   }
   .tool-group .Button[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--text) 10%, transparent);
+    background: var(--toolbar-on);
+    box-shadow: var(--toolbar-on-shadow);
   }
   .tool-group.split-btn > .Button:first-child {
     padding-inline: 12px;
