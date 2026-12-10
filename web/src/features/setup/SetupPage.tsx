@@ -37,8 +37,10 @@ export function SetupPage({ repos, checkoutId }: { repos: Repo[]; checkoutId?: s
   const shownId = checkoutId ?? opened ?? first?.checkout?.id;
   const picked = shownId ? (rows.find((r) => r.checkout?.id === shownId) ?? pickedBy(rows, checkouts.data, shownId)) : undefined;
 
+  // Not page-wide: a conversation shows nothing more on a wider line, so it
+  // stays in the centred column every page shares.
   return (
-    <div className="page compact-page page-wide page-fill">
+    <div className="page compact-page page-fill">
       <PageHeader title={picked ? `Set up / ${picked.repo.name}` : "Set up"}>
         {picked?.checkout && <span className="t-meta mono">{picked.checkout.branch} · claude</span>}
       </PageHeader>
