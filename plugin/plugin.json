@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "redpact",
-  "description": "Run a worktree's tests through Redpact, write the work report, and set Redpact up for a repository. The skill runs `redpact guide`, which matches the installed Redpact version.",
+  "description": "Run a worktree's tests through Redpact, write the work report, and set Redpact up for a repository. The skill holds the whole workflow and checks with `redpact context` that it matches the installed Redpact.",
   "author": { "name": "wo658", "url": "https://github.com/wo658" },
   "homepage": "https://github.com/wo658/redpact",
   "repository": "https://github.com/wo658/redpact",
