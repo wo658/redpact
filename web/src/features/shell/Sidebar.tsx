@@ -137,9 +137,11 @@ export function Sidebar({
   );
 }
 
-function SideWord({ word, tone }: { word: string; tone: string }) {
+// SideWord is a page's state beside its link, grey as the sidebar's other
+// words: a service down or a repository to set up blocks no merge.
+function SideWord({ word }: { word: string; tone: string }) {
   return (
-    <span className={`t-meta tone-${tone}`} style={{ marginLeft: "auto" }}>
+    <span className="t-meta" style={{ marginLeft: "auto" }}>
       {word}
     </span>
   );
