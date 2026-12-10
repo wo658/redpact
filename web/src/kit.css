@@ -3581,11 +3581,15 @@
       width var(--side-ease),
       visibility 0s 280ms;
   }
+  /* The head is the toolbar's 52px row, from the window's top, so the
+     project, the button and the page's title share one centre line and
+     the button only slides sideways. It cancels the sidebar's top padding. */
   .side-head {
     display: flex;
     align-items: center;
     flex: none;
-    min-height: 48px;
+    height: var(--toolbar-height);
+    margin-top: -12px;
     padding-right: 40px;
   }
   .side-head > .side-project {
@@ -3594,25 +3598,33 @@
   .sidebar-toggle-float {
     position: fixed;
     z-index: 6;
-    top: var(--toggle-top-open);
+    top: var(--toggle-top);
     left: var(--toggle-left-open);
+    /* It takes the colour of the ground it sits on: the sidebar's while
+       beside the project, the toolbar's once it has moved there. */
     border: 1px solid var(--border);
-    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
-    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    background: var(--bg);
     transition:
-      top var(--side-ease),
       left var(--side-ease),
-      background-color 120ms,
+      background-color var(--side-ease),
       color 120ms;
   }
+  .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  }
+  .shell.is-collapsed .sidebar-toggle-float {
+    background: var(--surface);
+  }
+  .shell.is-collapsed .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  }
   .shell {
-    --toggle-top-open: 20px;
+    --toolbar-height: 52px;
+    --toggle-top: calc((var(--toolbar-height) - 32px) / 2);
     --toggle-left-open: calc(var(--side-width) - 12px - 32px);
-    --toggle-top-shut: 10px;
     --toggle-left-shut: 12px;
   }
   .shell.is-collapsed .sidebar-toggle-float {
-    top: var(--toggle-top-shut);
     left: var(--toggle-left-shut);
   }
   .shell .page .ph-text {
@@ -3630,6 +3642,8 @@
       overflow: visible;
     }
     .side-head {
+      height: auto;
+      margin-top: 0;
       padding-right: 0;
     }
   }
