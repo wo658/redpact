@@ -2391,7 +2391,7 @@
   .ph-views .repo-picker {
     display: inline-flex;
     flex-wrap: nowrap;
-    gap: 0;
+    gap: 2px;
     height: 36px;
     align-items: center;
     padding: 2px;
@@ -2404,8 +2404,10 @@
   }
   .ph-views .tab,
   .ph-views .repo-picker button {
-    height: 31px;
-    padding: 0 12px;
+    justify-content: center;
+    min-width: 76px;
+    height: 32px;
+    padding: 0 16px;
     margin: 0;
     border: 0;
     border-radius: 999px;
