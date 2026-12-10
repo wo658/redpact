@@ -2369,7 +2369,10 @@
         0 8px 16px -12px rgb(0 0 0 / 25%);
     }
   }
+  /* Toolbar groups are filled grey capsules with no edge, as Fork draws
+     them, so they stand apart from the white bar rather than melt into it. */
   .page .ph {
+    --toolbar-fill: light-dark(color-mix(in srgb, var(--text) 7%, var(--surface)), rgb(255 255 255 / 10%));
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
@@ -2400,8 +2403,8 @@
     display: block;
   }
 
-  /* The view switch: segments in one capsule, lighter than the bar, with a
-     hairline. The shown segment is a darker grey, as any selection. */
+  /* The view switch: segments in one grey capsule. The shown segment is a
+     darker grey, as any selection. */
   .ph-views .tabs,
   .ph-views .repo-picker {
     display: inline-flex;
@@ -2412,10 +2415,7 @@
     padding: 2px;
     border: 0;
     border-radius: 999px;
-    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 5%),
-      0 0 0 1px var(--border);
+    background: var(--toolbar-fill);
   }
   .ph-views .tab,
   .ph-views .repo-picker button {
@@ -2441,9 +2441,8 @@
   }
 }
 
-/* Toolbar groups: opaque capsules lighter than the bar, with a hairline, as
-   macOS draws them with Reduce transparency on. A button in one is a ghost;
-   a button that is on is a darker grey, never white or blue. */
+/* Toolbar groups: grey capsules on the bar (--toolbar-fill). A button in one
+   is a ghost; a button that is on is a darker grey, never white or blue. */
 @layer app {
   .page .ph-actions {
     display: flex;
@@ -2456,10 +2455,7 @@
     gap: 2px;
     padding: 2px;
     border-radius: 999px;
-    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 5%),
-      0 0 0 1px var(--border);
+    background: var(--toolbar-fill);
   }
   .tool-group .Button {
     min-height: 32px;
@@ -2495,7 +2491,8 @@
     font: 500 0.75rem/1 var(--mono);
   }
   /* The branch is the window's title; it opens its own copy menu. It is
-     drawn as the toolbar's other groups are, one capsule of their height. */
+     drawn as the toolbar's other groups are, one grey capsule of their
+     height. */
   .branch-menu {
     display: inline-flex;
     align-items: center;
@@ -2504,17 +2501,14 @@
     height: 36px;
     padding: 0 12px 0 16px;
     border-radius: 999px;
-    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 5%),
-      0 0 0 1px var(--border);
+    background: var(--toolbar-fill);
     font: 600 0.8125rem/1.125rem var(--mono);
     color: var(--text);
     cursor: pointer;
   }
   .branch-menu:hover,
   .branch-menu[aria-expanded="true"] {
-    background: light-dark(color-mix(in srgb, var(--text) 5%, var(--surface)), rgb(255 255 255 / 14%));
+    background: color-mix(in srgb, var(--text) 6%, var(--toolbar-fill));
   }
   .branch-menu .icon {
     flex: none;
