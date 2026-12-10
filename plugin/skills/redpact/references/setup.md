@@ -1,5 +1,11 @@
 # Setting Redpact up
 
+Contents: A repository's settings; A project (Drawing the architecture,
+Running the tests in a container, What a run starts, Seed a container
+service's data, A repository's app, Project list format); Settings format.
+Errors of these commands are in [errors.md](errors.md).
+
+
 Do this only when the user asks. Every agent, whether the user's own or one
 Redpact starts, sets Redpact up through these commands and nothing else: you
 propose, Redpact checks and writes, and the user agrees in the conversation.
@@ -27,8 +33,7 @@ There are two things to set up:
    settings, preserve the execution mode unless the user requests a change.
    Prefer the repository's own wrappers (`./gradlew`, `npm run`).
 3. Write the proposal to a file outside `.redpact/`, for example
-   `/tmp/redpact-settings.json`, in the format under Settings in
-   `redpact guide`; `redpact schema settings` prints every key. Every test is `in-process` for now. Add `paths` where a
+   `/tmp/redpact-settings.json`, in the format under Settings format below; `redpact schema settings` prints every key. Every test is `in-process` for now. Add `paths` where a
    test clearly covers one part of the repository, and `changeCommand` only
    where the repository's own tool can select cases by change; leave both out
    when unsure.
@@ -296,6 +301,78 @@ repository's tests use them once they are on its base branch.
 
 Unknown keys are rejected, and `uses` may not form a cycle.
 
-## Error codes
+## Settings format
 
-{{error codes}}
+`.redpact/settings.json` lives at the repository root and is committed.
+It is written through `redpact setup apply` (above).
+Unknown keys are rejected. `redpact schema settings` prints the file's JSON
+Schema, every key with its type and default, for this version.
+
+```json
+{
+  "tests": {
+    "unit": {"mode": "in-process", "command": "go test ./..."},
+    "lint": {"mode": "in-process", "command": "golangci-lint run ./..."}
+  },
+  "default": ["unit", "lint"]
+}
+```
+
+- `tests.<name>`: a check to run. The name is a label. Tests, linters,
+  formatters and builds all fit: anything that exits 0 when it passes.
+- `mode`: `in-process` (the tests call the code directly) or `out-of-process`
+  (Redpact starts the app and the tests reach it from outside).
+- `dir`: optional folder the command runs in, relative to the worktree root.
+  Useful when one repository holds several projects.
+- `command`: shell command run in `dir` (the worktree root by default). Exit
+  code 0 means passed and anything else means failed, so write commands that
+  exit non-zero on failure: `gofmt -d .` rather than `gofmt -l .`, no
+  `|| true`, and no pipe such as `| tee`, which reports only its last command.
+- `timeout`: optional, such as `"10m"`; 30 minutes by default.
+- `paths`: optional globs of the files the test checks, relative to the
+  worktree root (`"web/**"`, `"**/*.go"`). `redpact test` skips the test when
+  no changed file matches. Without it the test always runs. A changed file
+  that matches no test's `paths` runs every test.
+- `changeCommand`: optional command `redpact test` runs instead of `command`
+  so the project's tool runs only the cases the changes touch, for example
+  `npx vitest run --changed $REDPACT_BASE`. It must exit 0 when no case is
+  selected. `redpact test --full` always runs `command`.
+- `env.passthrough`, `env.set`: optional variables beyond the built-in allow
+  list.
+- Local values: the user keeps per-machine values such as database URLs and
+  API keys with `redpact env set <name>`. Every test of the repository gets
+  them, `env.set` wins over them, and their values show as `***` in logs.
+  They are not part of the settings file.
+- `uses`: optional services the test needs from the project's service list,
+  such as `["mysql", "api", "llm=mock"]` (A project, above). `redpact test` starts them before the command, passes their
+  addresses as variables, and retains container services for workspace sessions.
+- `results`: optional, where the command writes per-case results, so
+  failures are named and compared case by case: `{"format": "junit", "path":
+  "build/test-results/test/*.xml"}`, `{"format": "go-json"}` for `go test
+  -json` output or `{"format": "vitest-json"}` for Vitest's json reporter.
+  `path` is a glob relative to `dir`; without it the JSON formats read the
+  command's output. Results never change whether a test passed.
+- `default`: the tests a run without names covers. Without it, every
+  in-process test is a default test.
+- `workspace`: new repository setup chooses and saves a container image if
+  omitted. Explicit `null` selects host execution. A workspace object runs
+  every test in a container instead of on this
+  machine: `{"image": "eclipse-temurin:21-jdk", "cache": ["/root/.gradle"]}`.
+  By default (`keep: "session"`) the workspace and its container services
+  stay up for review. They stop after `idle` (default `30m`) and restart on
+  use. `keep: "run"` uses disposable containers. Worktree files sync by diff
+  into a volume at `/workspace` that keeps build output between runs, and
+  `redpact test --full` recreates the workspace and its container services. `cache` paths are kept in
+  volumes the repository's worktrees share. `include` lists files Git
+  ignores that the tests still need; `docker: true` lets the tests start
+  containers themselves. Commands get only the variables the test lists and
+  the local values, never this machine's `PATH`; failures to start or sync
+  the container fail the test as `runner_failed`. Running the tests in a
+  container, above, explains when to use it.
+
+Every command gets `REDPACT_SCOPE` (`change`, `full` or `named`),
+`REDPACT_BASE` (the commit where the branch left the base branch, or empty)
+and `REDPACT_CHANGED_FILES` (a file listing the changed paths, one per line).
+
+Newer Redpact versions accept more keys. `redpact schema settings` from the
+installed binary lists exactly what it supports.

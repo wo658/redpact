@@ -12,11 +12,11 @@ import (
 func TestConnect(t *testing.T) {
 	const (
 		settings = "/repo/.redpact/settings.json"
-		skill    = "/repo/.claude/skills/redpact/SKILL.md"
+		skill    = "/repo/.claude/settings.json"
 	)
 	missing := setup.ConnectorStatus{Path: skill, State: setup.ConnectorStateNotInstalled}
 	present := setup.ConnectorStatus{Path: skill, State: setup.ConnectorStateInstalled}
-	const install = "npx skills add wo658/redpact --skill redpact -a claude-code"
+	const install = "claude plugin install redpact --marketplace wo658/redpact --scope project"
 	tests := []struct {
 		name     string
 		args     []string

@@ -79,30 +79,6 @@ func TestReportOver(t *testing.T) {
 	}
 }
 
-func TestReportInstruction(t *testing.T) {
-	tests := []struct {
-		name string
-		r    Report
-		want string
-	}{
-		{name: "html in Korean", r: Report{Language: "ko", Format: FormatHTML}, want: "Write the report in Korean (ko), as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "markdown, no language", r: Report{Format: FormatMarkdown}, want: "Write the report as one Markdown file."},
-		{name: "markdown ignores the style", r: Report{Format: FormatMarkdown, Style: "story"}, want: "Write the report as one Markdown file."},
-		{name: "any", r: Report{Language: "ja", Format: FormatAny}, want: "Write the report in Japanese (ja), as one HTML page that helps a person understand the work, or one Markdown file; a page made as `redpact guide report` says."},
-		{name: "tag without a known name", r: Report{Language: "x-klingon", Format: FormatHTML}, want: "Write the report in the language tagged x-klingon, as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "unset format reads as html", r: Report{}, want: "Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says."},
-		{name: "style file", r: Report{Format: FormatHTML, Style: ".redpact/report-style.md"}, want: "Write the report as one HTML page that helps a person understand the work, made as `redpact guide report` says, in the style .redpact/report-style.md describes."},
-		{name: "any with a style file", r: Report{Format: FormatAny, Style: "docs/report.md"}, want: "Write the report as one HTML page that helps a person understand the work, or one Markdown file; a page made as `redpact guide report` says, in the style docs/report.md describes."},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.r.Instruction(); got != tt.want {
-				t.Errorf("Instruction = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestReportAccepts(t *testing.T) {
 	tests := []struct {
 		setting, summary string

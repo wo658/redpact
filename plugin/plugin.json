@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "redpact",
+  "description": "Run a worktree's tests through Redpact, write the work report, and set Redpact up for a repository. The skill runs `redpact guide`, which matches the installed Redpact version.",
+  "author": { "name": "wo658", "url": "https://github.com/wo658" },
+  "homepage": "https://github.com/wo658/redpact",
+  "repository": "https://github.com/wo658/redpact",
+  "license": "Apache-2.0",
+  "keywords": ["testing", "worktree", "agents", "code-review"]
+}

@@ -108,6 +108,7 @@ func TestBuildRefuses(t *testing.T) {
 		{name: "git dir inside the worktree", change: func(s *Spec) { s.GitDir = worktree + "/.git" }, want: ErrInvalid},
 		{name: "claude without home", change: func(s *Spec) { s.Home = "" }, want: ErrInvalid},
 		{name: "relative data folder", change: func(s *Spec) { s.DataDir = ".redpact" }, want: ErrInvalid},
+		{name: "relative plugin folder", change: func(s *Spec) { s.Plugin = "plugin" }, want: ErrInvalid},
 		{name: "model that looks like a flag", change: func(s *Spec) { s.Model = "--dangerously-skip-permissions" }, want: ErrInvalid},
 	}
 	for _, tt := range tests {

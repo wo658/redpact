@@ -284,7 +284,9 @@ describe("App", () => {
     expect(document.documentElement.style.fontSize).toBe("18px");
     fireEvent.click(within(win).getByRole("button", { name: "Agents" }));
     expect(
-      within(await screen.findByRole("listitem", { name: "Codex" })).getByText("npx skills add wo658/redpact --skill redpact -a codex -g"),
+      within(await screen.findByRole("listitem", { name: "Codex" })).getByText(
+        "codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact",
+      ),
     ).toBeTruthy();
   });
 

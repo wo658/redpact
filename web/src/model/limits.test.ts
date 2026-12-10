@@ -28,12 +28,17 @@ describe("limitsRow", () => {
     ],
     [
       "setup: its extra commands",
-      role({ role: "setup", writes: "nothing", tools: ["Bash(git log:*)", "Bash(redpact guide:*)", "Bash(redpact setup scan:*)"] }),
+      role({
+        role: "setup",
+        writes: "nothing",
+        tools: ["Bash(git log:*)", "Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)"],
+      }),
       {
         writes: "Nothing",
         tools: [
+          { text: "redpact skill" },
           { text: "git log", code: true },
-          { text: "redpact guide", code: true },
+          { text: "redpact context", code: true },
           { text: "redpact setup scan", code: true },
         ],
         commits: false,

@@ -17,7 +17,7 @@ func TestLimitsOf(t *testing.T) {
 	}{
 		{evidence.RoleMerge, Limits{Role: evidence.RoleMerge, Writes: WritesWorktree, Tools: fileTools, Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
 		{evidence.RoleAsk, Limits{Role: evidence.RoleAsk, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, gitTools...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
-		{evidence.RoleSetup, Limits{Role: evidence.RoleSetup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Bash(redpact guide:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
+		{evidence.RoleSetup, Limits{Role: evidence.RoleSetup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
 	}
 	if want := []evidence.Role{evidence.RoleMerge, evidence.RoleAsk, evidence.RoleSetup}; !slices.Equal(Roles, want) {
 		t.Fatalf("Roles = %q, want %q", Roles, want)

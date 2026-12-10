@@ -121,7 +121,7 @@ func exploreAnswer(err error) (int, ExploreOutput) {
 	if err == nil {
 		return http.StatusOK, ExploreOutput{OK: true}
 	}
-	status, problem, _ := coded(exploreRefusals, err, func(e *runner.ExploreError) (string, error) { return string(e.Code), e.Err })
+	status, problem := coded(exploreRefusals, err, func(e *runner.ExploreError) (string, error) { return string(e.Code), e.Err })
 	return status, ExploreOutput{Error: problem}
 }
 

@@ -76,8 +76,6 @@ stderr. The main fields:
 - `verdict`: `state` and `reasons`, as above.
 - `tests[]`: one entry per test with `name`, `command`, `result`,
   `exitCode`, `durationMs`, `state` and, after a comparison, `base`.
-- `next`: the command to run next (`command`) and the section of
-  `redpact guide` that says how to act on the answer (`guide`).
 - `link`: the run's page in the dashboard.
 
 The full shape is the `TestOutput` type in

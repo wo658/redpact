@@ -76,8 +76,6 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 - `verdict`: 위에서 설명한 `state`와 `reasons`
 - `tests[]`: 테스트마다 `name`, `command`, `result`, `exitCode`, `durationMs`,
   `state`, 비교한 뒤라면 `base`
-- `next`: 다음에 실행할 명령(`command`)과, 이 응답을 어떻게 다룰지
-  설명하는 `redpact guide`의 섹션(`guide`)
 - `link`: 대시보드의 실행 페이지
 
 전체 구조는 [`internal/api/testrun.go`](../internal/api/testrun.go)의

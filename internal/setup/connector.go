@@ -2,10 +2,12 @@ package setup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 )
 
 // Target is the coding agent the skill is for.
@@ -37,28 +39,33 @@ const (
 	ScopeRepo Scope = "repo"
 )
 
-// SkillSource is the GitHub repository the entry skill installs from.
+// SkillSource is the GitHub repository whose marketplace holds the plugin.
 const SkillSource = "wo658/redpact"
 
+// pluginID is the plugin as Claude Code and Codex name it: the plugin and
+// the marketplace are both called redpact.
+const pluginID = "redpact@redpact"
+
 // InstallCommand is how a person installs the entry skill for target in
-// scope with the skills CLI; empty for a target it cannot install for.
-// Redpact itself never writes the skill: it ships apart from the binary, and
-// `redpact guide` carries everything that changes with the version.
+// scope; empty for a target it cannot install for. Claude Code installs the
+// plugin for the user or the repository. Codex installs plugins for the
+// user only, so a repository gets the skill file through the skills CLI,
+// which reads the same marketplace. Redpact never writes the skill where
+// people's agents read it: the plugin updates apart from the binary, and the
+// skill compares its contract with `redpact context`.
 func InstallCommand(target Target, scope Scope) string {
-	var agent string
-	switch target {
-	case TargetClaude:
-		agent = "claude-code"
-	case TargetCodex:
-		agent = "codex"
+	switch {
+	case target == TargetClaude && scope == ScopeUser:
+		return "claude plugin install redpact --marketplace " + SkillSource + " --scope user"
+	case target == TargetClaude:
+		return "claude plugin install redpact --marketplace " + SkillSource + " --scope project"
+	case target == TargetCodex && scope == ScopeUser:
+		return "codex plugin marketplace add " + SkillSource + " && codex plugin add " + pluginID
+	case target == TargetCodex:
+		return "npx skills add " + SkillSource + " --skill redpact -a codex"
 	default:
 		return ""
 	}
-	cmd := "npx skills add " + SkillSource + " --skill redpact -a " + agent
-	if scope == ScopeUser {
-		cmd += " -g"
-	}
-	return cmd
 }
 
 // ConnectorService finds the entry skill. Every field is required.
@@ -103,50 +110,102 @@ const (
 	ConnectorStateNoWorktree ConnectorState = "no_worktree"
 )
 
-// ConnectorStatus is where a target's skill file is and what it holds.
+// ConnectorStatus is where a target's skill is and whether it is there.
+// Path is the file that shows it, or, when it is not there, the file the
+// install command records it in.
 type ConnectorStatus struct {
 	Path  string
 	State ConnectorState
 }
 
-// Status reports whether a skill file is at the target. Any file counts:
-// Redpact does not write it, so it does not judge what it holds.
+// Status reports whether the skill is at the target: the plugin is turned
+// on in the agent's settings, or a skill file is in its skills folder. Any
+// skill file counts: Redpact does not write it, so it does not judge what
+// it holds.
 func (s ConnectorService) Status(ctx context.Context, req ConnectorRequest) (ConnectorStatus, error) {
-	path, err := s.path(ctx, req)
+	base, err := s.base(ctx, req)
 	if err != nil {
 		return ConnectorStatus{}, err
 	}
-	st := ConnectorStatus{Path: path, State: ConnectorStateInstalled}
-	_, err = s.Files.ReadFile(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		st.State = ConnectorStateNotInstalled
-	case err != nil:
-		return ConnectorStatus{}, err
+	skill := filepath.Join(base, req.Target.skillDir(), "skills", "redpact", "SKILL.md")
+	var plugin string
+	var on func([]byte) bool
+	switch req.Target {
+	case TargetClaude:
+		plugin, on = filepath.Join(base, ".claude", "settings.json"), claudePluginOn
+	case TargetCodex:
+		plugin, on = filepath.Join(base, ".codex", "config.toml"), codexPluginOn
 	}
-	return st, nil
+	for _, probe := range []struct {
+		path string
+		on   func([]byte) bool
+	}{{plugin, on}, {skill, func([]byte) bool { return true }}} {
+		data, err := s.Files.ReadFile(probe.path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			return ConnectorStatus{}, err
+		}
+		if probe.on(data) {
+			return ConnectorStatus{Path: probe.path, State: ConnectorStateInstalled}, nil
+		}
+	}
+	missing := plugin
+	if req.Target == TargetCodex && req.Scope == ScopeRepo {
+		missing = skill
+	}
+	return ConnectorStatus{Path: missing, State: ConnectorStateNotInstalled}, nil
 }
 
-func (s ConnectorService) path(ctx context.Context, req ConnectorRequest) (string, error) {
-	dir := req.Target.skillDir()
-	if dir == "" {
+// claudePluginOn reports whether Claude Code settings turn the plugin on.
+// Settings that do not parse turn nothing on.
+func claudePluginOn(data []byte) bool {
+	var settings struct {
+		EnabledPlugins map[string]bool `json:"enabledPlugins"`
+	}
+	if json.Unmarshal(data, &settings) != nil {
+		return false
+	}
+	return settings.EnabledPlugins[pluginID]
+}
+
+// codexPluginOn reports whether a Codex config.toml has the plugin's table
+// without `enabled = false`. It reads only that table, line by line, so no
+// TOML parser is needed for one key.
+func codexPluginOn(data []byte) bool {
+	in, found := false, false
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			in = line == `[plugins."`+pluginID+`"]`
+			found = found || in
+			continue
+		}
+		if in && strings.ReplaceAll(line, " ", "") == "enabled=false" {
+			return false
+		}
+	}
+	return found
+}
+
+func (s ConnectorService) base(ctx context.Context, req ConnectorRequest) (string, error) {
+	if req.Target.skillDir() == "" {
 		return "", &ConnectorError{Code: ConnectorNotSupported, Err: fmt.Errorf("unsupported skill target %q", req.Target)}
 	}
-	var base string
 	switch req.Scope {
 	case ScopeUser:
 		if req.Home == "" {
 			return "", errors.New("home folder is unknown")
 		}
-		base = req.Home
+		return req.Home, nil
 	case ScopeRepo:
 		root, err := s.Worktree.Root(ctx, req.Dir)
 		if err != nil {
 			return "", &ConnectorError{Code: ConnectorNoWorktree, Err: err}
 		}
-		base = root
+		return root, nil
 	default:
 		return "", &ConnectorError{Code: ConnectorNotSupported, Err: fmt.Errorf("scope %q is not supported", req.Scope)}
 	}
-	return filepath.Join(base, dir, "skills", "redpact", "SKILL.md"), nil
 }

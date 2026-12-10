@@ -48,13 +48,13 @@ type Worktree interface {
 // be read, adds nothing.
 type Instructions struct {
 	Home string
-	// Worktree finds the repository for ForGuide.
+	// Worktree finds the repository for ForDir.
 	Worktree Worktree
 }
 
-// ForGuide returns what `redpact guide` ends with in dir: this machine's
+// ForDir returns what `redpact context` says in dir: this machine's
 // instructions, then those of the worktree containing dir.
-func (in Instructions) ForGuide(ctx context.Context, dir string) string {
+func (in Instructions) ForDir(ctx context.Context, dir string) string {
 	root, err := in.Worktree.Root(ctx, dir)
 	if err != nil {
 		root = ""

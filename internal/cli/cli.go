@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"slices"
 	"strings"
 
@@ -36,14 +35,12 @@ type Tester interface {
 
 // Env is what the command line needs from the process that runs it.
 type Env struct {
-	Explore func(context.Context, string, []string, io.Writer) error
-	Dir     string
-	Stdout  io.Writer
-	Stderr  io.Writer
-	Version string
-	Tester  Tester
-	// Manual is the guide `redpact guide` prints (internal/guide).
-	Manual    fs.FS
+	Explore   func(context.Context, string, []string, io.Writer) error
+	Dir       string
+	Stdout    io.Writer
+	Stderr    io.Writer
+	Version   string
+	Tester    Tester
 	Connector Connector
 	// Scanner guesses test commands in this process.
 	Scanner Scanner
@@ -81,12 +78,10 @@ type Env struct {
 	ReadSecret func(prompt string) (string, error)
 	// ReportStyle returns how work reports are written for the worktree
 	// containing dir, the repository's settings over the machine's;
-	// nil means the defaults. Only `redpact guide` reads it, since the
-	// guide works without a runtime; the runtime styles every next itself.
+	// nil means the defaults. `redpact context` reads it in this process.
 	ReportStyle func(ctx context.Context, dir string) config.Report
 	// Instructions returns the person's instructions for the worktree
-	// containing dir, as the text the guide ends with; nil
-	// adds nothing.
+	// containing dir; nil adds nothing.
 	Instructions func(ctx context.Context, dir string) string
 }
 
@@ -129,10 +124,9 @@ commands:
                    machine, read from standard input
   env list         print the names of this repository's local values
   env unset <name> remove a local value
-  guide [setup|report]
-                   print the agent guide for this version, the guide to
-                   setting repositories and projects up, or the guide to
-                   making a work report's page
+  context          print the version, the contract the entry skill
+                   checks, the report settings and the person's
+                   instructions for this worktree
   schema [settings|config|stack]
                    print the JSON Schema of .redpact/settings.json, the
                    machine's config.json or a project's stack.json, or
@@ -189,8 +183,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return doctor(ctx, args[1:], env)
 	case "status":
 		return status(ctx, args[1:], env)
-	case "guide":
-		return guideCommand(ctx, args[1:], env)
+	case "context":
+		return contextCommand(ctx, args[1:], env)
 	case "schema":
 		return schemaCommand(args[1:], env)
 	case "env":

@@ -15,7 +15,7 @@ defaults is in the JSON Schema:
 [`schema/settings.schema.json`](../schema/settings.schema.json), which
 `redpact schema settings` prints for the installed version; point your editor
 at a saved copy if you want completion. Unknown keys are rejected, and
-`redpact guide` from the installed binary describes exactly what that version
+the schema the installed binary prints is exactly what that version
 supports.
 
 ## A small example
@@ -114,7 +114,7 @@ The list's format is in
 
 A repository whose app another test needs describes how to build and start
 it under `app` in its settings. A container service can start from seeded
-data with a `snapshot`. `redpact guide setup` explains both.
+data with a `snapshot`. The redpact skill explains both.
 
 ## Local values
 
@@ -151,8 +151,9 @@ repository to let each reader choose.
 
 ## Agent instructions
 
-Agents learn how to work with Redpact from `redpact guide`, and the agents
-Redpact starts from their prompts. To add your own instructions, such as
+Agents learn how to work with Redpact from the redpact skill, and the agents
+Redpact starts from their prompts and the same skill. `redpact context`
+prints your instructions for the worktree it runs in. To add your own instructions, such as
 the language to write in, put Markdown files in:
 
 - `~/.redpact/instructions/` for every repository on your machine;

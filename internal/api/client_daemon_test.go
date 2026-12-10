@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
 )
 
@@ -123,7 +122,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 		f.planned.Dir = "/" + r.PathValue("id")
 		if f.planned.Dir == "/unset" {
 			w.WriteHeader(422)
-			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Set it up."}}}`)
+			fmt.Fprint(w, `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"}}}`)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(TestPlan{Passthrough: append([]string{}, f.passthrough...)})
@@ -147,7 +146,7 @@ func startRuntime(t *testing.T, home, version string) *fakeRuntime {
 	mux.HandleFunc("GET /api/v1/runs/r1/testOutput", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		_ = json.NewEncoder(w).Encode(TestAnswer(f.run, "LINK", config.Report{}))
+		_ = json.NewEncoder(w).Encode(TestAnswer(f.run, "LINK"))
 	})
 	mux.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("run") != "r1" || r.Header.Get("Last-Event-ID") != "0" {

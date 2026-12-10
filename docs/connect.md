@@ -10,24 +10,29 @@ you agree before they are written.
 
 ## 1. Install the skill
 
-Run this from a checkout of the repository you want to test. It uses the
-[skills](https://github.com/vercel-labs/skills) command line, which needs
-Node.js:
+The skill ships as the `redpact` plugin, in the marketplace this repository
+holds. Run the command from a checkout of the repository you want to test:
 
-| Agent | Command | Installed to |
+| Agent | Command | Recorded in |
 | --- | --- | --- |
-| Claude Code | `npx skills add wo658/redpact --skill redpact -a claude-code` | `.claude/skills/redpact/` |
-| Codex | `npx skills add wo658/redpact --skill redpact -a codex` | `.agents/skills/redpact/` |
+| Claude Code | `claude plugin install redpact --marketplace wo658/redpact --scope project` | `.claude/settings.json` |
+| Codex | `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact` | `~/.codex/config.toml` |
 
-Add `-g` to install the skill for your user, under your home folder, instead
-of one repository. Without Node.js, copy
-[`skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/skills/redpact/SKILL.md)
-to the folder in the table yourself.
+In a Claude Code session, `/plugin install redpact --marketplace wo658/redpact`
+does the same. Use `--scope user` to install it for your user instead of one
+repository. Codex installs plugins for your user only; to give one
+repository the skill for Codex, run
+`npx skills add wo658/redpact --skill redpact -a codex` there, which writes
+`.agents/skills/redpact/` and needs Node.js. Without either, copy
+[`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)
+to `.claude/skills/redpact/` or `.agents/skills/redpact/` yourself.
 
-The skill is short: it tells the agent to run `redpact guide`, which prints
-the instructions that match the installed `redpact` version. So an older copy
-of the skill keeps working after you update Redpact, and you may edit it:
-Redpact never writes or replaces it.
+The skill holds every instruction an agent follows with Redpact; the CLI
+answers with facts and error codes only. Each answer's shape has a contract
+number: the skill names the one it was written for, and `redpact context`
+prints the installed binary's. When they differ the agent tells you which to
+update, the plugin or Redpact (`redpact update`). Redpact never writes or
+replaces the skill in your repository.
 
 `redpact connect`, run in the repository, says whether it has the skill for
 Claude Code and settings yet, and prints the command that installs the
@@ -38,7 +43,7 @@ installs it where it is not.
 ## 2. Ask the agent to set Redpact up
 
 Start a new agent session in the repository, so it loads the skill, and ask
-it to set Redpact up. The agent follows `redpact guide setup`:
+it to set Redpact up. The agent follows the skill's setup reference:
 
 1. `redpact setup scan` guesses test commands from the build files.
 2. The agent reads the README, build scripts and CI workflows, and writes a
@@ -61,8 +66,9 @@ several repositories. See [Services](./settings.md#services).
 Commit what the setup added, so every clone and every agent gets it:
 
 - `.redpact/settings.json`: the tests Redpact runs.
-- The repository skill, if you installed it without `-g`:
-  `.claude/skills/redpact/` or `.agents/skills/redpact/`.
+- The repository's skill, if you installed it there: `.claude/settings.json`
+  for the Claude Code plugin, or `.agents/skills/redpact/`. Claude Code
+  then offers the plugin to everyone who opens the repository.
 - `.redpact/stack.json`, if the agent saved a shared project into this
   repository.
 - `.redpact/instructions/`, if you added your own

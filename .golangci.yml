@@ -59,9 +59,9 @@ linters:
               desc: entry points call features, never the other way
         # The command line is a thin client of the runtime (AGENTS.md): it
         # parses arguments, asks internal/api and prints the answer, so the
-        # runtime alone decides what agents read. The embedded manual
-        # (internal/guide) is what `redpact guide` prints, the embedded
-        # schemas what `redpact schema` prints. Only the machine setup
+        # runtime alone decides what agents read. `redpact context` prints
+        # facts read in this process, and the embedded schemas are what
+        # `redpact schema` prints. Only the machine setup
         # commands, which must work without a runtime, use internal/setup,
         # and only explore, whose request leaves from the agent's own
         # sandbox, uses internal/proc. Every file matches one rule alone,
@@ -76,7 +76,6 @@ linters:
             - github.com/wo658/redpact/internal/api$
             - github.com/wo658/redpact/internal/config$
             - github.com/wo658/redpact/internal/evidence$
-            - github.com/wo658/redpact/internal/guide$
             - github.com/wo658/redpact/schema$
         cli-setup:
           list-mode: strict

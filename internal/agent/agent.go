@@ -48,6 +48,9 @@ type Spec struct {
 	// DataDir is Redpact's data folder, which holds local values;
 	// the agent may not read it. Empty skips the rule.
 	DataDir string
+	// Plugin is the folder of the entry plugin this binary embeds, which a
+	// Claude agent loads for the session; empty loads none.
+	Plugin string
 	// Model is passed to the CLI when set.
 	Model string
 	// Session is the CLI session the agent starts (a lowercase UUID), so a
@@ -72,9 +75,10 @@ var secretDirs = []string{".ssh", ".aws", ".config/gh", ".gnupg", ".docker"}
 // other Git command from writing, but they need not be offered.
 var gitReads = []string{"Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)"}
 
-// setupReads are the Redpact commands a setup agent may run: they print the
-// guides and guess test commands, and write nothing.
-var setupReads = []string{"Bash(redpact guide:*)", "Bash(redpact setup scan:*)"}
+// setupReads are what a setup agent may use of Redpact: the entry skill,
+// and the commands that print facts and guess test commands, which write
+// nothing.
+var setupReads = []string{"Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)"}
 
 // Build returns the command that starts the agent s describes.
 func Build(s Spec) (Command, error) {
@@ -110,6 +114,9 @@ func check(s Spec) error {
 	}
 	if s.DataDir != "" && !filepath.IsAbs(s.DataDir) {
 		return fmt.Errorf("%w: data folder %q must be absolute", ErrInvalid, s.DataDir)
+	}
+	if s.Plugin != "" && !filepath.IsAbs(s.Plugin) {
+		return fmt.Errorf("%w: plugin folder %q must be absolute", ErrInvalid, s.Plugin)
 	}
 	switch {
 	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.HarnessCodex:
@@ -205,6 +212,9 @@ func claude(s Spec) (Command, error) {
 		// run timeout still bounds it.
 		"--mcp-config", `{"mcpServers":{}}`, "--strict-mcp-config",
 	)
+	if s.Plugin != "" {
+		args = append(args, "--plugin-dir", s.Plugin)
+	}
 	switch {
 	case s.Resume:
 		args = append(args, "--resume", s.Session)

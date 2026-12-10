@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/config"
 )
 
@@ -27,16 +28,21 @@ func TestUpdateRefusesASourceBuild(t *testing.T) {
 	}
 }
 
-// TestGuideWithoutRuntime prints the embedded manual the way an agent does
-// from its sandbox, and checks the binary writes no skill: the person
-// installs the skill apart from Redpact.
-func TestGuideWithoutRuntime(t *testing.T) {
+// TestContextWithoutRuntime prints the facts an agent checks first the way
+// it does from its sandbox, and checks the binary writes no skill: the
+// person installs the skill apart from Redpact.
+func TestContextWithoutRuntime(t *testing.T) {
 	home := t.TempDir()
 	parent := t.TempDir()
 	writeFile(t, parent, "hidden", "")
-	r := redpact(t, t.TempDir(), environ("HOME="+home, "REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "guide")
-	if r.code != 0 || !strings.HasPrefix(r.stdout, "# Redpact\n") || !strings.Contains(r.stdout, "## Starting a worktree") {
-		t.Fatalf("guide = %d, %.200q (stderr %q); want 0 and the manual", r.code, r.stdout, r.stderr)
+	r := redpact(t, t.TempDir(), environ("HOME="+home, "REDPACT_HOME="+filepath.Join(parent, "hidden"), "REDPACT_NO_RUNTIME="), "context")
+	var out struct {
+		OK       bool
+		Contract int
+		Report   struct{ Format string }
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &out); r.code != 0 || err != nil || !out.OK || out.Contract != api.Contract || out.Report.Format != "html" {
+		t.Fatalf("context = %d, %q (stderr %q); want 0 and the contract", r.code, r.stdout, r.stderr)
 	}
 	entries, err := os.ReadDir(home)
 	if err != nil || len(entries) != 0 {

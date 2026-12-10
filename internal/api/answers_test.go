@@ -2,29 +2,30 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/wo658/redpact/internal/guide"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
+	"github.com/wo658/redpact/plugin"
 )
 
 // Each list of error codes is what its command's answer can carry: a code
-// the runtime refuses with comes out as it went in, and every code with a
-// next of its own is listed.
+// the runtime refuses with comes out as it went in, and every code in a
+// refusal table is listed.
 func TestErrorCodesAreAnswered(t *testing.T) {
 	fail := errors.New("x")
 	tests := []struct {
-		name   string
-		codes  []string
-		nexts  []string
-		answer func(code string) *Problem
+		name    string
+		codes   []string
+		refused []string
+		answer  func(code string) *Problem
 	}{
 		{
-			name: "test", codes: TestCodes, nexts: keys(testRefusals.codes),
+			name: "test", codes: TestCodes, refused: keys(testRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "interrupted" {
 					return Interrupted("", "").Error
@@ -33,7 +34,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "status", codes: StatusCodes, nexts: keys(statusRefusals.codes),
+			name: "status", codes: StatusCodes, refused: keys(statusRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return statusOf(runner.Loaded{}, fail, statusKnown{}).Error
@@ -42,11 +43,11 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "result", codes: ResultCodes, nexts: keys(resultRefusals.codes),
+			name: "result", codes: ResultCodes, refused: keys(resultRefusals.codes),
 			answer: func(c string) *Problem { return resultFailure(c, "x", defaultStyle).Error },
 		},
 		{
-			name: "release", codes: ReleaseCodes, nexts: keys(releaseRefusals.codes),
+			name: "release", codes: ReleaseCodes, refused: keys(releaseRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(releaseAnswer(runner.Released{}, fail)).Error
@@ -55,7 +56,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "env", codes: EnvCodes, nexts: keys(envRefusals.codes),
+			name: "env", codes: EnvCodes, refused: keys(envRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(envRefusal(fail, "")).Error
@@ -64,7 +65,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "setup", codes: SetupCodes, nexts: keys(setupRefusals.codes),
+			name: "setup", codes: SetupCodes, refused: keys(setupRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(setupApplyAnswer(setup.ApplyResult{}, fail)).Error
@@ -73,7 +74,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "project", codes: ProjectCodes, nexts: keys(projectRefusals.codes),
+			name: "project", codes: ProjectCodes, refused: keys(projectRefusals.codes),
 			answer: func(c string) *Problem {
 				if c == "internal" {
 					return second(ProjectRefusal(fail)).Error
@@ -82,7 +83,7 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 			},
 		},
 		{
-			name: "project diagram", codes: DiagramCodes, nexts: keys(diagramRefusals.codes),
+			name: "project diagram", codes: DiagramCodes, refused: keys(diagramRefusals.codes),
 			answer: func(c string) *Problem { return second(diagramFailure(c, "x")).Error },
 		},
 	}
@@ -93,11 +94,11 @@ func TestErrorCodesAreAnswered(t *testing.T) {
 					t.Errorf("code %q is answered as %+v", c, got)
 				}
 			}
-			for _, c := range tt.nexts {
+			for _, c := range tt.refused {
 				// A missing git is every command's environment problem,
 				// found before the runtime is asked.
 				if c != string(runner.GitMissing) && !slices.Contains(tt.codes, c) {
-					t.Errorf("code %q has a next but is not listed", c)
+					t.Errorf("code %q is in a refusal table but is not listed", c)
 				}
 			}
 		})
@@ -113,105 +114,51 @@ func keys[K ~string, V any](m map[K]V) []string {
 }
 
 // The code lists above are the documentation of what each command prints;
-// agents read it in the guides' error-code tables, so every code a command
-// can print is in its guide's table, or in the main guide's for the codes
-// every command shares. `redpact env` is for people, who read its next.
-func TestGuidesListEveryErrorCode(t *testing.T) {
-	main := guideCodes(t, guide.MainPath)
-	tests := []struct {
-		name  string
-		path  string
-		codes [][]string
-	}{
-		{name: "guide", path: guide.MainPath, codes: [][]string{TestCodes, StatusCodes, ResultCodes, ReleaseCodes}},
-		{name: "setup guide", path: guide.SetupPath, codes: [][]string{SetupCodes, ProjectCodes, DiagramCodes}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			listed := guideCodes(t, tt.path)
-			for _, c := range slices.Concat(tt.codes...) {
-				if !slices.Contains(listed, c) && !slices.Contains(main, c) {
-					t.Errorf("%s does not list error code %q", tt.path, c)
-				}
-			}
-		})
+// agents read what each means in the skill's errors.md, so every code a
+// command can print is there. `redpact env` is for people, who read its
+// message.
+func TestSkillListsEveryErrorCode(t *testing.T) {
+	listed := skillCodes(t)
+	for _, c := range slices.Concat(TestCodes, StatusCodes, ResultCodes, ReleaseCodes, SetupCodes, ProjectCodes, DiagramCodes, []string{"proposal_unreadable"}) {
+		if !slices.Contains(listed, c) {
+			t.Errorf("errors.md does not explain error code %q", c)
+		}
 	}
 }
 
-// guideCodes reads the codes in the first column of a guide's
-// "## Error codes" table.
-func guideCodes(t *testing.T, path string) []string {
+// skillCodes reads the codes in the first column of errors.md's tables.
+func skillCodes(t *testing.T) []string {
 	t.Helper()
-	data, err := Manual(guide.FS(), path)
+	data, err := fs.ReadFile(plugin.Files, "skills/redpact/references/errors.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, ok := strings.Cut(string(data), "\n## Error codes\n")
-	if !ok {
-		t.Fatalf("%s has no error codes section", path)
-	}
-	section, _, _ = strings.Cut(section, "\n## ")
 	var codes []string
-	for _, line := range strings.Split(section, "\n") {
+	for _, line := range strings.Split(string(data), "\n") {
 		if !strings.HasPrefix(line, "| `") {
 			continue
 		}
 		cell, _, _ := strings.Cut(strings.TrimPrefix(line, "| "), " |")
-		for _, c := range strings.Split(cell, ",") {
-			codes = append(codes, strings.Trim(strings.TrimSpace(c), "`"))
-		}
+		codes = append(codes, strings.Trim(strings.TrimSpace(cell), "`"))
 	}
 	return codes
 }
 
-func second[A, B any](_ A, b B) B {
-	return b
-}
-
-// The manual's error code tables come from GuideCodes and SetupGuideCodes
-// alone: the Markdown holds only where they go.
-func TestManualTablesComeFromCode(t *testing.T) {
-	for _, path := range []string{guide.MainPath, guide.SetupPath} {
-		t.Run(path, func(t *testing.T) {
-			raw, err := fs.ReadFile(guide.FS(), path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, section, _ := strings.Cut(string(raw), "\n## Error codes\n")
-			section, _, _ = strings.Cut(section, "\n## ")
-			if strings.Contains(section, "| `") || !strings.Contains(section, codesMarker) {
-				t.Fatalf("%s writes its own error code table:\n%s", path, section)
-			}
-			got, err := Manual(guide.FS(), path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(string(got), "{{") || !strings.Contains(string(got), "| `no_worktree` |") {
-				t.Fatalf("Manual(%s) did not fill in the table", path)
-			}
-		})
+// The skill names the contract it was written for; an agent compares it
+// with what `redpact context` prints, so the two move together.
+func TestSkillNamesTheContract(t *testing.T) {
+	data, err := fs.ReadFile(plugin.Files, "skills/redpact/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-// A refusal's next says what the manual's table says of its code, so the
-// two never disagree.
-func TestRefusalsFollowTheManual(t *testing.T) {
-	tables := map[string]refusals{
-		"test": testRefusals, "status": statusRefusals, "result": resultRefusals, "release": releaseRefusals,
-		"setup": setupRefusals, "project": projectRefusals, "diagram": diagramRefusals,
-	}
-	for name, table := range tables {
-		for code := range table.codes {
-			t.Run(name+"/"+code, func(t *testing.T) {
-				_, _, next := table.answer(code, "x")
-				want := GuideErrors
-				if table.setup {
-					want = GuideSetupErrors
-				}
-				if next == nil || next.Guide != want || !listed(table.manual, code) {
-					t.Fatalf("next = %+v, want %s, which explains %s", next, want, code)
-				}
-			})
+	want := fmt.Sprintf("contract %d", Contract)
+	for _, phrase := range []string{want + " (redpact context prints it)", fmt.Sprintf("`contract` is below %d", Contract), fmt.Sprintf("`contract` is above %d", Contract)} {
+		if !strings.Contains(string(data), phrase) {
+			t.Errorf("SKILL.md does not say %q", phrase)
 		}
 	}
+}
+
+func second[A, B any](_ A, b B) B {
+	return b
 }

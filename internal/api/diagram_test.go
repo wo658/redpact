@@ -163,7 +163,7 @@ func TestSubmitDiagramTakesAFullPage(t *testing.T) {
 }
 
 // The runtime answers what `redpact project diagram` prints: it finds the
-// worktree, checks the page, keeps it and writes next.
+// worktree, checks the page, keeps it and answers.
 func TestSubmitDiagramAnswers(t *testing.T) {
 	root := runner.Loaded{Root: "/wt/a"}
 	tests := []struct {
@@ -180,20 +180,19 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 		{
 			name: "a page kept", body: `{"html":"<p>x</p>","file":"arch.html"}`, loaded: root,
 			wantStatus: 200, wantCall: `submit /wt/a "<p>x</p>"`,
-			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/v1/projects/community/diagram:render?v=1796374800000",
-				"next":{"guide":"setup: Drawing the architecture"}}`,
+			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/v1/projects/community/diagram:render?v=1796374800000"}`,
 		},
 		{
 			name: "outside a worktree", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
 			wantStatus: 422,
-			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"setup: Error codes"}}`,
+			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
 		},
 		{
 			name: "git missing", body: `{"html":"x","file":"arch.html"}`,
 			loadErr:    &runner.Error{Code: runner.GitMissing, Err: errors.New("no git")},
 			wantStatus: 503,
-			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"},"next":{"guide":"setup: Error codes"}}`,
+			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"}}`,
 		},
 		{
 			name: "a worktree without settings still has a project", body: `{"html":"x","file":"arch.html"}`,
@@ -203,18 +202,18 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 		{
 			name: "an empty page", body: `{"html":"","file":"arch.html"}`, loaded: root, submitErr: diagram.ErrEmpty,
 			wantStatus: 400, wantCall: `submit /wt/a ""`,
-			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"invalid_request","message":"the page is empty"}}`,
 		},
 		{
 			name: "a page over the limit", body: `{"html":"` + strings.Repeat("a", diagram.MaxBytes+1) + `","file":"huge.html"}`, loaded: root,
 			wantStatus: 413,
-			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"},"next":{"guide":"setup: Error codes"}}`,
+			want: fmt.Sprintf(`{"ok":false,"error":{"code":"too_large","message":"huge.html has %d bytes, more than %d"}}`,
 				diagram.MaxBytes+1, diagram.MaxBytes),
 		},
 		{
 			name: "a broken store", body: `{"html":"x","file":"arch.html"}`, loaded: root, submitErr: errors.New("disk on fire"),
 			wantStatus: 500, wantCall: `submit /wt/a "x"`,
-			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
 		},
 		{name: "no JSON", body: `nope`, wantStatus: 400},
 	}
@@ -256,16 +255,15 @@ func TestDiagramRefusal(t *testing.T) {
 		name     string
 		err      error
 		wantCode string
-		wantNext bool
 	}{
-		{"an old runtime", &Error{Code: "runtime_mismatch", Message: "old"}, "runtime_mismatch", true},
-		{"a code the command does not know", &Error{Code: "shutting_down", Message: "x"}, "internal", false},
-		{"no data folder", errors.New("no home"), "internal", false},
+		{"an old runtime", &Error{Code: "runtime_mismatch", Message: "old"}, "runtime_mismatch"},
+		{"a code the command does not know", &Error{Code: "shutting_down", Message: "x"}, "internal"},
+		{"no data folder", errors.New("no home"), "internal"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := DiagramRefusal(tt.err)
-			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Error.Message != tt.err.Error() || out.Next == nil || out.Next.Guide != GuideSetupErrors {
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.Error.Message != tt.err.Error() {
 				t.Fatalf("DiagramRefusal = %+v", out)
 			}
 		})

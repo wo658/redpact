@@ -76,6 +76,9 @@ type AskDeps struct {
 	// Home and DataDir are the folders the agent may not read.
 	Home    string
 	DataDir string
+	// Plugin is the folder of the entry plugin, which a setup agent loads
+	// to work with the Redpact CLI; empty loads none.
+	Plugin string
 }
 
 // Code names why a request was refused.

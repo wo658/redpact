@@ -142,7 +142,7 @@ func TestRunTestPrintsTheAnswer(t *testing.T) {
 		{name: "passed", answer: passed(), wantCode: ExitPassed},
 		{name: "failed", answer: failed, wantCode: ExitFailed},
 		{name: "not finished", answer: running, wantCode: ExitFailed},
-		{name: "not set up", answer: api.TestOutput{Error: &api.Problem{Code: "not_setup", Message: "no settings"}, Next: &api.Next{Guide: api.GuideErrors}}, wantCode: ExitInput},
+		{name: "not set up", answer: api.TestOutput{Error: &api.Problem{Code: "not_setup", Message: "no settings"}}, wantCode: ExitInput},
 		{name: "no such test", answer: api.TestOutput{Error: &api.Problem{Code: "no_tests_matched", Message: "nope"}}, wantCode: ExitInput},
 		{name: "git cannot run", answer: api.TestOutput{Error: &api.Problem{Code: "git_missing", Message: "git cannot run"}}, wantCode: ExitEnv},
 		{name: "the runtime failed", answer: api.TestOutput{Error: &api.Problem{Code: "internal", Message: "disk on fire"}}, wantCode: ExitEnv},
@@ -202,7 +202,6 @@ func passed() api.TestOutput {
 		OK:    true,
 		Info:  &evidence.Info{ID: "r1", Worktree: "/repo", Status: evidence.StatusFinished, Result: evidence.ResultPassed, Verdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}},
 		Tests: []evidence.Test{{Name: "unit", Mode: "in-process", Command: "go test", Status: evidence.StatusFinished, Result: "passed"}},
-		Next:  &api.Next{Command: api.FullCommand, Guide: api.GuideWorkflow},
 		Link:  "LINK",
 	}
 }

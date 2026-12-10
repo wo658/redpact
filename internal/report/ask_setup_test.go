@@ -33,7 +33,7 @@ func TestSetupStartsAConversation(t *testing.T) {
 		t.Fatalf("record = %+v", rec)
 	}
 	req := agents.reqs[0]
-	want := agent.Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Session: rec.Session}
+	want := agent.Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: "/work/shop-refund", GitDir: "/work/shop-refund.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Plugin: "/Users/me/Library/Caches/redpact/plugin/abc", Session: rec.Session}
 	if req.Spec != want || req.Checkout != askCheckoutID || req.ReportVersion != 0 {
 		t.Fatalf("request = %+v, want spec %+v", req, want)
 	}
@@ -41,7 +41,7 @@ func TestSetupStartsAConversation(t *testing.T) {
 		"/work/shop-refund", "feat/refund",
 		"<settings>", `"command":"go test ./..."`,
 		"expected 10, got 9",
-		"```redpact-settings\n{\"tests\": {\"unit\": {\"command\": \"go test ./...\"}}}", "redpact guide setup", "redpact setup scan",
+		"```redpact-settings\n{\"tests\": {\"unit\": {\"command\": \"go test ./...\"}}}", "Load the redpact skill", "references/setup.md", "redpact setup scan",
 	} {
 		if !strings.Contains(req.Prompt, fact) {
 			t.Errorf("prompt lacks %q:\n%s", fact, req.Prompt)

@@ -140,11 +140,7 @@ export const uiCopy = {
     pullRequestsTitle: "Pull requests",
     pushConsent: "The first pull request to an origin asks before it pushes the branch.",
     noPushes: "No pull request has pushed from this browser yet.",
-    skillsHelp: (
-      <>
-        Tells your own coding agent to run <code>redpact guide</code>. Installed for you, it serves every repository.
-      </>
-    ),
+    skillsHelp: <>Teaches your own coding agent to work with Redpact. Installed for you, it serves every repository.</>,
     harnessLimits: (harness: ReactNode) => <>Every agent Redpact starts runs on {harness} under these limits. No setting widens them.</>,
     unreadablePaths: (paths: ReactNode, dataFolder: ReactNode) => (
       <>

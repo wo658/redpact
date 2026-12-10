@@ -41,7 +41,6 @@ type ProjectOutput struct {
 	Link      string     `json:"link,omitempty"`
 	Warnings  []string   `json:"warnings,omitempty"`
 	Error     *Problem   `json:"error,omitempty"`
-	Next      *Next      `json:"next,omitempty"`
 }
 
 // Passed says nothing failed: anything but a check that found problems.
@@ -92,8 +91,6 @@ type ProjectScanRequest struct {
 // ProjectCheckRequest asks to check a proposed list.
 type ProjectCheckRequest struct {
 	List string `json:"list"`
-	// File is the list's path as the person named it; next repeats it.
-	File string `json:"file"`
 }
 
 // ProjectApplyRequest asks to keep a checked list on this machine.
@@ -116,7 +113,7 @@ var ProjectCodes = []string{
 	string(setup.ListExists), string(setup.NoList), string(setup.NotMember), string(setup.NoRemote), string(setup.StackExists), "internal",
 }
 
-var projectRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusBadRequest, codes: map[string]refusal{
+var projectRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
 	string(setup.ProjectNoWorktree):  {},
 	string(setup.ListInvalid):        {},
 	string(setup.ProjectNotChecked):  {http.StatusConflict},
@@ -130,8 +127,8 @@ var projectRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http
 
 // ProjectRefusal is the answer to a list request that could not be done.
 func ProjectRefusal(err error) (int, ProjectOutput) {
-	status, problem, next := coded(projectRefusals, err, func(e *setup.ProjectError) (string, error) { return string(e.Code), e.Err })
-	return status, ProjectOutput{Error: problem, Next: next}
+	status, problem := coded(projectRefusals, err, func(e *setup.ProjectError) (string, error) { return string(e.Code), e.Err })
+	return status, ProjectOutput{Error: problem}
 }
 
 func (h *handler) scanLists(w http.ResponseWriter, r *http.Request) {
@@ -168,7 +165,6 @@ func projectScanAnswer(res setup.ProjectScanResult, err error) (int, ProjectOutp
 	for _, c := range res.Candidates {
 		out.Candidates = append(out.Candidates, ProjectCandidate(c))
 	}
-	out.Next = &Next{Command: "redpact project check <file>", Guide: GuideSetupProject}
 	return http.StatusOK, out
 }
 
@@ -178,7 +174,7 @@ func (h *handler) checkList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := h.Lists.Check(r.Context(), []byte(req.List))
-	status, out := projectCheckAnswer(res, err, req.File)
+	status, out := projectCheckAnswer(res, err)
 	writeJSON(w, status, out)
 }
 
@@ -217,9 +213,8 @@ func (h *handler) listsReady(w http.ResponseWriter) bool {
 	return false
 }
 
-// projectCheckAnswer turns a list check into its HTTP status and answer;
-// file is the list as the person named it.
-func projectCheckAnswer(res setup.ProjectCheckResult, err error, file string) (int, ProjectOutput) {
+// projectCheckAnswer turns a list check into its HTTP status and answer.
+func projectCheckAnswer(res setup.ProjectCheckResult, err error) (int, ProjectOutput) {
 	if err != nil {
 		return ProjectRefusal(err)
 	}
@@ -238,11 +233,6 @@ func projectCheckAnswer(res setup.ProjectCheckResult, err error, file string) (i
 	for _, t := range res.Tests {
 		out.Tests = append(out.Tests, ProjectTest(t))
 	}
-	if res.State == setup.ListPassed {
-		out.Next = &Next{Command: "redpact project apply " + file, Guide: GuideSetupProject}
-		return http.StatusOK, out
-	}
-	out.Next = &Next{Command: "redpact project check " + file, Guide: GuideSetupProject}
 	return http.StatusOK, out
 }
 
@@ -261,7 +251,6 @@ func projectApplyAnswer(res setup.WriteResult, err error, content []byte) (int, 
 		Project: head.Name,
 		Path:    res.Path,
 		Action:  string(res.Action),
-		Next:    &Next{Command: "redpact project save " + head.Name, Guide: GuideSetupProject},
 	}
 }
 
@@ -275,7 +264,6 @@ func projectSaveAnswer(res setup.WriteResult, err error, name string) (int, Proj
 		Project: name,
 		Path:    res.Path,
 		Action:  string(res.Action),
-		Next:    &Next{Guide: GuideSetupProject},
 	}
 }
 

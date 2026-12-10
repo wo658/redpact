@@ -30,8 +30,7 @@ func TestSetupCheckAnswer(t *testing.T) {
 			wantStatus: http.StatusOK,
 			want: `{"ok":true,"repo":"/repo","state":"passed",
 				"tests":[{"name":"unit","command":"go test ./...","result":"passed","exitCode":0,"logTail":"ok\n"}],
-				"warnings":[],
-				"next":{"command":"redpact setup apply proposal.json","guide":"setup: A repository's settings"}}`,
+				"warnings":[]}`,
 		},
 		{
 			name: "finds failing tests",
@@ -41,26 +40,24 @@ func TestSetupCheckAnswer(t *testing.T) {
 			wantStatus: http.StatusOK,
 			want: `{"ok":true,"repo":"/repo","state":"failing",
 				"tests":[{"name":"web","dir":"web","command":"npm test","result":"failed","exitCode":1,"logTail":"FAIL"}],
-				"warnings":["w"],
-				"next":{"guide":"setup: A repository's settings"}}`,
+				"warnings":["w"]}`,
 		},
 		{
 			name:       "finds commands that cannot run",
 			res:        setup.CheckResult{Root: "/repo", State: setup.StateBroken},
 			wantStatus: http.StatusOK,
-			want: `{"ok":true,"repo":"/repo","state":"broken","tests":[],"warnings":[],
-				"next":{"command":"redpact setup check proposal.json","guide":"setup: A repository's settings"}}`,
+			want:       `{"ok":true,"repo":"/repo","state":"broken","tests":[],"warnings":[]}`,
 		},
 		{
 			name:       "anything else",
 			err:        errors.New("disk full"),
 			wantStatus: http.StatusInternalServerError,
-			want:       `{"ok":false,"error":{"code":"internal","message":"disk full"},"next":{"guide":"setup: Error codes"}}`,
+			want:       `{"ok":false,"error":{"code":"internal","message":"disk full"}}`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			status, out := setupCheckAnswer(tt.res, tt.err, "proposal.json")
+			status, out := setupCheckAnswer(tt.res, tt.err)
 			if status != tt.wantStatus {
 				t.Errorf("status %d, want %d", status, tt.wantStatus)
 			}
@@ -107,7 +104,7 @@ var streamed = map[string]string{"Accept": "application/x-ndjson"}
 
 func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 	s := newServer(t, nil)
-	resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{}","file":"p.json","env":["HOME=/me"]}`, streamed)
+	resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{}","env":["HOME=/me"]}`, streamed)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/x-ndjson" {
 		t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
@@ -128,7 +125,7 @@ func TestSetupCheckStreamsProgressWhenAsked(t *testing.T) {
 		t.Fatalf("steps %v", steps)
 	}
 	answer, _ := got[3]["answer"].(map[string]any)
-	if answer["ok"] != true || answer["state"] != "failing" || answer["next"].(map[string]any)["guide"] != GuideSetupSettings {
+	if answer["ok"] != true || answer["state"] != "failing" {
 		t.Fatalf("answer %v", got[3])
 	}
 }
@@ -146,7 +143,7 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newServer(t, nil)
 			s.setup.err = &setup.Error{Code: setup.SettingsInvalid, Err: errors.New("bad")}
-			resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{","file":"p.json"}`, tt.header)
+			resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings", `{"settings":"{"}`, tt.header)
 			body := readBody(t, resp)
 			if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Content-Type") != tt.wantType {
 				t.Fatalf("status %d, type %q: %s", resp.StatusCode, resp.Header.Get("Content-Type"), body)
@@ -156,7 +153,7 @@ func TestSetupCheckRefusedBeforeAnyTest(t *testing.T) {
 			if tt.header != nil {
 				answer, _ = got[0]["answer"].(map[string]any)
 			}
-			if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" || answer["next"] == nil {
+			if len(got) != 1 || answer["error"].(map[string]any)["code"] != "settings_invalid" {
 				t.Fatalf("body %s", body)
 			}
 		})
@@ -196,7 +193,7 @@ func TestClientCheckSetup(t *testing.T) {
 			c := rt.start(t)
 			var steps []string
 			var output []byte
-			out, err := c.CheckSetup(context.Background(), SetupCheckRequest{Dir: tt.dir, Settings: "{}", File: "p.json", Env: tt.env}, func(p SetupProgress) {
+			out, err := c.CheckSetup(context.Background(), SetupCheckRequest{Dir: tt.dir, Settings: "{}", Env: tt.env}, func(p SetupProgress) {
 				steps = append(steps, string(p.Step))
 				output = append(output, p.Output...)
 			})
@@ -230,7 +227,7 @@ func TestClientCheckSetup(t *testing.T) {
 			}
 			// The body names neither the folder nor more environment than
 			// the caller gave.
-			want := map[string]any{"settings": "{}", "file": "p.json"}
+			want := map[string]any{"settings": "{}"}
 			if tt.env != nil {
 				want["env"] = []any{"HOME=/me"}
 			}

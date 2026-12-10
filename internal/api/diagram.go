@@ -48,7 +48,7 @@ type DiagramRequest struct {
 // DiagramCodes are the error codes `redpact project diagram` prints.
 var DiagramCodes = []string{"page_unreadable", "too_large", "invalid_request", string(runner.NoWorktree), string(runner.GitMissing), "runtime_mismatch", "internal"}
 
-var diagramRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusInternalServerError, codes: map[string]refusal{
+var diagramRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
 	"page_unreadable":         {},
 	"too_large":               {http.StatusRequestEntityTooLarge},
 	"invalid_request":         {http.StatusBadRequest},
@@ -59,8 +59,8 @@ var diagramRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http
 
 // diagramFailure is the answer for an error code of DiagramCodes.
 func diagramFailure(code, message string) (int, ProjectOutput) {
-	status, problem, next := diagramRefusals.answer(code, message)
-	return status, ProjectOutput{Error: problem, Next: next}
+	status, problem := diagramRefusals.answer(code, message)
+	return status, ProjectOutput{Error: problem}
 }
 
 // DiagramUnreadable is the answer for a page file the CLI cannot read: the
@@ -100,7 +100,6 @@ func diagramKept(d diagram.Diagram, link string) (int, ProjectOutput) {
 		UpdatedAt: &at,
 		Bytes:     d.Bytes,
 		Link:      link,
-		Next:      &Next{Guide: GuideSetupDiagram},
 	}
 }
 
@@ -162,7 +161,7 @@ func (c Client) Diagram(ctx context.Context, req DiagramRequest) (ProjectOutput,
 	}
 	co, refused, err := c.checkoutOf(ctx, req.Dir)
 	if err != nil || refused != nil {
-		return ProjectOutput{Error: refused, Next: diagramRefusals.next(refused)}, err
+		return ProjectOutput{Error: refused}, err
 	}
 	return ask[ProjectOutput](ctx, c, http.MethodPost, agentPath(co.ID)+":uploadDiagram", req)
 }

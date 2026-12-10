@@ -6,10 +6,10 @@
 // It holds everything else that puts Redpact on a machine and a repository
 // and keeps it there. Detect proposes test commands from the build files a
 // project already has. ProjectService connects a repository and reports
-// whether it holds the entry skill (ConnectorService), which points a coding
-// agent at `redpact guide` so the guide always matches the installed binary.
-// The skill ships apart from the binary; Redpact only finds it and says how
-// to install it (InstallCommand).
+// whether it holds the entry skill (ConnectorService), which holds every
+// instruction a coding agent follows with Redpact. The skill ships apart
+// from the binary; Redpact only finds it and says how to install it
+// (InstallCommand).
 // DoctorService checks the machine for what Redpact and the tests need and
 // says how to install what is missing. UpdateService replaces the running
 // binary with the newest release that Channel downloads, ordered by

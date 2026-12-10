@@ -1,0 +1,12 @@
+{
+  "name": "redpact",
+  "description": "Redpact's entry skill for coding agents.",
+  "owner": { "name": "wo658", "url": "https://github.com/wo658" },
+  "plugins": [
+    {
+      "name": "redpact",
+      "source": "./plugin",
+      "description": "Run a worktree's tests through Redpact, write the work report, and set Redpact up for a repository. The skill runs `redpact guide`, which matches the installed Redpact version."
+    }
+  ]
+}

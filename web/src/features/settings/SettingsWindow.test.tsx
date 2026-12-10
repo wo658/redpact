@@ -165,11 +165,11 @@ describe("SettingsWindow", () => {
     const claude = await within(skills).findByRole("listitem", { name: "Claude Code" });
     expect(await within(claude).findByText("Installed for you")).toBeTruthy();
     expect(within(claude).queryByRole("button")).toBeNull();
-    expect(within(claude).queryByText(/npx skills add/)).toBeNull();
+    expect(within(claude).queryByText(/plugin install/)).toBeNull();
 
     const codex = within(skills).getByRole("listitem", { name: "Codex" });
     expect(within(codex).getByText("Not installed for you")).toBeTruthy();
-    expect(within(codex).getByText("npx skills add wo658/redpact --skill redpact -a codex -g")).toBeTruthy();
+    expect(within(codex).getByText("codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact")).toBeTruthy();
     expect(within(codex).getByText("Installed in shop-api")).toBeTruthy();
     expect(within(codex).getByRole("button", { name: "Copy the Codex install command" })).toBeTruthy();
   });

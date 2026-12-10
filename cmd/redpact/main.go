@@ -19,7 +19,6 @@ import (
 	"github.com/wo658/redpact/internal/docker"
 	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
-	"github.com/wo658/redpact/internal/guide"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
@@ -65,7 +64,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Stdout:  stdout,
 		Stderr:  stderr,
 		Version: current,
-		Manual:  guide.FS(),
 		Connector: setup.ProjectService{
 			Worktree: git.CLI{},
 			Files:    store.FS{},
@@ -85,7 +83,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		env.Updater = updates
 	}
 	// Only the commands that record or reach the runtime need the data
-	// folder, so guide and connect still work without one.
+	// folder, so context and connect still work without one.
 	home, err := store.Home()
 	machineHome := home
 	if err != nil {
@@ -99,7 +97,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		services = newServices(home)
 	}
 	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
-	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForGuide
+	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForDir
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
 		env.Tester = missing
@@ -128,7 +126,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	env.Projects = cli.RuntimeProjects{Connect: connect}
 	env.Tester = cli.RuntimeTester{Connect: connect, Env: os.Environ()}
 	if os.Getenv(noRuntimeEnv) == "1" {
-		env.Tester = api.LocalTester{Recorder: recorder(home, services), Env: os.Environ(), Style: env.ReportStyle}
+		env.Tester = api.LocalTester{Recorder: recorder(home, services), Env: os.Environ()}
 	}
 	// An agent's sandbox needs the data folder by an absolute path.
 	dataDir, absErr := filepath.Abs(home)

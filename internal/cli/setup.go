@@ -101,7 +101,6 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 	if err != nil {
 		printJSON(env, api.SetupOutput{
 			Error: &api.Problem{Code: "proposal_unreadable", Message: err.Error()},
-			Next:  &api.Next{Guide: api.GuideSetupErrors},
 		})
 		return ExitInput
 	}
@@ -109,7 +108,7 @@ func setupCommand(ctx context.Context, args []string, env Env) int {
 		return setupAnswer(env, api.SetupOutput{}, errNoSetup)
 	}
 	if sub == "check" {
-		req := api.SetupCheckRequest{Dir: env.Dir, Settings: string(content), File: file, Env: env.Environ}
+		req := api.SetupCheckRequest{Dir: env.Dir, Settings: string(content), Env: env.Environ}
 		out, err := env.Setup.Check(ctx, req, stderrProgress(env))
 		return setupAnswer(env, out, err)
 	}

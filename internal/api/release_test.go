@@ -115,11 +115,8 @@ func TestRelease(t *testing.T) {
 					t.Fatalf("a partial release does not say what it did: %v", out)
 				}
 			}
-			// A release that went says so in its lists; a refusal points
-			// at the manual's table of the codes.
-			next, _ := out["next"].(map[string]any)
-			if (tt.wantErr == "") != (next == nil) || (next != nil && next["guide"] != GuideErrors) {
-				t.Errorf("next = %v with error %q", out["next"], tt.wantErr)
+			if _, ok := out["next"]; ok {
+				t.Errorf("answer carries next: %v", out)
 			}
 		})
 	}

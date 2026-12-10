@@ -25,6 +25,8 @@ func (s *Asker) Setup(ctx context.Context, checkoutID, session, message string) 
 	if err != nil {
 		return evidence.AgentRecord{}, err
 	}
+	// Of the agents Redpact starts, only setup runs the Redpact CLI.
+	spec.Plugin = s.deps.Plugin
 	prompt := message
 	if session == "" {
 		if spec.Session, err = s.newSession(); err != nil {
@@ -45,7 +47,7 @@ func (s *Asker) Setup(ctx context.Context, checkoutID, session, message string) 
 func (s *Asker) setupPrompt(c evidence.Checkout, message string) string {
 	var b strings.Builder
 	b.WriteString("You help a person set up Redpact, the local tool that runs a repository's own test commands in agent worktrees, judges each by its exit code and keeps its log. The person is in Redpact's web UI, looking at this Git worktree. Help them get its tests running under Redpact: answer what they ask about Redpact and their settings, and propose settings when they want a change.\n\n")
-	b.WriteString("Run `redpact guide setup` first: it says how a repository's settings are made, and `redpact guide` gives their format. `redpact setup scan` guesses test commands from the build files. Read the README, build scripts, package scripts and CI workflows to see which commands the repository really uses. You can read files and Git history. You cannot change files, run tests or reach the network, so do not offer to; this conversation covers a repository's test settings only, so send the person to their own coding agent for a project's service list, local values or installing tools.\n\n")
+	b.WriteString("Load the redpact skill first and read its references/setup.md: they say how a repository's settings are made and their format. `redpact setup scan` guesses test commands from the build files. Read the README, build scripts, package scripts and CI workflows to see which commands the repository really uses. You can read files and Git history. You cannot change files, run tests or reach the network, so do not offer to; this conversation covers a repository's test settings only, so send the person to their own coding agent for a project's service list, local values or installing tools.\n\n")
 	data, err := s.deps.Files.ReadFile(filepath.Join(c.Path, config.SettingsFile))
 	example := `{"tests": {"unit": {"command": "go test ./..."}}}`
 	if errors.Is(err, fs.ErrNotExist) {
