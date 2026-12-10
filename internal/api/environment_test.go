@@ -50,7 +50,7 @@ func TestEnvironment(t *testing.T) {
 			if err := json.Unmarshal([]byte(body), &got); err != nil {
 				t.Fatal(err)
 			}
-			for _, key := range []string{"ok", "checkedAt", "runtime", "docker", "checks", "hint", "unset"} {
+			for _, key := range []string{"ok", "checkedAt", "runtime", "docker", "checks", "unset"} {
 				if _, ok := got[key]; !ok {
 					t.Errorf("environment has no %q: %s", key, body)
 				}

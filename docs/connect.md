@@ -30,7 +30,8 @@ of the skill keeps working after you update Redpact, and you may edit it:
 Redpact never writes or replaces it.
 
 `redpact connect`, run in the repository, says whether it has the skill for
-Claude Code and settings yet, and what to do next. The Agents › Skills page
+Claude Code and settings yet, and prints the command that installs the
+skill. The Agents › Skills page
 of the dashboard shows the same for every repository and agent, with the
 command that installs the skill where it is missing.
 

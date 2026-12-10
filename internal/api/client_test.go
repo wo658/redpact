@@ -93,12 +93,10 @@ func clientCommands() []clientCommand {
 		},
 		{
 			name: "env list", path: "GET /api/v1/repos/r1/localValues", sent: `null`, worktree: true,
-			next: "env",
 			call: func(c Client, dir string) (any, error) { return c.LocalValueNames(ctx, dir) },
 		},
 		{
 			name: "env unset", path: "DELETE /api/v1/repos/r1/localValues/A", sent: `null`, worktree: true,
-			next: "env",
 			call: func(c Client, dir string) (any, error) { return c.UnsetLocalValue(ctx, dir, "A") },
 		},
 		{
@@ -230,7 +228,6 @@ func TestClientCommands(t *testing.T) {
 					OK    bool            `json:"ok"`
 					Error *Problem        `json:"error"`
 					Next  json.RawMessage `json:"next"`
-					Hint  string          `json:"hint"`
 				}
 				data, _ := json.Marshal(out)
 				_ = json.Unmarshal(data, &got)
@@ -239,9 +236,9 @@ func TestClientCommands(t *testing.T) {
 				if wantNext == "command" {
 					wantNext = cmd.next
 				}
-				if wantNext == "env" {
-					// People read env's answers: a hint in a sentence.
-					said, wantNext = got.Hint, what(envHelp, tc.wantCode)
+				if _, env := out.(EnvOutput); env {
+					// People read env's answers: the code and message say it.
+					wantNext = ""
 				}
 				if _, explore := out.(ExploreOutput); explore {
 					// `redpact explore` prints a refusal's message alone.

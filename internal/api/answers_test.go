@@ -208,8 +208,8 @@ func TestRefusalsFollowTheManual(t *testing.T) {
 				if table.setup {
 					want = GuideSetupErrors
 				}
-				if next == nil || next.Guide != want || what(table.manual, code) == "" {
-					t.Fatalf("next = %+v, want %s, which says what to do about %s", next, want, code)
+				if next == nil || next.Guide != want || !listed(table.manual, code) {
+					t.Fatalf("next = %+v, want %s, which explains %s", next, want, code)
 				}
 			})
 		}

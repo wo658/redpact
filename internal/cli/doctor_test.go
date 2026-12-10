@@ -15,7 +15,6 @@ var failedReport = setup.Report{
 		{Name: "docker", Kind: setup.KindDocker, Level: setup.LevelWarning, Detail: "no Docker host answered:\n  default (unix:///var/run/docker.sock): refused", Install: "Start a Docker engine."},
 		{Name: "agent", Kind: setup.KindAgent, Level: setup.LevelOK, Detail: "claude"},
 	},
-	Hint: "Install what is marked error, then run `redpact doctor` again.",
 }
 
 func TestDoctor(t *testing.T) {
@@ -39,8 +38,6 @@ warning  docker  no Docker host answered:
                    default (unix:///var/run/docker.sock): refused
                  install: Start a Docker engine.
 ok       agent   claude
-
-Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 `,
 		},
 		{
@@ -53,9 +50,9 @@ Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 		{
 			name:     "json of a failed report",
 			args:     []string{"--json"},
-			report:   setup.Report{Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.LevelError, Detail: "not found on PATH", Install: "brew install git"}}, Hint: "n"},
+			report:   setup.Report{Checks: []setup.Check{{Name: "git", Kind: setup.KindGit, Level: setup.LevelError, Detail: "not found on PATH", Install: "brew install git"}}, Unchecked: "n"},
 			wantCode: ExitEnv,
-			wantJSON: `{"ok":false,"checks":[{"name":"git","kind":"git","level":"error","detail":"not found on PATH","install":"brew install git"}],"hint":"n"}`,
+			wantJSON: `{"ok":false,"checks":[{"name":"git","kind":"git","level":"error","detail":"not found on PATH","install":"brew install git"}],"unchecked":"n"}`,
 		},
 		{
 			// The whole answer agents read, every field of a check set.
@@ -68,7 +65,7 @@ Install what is marked error, then run ` + "`redpact doctor`" + ` again.
 				{"name":"npm","kind":"tool","level":"error","detail":"not found on PATH","usedBy":["web"],"install":"brew install node"},
 				{"name":"docker","kind":"docker","level":"warning","detail":"no Docker host answered:\n  default (unix:///var/run/docker.sock): refused","install":"Start a Docker engine."},
 				{"name":"agent","kind":"agent","level":"ok","detail":"claude"}
-			],"hint":"Install what is marked error, then run ` + "`redpact doctor`" + ` again."}`,
+			]}`,
 		},
 	}
 	for _, tt := range tests {

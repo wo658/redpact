@@ -53,8 +53,8 @@ func printReport(w io.Writer, r setup.Report) {
 			fmt.Fprintf(w, "%sinstall: %s\n", indent, c.Install)
 		}
 	}
-	if r.Hint != "" {
-		fmt.Fprintf(w, "\n%s\n", r.Hint)
+	if r.Unchecked != "" {
+		fmt.Fprintf(w, "\nTest programs were not checked: %s\n", r.Unchecked)
 	}
 }
 

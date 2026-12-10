@@ -15,12 +15,12 @@ import (
 
 // refusals are the error codes a command answers with and the HTTP status
 // of each. One table serves the runtime's answer and the client's own
-// refusals, so both tell the agent the same; what to do comes from the
-// manual's table of the codes.
+// refusals, so both tell the agent the same; the manual's table of the
+// codes says what each means.
 type refusals struct {
 	// other is the status of a code the table gives none.
 	other int
-	// manual is the table of the manual that covers the command; nil for
+	// manual is the table of the manual that explains the codes; nil for
 	// the main guide's. setup says it is the setup guide's.
 	manual []ErrorCode
 	setup  bool
@@ -56,15 +56,6 @@ func (t refusals) status(code string) int {
 		return s
 	}
 	return t.other
-}
-
-// help says what to do about a refusal in a sentence, for answers people
-// read rather than agents; "" for none.
-func (t refusals) help(p *Problem) string {
-	if p == nil {
-		return ""
-	}
-	return what(t.manual, p.Code)
 }
 
 // next is the next step of a refusal; nil for none.

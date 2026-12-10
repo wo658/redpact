@@ -251,33 +251,23 @@ out as a pull request, fetch origin and merge `origin/<target>` into your
 branch, resolve any conflicts and commit before `redpact test --full`, so
 the code people review on GitHub is the code your run tested. Never
 merge, push or otherwise deliver the work yourself, and never ask the
-runtime to. What each delivery asks of you:
+runtime to. What each delivery means:
 
-- `merging`: leave the worktree as it is until the merge ends.
-- `merged`: the work is on `delivery.into`. Nothing more to do.
+- `merging`: the merge is running on the commit the person asked for.
+- `merged`: the work is on `delivery.into`.
 - `pr_open`: a pull request is open at `delivery.url`; people review and
-  merge it on GitHub. Nothing more to do unless they ask for changes. Never
-  push the branch yourself.
-- `merge_failed`: nothing was merged; `delivery.reason` and `delivery.detail`
-  say why. After a `conflict` Redpact opens a change request (`"by":
-  "redpact"`) naming the paths: merge the target branch into your branch,
-  resolve the conflicts, commit, run `redpact test --full` and submit a new summary,
-  which a person reviews again. After `tests_failed` the change request
-  names the tests the merge broke: merge the target branch in, fix them and
-  do the same. `agent_failed` and `agent_overreach` ask the same of you. After `target_moved`,
-  `target_dirty` or `canceled` your code is fine: tell the user, who can ask
-  Redpact to merge it again, and leave the code as it is. After
-  `uncommitted` the worktree had changes that were not committed: commit
-  them, run `redpact test --full` and submit a new summary. After `stale` the
-  code, the summary or the change requests moved on while the merge waited:
-  act on what is open, as the rest of this section says. After
-  `remote_diverged`, `push_failed`, `gh_failed`, `pr_closed` or `internal`,
-  tell the user and wait for what they decide; never push or force-push
-  the branch yourself. After `base_not_merged` no pull request was
-  opened: your branch lacks `origin/<target>` as it is now. The change
-  request says what to do: fetch origin, merge `origin/<target>` in,
-  resolve the conflicts, commit, run `redpact test --full` and submit a new
-  summary.
+  merge it on GitHub.
+- `merge_failed`: nothing was merged; `delivery.reason` and
+  `delivery.detail` say why, and a change request (`"by": "redpact"`)
+  names what the branch must change when the code is the cause
+  (`conflict`, `tests_failed`, `agent_failed`, `agent_overreach`,
+  `uncommitted`, `base_not_merged`). Any change goes through a new full
+  run and a new summary, which a person reviews again. After
+  `target_moved`, `target_dirty` or `canceled` the code is not the cause.
+  After `stale` the code, the summary or the change requests moved on
+  while the merge waited. After `remote_diverged`, `push_failed`,
+  `gh_failed`, `pr_closed` or `internal` the remote or Redpact failed;
+  what happens to the branch is the user's call.
 
 - A merge is bound to the commit the worktree held when the person asked for
   it. A commit after that ends the merge with `stale`, so leave the code as

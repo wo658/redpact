@@ -44,8 +44,9 @@ type Check struct {
 type Report struct {
 	OK     bool    `json:"ok"`
 	Checks []Check `json:"checks"`
-	// Hint says what a person does next, in a sentence.
-	Hint string `json:"hint,omitempty"`
+	// Unchecked says why the test programs were not checked, if they
+	// were not.
+	Unchecked string `json:"unchecked,omitempty"`
 }
 
 // Platform is the machine install hints are written for.
@@ -266,12 +267,7 @@ func Diagnose(f Facts) Report {
 			r.OK = false
 		}
 	}
-	switch {
-	case !r.OK:
-		r.Hint = "Install what is marked error, then run `redpact doctor` again."
-	case f.SettingsProblem != "":
-		r.Hint = "Test programs were not checked: " + f.SettingsProblem
-	}
+	r.Unchecked = f.SettingsProblem
 	return r
 }
 

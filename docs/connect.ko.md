@@ -29,8 +29,8 @@ skill 내용은 짧습니다. 에이전트에게 `redpact guide`를 실행하라
 업데이트해도 예전에 설치한 skill이 그대로 동작하고, 직접 고쳐 써도 됩니다.
 Redpact는 이 파일을 쓰거나 교체하지 않습니다.
 
-저장소에서 `redpact connect`를 실행하면 Claude Code용 skill과 설정이 있는지,
-다음에 무엇을 할지 알려 줍니다. 대시보드의 Agents › Skills 화면은 모든 저장소와
+저장소에서 `redpact connect`를 실행하면 Claude Code용 skill과 설정이 있는지
+알려 주고, skill을 설치하는 명령을 보여 줍니다. 대시보드의 Agents › Skills 화면은 모든 저장소와
 에이전트에 대해 같은 내용을 보여 주고, skill이 없는 곳에는 설치 명령을
 보여 줍니다.
 
