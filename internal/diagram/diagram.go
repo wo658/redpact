@@ -11,7 +11,7 @@ import (
 )
 
 // MaxBytes is the largest page Redpact keeps: 1 MiB holds any diagram
-// drawn as inline SVG and CSS, and keeps a page that embeds large images
+// drawn in HTML and CSS, and keeps a page that embeds large images
 // out of the data folder.
 const MaxBytes = 1 << 20
 

@@ -55,6 +55,30 @@ function templates(path: string): Templates {
       ],
     };
   }
+  if (file.endsWith(".json")) {
+    return {
+      header: ["{", '  "name": "web",', '  "private": true,', '  "dependencies": {'],
+      kept: ['    "react": "^19.2.0",', '    "react-dom": "^19.2.0",'],
+      footer: ["  }", "}"],
+      add: ['    "vite": "^7.{n}.0",'],
+      del: ['    "vite": "^6.{n}.0",'],
+    };
+  }
+  if (/\.(tsx?|html)$/.test(file)) {
+    return {
+      header: fill(['import { useState } from "react";', 'import { api } from "../api";', "", "export function {Stem}() {"]),
+      kept: ["  const [page, setPage] = useState(1);", "", "  const items = api.useList(page);", ""],
+      footer: ["}"],
+      add: fill([
+        "  const step{n} = api.use{Stem}(page);",
+        "  if (step{n}.loading) {",
+        "    return <Spinner label={`Loading {stem}`} />;",
+        "  }",
+        "  // {stem}: handles case {n}",
+      ]),
+      del: fill(["  // TODO {n}: remove the old {stem} view", "  const legacy{n} = api.legacy();"]),
+    };
+  }
   return {
     header: fill([
       "package shop.{dir}",

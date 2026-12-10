@@ -4,72 +4,166 @@
     <meta charset="utf-8" />
     <title>Ledger architecture</title>
     <style>
-      html,
-      body {
-        height: 100%;
+      * {
+        box-sizing: border-box;
+        min-width: 0;
       }
       body {
         margin: 0;
         background: #fff;
         color: #1f2328;
         font:
-          14px/1.4 -apple-system,
+          14px/1.45 -apple-system,
           "Segoe UI",
           Helvetica,
           Arial,
           sans-serif;
       }
       main {
-        box-sizing: border-box;
-        min-height: 100%;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        padding: 24px 28px;
+        gap: 22px;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+      .scroll {
         overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 12px;
       }
-      svg {
+      /* The system top to bottom: each component in a cell, each call an
+         arrow from the caller's row down to the callee's. */
+      .arch {
+        display: grid;
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        column-gap: 12px;
+        min-width: 460px;
+      }
+      .box {
+        padding: 9px 12px;
+        border: 1.5px solid #8c959f;
+        border-radius: 10px;
+        background: #f6f8fa;
+      }
+      .box b {
         display: block;
-        width: 100%;
-        max-width: 900px;
-        min-width: 640px;
-        height: auto;
+        font-size: 15px;
       }
-      .node {
-        fill: #f6f8fa;
-        stroke: #8c959f;
-        stroke-width: 1.5;
+      .box small {
+        display: block;
+        color: #59636e;
+        font-size: 12px;
       }
-      .repo {
-        fill: #fff;
-        stroke: #57606a;
+      .wide {
+        justify-self: center;
+        width: min(100%, 300px);
+        text-align: center;
+      }
+      .app {
+        background: #ddf4ff;
+        border-color: #0969da;
       }
       .process {
-        fill: #fff8c5;
-        stroke: #9a6700;
+        background: #fff8c5;
+        border-color: #9a6700;
       }
-      .name {
-        font-weight: 600;
-        font-size: 15px;
-        fill: #1f2328;
+      .external {
+        background: #fff;
+        border-style: dashed;
       }
-      .note,
-      .heading {
+      .edge {
+        position: relative;
+        height: 52px;
+        color: #59636e;
+        font-size: 12px;
+      }
+      .edge::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 2px;
+        bottom: 9px;
+        border-left: 1.5px solid #6e7781;
+      }
+      .edge::after {
+        content: "";
+        position: absolute;
+        left: calc(50% - 4.5px);
+        bottom: 2px;
+        border: 5px solid transparent;
+        border-top: 8px solid #6e7781;
+        border-bottom: 0;
+      }
+      /* The label sits on the arrow, inside its own column, so the last
+         column's label is not cut at the edge. */
+      .edge span {
+        position: absolute;
+        top: 15px;
+        left: 50%;
+        max-width: 100%;
+        transform: translateX(-50%);
+        padding: 1px 4px;
+        background: #fff;
+        text-align: center;
+      }
+      /* A call between two boxes of the same row: a bracket under them,
+         from the centre of the first to the centre of the second. */
+      .under {
+        position: relative;
+        height: 34px;
+        margin: 0 calc((100% - 12px) / 4);
+        border: 1.5px solid #6e7781;
+        border-top: 0;
+        border-radius: 0 0 8px 8px;
+        color: #59636e;
+        font-size: 12px;
+        text-align: center;
+      }
+      .under::after {
+        content: "";
+        position: absolute;
+        right: -5.75px;
+        top: 0;
+        border: 5px solid transparent;
+        border-bottom: 8px solid #6e7781;
+        border-top: 0;
+      }
+      .under span {
+        position: relative;
+        top: 24px;
+        padding: 0 4px;
+        background: #fff;
+        white-space: nowrap;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
         font-size: 13px;
-        fill: #59636e;
       }
-      .uses {
-        stroke: #6e7781;
-        stroke-width: 1.5;
-        fill: none;
-        marker-end: url(#head);
+      th,
+      td {
+        padding: 6px 12px 6px 0;
+        border-bottom: 1px solid #d8dee4;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: #59636e;
+        font-weight: 500;
       }
       .key {
         display: flex;
         flex-wrap: wrap;
-        gap: 18px;
+        gap: 6px 18px;
         color: #59636e;
         font-size: 13px;
       }
@@ -84,38 +178,61 @@
         border-radius: 3px;
         background: #f6f8fa;
       }
+      .key .k-app::before {
+        border-color: #0969da;
+        background: #ddf4ff;
+      }
       .key .k-process::before {
         border-color: #9a6700;
         background: #fff8c5;
+      }
+      .key .k-external::before {
+        border-style: dashed;
+        background: #fff;
       }
     </style>
   </head>
   <body>
     <main>
-      <svg
-        viewBox="0 0 720 230"
-        role="img"
-        aria-label="Tests in ledger use postgres and mock-bank. postgres is a postgres:16 container and mock-bank a process on this machine, and each worktree gets its own copy of both."
-      >
-        <defs>
-          <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0L10 5L0 10z" fill="#6e7781" />
-          </marker>
-        </defs>
-        <text class="heading" x="20" y="16">Tests in</text>
-        <text class="heading" x="480" y="16">Services</text>
-        <rect class="node repo" x="20" y="92" width="150" height="44" rx="10" />
-        <text class="name" x="36" y="120">ledger</text>
-        <rect class="node" x="480" y="40" width="220" height="60" rx="10" />
-        <text class="name" x="496" y="64">postgres</text>
-        <text class="note" x="496" y="84">postgres:16 · per worktree</text>
-        <rect class="node process" x="480" y="138" width="220" height="60" rx="10" />
-        <text class="name" x="496" y="162">mock-bank</text>
-        <text class="note" x="496" y="182">process · per worktree</text>
-        <path class="uses" d="M170 108 C320 108 330 70 478 70" />
-        <path class="uses" d="M170 120 C320 120 330 168 478 168" />
-      </svg>
-      <div class="key"><span>Container</span><span class="k-process">Process</span></div>
+      <h1>Ledger architecture</h1>
+      <div class="scroll">
+        <div
+          class="arch"
+          style="--cols: 2"
+          role="img"
+          aria-label="ledger keeps its journal and balances in postgres and imports bank statements from mock-bank."
+        >
+          <div class="box wide" style="grid-column: 1 / span 2; grid-row: 1">
+            <b>ledger</b><small>repository · double-entry ledger</small>
+          </div>
+          <div class="edge" style="grid-column: 1; grid-row: 2" aria-hidden="true"><span>journal, balances</span></div>
+          <div class="edge" style="grid-column: 2; grid-row: 2" aria-hidden="true"><span>imports statements</span></div>
+          <div class="box" style="grid-column: 1; grid-row: 3"><b>postgres</b><small>container · postgres:16</small></div>
+          <div class="box process" style="grid-column: 2; grid-row: 3"><b>mock-bank</b><small>process on this machine</small></div>
+        </div>
+      </div>
+      <div class="key"><span>Repository</span><span>Container</span><span class="k-process">Process</span></div>
+      <section>
+        <h2>What each repository's tests start</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Test</th>
+                <th>Starts</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ledger</td>
+                <td>unit, api</td>
+                <td>postgres, mock-bank, each per worktree</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </body>
 </html>

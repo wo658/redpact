@@ -114,9 +114,10 @@ so draw only what the list and the repositories show.
    tests' `uses`). Do not guess services that are in neither.
 2. Write one self-contained HTML file outside the repositories, for example
    `/tmp/redpact-architecture.html`:
-   - Draw with inline `<svg>` and a `<style>` block. Give the `<svg>` a
-     `viewBox`, a `role="img"` and an `aria-label` that says in words what
-     it shows.
+   - Draw with HTML elements and a `<style>` block, not `<svg>`: boxes are
+     elements, names are text, so the page reflows at any width and reads
+     aloud. Show each arrow as an element too, such as a list of the
+     services a repository uses under its box.
    - No scripts, no external files, fonts or images: the page is shown in a
      sandbox that runs no script and loads nothing from elsewhere. An image
      must be a `data:` URL.

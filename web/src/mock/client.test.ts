@@ -9,16 +9,40 @@ import { remoteStatus } from "../model/remote";
 const SHOP = mockRepos[0].id;
 
 describe("mock repositories", () => {
-  it("serves history under the repository id: shop-api has commits, other repositories none", async () => {
+  it("serves history under the repository id: every repository has commits, people's only outside shop-api", async () => {
     const api = createMockClient();
     const { repos } = await api.listProjects();
-    const shop = repos.find((r) => r.name === "shop-api")!;
-    const billing = repos.find((r) => r.name === "billing-api")!;
-    expect((await api.getRepoGraph(shop.id)).commits.length).toBeGreaterThan(0);
-    const empty = await api.getRepoGraph(billing.id);
-    expect(empty.repo).toBe("billing-api");
-    expect(empty.commits).toEqual([]);
+    for (const r of repos) {
+      const graph = await api.getRepoGraph(r.id);
+      expect(graph.repo).toBe(r.name);
+      expect(graph.commits.length).toBeGreaterThan(0);
+      if (r.name !== "shop-api") {
+        expect(graph.branches.every((b) => b.checkoutId === null)).toBe(true);
+      }
+    }
     await expect(api.getRepoGraph("no-such-repo")).rejects.toThrow("not_found");
+  });
+
+  it("serves a closed DAG with changes and trees for a repository without worktrees", async () => {
+    const api = createMockClient();
+    const { repos } = await api.listProjects();
+    const billing = repos.find((r) => r.name === "billing-api")!;
+    const graph = await api.getRepoGraph(billing.id);
+    const shas = new Set(graph.commits.map((c) => c.sha));
+    for (const c of graph.commits) {
+      c.parents.forEach((p) => expect(shas.has(p)).toBe(true));
+    }
+    for (const b of graph.branches) {
+      expect(shas.has(b.sha)).toBe(true);
+    }
+    expect(graph.commits.some((c) => c.parents.length === 2)).toBe(true);
+    const head = graph.branches.find((b) => b.name === "main")!.sha;
+    const tree = await api.getTree(billing.id, head);
+    expect(tree).toContain("src/invoices/InvoiceService.kt");
+    expect(await api.getFile(billing.id, head, "src/invoices/InvoiceService.kt")).not.toBeNull();
+    const pdf = graph.commits.find((c) => c.message === "Render invoices as PDF")!;
+    expect((await api.getCommitChanges(billing.id, pdf.sha)).map((f) => f.path)).toEqual(["src/invoices/InvoicePdf.kt"]);
+    await expect(api.getCommitChanges(billing.id, "0".repeat(40))).rejects.toThrow("not_found");
   });
 });
 
@@ -663,7 +687,8 @@ describe("mock architecture diagrams", () => {
     expect(d.bytes).toBe(new TextEncoder().encode(mockDiagramPages[commerce.id].page).length);
     expect((await api.getDiagram(ledger.id))!.url).toMatch(/^\/.*ledger.*\.html/);
     for (const { page } of Object.values(mockDiagramPages)) {
-      expect(page).toContain("<svg");
+      // Drawn in HTML and CSS, as the skill asks: boxes and text, no SVG.
+      expect(page).not.toContain("<svg");
       expect(page).not.toContain("<script");
     }
     expect(mockDiagramPages[ledger.id].page).toContain("mock-bank");

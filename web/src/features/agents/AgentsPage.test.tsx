@@ -45,15 +45,21 @@ describe("AgentsPage", () => {
       const rows = within(list).getAllByRole("listitem");
       expect(rows.map((r) => r.querySelector(".ag-work")?.textContent)).toEqual([
         "feat/coupon-api",
+        "fix/payment-timeoutv1",
         "feat/order-refundv1",
+        "feat/stock-alertsv1",
+        "refactor/user-repositoryv1",
+        "chore/upgrade-spring",
         "chore/upgrade-spring",
       ]);
       // The CLI sits under the role, as the design draws it.
       expect(within(rows[0]).getByText("claude")).toBeTruthy();
       expect(within(rows[0]).getByText("Running")).toBeTruthy();
       expect(within(rows[1]).getByText("Exited")).toBeTruthy();
-      expect(within(rows[2]).getByText("Not signed in")).toBeTruthy();
-      expect(within(rows[2]).getByText("Sign in with claude, or store a setup token")).toBeTruthy();
+      expect(within(rows[4]).getByText("Exit code 1")).toBeTruthy();
+      expect(within(rows[5]).getByText("Failed")).toBeTruthy();
+      expect(within(rows[6]).getByText("Not signed in")).toBeTruthy();
+      expect(within(rows[6]).getByText("Sign in with claude, or store a setup token")).toBeTruthy();
     });
 
     it("shows the picked agent's output, and stops a running one", async () => {

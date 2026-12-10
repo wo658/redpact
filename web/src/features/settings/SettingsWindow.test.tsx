@@ -79,7 +79,7 @@ describe("SettingsWindow", () => {
     mount();
     const link = await screen.findByRole("link", { name: /Services/ });
     expect(link.getAttribute("href")).toBe("#/infra");
-    expect(await within(link).findByText("app, llm, postgres, redis")).toBeTruthy();
+    expect(await within(link).findByText("web, shop-api, billing-api, llm, postgres, redis")).toBeTruthy();
   });
 
   // Each repository row says what its settings file holds; a missing file

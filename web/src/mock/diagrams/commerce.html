@@ -4,110 +4,254 @@
     <meta charset="utf-8" />
     <title>Commerce architecture</title>
     <style>
-      html,
-      body {
-        height: 100%;
+      * {
+        box-sizing: border-box;
+        min-width: 0;
       }
       body {
         margin: 0;
         background: #fff;
         color: #1f2328;
         font:
-          14px/1.4 -apple-system,
+          14px/1.45 -apple-system,
           "Segoe UI",
           Helvetica,
           Arial,
           sans-serif;
       }
       main {
-        box-sizing: border-box;
-        min-height: 100%;
         display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px 28px;
+        flex-direction: column;
+        gap: 22px;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+      .scroll {
         overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 12px;
       }
-      svg {
+      /* The system top to bottom: each component in a cell, each call an
+         arrow from the caller's row down to the callee's. */
+      .arch {
+        display: grid;
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        column-gap: 12px;
+        min-width: 460px;
+      }
+      .box {
+        padding: 9px 12px;
+        border: 1.5px solid #8c959f;
+        border-radius: 10px;
+        background: #f6f8fa;
+      }
+      .box b {
         display: block;
-        width: 100%;
-        max-width: 1040px;
-        min-width: 740px;
-        height: auto;
+        font-size: 15px;
       }
-      .node {
-        fill: #f6f8fa;
-        stroke: #8c959f;
-        stroke-width: 1.5;
+      .box small {
+        display: block;
+        color: #59636e;
+        font-size: 12px;
       }
-      .repo {
-        fill: #fff;
-        stroke: #57606a;
+      .wide {
+        justify-self: center;
+        width: min(100%, 300px);
+        text-align: center;
       }
       .app {
-        fill: #ddf4ff;
-        stroke: #0969da;
+        background: #ddf4ff;
+        border-color: #0969da;
+      }
+      .process {
+        background: #fff8c5;
+        border-color: #9a6700;
       }
       .external {
-        fill: #fff;
-        stroke-dasharray: 6 4;
+        background: #fff;
+        border-style: dashed;
       }
-      .name {
-        font-weight: 600;
-        font-size: 15px;
-        fill: #1f2328;
+      .edge {
+        position: relative;
+        height: 52px;
+        color: #59636e;
+        font-size: 12px;
       }
-      .note,
-      .heading {
+      .edge::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 2px;
+        bottom: 9px;
+        border-left: 1.5px solid #6e7781;
+      }
+      .edge::after {
+        content: "";
+        position: absolute;
+        left: calc(50% - 4.5px);
+        bottom: 2px;
+        border: 5px solid transparent;
+        border-top: 8px solid #6e7781;
+        border-bottom: 0;
+      }
+      /* The label sits on the arrow, inside its own column, so the last
+         column's label is not cut at the edge. */
+      .edge span {
+        position: absolute;
+        top: 15px;
+        left: 50%;
+        max-width: 100%;
+        transform: translateX(-50%);
+        padding: 1px 4px;
+        background: #fff;
+        text-align: center;
+      }
+      /* A call between two boxes of the same row: a bracket under them,
+         from the centre of the first to the centre of the second. */
+      .under {
+        position: relative;
+        height: 34px;
+        margin: 0 calc((100% - 12px) / 4);
+        border: 1.5px solid #6e7781;
+        border-top: 0;
+        border-radius: 0 0 8px 8px;
+        color: #59636e;
+        font-size: 12px;
+        text-align: center;
+      }
+      .under::after {
+        content: "";
+        position: absolute;
+        right: -5.75px;
+        top: 0;
+        border: 5px solid transparent;
+        border-bottom: 8px solid #6e7781;
+        border-top: 0;
+      }
+      .under span {
+        position: relative;
+        top: 24px;
+        padding: 0 4px;
+        background: #fff;
+        white-space: nowrap;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
         font-size: 13px;
-        fill: #59636e;
       }
-      .uses {
-        stroke: #6e7781;
-        stroke-width: 1.5;
-        fill: none;
-        marker-end: url(#head);
+      th,
+      td {
+        padding: 6px 12px 6px 0;
+        border-bottom: 1px solid #d8dee4;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: #59636e;
+        font-weight: 500;
+      }
+      .key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        color: #59636e;
+        font-size: 13px;
+      }
+      .key span::before {
+        content: "";
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 6px;
+        vertical-align: -2px;
+        border: 1.5px solid #8c959f;
+        border-radius: 3px;
+        background: #f6f8fa;
+      }
+      .key .k-app::before {
+        border-color: #0969da;
+        background: #ddf4ff;
+      }
+      .key .k-process::before {
+        border-color: #9a6700;
+        background: #fff8c5;
+      }
+      .key .k-external::before {
+        border-style: dashed;
+        background: #fff;
       }
     </style>
   </head>
   <body>
     <main>
-      <svg
-        viewBox="0 0 820 300"
-        role="img"
-        aria-label="Tests in billing-api use postgres. Tests in shop-api use postgres, redis and llm. Tests in web use the app of shop-api. The app, postgres and redis get a copy per worktree; llm is external and shared."
-      >
-        <defs>
-          <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0L10 5L0 10z" fill="#6e7781" />
-          </marker>
-        </defs>
-        <text class="heading" x="20" y="16">Tests in</text>
-        <text class="heading" x="600" y="16">Services</text>
-        <rect class="node repo" x="20" y="40" width="150" height="44" rx="10" />
-        <text class="name" x="36" y="68">billing-api</text>
-        <rect class="node repo" x="20" y="138" width="150" height="44" rx="10" />
-        <text class="name" x="36" y="166">shop-api</text>
-        <rect class="node repo" x="20" y="236" width="150" height="44" rx="10" />
-        <text class="name" x="36" y="264">web</text>
-        <rect class="node app" x="310" y="228" width="180" height="60" rx="10" />
-        <text class="name" x="326" y="252">app</text>
-        <text class="note" x="326" y="272">shop-api · per worktree</text>
-        <rect class="node" x="600" y="32" width="200" height="60" rx="10" />
-        <text class="name" x="616" y="56">postgres</text>
-        <text class="note" x="616" y="76">postgres:16 · per worktree</text>
-        <rect class="node" x="600" y="130" width="200" height="60" rx="10" />
-        <text class="name" x="616" y="154">redis</text>
-        <text class="note" x="616" y="174">redis:7 · per worktree</text>
-        <rect class="node external" x="600" y="228" width="200" height="60" rx="10" />
-        <text class="name" x="616" y="252">llm</text>
-        <text class="note" x="616" y="272">external · shared</text>
-        <path class="uses" d="M170 62 L598 62" />
-        <path class="uses" d="M170 154 C380 154 420 72 598 72" />
-        <path class="uses" d="M170 160 L598 160" />
-        <path class="uses" d="M170 166 C530 166 520 248 598 248" />
-        <path class="uses" d="M170 258 L308 258" />
-      </svg>
+      <h1>Commerce architecture</h1>
+      <div class="scroll">
+        <div
+          class="arch"
+          style="--cols: 4"
+          role="img"
+          aria-label="web calls shop-api's API. shop-api creates invoices in billing-api, keeps orders and users in postgres, sessions and carts in redis, and ranks search with the external llm. billing-api writes invoices to postgres."
+        >
+          <div class="box app wide" style="grid-column: 1 / span 4; grid-row: 1"><b>web</b><small>app · React storefront</small></div>
+          <div class="edge" style="grid-column: 1 / span 4; grid-row: 2" aria-hidden="true"><span>calls /api</span></div>
+          <div class="box app" style="grid-column: 1 / span 4; grid-row: 3; text-align: center">
+            <b>shop-api</b><small>app · orders, checkout, search</small>
+          </div>
+          <div class="edge" style="grid-column: 1; grid-row: 4" aria-hidden="true"><span>invoices</span></div>
+          <div class="edge" style="grid-column: 2; grid-row: 4" aria-hidden="true"><span>orders, users</span></div>
+          <div class="edge" style="grid-column: 3; grid-row: 4" aria-hidden="true"><span>sessions, cart</span></div>
+          <div class="edge" style="grid-column: 4; grid-row: 4" aria-hidden="true"><span>ranks search</span></div>
+          <div class="box app" style="grid-column: 1; grid-row: 5"><b>billing-api</b><small>app · invoices, tax</small></div>
+          <div class="box" style="grid-column: 2; grid-row: 5"><b>postgres</b><small>container · postgres:16</small></div>
+          <div class="box" style="grid-column: 3; grid-row: 5"><b>redis</b><small>compose · redis:7</small></div>
+          <div class="box external" style="grid-column: 4; grid-row: 5"><b>llm</b><small>external · shared</small></div>
+          <div class="under" style="grid-column: 1 / span 2; grid-row: 6" aria-hidden="true"><span>writes invoices</span></div>
+        </div>
+      </div>
+      <div class="key">
+        <span class="k-app">App, built from its repository</span><span>Container</span><span class="k-external">External, shared</span>
+      </div>
+      <section>
+        <h2>What each repository's tests start</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Test</th>
+                <th>Starts</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>web</td>
+                <td>e2e</td>
+                <td>web, shop-api, billing-api, postgres, redis, llm</td>
+              </tr>
+              <tr>
+                <td>shop-api</td>
+                <td>api</td>
+                <td>shop-api from the worktree, billing-api, postgres, redis, llm=mock</td>
+              </tr>
+              <tr>
+                <td>billing-api</td>
+                <td>api</td>
+                <td>billing-api from the worktree, postgres</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </body>
 </html>
