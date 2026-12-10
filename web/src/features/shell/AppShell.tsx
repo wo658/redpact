@@ -2,7 +2,7 @@ import { PanelLeft } from "lucide-react";
 import { PageHeader } from "../../ui/PageHeader";
 import { SidebarToggleContext } from "../../ui/sidebarToggle";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useHealth, useInbox, useProjects, useReposTests, useStack, useUpdate } from "../../api/queries";
+import { useHealth, useInbox, useProjects, useReposTests, useStack } from "../../api/queries";
 import type { Project, Repo } from "../../api/types";
 import { useClient } from "../../api/context";
 import { routeHref, type Route } from "../../model/route";
@@ -35,7 +35,6 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const route = useRoute();
   const health = useHealth();
   const updatedTo = useRuntimeUpdate(health.data?.version);
-  const { data: published } = useUpdate();
   const { data: known, error: knownError, loading: knownLoading } = useProjects();
   const [projectId, setProjectId] = useState<string>();
   const client = useClient();
@@ -93,23 +92,10 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const query = "(max-width: 960px)";
   const [compact, setCompact] = useState(() => window.matchMedia?.(query).matches ?? false);
   const [drawer, setDrawer] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem("redpact.sidebar.collapsed") === "true";
-    } catch {
-      return false;
-    }
-  });
   const toggle = useRef<HTMLButtonElement>(null);
-  const restoreToggleFocus = useRef(false);
-  const attachToggle = useCallback((button: HTMLButtonElement | null) => {
-    toggle.current = button;
-    if (button && restoreToggleFocus.current) {
-      button.focus();
-      restoreToggleFocus.current = false;
-    }
-  }, []);
-  const visible = compact ? drawer : !collapsed;
+  // The sidebar always shows beside the page, as the design draws it; only
+  // a narrow window folds it into a drawer.
+  const visible = compact ? drawer : true;
   const dismiss = useCallback(() => {
     setDrawer(false);
     toggle.current?.focus();
@@ -151,17 +137,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     };
   }, [drawer, dismiss]);
   function toggleSidebar() {
-    if (compact) {
-      setDrawer(!drawer);
-      return;
-    }
-    restoreToggleFocus.current = true;
-    setCollapsed(!collapsed);
-    try {
-      localStorage.setItem("redpact.sidebar.collapsed", String(!collapsed));
-    } catch {
-      // Keep the preference for this visit when storage is unavailable.
-    }
+    setDrawer(!drawer);
   }
 
   let content;
@@ -200,7 +176,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     <button
       className="sidebar-toggle"
       type="button"
-      ref={attachToggle}
+      ref={toggle}
       onClick={toggleSidebar}
       aria-expanded={visible}
       aria-controls="workspace-sidebar"
@@ -210,17 +186,16 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
       <PanelLeft className="icon" aria-hidden="true" />
     </button>
   );
-  // While the sidebar is hidden or the window narrow, its open button heads
-  // every toolbar; narrow, it also says how much work needs you.
-  const toolbarToggle =
-    compact || !visible ? (
-      <>
-        {sidebarToggle}
-        {compact && !offline && Boolean(inbox?.counts.needs_you) && (
-          <span className="side-count t-meta">{inbox?.counts.needs_you} need you</span>
-        )}
-      </>
-    ) : null;
+  // In a narrow window the drawer's button heads every toolbar and says how
+  // much work needs you.
+  const toolbarToggle = compact ? (
+    <>
+      {sidebarToggle}
+      {compact && !offline && Boolean(inbox?.counts.needs_you) && (
+        <span className="side-count t-meta">{inbox?.counts.needs_you} need you</span>
+      )}
+    </>
+  ) : null;
   return (
     <div className="rp shell">
       {drawer && <div className="sidebar-backdrop" onClick={dismiss} />}
@@ -235,7 +210,6 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
       >
         <Sidebar
           sample={sample}
-          toggle={compact ? undefined : sidebarToggle}
           route={route}
           projects={known?.projects ?? []}
           project={project}
@@ -249,8 +223,6 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
           infra={infraStatus(stack?.services ?? [])}
           setup={setupStatus(repoTests ?? [])}
           showStart={!offline && Boolean(known) && (!project || route.page === "start")}
-          version={health.data?.version}
-          update={published?.available && !published.updating ? published.latest : undefined}
           offline={offline}
         />
       </div>

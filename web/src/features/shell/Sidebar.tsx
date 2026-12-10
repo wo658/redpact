@@ -20,14 +20,10 @@ export function Sidebar({
   inbox,
   infra,
   setup,
-  version,
-  update,
   sample,
   offline,
   showStart,
-  toggle,
 }: {
-  toggle?: React.ReactNode;
   route: Route;
   projects: Project[];
   project: Project | undefined;
@@ -35,9 +31,6 @@ export function Sidebar({
   inbox: Inbox | undefined;
   infra: { word: string; tone: string } | null;
   setup: { word: string; tone: string } | null;
-  version: string | undefined;
-  // update names a newer release, when there is one to install.
-  update?: string;
   // The client is the mock: the page shows sample data, not a runtime's.
   sample?: boolean;
   offline: boolean;
@@ -47,12 +40,7 @@ export function Sidebar({
   const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});
   return (
     <nav className="side" aria-label="Workspace">
-      {!offline && project && (
-        <div className="side-project-row">
-          <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />
-          {toggle}
-        </div>
-      )}
+      {!offline && project && <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />}
 
       <div className="side-nav">
         {showStart && (
@@ -106,33 +94,32 @@ export function Sidebar({
           </section>
         ))}
 
-      <div className="side-foot t-meta">
-        {/* Settings is in the project menu; with no menu to hold it, it stays here. */}
-        {(offline || !project) && (
-          <a
-            className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
-            href={routeHref({ page: "settings", tab: "repository" })}
-            {...current(route.page === "settings")}
-          >
-            <Settings className="icon icon-sm" aria-hidden="true" />
-            Settings
-          </a>
-        )}
-        {offline ? (
-          <span className="tone-idle">runtime unreachable</span>
-        ) : sample ? (
-          <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
-            Sample data
-          </span>
-        ) : update ? (
-          <a className="side-foot-link tone-info" href={routeHref({ page: "settings", tab: "app" })}>
-            {update} available
-          </a>
-        ) : (
-          <span>{version}</span>
-        )}
-        {(offline || !project) && toggle}
-      </div>
+      {/* The design's sidebar has no foot. The version and any update are in
+          Settings; Settings itself is in the project menu, so it stays here
+          only when there is no menu to hold it. */}
+      {(offline || !project || sample) && (
+        <div className="side-foot t-meta">
+          {(offline || !project) && (
+            <a
+              className={route.page === "settings" ? "side-foot-link is-on" : "side-foot-link"}
+              href={routeHref({ page: "settings", tab: "repository" })}
+              {...current(route.page === "settings")}
+            >
+              <Settings className="icon icon-sm" aria-hidden="true" />
+              Settings
+            </a>
+          )}
+          {offline ? (
+            <span className="tone-idle">runtime unreachable</span>
+          ) : (
+            sample && (
+              <span className="tone-warn" title="No runtime is behind this page; its data is made up.">
+                Sample data
+              </span>
+            )
+          )}
+        </div>
+      )}
     </nav>
   );
 }

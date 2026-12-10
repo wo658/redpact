@@ -310,11 +310,6 @@
       max-width: 100%;
     }
   }
-  .side-project-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .side-project {
     min-width: 0;
     display: flex;
