@@ -318,4 +318,12 @@ describe("App", () => {
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });
+
+  it("keeps Set up in the centred column, as a conversation gains nothing from width", async () => {
+    mount();
+    await go("#/setup");
+    const page = (await screen.findByRole("heading", { level: 1, name: /^Set up/ })).closest(".page")!;
+    expect(page.classList.contains("page-wide")).toBe(false);
+    expect(page.classList.contains("page-fill")).toBe(true);
+  });
 });
