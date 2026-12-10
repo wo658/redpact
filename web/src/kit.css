@@ -2298,7 +2298,7 @@
    and a soft shadow show only once content scrolls under it. */
 @layer app {
   .page > header.ph {
-    padding: 0;
+    padding: 0 16px;
     margin: 0;
     background: var(--surface);
     animation: toolbar-edge linear both;
@@ -2471,5 +2471,52 @@
   .start-overview {
     margin: 0 0 24px;
     white-space: pre-line;
+  }
+}
+
+/* Selection follows focus, as macOS draws it: the picked row of the list
+   that has focus is blue with white text. Until another list takes focus,
+   the page's main list (data-list="main") counts as focused. A picked row
+   anywhere else is grey. Inside a blue row, buttons and badges turn to a
+   white wash so they stay visible. */
+@layer app {
+  :root {
+    --pick: color-mix(in srgb, var(--text) 7%, transparent);
+  }
+  .list-row.is-on,
+  .tree-row[aria-selected="true"],
+  .ag-table tr.is-on,
+  .g-row.is-on {
+    background: var(--pick);
+  }
+  [data-list]:focus-within :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on),
+  .page:not(:has([data-list]:focus-within))
+    [data-list="main"]
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on) {
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 80%);
+    --diff-insert: #ffffff;
+    --diff-delete: #ffffff;
+    --border: rgb(255 255 255 / 25%);
+    background: var(--color-background-primary-solid);
+    color: #ffffff;
+  }
+  [data-list]:focus-within
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on)
+    :is(.Badge, .Button, .chip, .tree-mark),
+  .page:not(:has([data-list]:focus-within))
+    [data-list="main"]
+    :is(.list-row.is-on, .tree-row[aria-selected="true"], tr.is-on, .g-row.is-on)
+    :is(.Badge, .Button, .chip, .tree-mark) {
+    background: rgb(255 255 255 / 20%);
+    border-color: transparent;
+    box-shadow: none;
+    color: #ffffff;
+  }
+  /* Rows are at least 36px high. */
+  .list-row,
+  .g-row,
+  .ag-table tr {
+    min-height: 36px;
   }
 }

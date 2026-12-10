@@ -63,7 +63,7 @@ export function ChangedFiles({ data, file: initial }: { data: FileChange[]; file
           <h2 className="sr-only" id="files-title">
             Files
           </h2>
-          <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll />
+          <FileTree entries={entries} selected={file.path} onSelect={select} label="Changed files" expandAll main />
         </section>
       )}
       {tree && <SideSplitter label="Resize files" {...split} />}

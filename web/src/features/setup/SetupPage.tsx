@@ -84,7 +84,7 @@ function RepoList({ rows, current, loading }: { rows: Row[]; current?: string; l
           Repositories
         </h2>
       </div>
-      <div className="list">
+      <div className="list" data-list="main">
         {rows.length === 0 && <Status loading={loading} />}
         {rows.map(({ repo, tests, checkout }) => {
           const body = (

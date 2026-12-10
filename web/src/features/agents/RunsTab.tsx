@@ -57,7 +57,7 @@ export function RunsTab({ project }: { project: Project }) {
   return (
     <div className="runs-layout" style={side.style}>
       <section className="card ag-list" aria-label="Agents Redpact started" style={{ maxHeight: height }}>
-        <table className="ag-table ag-runs" aria-label="Agents Redpact started">
+        <table className="ag-table ag-runs" aria-label="Agents Redpact started" data-list="main">
           <thead className="sr-only">
             <tr className="t-label">
               <th scope="col">Role</th>

@@ -74,7 +74,7 @@ export function GraphPane({
   };
 
   return (
-    <ul ref={list} aria-label="Commits" onKeyDown={onKeyDown}>
+    <ul ref={list} aria-label="Commits" data-list="main" onKeyDown={onKeyDown}>
       {d.rows.map((r, i) => {
         const c = r.commit;
         const on = r.sha === selected;
