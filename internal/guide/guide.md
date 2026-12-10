@@ -181,31 +181,9 @@ decision.
 ### Writing the report
 
 A person reads the report to decide whether the work goes in, often without
-reading the diff. The Diff tab already shows the diff, and Redpact shows
-the verdict, the commits and the changed files beside the page, so do not
-repeat them. Make the page the way Claude makes an artifact, for that person,
-not for another agent: it helps them understand the work quickly. It fills
-the report pane, runs its own scripts and can be opened full screen.
-
-Start from what the reader must understand, not from a list of headings:
-
-1. **What was asked and what is now true**, in a sentence or two at the top.
-2. **How it works now**, with the one picture that makes it click: the
-   flow, the screen, the states, the numbers, drawn in HTML, CSS or inline
-   SVG.
-3. **What you decided and what you left out**, each choice with its
-   alternative, in a few lines or a table.
-4. **What to check by hand**, as a short list with checkboxes.
-5. **What is left**: risks, and anything you could not verify. Mark it so
-   it stands out.
-
-Leave code diffs out of the page: the reader reads them in the Diff tab,
-and code in the page makes it harder to read. Name a file with a link that
-opens it there (below) when the text needs it. Keep prose short. Run `redpact guide report`
-before you make the page: it says how to plan it, pick its picture, draw
-diagrams, follow the reader's theme and keep it from breaking. No style is
-imposed; a project may describe its own in a file that `report.style`
-names.
+reading the diff. Run `redpact guide report` and read all of it before you
+make the page: it says what the page holds and how to make it. A project
+may describe its own style in a file that `report.style` names.
 
 The `report` settings say in which language and format to write, and for
 an HTML page which style file to follow, if any; the end of

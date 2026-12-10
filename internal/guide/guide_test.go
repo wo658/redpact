@@ -74,3 +74,36 @@ func TestEntrySkillPointsAtGuide(t *testing.T) {
 		t.Error("entry skill still carries the install marker")
 	}
 }
+
+// Each rule is said once, in one manual, and nothing outside the binary
+// overrides it: a second voice is how agents end up following the wrong one.
+func TestManualSpeaksWithOneVoice(t *testing.T) {
+	tests := []struct {
+		name    string
+		path    string
+		missing string
+	}{
+		// A guide outside the binary does not match its version.
+		{name: "no outside design guide", path: ReportPath, missing: "artifact guide"},
+		{name: "the main guide does not defer to artifacts", path: MainPath, missing: "the way Claude makes an artifact"},
+		// The page sits on the app's surface; set looks give type and accents only.
+		{name: "signal box has no ground", path: ReportPath, missing: "#fbfaf7"},
+		{name: "field notebook has no ground", path: ReportPath, missing: "#f7f9fb"},
+		{name: "set looks do not paint the ground", path: ReportPath, missing: "type, ground and colours"},
+		// What the page holds is the report guide's to say.
+		{name: "the main guide does not repeat the page's parts", path: MainPath, missing: "**What to check by hand**"},
+		// The app calls the tab Diff.
+		{name: "one name for the diff tab", path: ReportPath, missing: "Changes tab"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data, err := fs.ReadFile(FS(), tt.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), tt.missing) {
+				t.Fatalf("%s still says %q", tt.path, tt.missing)
+			}
+		})
+	}
+}
