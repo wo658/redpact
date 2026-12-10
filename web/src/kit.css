@@ -3591,13 +3591,23 @@
     z-index: 6;
     top: var(--toggle-top);
     left: var(--toggle-left-open);
+    /* It takes the colour of the ground it sits on: the sidebar's while
+       beside the project, the toolbar's once it has moved there. */
     border: 1px solid var(--border);
-    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
-    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    background: var(--bg);
     transition:
       left var(--side-ease),
-      background-color 120ms,
+      background-color var(--side-ease),
       color 120ms;
+  }
+  .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  }
+  .shell.is-collapsed .sidebar-toggle-float {
+    background: var(--surface);
+  }
+  .shell.is-collapsed .sidebar-toggle-float:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--surface));
   }
   .shell {
     --toolbar-height: 52px;
