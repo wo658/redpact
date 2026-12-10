@@ -27,23 +27,22 @@ func TestLocalScanner(t *testing.T) {
 				{Name: "go", Command: "go test ./..."}, {Name: "web", Dir: "web", Command: "npm test"},
 			}}},
 			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":false},
-				"candidates":[{"name":"go","command":"go test ./..."},{"name":"web","dir":"web","command":"npm test"}],
-				"next":{"command":"redpact setup check <file>","guide":"setup: A repository's settings"}}`,
+				"candidates":[{"name":"go","command":"go test ./..."},{"name":"web","dir":"web","command":"npm test"}]}`,
 		},
 		{
 			name: "finds nothing in a repository with settings",
 			fake: fakeSetup{scanned: setup.ScanResult{Root: "/repo", SettingsPath: settings, SettingsFound: true}},
-			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[],"next":{"command":"redpact setup check <file>","guide":"setup: A repository's settings"}}`,
+			want: `{"ok":true,"repo":"/repo","settings":{"path":"` + settings + `","found":true},"candidates":[]}`,
 		},
 		{
 			name: "outside a worktree",
 			fake: fakeSetup{err: &setup.Error{Code: setup.NoWorktree, Err: errors.New("not a git repository")}},
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
 		},
 		{
 			name: "a broken disk",
 			fake: fakeSetup{err: errors.New("disk")},
-			want: `{"ok":false,"error":{"code":"internal","message":"disk"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -88,19 +87,18 @@ func TestProjectScanRoute(t *testing.T) {
 			name: "a draft", body: `{"dirs":["/src/channel-api","/src/web"]}`, lists: fakeLists{scan: scanned},
 			wantStatus: 200, wantCall: "scan /src/channel-api /src/web",
 			want: `{"ok":true,"repos":[{"name":"channel-api","root":"/src/channel-api","compose":["docker-compose.yml"]}],
-				"candidates":[{"name":"mysql","from":"channel-api/docker-compose.yml","image":"mysql:8.4"}],"draft":{"name":"channel-api"},"warnings":["w"],
-				"next":{"command":"redpact project check <file>","guide":"setup: A project"}}`,
+				"candidates":[{"name":"mysql","from":"channel-api/docker-compose.yml","image":"mysql:8.4"}],"draft":{"name":"channel-api"},"warnings":["w"]}`,
 		},
 		{
 			name: "outside a worktree", body: `{"dirs":["/tmp"]}`,
 			lists:      fakeLists{err: &setup.ProjectError{Code: setup.ProjectNoWorktree, Err: errors.New("x")}},
 			wantStatus: 400, wantCall: "scan /tmp",
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"x"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"x"}}`,
 		},
 		{
 			name: "a broken disk", body: `{"dirs":["/src/web"]}`, lists: fakeLists{err: errors.New("disk")},
 			wantStatus: 500, wantCall: "scan /src/web",
-			want: `{"ok":false,"error":{"code":"internal","message":"disk"},"next":{"guide":"setup: Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk"}}`,
 		},
 		{name: "a relative dir", body: `{"dirs":["/src/web","web"]}`, wantStatus: 400},
 		{name: "no dirs", body: `{"dirs":[]}`, wantStatus: 400},
@@ -150,8 +148,8 @@ func TestOutputsPassed(t *testing.T) {
 		{"a passing list check", ProjectOutput{OK: true, State: "passed"}.Passed(), true},
 		{"a broken list check", ProjectOutput{OK: true, State: "broken"}.Passed(), false},
 		{"a project refusal", ProjectOutput{Error: &Problem{Code: "internal"}}.Passed(), false},
-		{"a passed run", TestAnswer(passedRun(), "", defaultStyle).Passed(), true},
-		{"a failed run", TestAnswer(failedRun, "", defaultStyle).Passed(), false},
+		{"a passed run", TestAnswer(passedRun(), "").Passed(), true},
+		{"a failed run", TestAnswer(failedRun, "").Passed(), false},
 		{"a test refusal", TestRefusal(errors.New("x")).Passed(), false},
 	}
 	for _, tt := range tests {

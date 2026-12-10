@@ -13,7 +13,7 @@ description: .redpact/settings.json에 무엇을 선언하는지, 테스트가 �
 [`schema/settings.schema.json`](../schema/settings.schema.json)에 있으며,
 `redpact schema settings`가 설치된 버전의 스키마를 출력합니다. 편집기 자동
 완성을 쓰려면 저장한 사본을 편집기에 지정하세요. 모르는 키는 거부되며, 설치된
-바이너리의 `redpact guide`가 그 버전이 지원하는 내용을 정확히 알려 줍니다.
+바이너리가 출력하는 스키마가 그 버전이 지원하는 내용 그대로입니다.
 
 ## 간단한 예
 
@@ -109,7 +109,7 @@ in-process 테스트가 기본 테스트입니다.
 
 다른 테스트가 앱을 필요로 하는 저장소는 설정의 `app`에 앱을 빌드하고 띄우는
 방법을 적습니다. 컨테이너 서비스는 `snapshot`으로 미리 채운 데이터에서 시작할
-수 있습니다. 둘 다 `redpact guide setup`에 설명이 있습니다.
+수 있습니다. 둘 다 redpact skill에 설명이 있습니다.
 
 ## 로컬 값
 
@@ -146,8 +146,9 @@ redpact env unset DATABASE_URL
 
 ## 에이전트 지침
 
-에이전트는 `redpact guide`에서, Redpact가 띄우는 에이전트는 프롬프트에서
-Redpact 사용법을 배웁니다. 글을 쓸 언어처럼 직접 지침을 더하고 싶다면 다음
+에이전트는 redpact skill에서, Redpact가 띄우는 에이전트는 프롬프트와 같은
+skill에서 Redpact 사용법을 배웁니다. `redpact context`는 실행한 worktree에
+적용되는 지침을 출력합니다. 글을 쓸 언어처럼 직접 지침을 더하고 싶다면 다음
 폴더에 Markdown 파일을 두세요.
 
 - `~/.redpact/instructions/`: 이 컴퓨터의 모든 저장소에 적용

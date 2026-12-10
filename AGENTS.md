@@ -24,22 +24,21 @@ Rules not to undo (change the line here in the same commit if you must):
   logs.
 - HTML an agent writes is shown only in a sandboxed iframe under a CSP.
 - Keep no design documents or copies of the current spec. Code, `schema/`
-  descriptions, tests, the manual in `internal/guide` and `plugin/` are the
+  descriptions, tests and the skill in `plugin/` are the
   source of truth; write the why in comments, commit messages and pull
   requests. `schema/` describes only what
   people and agents write; every answer is the Go struct in `internal/api`
   that the CLI prints as it is, and the web's types are generated from it.
 - Agents decide how to work; Redpact tells them facts and the few limits
-  they must keep. What agents read has four layers, each with one kind of
-  text. The skill in `plugin/` says when to load Redpact and to run
-  `redpact guide`. The manual in `internal/guide` holds the workflow and
-  every limit, and only it. An answer holds facts, and its `next` is the
-  command to run and the manual section to read (`{command, guide}`),
-  never a rule, a reason or advice; answers people read carry no advice
+  they must keep. What agents read has three layers, each with one kind of
+  text. The skill in `plugin/` holds every instruction: when to load
+  Redpact, the workflow, every limit and what each error code means, said
+  once. The CLI answers with resources and error codes only, never a next
+  step, a rule, a reason or advice; answers people read carry no advice
   either. Role prompts in `internal/report` and `internal/agent` hold only
-  what their role adds. What each error code means lives in one Go table
-  that writes the manual's; it says what is the user's to do or decide,
-  not how the agent should recover.
+  what their role adds. `api.Contract` numbers the answers' shape and the
+  skill names the one it was written for; change both together when a
+  command, field or error code an agent relies on changes.
 
 ## Layout
 
@@ -49,8 +48,9 @@ internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 plugin/        the entry skill as an Agent Plugins 1.0 plugin, listed by
-               .claude-plugin/marketplace.json; not in the binary, which
-               never writes it
+               .claude-plugin/marketplace.json. The binary embeds it only to
+               unpack it into its own cache for the agents it starts; it
+               never writes it where people's agents read skills
 schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
 ```
 
@@ -80,8 +80,8 @@ tier and the tiers below it:
    what must work without a runtime or from the agent's own sandbox runs
    in its process: the machine setup commands (`connect`, `doctor`,
    `update`), explore's request, `setup scan` (a setup agent's
-   sandbox reaches no runtime; `api.LocalScanner`), `guide` (the manual
-   embedded from `internal/guide`), `schema`
+   sandbox reaches no runtime; `api.LocalScanner`), `context` (the
+   version, contract, report settings and instructions), `schema`
    (the embedded input schemas, which the runtime also serves at
    `/api/v1/schemas`), `serve`, `open`, `version` and the no-runtime test
    path, which `cmd/redpact` wires to `api.LocalTester`.
@@ -97,7 +97,7 @@ Rules:
 - depguard in `.golangci.yml` lists the tiers below features and enforces
   the imports; `scripts/check.sh` runs it. A package in no list counts as a
   feature. It also keeps `cli` to `api`, `config`, `evidence` and the
-  embedded manual and schemas, with `setup` and `proc` only in the files of
+  embedded schemas, with `setup` and `proc` only in the files of
   the exceptions above.
 
 ## Language
@@ -119,7 +119,7 @@ it from tracked files.
 - Build the local workspace image once per Docker engine with
   `docker build -t redpact-dev:go1.26.5-node24 .redpact`.
 - Run the checks through Redpact, from inside the worktree you are changing,
-  and follow `redpact guide`. `.redpact/settings.json` declares them: `go vet`,
+  and follow the redpact skill. `.redpact/settings.json` declares them: `go vet`,
   golangci-lint (pinned in `tools/go.mod`, settings in `.golangci.yml`, which
   also checks gofmt), `go test` and the web checks: Oxfmt, Oxlint, `tsc` and
   Vitest (`npm run check` in `web/`). Use `redpact test` while you work and

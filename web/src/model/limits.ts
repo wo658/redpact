@@ -19,12 +19,20 @@ export interface LimitsRow {
 
 const fileTools = ["Read", "Grep", "Glob", "Edit", "Write"];
 const bashRule = /^Bash\((.+?)(?::\*)?\)$/;
+// A plugin skill rule names plugin:skill.
+const skillRule = /^Skill\((?:[^:()]+:)?([^()]+)\)$/;
 
 export function limitsRow(r: RoleLimits, timeoutMinutes: number): LimitsRow {
   const named: string[] = [];
   const gitReads: string[] = [];
   const commands: string[] = [];
+  const skills: string[] = [];
   for (const t of r.tools) {
+    const skill = skillRule.exec(t);
+    if (skill) {
+      skills.push(skill[1]);
+      continue;
+    }
     const bash = bashRule.exec(t);
     if (!bash) {
       named.push(t);
@@ -36,7 +44,7 @@ export function limitsRow(r: RoleLimits, timeoutMinutes: number): LimitsRow {
     }
     commands.push(bash[1]);
   }
-  const tools: ToolPart[] = [];
+  const tools: ToolPart[] = skills.map((s) => ({ text: `${s} skill` }));
   // Every file tool, writing ones included, reads as one phrase.
   if (fileTools.every((t) => named.includes(t))) {
     tools.push({ text: "File tools" }, ...named.filter((t) => !fileTools.includes(t)).map((t) => ({ text: t, code: true })));

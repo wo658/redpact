@@ -111,7 +111,7 @@ packages:
     output_path: web/src/api/generated/api.ts
     enum_style: union
     fallback_type: unknown
-    include_files: [next.go, setup.go, wire.go]
+    include_files: [setup.go, wire.go]
     frontmatter: |
       import type * as agent from "./agent";
       import type * as diagram from "./diagram";

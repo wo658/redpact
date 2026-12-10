@@ -264,7 +264,7 @@ func (s *Services) project(ctx context.Context, root string) (config.ServiceList
 		}
 		unreadable = append(unreadable, fmt.Errorf("project %q could not be read: %w; check it again with `redpact project check`", name, err))
 	}
-	msg := fmt.Errorf("%s belongs to no project on this machine; set one up as `redpact guide setup` describes", repo)
+	msg := fmt.Errorf("%s belongs to no project on this machine", repo)
 	return config.ServiceList{}, "", errors.Join(append([]error{msg}, unreadable...)...)
 }
 

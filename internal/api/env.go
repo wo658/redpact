@@ -143,7 +143,7 @@ func envDone(repo string, names []string) EnvOutput {
 // from below may quote the value being set, so secret is cut out of the
 // message whatever it says.
 func envRefusal(err error, secret string) (int, EnvOutput) {
-	status, problem, _ := coded(envRefusals, err, func(e *setup.VaultError) (string, error) { return string(e.Code), e.Err })
+	status, problem := coded(envRefusals, err, func(e *setup.VaultError) (string, error) { return string(e.Code), e.Err })
 	problem.Message = hide(problem.Message, secret)
 	return status, EnvOutput{Error: problem}
 }

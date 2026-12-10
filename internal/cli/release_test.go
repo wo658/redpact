@@ -27,19 +27,16 @@ func TestRelease(t *testing.T) {
 		args     []string
 		wantCode int
 		wantErr  string
-		wantNext string
 	}{
 		{
 			name:     "prints the runtime's answer",
-			releaser: &fakeReleaser{out: api.ReleaseOutput{OK: true, Worktree: "/wt", CheckoutID: "c1", Volumes: &[]string{"v"}, Next: &api.Next{Guide: "Released"}}},
-			wantNext: "Released",
+			releaser: &fakeReleaser{out: api.ReleaseOutput{OK: true, Worktree: "/wt", CheckoutID: "c1", Volumes: &[]string{"v"}}},
 		},
 		{
 			name:     "a refusal exits as the environment",
-			releaser: &fakeReleaser{out: api.ReleaseOutput{Error: &api.Problem{Code: "busy", Message: "in use"}, Next: &api.Next{Guide: "Wait"}}},
+			releaser: &fakeReleaser{out: api.ReleaseOutput{Error: &api.Problem{Code: "busy", Message: "in use"}}},
 			wantCode: ExitEnv,
 			wantErr:  "busy",
-			wantNext: "Wait",
 		},
 		{
 			name:     "outside a worktree is an input problem",
@@ -87,11 +84,6 @@ func TestRelease(t *testing.T) {
 				}
 			} else if out["ok"] != true || out["worktree"] != "/wt" || out["checkoutId"] != "c1" || out["volumes"] == nil {
 				t.Fatalf("output %v", out)
-			}
-			nextObj, _ := out["next"].(map[string]any)
-			next, _ := nextObj["guide"].(string)
-			if !strings.Contains(next, tt.wantNext) {
-				t.Errorf("next = %q, want %q in it", next, tt.wantNext)
 			}
 		})
 	}

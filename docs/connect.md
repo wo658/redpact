@@ -27,10 +27,12 @@ repository the skill for Codex, run
 [`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)
 to `.claude/skills/redpact/` or `.agents/skills/redpact/` yourself.
 
-The skill is short: it tells the agent to run `redpact guide`, which prints
-the instructions that match the installed `redpact` version. So an older copy
-of the skill keeps working after you update Redpact, and you may edit it:
-Redpact never writes or replaces it.
+The skill holds every instruction an agent follows with Redpact; the CLI
+answers with facts and error codes only. Each answer's shape has a contract
+number: the skill names the one it was written for, and `redpact context`
+prints the installed binary's. When they differ the agent tells you which to
+update, the plugin or Redpact (`redpact update`). Redpact never writes or
+replaces the skill in your repository.
 
 `redpact connect`, run in the repository, says whether it has the skill for
 Claude Code and settings yet, and prints the command that installs the
@@ -41,7 +43,7 @@ command that installs the skill where it is missing.
 ## 2. Ask the agent to set Redpact up
 
 Start a new agent session in the repository, so it loads the skill, and ask
-it to set Redpact up. The agent follows `redpact guide setup`:
+it to set Redpact up. The agent follows the skill's setup reference:
 
 1. `redpact setup scan` guesses test commands from the build files.
 2. The agent reads the README, build scripts and CI workflows, and writes a

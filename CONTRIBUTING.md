@@ -15,7 +15,7 @@ go install -tags webdist ./cmd/redpact
 docker build -t redpact-dev:go1.26.5-node24 .redpact
 ```
 
-Follow the setup in the [README](README.md) and run `redpact guide`.
+Follow the setup in the [README](README.md) and install the redpact plugin.
 For a behavior change, first reproduce the problem with a failing test.
 Run `redpact test` from the worktree during development and
 `redpact test --full` before submitting. If you use the local work-report

@@ -1,0 +1,145 @@
+package plugin
+
+import (
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+const skillDir = "skills/redpact"
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := fs.ReadFile(Files, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// The skill is what agents load first: its frontmatter decides when, and
+// each reference it names must be there.
+func TestSkillLinksItsReferences(t *testing.T) {
+	data := read(t, skillDir+"/SKILL.md")
+	front, body, ok := strings.Cut(strings.TrimPrefix(data, "---\n"), "\n---\n")
+	if !strings.HasPrefix(data, "---\n") || !ok {
+		t.Fatal("SKILL.md has no YAML frontmatter")
+	}
+	// The Agent Skills spec wants the name to match the folder.
+	for _, want := range []string{"name: redpact\n", "description: ", "compatibility: "} {
+		if !strings.Contains(front, want) {
+			t.Errorf("frontmatter lacks %q", want)
+		}
+	}
+	links := regexp.MustCompile(`\]\((references/[a-z-]+\.md)\)`).FindAllStringSubmatch(body, -1)
+	linked := map[string]bool{}
+	for _, l := range links {
+		linked[l[1]] = true
+		if _, err := fs.Stat(Files, skillDir+"/"+l[1]); err != nil {
+			t.Errorf("SKILL.md links %s, which is missing", l[1])
+		}
+	}
+	refs, err := fs.ReadDir(Files, skillDir+"/references")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range refs {
+		if !linked["references/"+r.Name()] {
+			t.Errorf("references/%s is not linked from SKILL.md, so no agent finds it", r.Name())
+		}
+	}
+	for _, want := range []string{"redpact context", "redpact status", "redpact test --full", "redpact result --summary-file", "is not found"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("SKILL.md does not mention %q", want)
+		}
+	}
+}
+
+// The CLI answers with facts; every instruction lives in the skill, said
+// once. These are the phrases of the voices that came before it.
+func TestSkillSpeaksWithOneVoice(t *testing.T) {
+	tests := []struct {
+		name    string
+		missing string
+	}{
+		{name: "no manual in the binary", missing: "redpact guide"},
+		{name: "answers carry no next", missing: "`next`"},
+		{name: "no outside design guide", missing: "artifact guide"},
+		// The page sits on the app's surface; set looks give type and accents only.
+		{name: "signal box has no ground", missing: "#fbfaf7"},
+		{name: "field notebook has no ground", missing: "#f7f9fb"},
+		// The app calls the tab Diff.
+		{name: "one name for the diff tab", missing: "Changes tab"},
+		{name: "no unfilled table", missing: "{{"},
+	}
+	err := fs.WalkDir(Files, skillDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		text := read(t, path)
+		for _, tt := range tests {
+			if strings.Contains(text, tt.missing) {
+				t.Errorf("%s: %s, but it says %q", path, tt.name, tt.missing)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The skill ships as one Agent Plugins 1.0 plugin, listed by the
+// repository's marketplace, which Claude Code, Codex and the skills CLI all
+// read. The plugin has no version, so Claude Code follows commits and a
+// release never has to edit it.
+func TestPluginPackagesTheSkill(t *testing.T) {
+	var manifest struct {
+		Schema  string  `json:"$schema"`
+		Name    string  `json:"name"`
+		Version *string `json:"version"`
+	}
+	decode(t, []byte(read(t, "plugin.json")), &manifest)
+	if manifest.Schema != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" || manifest.Name != "redpact" || manifest.Version != nil {
+		t.Fatalf("plugin.json = %+v, want the 1.0.0 schema, name redpact and no version", manifest)
+	}
+	data, err := os.ReadFile("../.claude-plugin/marketplace.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var market struct {
+		Name    string                `json:"name"`
+		Owner   struct{ Name string } `json:"owner"`
+		Plugins []struct {
+			Name    string  `json:"name"`
+			Source  string  `json:"source"`
+			Version *string `json:"version"`
+		} `json:"plugins"`
+	}
+	decode(t, data, &market)
+	if market.Name != "redpact" || market.Owner.Name == "" || len(market.Plugins) != 1 {
+		t.Fatalf("marketplace = %+v, want redpact with one plugin and an owner", market)
+	}
+	entry := market.Plugins[0]
+	if entry.Name != manifest.Name || entry.Source != "./plugin" || entry.Version != nil {
+		t.Fatalf("marketplace entry = %+v, want redpact from ./plugin with no version", entry)
+	}
+	skills, err := fs.ReadDir(Files, "skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 1 || skills[0].Name() != "redpact" {
+		t.Fatalf("skills holds %v, want the redpact skill alone", skills)
+	}
+}
+
+func decode(t *testing.T, data []byte, v any) {
+	t.Helper()
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(v); err != nil {
+		t.Fatal(err)
+	}
+}

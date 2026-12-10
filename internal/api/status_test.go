@@ -40,7 +40,6 @@ func TestStatusRoute(t *testing.T) {
 	asked := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a test", At: at, Open: true}}}
 	askedOnce := report.Report{Version: 1, ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}}
 	settings := `"settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":[]}`
-	runTest := `"next":{"command":"redpact test","guide":"Workflow"}`
 	tests := []struct {
 		name      string
 		loaded    runner.Loaded
@@ -51,67 +50,63 @@ func TestStatusRoute(t *testing.T) {
 		want      string
 		wantList  []string
 	}{
-		{name: "valid settings", loaded: valid, want: `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`},
+		{name: "valid settings", loaded: valid, want: `{"ok":true,"worktree":"/repo",` + settings + `}`},
 		{
 			name:   "valid settings with warnings",
 			loaded: runner.Loaded{Root: root, Settings: valid.Settings, Warnings: []string{"w"}},
-			want:   `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":["w"]},` + runTest + `}`,
+			want:   `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["api","unit"],"warnings":["w"]}}`,
 		},
 		{
 			name: "a report in review", loaded: valid, stored: inReview,
-			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"review","version":2,"changeRequests":[]},` + runTest + `}`,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"review","version":2,"changeRequests":[]}}`,
 		},
 		{
 			name: "open change requests come first", loaded: valid, stored: asked,
-			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it","add a test"]},
-				"next":{"command":"redpact test --full","guide":"Work report"}}`,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it","add a test"]}}`,
 		},
 		{
 			name:   "the repository says how to write the report",
 			loaded: runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Report: config.Report{Language: "ko", Format: config.FormatHTML}}}, stored: askedOnce,
-			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
-				"next":{"command":"redpact test --full","guide":"Work report"}}`,
+			want: `{"ok":true,"worktree":"/repo",` + settings + `,"report":{"state":"draft","version":1,"changeRequests":["rename it"]}}`,
 		},
-		{name: "a report that cannot be read is left out", loaded: valid, storedErr: errors.New("disk on fire"), want: `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`},
+		{name: "a report that cannot be read is left out", loaded: valid, storedErr: errors.New("disk on fire"), want: `{"ok":true,"worktree":"/repo",` + settings + `}`},
 		{
 			name: "change requests come before a settings problem", loaded: runner.Loaded{Root: root}, loadErr: &runner.Error{Code: runner.SettingsInvalid, Err: errors.New("bad key")}, stored: askedOnce,
 			want: `{"ok":false,"worktree":"/repo","settings":{"found":true,"valid":false,"tests":[],"warnings":[]},
 				"report":{"state":"draft","version":1,"changeRequests":["rename it"]},
-				"error":{"code":"settings_invalid","message":"bad key"},
-				"next":{"guide":"Error codes"}}`,
+				"error":{"code":"settings_invalid","message":"bad key"}}`,
 		},
 		{
 			name: "no settings file: no report either", loaded: runner.Loaded{Root: root}, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("missing")}, stored: askedOnce,
 			want: `{"ok":false,"worktree":"/repo","settings":{"found":false,"valid":false,"tests":[],"warnings":[]},
-				"error":{"code":"not_setup","message":"missing"},
-				"next":{"guide":"Error codes"}}`,
+				"error":{"code":"not_setup","message":"missing"}}`,
 		},
 		{
 			name: "outside a worktree", loadErr: &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
 		},
 		{
 			name: "git cannot run", loadErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")},
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"}}`,
 		},
 		{name: "unexpected error", loadErr: errors.New("disk on fire"), want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`},
 		{
 			name:   "a workspace kept for the run only has no session services",
 			loaded: runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepRun}}},
-			want:   `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `}`,
+			want:   `{"ok":true,"worktree":"/repo",` + settings + `}`,
 		},
 		{
 			name:     "a workspace kept for the session",
 			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
 			services: fakeSessionServices{services: map[string]map[int]string{"db": {5432: "127.0.0.1:49153"}}},
-			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"services":{"db":{"5432":"127.0.0.1:49153"}},` + runTest + `}`,
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"services":{"db":{"5432":"127.0.0.1:49153"}}}`,
 			wantList: []string{root},
 		},
 		{
 			name:     "services that cannot be listed are a warning",
 			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
 			services: fakeSessionServices{err: errors.New("engine hung")},
-			want:     `{"ok":true,"worktree":"/repo",` + settings + `,` + runTest + `,"warning":"cannot list session services: engine hung"}`,
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"warning":"cannot list session services: engine hung"}`,
 			wantList: []string{root},
 		},
 	}

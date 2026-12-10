@@ -24,7 +24,6 @@ type ReleaseOutput struct {
 	Volumes    *[]string        `json:"volumes,omitempty"`
 	Failed     []ReleaseFailure `json:"failed,omitempty"`
 	Error      *Problem         `json:"error,omitempty"`
-	Next       *Next            `json:"next,omitempty"`
 }
 
 // ReleaseFailure is a container or volume a release could not remove.
@@ -64,8 +63,8 @@ func releaseAnswer(got runner.Released, err error) (int, ReleaseOutput) {
 		// containers and volumes say what went; nothing is left to do.
 		return http.StatusOK, ReleaseOutput{OK: true, Worktree: got.Worktree, CheckoutID: got.Checkout, Containers: list(got.Containers), Volumes: list(got.Volumes)}
 	}
-	status, problem, next := coded(releaseRefusals, err, func(e *runner.ReleaseError) (string, error) { return string(e.Code), e.Err })
-	out := ReleaseOutput{Error: problem, Next: next}
+	status, problem := coded(releaseRefusals, err, func(e *runner.ReleaseError) (string, error) { return string(e.Code), e.Err })
+	out := ReleaseOutput{Error: problem}
 	if problem.Code == string(runner.ReleasePartial) {
 		// Say what went as well as what did not.
 		out.Worktree, out.CheckoutID = got.Worktree, got.Checkout
@@ -91,7 +90,7 @@ func list[T any](items []T) *[]T {
 func (c Client) Release(ctx context.Context, dir string) (ReleaseOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, dir)
 	if err != nil || refused != nil {
-		return ReleaseOutput{Error: refused, Next: releaseRefusals.next(refused)}, err
+		return ReleaseOutput{Error: refused}, err
 	}
 	return ask[ReleaseOutput](ctx, c, http.MethodPost, checkoutPath(co.ID)+":release", nil)
 }

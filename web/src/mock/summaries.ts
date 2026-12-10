@@ -1,8 +1,8 @@
-// Work report pages the sample agents submitted, made as `redpact guide
-// report` asks: the finding as the title, one picture of the mechanism, what
-// was decided against what, a list to tick and what is left. The demo is
-// what people judge Redpact's reports by, so these follow the guide rather
-// than show off every feature of the page.
+// Work report pages the sample agents submitted, made as the entry skill's
+// references/report.md asks: the finding as the title, one picture of the
+// mechanism, what was decided against what, a list to tick and what is
+// left. The demo is what people judge Redpact's reports by, so these follow
+// the skill rather than show off every feature of the page.
 
 interface Page {
   title: string;

@@ -36,7 +36,6 @@ type SetupOutput struct {
 	Path       string              `json:"path,omitempty"`
 	Action     string              `json:"action,omitempty"`
 	Error      *Problem            `json:"error,omitempty"`
-	Next       *Next               `json:"next,omitempty"`
 }
 
 // Passed says nothing failed: a scan, a write or a check whose tests all
@@ -75,8 +74,6 @@ type SetupCheckRequest struct {
 	// checkout it asks about, so it never travels.
 	Dir      string `json:"-"`
 	Settings string `json:"settings"`
-	// File is the proposal's path as the person named it; next repeats it.
-	File string `json:"file,omitempty"`
 	// Env is the environment the tests run with; empty means the
 	// runtime's own.
 	Env []string `json:"env,omitempty"`
@@ -124,7 +121,7 @@ type setupCheckLine struct {
 // SetupCodes are the error codes a settings check or write answers with.
 var SetupCodes = []string{string(setup.NoWorktree), string(setup.SettingsInvalid), string(setup.NotSupported), string(setup.NotChecked), string(setup.CheckFailed), string(setup.SettingsExist), "internal"}
 
-var setupRefusals = refusals{manual: SetupGuideCodes, setup: true, other: http.StatusBadRequest, codes: map[string]refusal{
+var setupRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
 	string(setup.NoWorktree):      {http.StatusNotFound},
 	string(runner.GitMissing):     {http.StatusServiceUnavailable},
 	string(setup.SettingsInvalid): {},
@@ -182,14 +179,9 @@ func setupScanAnswer(res setup.ScanResult, err error) SetupOutput {
 		Repo:       res.Root,
 		Settings:   &SetupSettings{Path: res.SettingsPath, Found: res.SettingsFound},
 		Candidates: &candidates,
-		Next:       &Next{Command: "redpact setup check <file>", Guide: GuideSetupSettings},
 	}
 	return out
 }
-
-// setupFile stands for the proposal in next when the request did not name
-// its file, as the web UI does not.
-const setupFile = "<file>"
 
 // checkSetup checks proposed settings in a checkout. A client that accepts
 // NDJSON, as `redpact setup check` does, gets each test's progress before
@@ -204,10 +196,6 @@ func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
 	if len(env) == 0 {
 		env = h.Environ
 	}
-	file := req.File
-	if file == "" {
-		file = setupFile
-	}
 	check := setup.CheckRequest{Dir: c.Path, Content: []byte(req.Settings), Env: env}
 	var stream *setupStream
 	if strings.Contains(r.Header.Get("Accept"), ndjson) {
@@ -217,7 +205,7 @@ func (h *handler) checkSetup(w http.ResponseWriter, r *http.Request) {
 	// A check runs every proposed test; it ends with them, not with the
 	// request.
 	res, err := h.Setup.Check(context.WithoutCancel(r.Context()), check)
-	status, out := setupCheckAnswer(res, err, file)
+	status, out := setupCheckAnswer(res, err)
 	if stream == nil {
 		writeJSON(w, status, out)
 		return
@@ -237,23 +225,13 @@ func (h *handler) applySetup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
-// setupCheckAnswer turns a check into its HTTP status and answer; file is
-// the proposal as the person named it.
-func setupCheckAnswer(res setup.CheckResult, err error, file string) (int, SetupOutput) {
+// setupCheckAnswer turns a check into its HTTP status and answer.
+func setupCheckAnswer(res setup.CheckResult, err error) (int, SetupOutput) {
 	if err != nil {
 		return SetupRefusal(err)
 	}
 	tests := checkedTests(res.Tests)
 	out := SetupOutput{OK: true, Repo: res.Root, State: res.State, Tests: &tests, Warnings: list(res.Warnings)}
-	switch res.State {
-	case setup.StatePassed:
-		out.Next = &Next{Command: "redpact setup apply " + file, Guide: GuideSetupSettings}
-	case setup.StateFailing:
-		// Keeping failing tests is the user's call, so no command.
-		out.Next = &Next{Guide: GuideSetupSettings}
-	default:
-		out.Next = &Next{Command: "redpact setup check " + file, Guide: GuideSetupSettings}
-	}
 	return http.StatusOK, out
 }
 
@@ -266,14 +244,13 @@ func setupApplyAnswer(res setup.ApplyResult, err error) (int, SetupOutput) {
 		OK:     true,
 		Path:   res.Path,
 		Action: string(res.Action),
-		Next:   &Next{Guide: GuideSetupSettings},
 	}
 }
 
 // SetupRefusal is the answer to a settings request that could not be done.
 func SetupRefusal(err error) (int, SetupOutput) {
-	status, problem, next := coded(setupRefusals, err, func(e *setup.Error) (string, error) { return string(e.Code), e.Err })
-	return status, SetupOutput{Error: problem, Next: next}
+	status, problem := coded(setupRefusals, err, func(e *setup.Error) (string, error) { return string(e.Code), e.Err })
+	return status, SetupOutput{Error: problem}
 }
 
 func checkedTests(tests []setup.Checked) []SetupCheckedTest {
@@ -359,7 +336,7 @@ func (c Client) checkoutOf(ctx context.Context, dir string) (evidence.Checkout, 
 func (c Client) CheckSetup(ctx context.Context, req SetupCheckRequest, progress func(SetupProgress)) (SetupOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, req.Dir)
 	if err != nil || refused != nil {
-		return SetupOutput{Error: refused, Next: setupRefusals.next(refused)}, err
+		return SetupOutput{Error: refused}, err
 	}
 	httpReq, err := c.request(ctx, http.MethodPost, checkoutPath(co.ID)+":checkSettings", req)
 	if err != nil {
@@ -412,7 +389,7 @@ func setupLine(data []byte, progress func(SetupProgress)) (SetupOutput, bool) {
 func (c Client) ApplySetup(ctx context.Context, req SetupApplyRequest) (SetupOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, req.Dir)
 	if err != nil || refused != nil {
-		return SetupOutput{Error: refused, Next: setupRefusals.next(refused)}, err
+		return SetupOutput{Error: refused}, err
 	}
 	return ask[SetupOutput](ctx, c, http.MethodPost, checkoutPath(co.ID)+":applySettings", req)
 }

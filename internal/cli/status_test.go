@@ -37,22 +37,22 @@ func TestStatus(t *testing.T) {
 	}{
 		{
 			name:   "valid settings and a report",
-			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: "draft", Version: 1, ChangeRequests: []string{"x"}}, Next: &api.Next{Guide: "Make them."}},
+			answer: api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Report: &api.StatusReport{State: "draft", Version: 1, ChangeRequests: []string{"x"}}},
 			want: `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},
-				"report":{"state":"draft","version":1,"changeRequests":["x"]},"next":{"guide":"Make them."}}`,
+				"report":{"state":"draft","version":1,"changeRequests":["x"]}}`,
 		},
 		{
 			name:       "services that cannot be listed are told on stderr",
-			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings, Next: &api.Next{Guide: "Run."}},
+			answer:     api.StatusOutput{OK: true, Worktree: "/repo", Settings: settings},
 			warning:    "cannot list session services: engine hung",
-			want:       `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]},"next":{"guide":"Run."}}`,
+			want:       `{"ok":true,"worktree":"/repo","settings":{"found":true,"valid":true,"tests":["unit"],"warnings":[]}}`,
 			wantStderr: "redpact: cannot list session services: engine hung\n",
 		},
 		{
 			name:     "not set up",
-			answer:   api.StatusOutput{Worktree: "/repo", Error: &api.Problem{Code: "not_setup", Message: "missing"}, Next: &api.Next{Guide: "Tell the user."}},
+			answer:   api.StatusOutput{Worktree: "/repo", Error: &api.Problem{Code: "not_setup", Message: "missing"}},
 			wantCode: ExitInput,
-			want:     `{"ok":false,"worktree":"/repo","error":{"code":"not_setup","message":"missing"},"next":{"guide":"Tell the user."}}`,
+			want:     `{"ok":false,"worktree":"/repo","error":{"code":"not_setup","message":"missing"}}`,
 		},
 		{
 			name:     "invalid settings",

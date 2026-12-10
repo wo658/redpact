@@ -74,10 +74,13 @@ test:
 Install Redpact and set it up for this repository.
 1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
    Put the folder it reports on PATH if needed and check with `redpact version`.
-2. Install the skill in this repository:
-   `npx skills add wo658/redpact --skill redpact -a claude-code` for Claude Code,
-   or `-a codex` for Codex.
-3. Read `redpact guide setup` and follow it. Ask me before applying the settings.
+2. Install the redpact plugin for this repository:
+   `claude plugin install redpact --marketplace wo658/redpact --scope project`
+   for Claude Code, or
+   `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
+   for Codex.
+3. Read the plugin's skills/redpact/SKILL.md and references/setup.md and
+   follow them. Ask me before applying the settings.
 ```
 
 The agent proposes the test commands, Redpact runs each one once to check
@@ -148,9 +151,10 @@ That line runs inside Claude Code. From a shell:
 | Codex | `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact` |
 
 See [Connect a repository](docs/connect.md) for user-wide installs and other
-ways to get the skill. The plugin holds one skill, which only tells the agent
-to run `redpact guide`, which matches the installed version, so Redpact never
-needs to rewrite it.
+ways to get the skill. The plugin holds one skill with everything an agent
+needs to work with Redpact; the CLI answers with facts only. The skill checks
+the CLI's contract number with `redpact context` and says which of the two to
+update when they differ.
 
 Start a new agent session in the repository and ask
 it to set Redpact up. The agent reads the project and proposes the test
@@ -191,8 +195,8 @@ stored evidence.
 <details>
 <summary><strong>Customize agent instructions</strong></summary>
 
-Agents learn how to work with Redpact from `redpact guide`, and the agents
-Redpact starts from their prompts. To add your own instructions, such as the
+Agents learn how to work with Redpact from the redpact skill, and the agents
+Redpact starts from their prompts and the same skill. To add your own instructions, such as the
 language to write in, put Markdown files in:
 
 - `~/.redpact/instructions/` for every repository on your machine;

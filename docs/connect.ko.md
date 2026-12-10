@@ -27,10 +27,11 @@ Claude Code 세션 안에서는 `/plugin install redpact --marketplace wo658/red
 [`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)를
 `.claude/skills/redpact/`나 `.agents/skills/redpact/`에 직접 복사하세요.
 
-skill 내용은 짧습니다. 에이전트에게 `redpact guide`를 실행하라고 알려 주고,
-이 명령은 설치된 `redpact` 버전에 맞는 안내를 출력합니다. 그래서 Redpact를
-업데이트해도 예전에 설치한 skill이 그대로 동작하고, 직접 고쳐 써도 됩니다.
-Redpact는 이 파일을 쓰거나 교체하지 않습니다.
+에이전트가 Redpact와 일하며 따를 안내는 모두 skill에 있고, CLI는 사실과 오류
+코드만 돌려줍니다. 응답 형태에는 계약 번호가 있습니다. skill은 자신이 맞춰
+쓰인 번호를 적어 두고, `redpact context`는 설치된 바이너리의 번호를 출력합니다.
+둘이 다르면 에이전트가 plugin과 Redpact(`redpact update`) 중 무엇을 업데이트할지
+알려 줍니다. Redpact는 저장소의 skill을 쓰거나 교체하지 않습니다.
 
 저장소에서 `redpact connect`를 실행하면 Claude Code용 skill과 설정이 있는지
 알려 주고, skill을 설치하는 명령을 보여 줍니다. 대시보드의 Agents › Skills 화면은 모든 저장소와
@@ -40,7 +41,7 @@ Redpact는 이 파일을 쓰거나 교체하지 않습니다.
 ## 2. 에이전트에게 설정 요청
 
 skill을 불러오도록 저장소에서 새 에이전트 세션을 열고, Redpact를 설정해 달라고
-요청합니다. 에이전트는 `redpact guide setup`을 따라 진행합니다.
+요청합니다. 에이전트는 skill의 setup 안내를 따라 진행합니다.
 
 1. `redpact setup scan`이 빌드 파일에서 테스트 명령을 추측합니다.
 2. 에이전트가 README, 빌드 스크립트, CI 워크플로를 읽고 제안서를 씁니다.

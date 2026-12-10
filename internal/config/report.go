@@ -99,50 +99,6 @@ func (r Report) Over(machine Report) Report {
 	return r
 }
 
-// languageNames name the tags agents are most often asked for; any other
-// tag is quoted as it is.
-var languageNames = map[string]string{
-	"de": "German", "en": "English", "es": "Spanish", "fr": "French",
-	"it": "Italian", "ja": "Japanese", "ko": "Korean", "pt": "Portuguese",
-	"ru": "Russian", "vi": "Vietnamese", "zh": "Chinese",
-}
-
-// Instruction is the sentence that tells an agent how to write the report.
-func (r Report) Instruction() string {
-	var file string
-	switch r.Format {
-	case FormatMarkdown:
-		file = "one Markdown file"
-	case FormatAny:
-		file = "one HTML page that helps a person understand the work, or one Markdown file; a page " + r.pageClause()
-	default:
-		// A page made the way a Claude artifact is.
-		file = "one HTML page that helps a person understand the work, " + r.pageClause()
-	}
-	return r.lead() + file + "."
-}
-
-func (r Report) lead() string {
-	if r.Language == "" {
-		return "Write the report as "
-	}
-	primary, _, _ := strings.Cut(r.Language, "-")
-	if name, ok := languageNames[primary]; ok {
-		return fmt.Sprintf("Write the report in %s (%s), as ", name, r.Language)
-	}
-	return fmt.Sprintf("Write the report in the language tagged %s, as ", r.Language)
-}
-
-// pageClause says how an HTML page is made: the guide, and the project's
-// style file when one is set. No style is forced on a page.
-func (r Report) pageClause() string {
-	clause := "made as `redpact guide report` says"
-	if r.Style == "" {
-		return clause
-	}
-	return clause + ", in the style " + r.Style + " describes"
-}
-
 // Accepts reports whether a summary in format meets the setting; an unset
 // format is the default, html.
 func (r Report) Accepts(format string) bool {

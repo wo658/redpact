@@ -58,10 +58,13 @@ you want to test:
 Install Redpact and set it up for this repository.
 1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
    Put the folder it reports on PATH if needed and check with `redpact version`.
-2. Install the skill in this repository:
-   `npx skills add wo658/redpact --skill redpact -a claude-code` for Claude Code,
-   or `-a codex` for Codex.
-3. Read `redpact guide setup` and follow it. Ask me before applying the settings.
+2. Install the redpact plugin for this repository:
+   `claude plugin install redpact --marketplace wo658/redpact --scope project`
+   for Claude Code, or
+   `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
+   for Codex.
+3. Read the plugin's skills/redpact/SKILL.md and references/setup.md and
+   follow them. Ask me before applying the settings.
 ```
 
 [Connect a repository](./connect.md) describes what the agent does in steps

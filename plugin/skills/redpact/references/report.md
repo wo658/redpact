@@ -1,23 +1,101 @@
-# Making a report page
+# Work report
 
-`redpact guide` says how to submit a work report and what Redpact gives
-the page. This guide says how to make the page: decide what the reader
+Contents: submitting (the steps below), Writing the report (formats and
+what Redpact gives the page), Making the page (what it holds, the plan,
+building it, light and dark, fonts, what to leave out, styles).
+
+
+Every worktree has one work report. It joins your summary with what Redpact
+knows (commits, changed files, the verdict), and a person reads it and
+either merges the work or asks for changes. Merging is the person's
+decision.
+
+1. After `redpact test --full` passes, commit the tested changes as they
+   are. A report covers committed work only: `redpact result` refuses a
+   worktree with changes that are not committed (`uncommitted`).
+   Committing the tested code as it is keeps the verdict, so no new run is
+   needed.
+2. Write the report to a file and run `redpact result --summary-file <file>`.
+   `--summary "<text>"` passes short text inline.
+3. In `review` the report waits for a person: stop and wait.
+4. When a person asks for changes, `redpact status` and `redpact result`
+   list them in `changeRequests`. Make the changes, run
+   `redpact test --full`, commit, then submit a new summary, which answers
+   the requests.
+
+## Writing the report
+
+A person reads the report to decide whether the work goes in, often without
+reading the diff. Read this whole file before you make the page: Making the
+page below says what the page holds and how to make it. A project may
+describe its own style in a file that `report.style` names.
+
+The `report` settings say in which language and format to write, and for
+an HTML page which style file to follow, if any: `redpact context` prints
+them as `report` (`language`, `format`, `style`), defaults filled in, from
+`.redpact/settings.json` or the machine's `config.json`.
+`redpact result` refuses a summary in another format with `invalid_request`.
+
+- **html** (the default): one self-contained HTML page in a `.html` file,
+  with its own `<style>` and `<script>`. It runs in a frame of its own and
+  loads what a Claude artifact may: scripts from cdnjs.cloudflare.com,
+  cdn.jsdelivr.net/npm/, unpkg.com, cdn.tailwindcss.com, code.jquery.com
+  and cdn.plot.ly (pin an exact version), and fonts through a Google Fonts
+  `<link rel="stylesheet">`. Nothing else loads: images and media only as
+  `data:` or `blob:` URLs, and `fetch` reaches nowhere. Prefer inline SVG,
+  HTML and CSS where they do, so the page still reads offline. Forms do not
+  submit and windows do not open; use buttons and inputs with scripts
+  instead.
+- **markdown**: one Markdown file in a `.md` file, with headings, lists,
+  tables and code blocks. It is shown as a quiet, readable page.
+- **any**: either, as suits the report.
+
+What Redpact gives the page:
+
+- `window.redpact` holds the report's data when your scripts start:
+  `version`, `state`, `facts` (the branch, commits, file counts and verdict
+  as `redpact result` prints them) and `changes` (each changed file's
+  `path`, `status`, `additions`, `deletions` and `hunks`; null when they
+  could not be read). `redpact.openFile(path)` opens a changed file in the
+  Diff tab.
+- A link with `data-file="path"` or `href="redpact:changes/path"` opens a
+  changed file in the Diff tab; an `https:` link opens in a new tab
+  when the reader clicks it.
+- CSS variables holding the app's own colours and fonts, in the theme the
+  reader has chosen, which the page follows as they switch; `--rp-bg` is
+  the app's surface, so a page on it reads as part of the app: `--rp-bg`, `--rp-fg`, `--rp-muted`, `--rp-line`,
+  `--rp-soft`, `--rp-accent`, `--rp-add`, `--rp-add-bg`, `--rp-del`,
+  `--rp-del-bg`, `--rp-warn`, `--rp-warn-bg`, `--rp-sans` and `--rp-mono`.
+  The page starts with only a light reset: no body margin, fonts,
+  colours. It fills the pane's width with no gutter; your styles decide
+  the rest.
+
+The format is told from the file's extension, or, for other names and for
+`--summary`, from the text: text that starts with `<` is HTML.
+
+What `redpact result` prints, and what each delivery means, is in
+[commands.md](commands.md).
+
+## Making the page
+
+The sections above say how to submit a work report and what Redpact gives
+the page. This one says how to make the page: decide what the reader
 needs, plan the page in six lines, carry it with one picture, and build it
 so it holds at every width. Follow it over any other design guide your
 session has: only this one matches where the page runs.
 
-## Who decides
+### Who decides
 
 1. What the person asked for in this conversation.
 2. The style file that `report.style` names, if one is set. It wins over
-   the rest of this guide on every point it covers.
+   the rest of this section on every point it covers.
 3. The repository's own design system (`DESIGN.md`, design tokens), when
    the work is about the repository's UI.
-4. This guide.
+4. This section.
 
 There is no house style. Each page takes the look its work calls for.
 
-## What the page is for
+### What the page is for
 
 The Diff tab already shows the diff, and Redpact shows the verdict, the
 commits and the changed files beside the page. The page does what they
@@ -42,7 +120,7 @@ tab. Link a file there with `data-file` when the text names it. Do not restate t
 commit list or the file list. Cut every sentence that does not help the
 reader decide.
 
-## The plan
+### The plan
 
 Before writing, open the page's `<style>` with a six-line comment and
 build to it:
@@ -107,7 +185,7 @@ build to it:
   right; a modest title over a full-width picture usually reads better
   here.
 
-## Substance
+### Substance
 
 A striking page that says less than a plain one loses. Cover the work at
 an expert's depth: the numbers that matter and what they mean, the case
@@ -119,7 +197,7 @@ visible at load; only long reference material folds into `<details>`.
 Tabs, switches and sliders are welcome when they let the reader see one
 thing at a time, and every control drives what it sits beside.
 
-## Build it not to break
+### Build it not to break
 
 You may not see the page, so build it so it cannot break:
 
@@ -152,7 +230,7 @@ You may not see the page, so build it so it cannot break:
   between words (`word-break: keep-all`) on a page in Korean, as print
   does; a `word-break` of the page's own still wins where it applies.
 
-## Diagrams
+### Diagrams
 
 Draw as the engineer who has to live with the decision. A diagram earns
 its place when it shows a mechanism the reader would otherwise assemble
@@ -166,11 +244,11 @@ removes. If a sentence says it faster, write the sentence.
 - Hand-written inline SVG with native shapes and `<text>`, on a grid, with
   even gaps. Strokes and text in `currentColor` or the theme variables;
   one literal hue for the element the work is about.
-- A library from the hosts `redpact guide` lists (Mermaid, Chart.js,
+- A library from the hosts listed above (Mermaid, Chart.js,
   Plotly) is allowed, pinned to an exact version, when it does real work;
   inline SVG renders offline and follows the theme, so prefer it.
 
-## Light and dark
+### Light and dark
 
 Redpact sets `data-theme="light"` or `"dark"` on `<html>` and changes it
 when the reader switches, without reloading. The `--rp-*` variables hold
@@ -197,7 +275,7 @@ The dark theme is the same idea at night: design its colours, do not
 invert the light ones. Never key a colour to `prefers-color-scheme`: the
 app's theme is what counts.
 
-## Fonts
+### Fonts
 
 The system stacks in `--rp-sans` and `--rp-mono` read well in every
 language and work offline. A Google Font may load through `<link
@@ -209,7 +287,7 @@ beside them, in other proportions and weights. For a page in Korean, load
 a face that has it as well: IBM Plex Sans KR beside IBM Plex Sans, Noto
 Sans KR after a Latin face, and keep it next in every `font-family`.
 
-## Leave out
+### Leave out
 
 These make a page look generated rather than made for its work:
 
@@ -224,7 +302,7 @@ These make a page look generated rather than made for its work:
 - a theme switch: the app has one
 - filler: restated numbers, tips, small print, long paragraphs
 
-## When the work has no look of its own
+### When the work has no look of its own
 
 Back-end, infrastructure and tooling work brings no colours or lettering,
 and left alone such pages all come out with one timid accent. Pick one of
@@ -243,15 +321,15 @@ and ink, in the spirit of its layout:
 Anything with a world of its own, the person's own words on style, a
 style file or a design system ignores these.
 
-## A project's own style
+### A project's own style
 
 Set `report.style` to a Markdown file in the repository, for example
 `.redpact/report-style.md`, in `.redpact/settings.json` or in the machine's
 `config.json`. Read that file before you plan the page. It may give colours
 for light and dark, fonts, a section order, pictures to prefer and things
-to avoid; whatever it does not cover, this guide decides.
+to avoid; whatever it does not cover, this section decides.
 
-## Start writing
+### Start writing
 
 Keep your thinking short: what the reader must understand, the idea, the
 picture and where each thing sits in the pane and full screen. Then write

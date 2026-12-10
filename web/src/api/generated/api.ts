@@ -5,43 +5,6 @@ import type * as evidence from "./evidence";
 import type * as setup from "./setup";
 
 //////////
-// source: next.go
-
-/**
- * Next is what an agent does after an answer: the command it runs next,
- * when one is, and the section of the manual that says how to act on the
- * answer. An answer holds facts; the rules live in the manual alone, so
- * the two cannot say different things.
- */
-export interface Next {
-  command?: string;
-  /**
-   * Guide names a section of `redpact guide`, or of `redpact guide
-   * setup` when it starts with "setup: ".
-   */
-  guide: string;
-}
-/**
- * ReportSettings is how the repository asks for work reports, defaults
- * filled in. An answer whose next submits a report carries it, so the
- * agent has it at the moment it writes one.
- */
-export interface ReportSettings {
-  /**
-   * Language is a BCP 47 tag; empty leaves it to the agent.
-   */
-  language?: string;
-  /**
-   * Format is html, markdown or any.
-   */
-  format: string;
-  /**
-   * Style is the repository's style file for report pages, if any.
-   */
-  style?: string;
-}
-
-//////////
 // source: setup.go
 
 /**
@@ -65,7 +28,6 @@ export interface SetupOutput {
   path?: string;
   action?: string;
   error?: Problem;
-  next?: Next;
 }
 /**
  * SetupSettings says whether a repository already has settings.
@@ -99,10 +61,6 @@ export interface SetupCheckedTest {
  */
 export interface SetupCheckRequest {
   settings: string;
-  /**
-   * File is the proposal's path as the person named it; next repeats it.
-   */
-  file?: string;
   /**
    * Env is the environment the tests run with; empty means the
    * runtime's own.

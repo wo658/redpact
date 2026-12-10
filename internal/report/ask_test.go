@@ -164,6 +164,7 @@ func newService(agents *fakeAgents, records *fakeRecords) *Asker {
 		Random:  bytes.NewReader(bytes.Repeat([]byte{0x11}, 64)),
 		Home:    "/Users/me",
 		DataDir: "/Users/me/.redpact",
+		Plugin:  "/Users/me/Library/Caches/redpact/plugin/abc",
 	})
 }
 

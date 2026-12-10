@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
+	"github.com/wo658/redpact/plugin"
 	"github.com/wo658/redpact/web"
 )
 
@@ -193,6 +195,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 		Random:    rand.Reader,
 		Home:      p.userHome,
 		DataDir:   p.dataDir,
+		Plugin:    unpackPlugin(stderr),
 	})
 	// Close abandoned agent records before a recovered delivery starts an agent.
 	asks.Recover()
@@ -279,4 +282,19 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			updateTicker.Stop()
 		},
 	}, nil
+}
+
+// unpackPlugin writes the embedded entry plugin into the user's cache for
+// the agents Redpact starts, outside the data folder they may not read. A
+// setup agent without it still starts, so a failure is only said.
+func unpackPlugin(stderr io.Writer) string {
+	cache, err := os.UserCacheDir()
+	if err == nil {
+		var dir string
+		if dir, err = plugin.Unpack(filepath.Join(cache, "redpact", "plugin")); err == nil {
+			return dir
+		}
+	}
+	fmt.Fprintf(stderr, "redpact: setup agents start without the entry skill: %v\n", err)
+	return ""
 }

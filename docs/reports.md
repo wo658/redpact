@@ -23,7 +23,7 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   with uncommitted changes.
 - The summary is an HTML page by default, or Markdown, as the repository's
   `report.format` setting asks (see [Settings](./settings.md#reports-and-delivery)).
-  `redpact guide report` tells the agent how to make the page.
+  The redpact skill tells the agent how to make the page.
 - A summary does not change the verdict.
 - `redpact result` with no flag prints the report as JSON: its `state`,
   `version`, `facts`, open `changeRequests` and `delivery`. The shape is the

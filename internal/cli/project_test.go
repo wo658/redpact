@@ -77,12 +77,12 @@ func TestProjectScanSendsAbsoluteFolders(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := &fakeProjects{out: api.ProjectOutput{OK: true, Draft: []byte(`{"name":"channel-api"}`), Next: &api.Next{Guide: "edit it"}}}
+			f := &fakeProjects{out: api.ProjectOutput{OK: true, Draft: []byte(`{"name":"channel-api"}`)}}
 			code, out := runProject(t, Env{Projects: f}, append([]string{"project", "scan"}, tt.args...)...)
 			if code != ExitPassed || f.called != "scan" || !slices.Equal(f.scan.Dirs, tt.want) {
 				t.Fatalf("code %d, %s %v", code, f.called, f.scan.Dirs)
 			}
-			if out["draft"].(map[string]any)["name"] != "channel-api" || out["next"].(map[string]any)["guide"] != "edit it" {
+			if out["draft"].(map[string]any)["name"] != "channel-api" {
 				t.Fatalf("out = %v", out)
 			}
 		})
@@ -98,15 +98,15 @@ func TestProjectAsksTheRuntime(t *testing.T) {
 		wantCall string
 		wantCode int
 	}{
-		{"a scan", []string{"project", "scan"}, api.ProjectOutput{OK: true, Draft: []byte(`{}`), Next: &api.Next{Guide: "edit it"}}, nil, "scan", ExitPassed},
-		{"a scan outside a worktree", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}, Next: &api.Next{Guide: "move"}}, nil, "scan", ExitInput},
+		{"a scan", []string{"project", "scan"}, api.ProjectOutput{OK: true, Draft: []byte(`{}`)}, nil, "scan", ExitPassed},
+		{"a scan outside a worktree", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}}, nil, "scan", ExitInput},
 		{"a scan with a broken disk", []string{"project", "scan"}, api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, nil, "scan", ExitEnv},
 		{"a scan without a runtime", []string{"project", "scan"}, api.ProjectOutput{}, errors.New("no data folder"), "scan", ExitEnv},
-		{"a check that passes", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "passed", Next: &api.Next{Guide: "keep it"}}, nil, "check", ExitPassed},
-		{"a check that finds problems", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "broken", Next: &api.Next{Guide: "fix"}}, nil, "check", ExitFailed},
-		{"apply", []string{"project", "apply", "list.json", "--replace"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: &api.Next{Guide: "n"}}, nil, "apply", ExitPassed},
-		{"save", []string{"project", "save", "community"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p", Next: &api.Next{Guide: "n"}}, nil, "save", ExitPassed},
-		{"a refusal", []string{"project", "apply", "list.json"}, api.ProjectOutput{Error: &api.Problem{Code: "not_checked", Message: "x"}, Next: &api.Next{Guide: "check"}}, nil, "apply", ExitInput},
+		{"a check that passes", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "passed"}, nil, "check", ExitPassed},
+		{"a check that finds problems", []string{"project", "check", "list.json"}, api.ProjectOutput{OK: true, State: "broken"}, nil, "check", ExitFailed},
+		{"apply", []string{"project", "apply", "list.json", "--replace"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p"}, nil, "apply", ExitPassed},
+		{"save", []string{"project", "save", "community"}, api.ProjectOutput{OK: true, Project: "community", Path: "/p"}, nil, "save", ExitPassed},
+		{"a refusal", []string{"project", "apply", "list.json"}, api.ProjectOutput{Error: &api.Problem{Code: "not_checked", Message: "x"}}, nil, "apply", ExitInput},
 		{"a broken disk", []string{"project", "save", "community"}, api.ProjectOutput{Error: &api.Problem{Code: "internal", Message: "disk"}}, nil, "save", ExitEnv},
 		{"the runtime cannot be reached", []string{"project", "check", "list.json"}, api.ProjectOutput{}, errors.New("cannot reach the runtime"), "check", ExitEnv},
 	}
@@ -130,7 +130,7 @@ func TestProjectAsksTheRuntime(t *testing.T) {
 			}
 			switch f.called {
 			case "check":
-				if f.check.List != `{"name": "community"}` || f.check.File != "list.json" {
+				if f.check.List != `{"name": "community"}` {
 					t.Errorf("check request %+v", f.check)
 				}
 			case "apply":
@@ -180,9 +180,6 @@ func TestProjectErrors(t *testing.T) {
 			e, _ := out["error"].(map[string]any)
 			if e["code"] != tt.wantErr || out["ok"] != false {
 				t.Fatalf("out = %v, want error %s", out, tt.wantErr)
-			}
-			if tt.wantErr != "internal" && out["next"] == nil {
-				t.Fatalf("out = %v, want next", out)
 			}
 		})
 	}

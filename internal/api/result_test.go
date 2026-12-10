@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -58,7 +57,7 @@ func TestResultOf(t *testing.T) {
 		Files:   git.DiffStat{Changed: 1, Insertions: 2},
 		Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}, RunID: &run,
 	}
-	out := ResultOf(report.NewView("816fc349d3fa", stored, code, facts), "http://127.0.0.1:1/#/reports/816fc349d3fa", defaultStyle)
+	out := ResultOf(report.NewView("816fc349d3fa", stored, code, facts), "http://127.0.0.1:1/#/reports/816fc349d3fa")
 	sameJSON(t, out, `{
 		"ok": true,
 		"id": "816fc349d3fa", "checkoutId": "816fc349d3fa", "version": 2, "state": "review",
@@ -75,56 +74,8 @@ func TestResultOf(t *testing.T) {
 		"versions": [],
 		"delivery": {"state": "none", "how": "", "into": "", "head": "", "commit": "", "runId": "", "reason": "", "detail": "", "conflicts": [], "agentId": "", "url": ""},
 		"submittedAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z",
-		"next": {"guide": "Work report"},
 		"link": "http://127.0.0.1:1/#/reports/816fc349d3fa"
 	}`)
-}
-
-// next tells the agent what to do in each state.
-func TestResultNext(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	codeA := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	codeB := evidence.SourceState{Commit: "c2", Tree: "t2"}
-	editedA := evidence.SourceState{Commit: "c1", Changes: "h", Tree: "t3"}
-	ready := &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
-	stale := &evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonSourceChanged, evidence.ReasonBaseMoved}}
-	blocked := &evidence.Verdict{State: evidence.StateBlocked, Reasons: []evidence.Reason{evidence.ReasonNewFailures}}
-	submitted := report.Report{Version: 1, Summary: &report.Summary{Text: "s", At: at, Source: codeA}, SubmittedAt: at, UpdatedAt: at}
-	asked := submitted
-	// A person's request ends a failed merge: they want other work now.
-	failedThenAsked := submitted
-	failedThenAsked.Delivery = &evidence.Delivery{State: evidence.DeliveryStateFailed, Reason: evidence.DeliveryReasonCanceled, How: evidence.HowMerge, Into: "main", Head: "c1", Version: 1}
-	failedThenAsked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}}
-	asked.ChangeRequests = []report.ChangeRequest{{ID: 1, Body: "rename it", At: at, Open: true}, {ID: 2, Body: "add a \"test\"", At: at, Open: true}}
-	tests := []struct {
-		name    string
-		stored  report.Report
-		now     evidence.SourceState
-		verdict *evidence.Verdict
-		want    *Next
-	}{
-		{name: "draft, ready", stored: report.Report{}, now: codeA, verdict: ready, want: submit},
-		// Committing first is the manual's step; submitting is the command.
-		{name: "draft, ready, changes not committed", stored: report.Report{}, now: editedA, verdict: ready, want: submit},
-		{name: "draft, no finished run", stored: report.Report{}, now: codeA, want: runTests},
-		{name: "draft, verdict not ready", stored: report.Report{}, now: codeA, verdict: blocked, want: runTests},
-		{name: "open change requests come first", stored: asked, now: codeA, verdict: stale, want: runTests},
-		{name: "a failed merge, then a person's request", stored: failedThenAsked, now: codeA, verdict: ready, want: runTests},
-		{name: "review", stored: submitted, now: codeA, verdict: ready, want: waitHere},
-		{name: "review, verdict not ready", stored: submitted, now: codeA, verdict: blocked, want: runTests},
-		{name: "review, code changed since the summary", stored: submitted, now: codeB, verdict: stale, want: runTests},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			out := ResultOf(report.NewView("816fc349d3fa", tt.stored, tt.now, report.Facts{Verdict: tt.verdict, Uncommitted: tt.now.Changes != ""}), "LINK", defaultStyle)
-			if !out.OK || out.Error != nil {
-				t.Fatalf("ok %v, error %+v; want ok whatever the state", out.OK, out.Error)
-			}
-			if !reflect.DeepEqual(out.Next, tt.want) {
-				t.Fatalf("next = %+v, want %+v", out.Next, tt.want)
-			}
-		})
-	}
 }
 
 // The runtime finds the worktree, checks the summary against the settings,
@@ -241,12 +192,12 @@ func TestResultRoute(t *testing.T) {
 					t.Fatalf("answer = %s, want a report", body)
 				}
 				link := s.URL + "/#/reports/" + out.ID
-				if !out.OK || out.Error != nil || out.Link != link || out.Next == nil {
-					t.Fatalf("answer = %s, want ok with link %s and a next", body, link)
+				if !out.OK || out.Error != nil || out.Link != link {
+					t.Fatalf("answer = %s, want ok with link %s", body, link)
 				}
 				return
 			}
-			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || !reflect.DeepEqual(out.Next, errorNext) || out.View != nil || formatOf(out) != tt.wantFormat {
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantCode || out.View != nil || formatOf(out) != tt.wantFormat {
 				t.Fatalf("answer = %s, want error %s with reportSettings for %q", body, tt.wantCode, tt.wantFormat)
 			}
 			if tt.wantMsg != "" && out.Error.Message != tt.wantMsg {

@@ -58,15 +58,15 @@ func TestSetupScan(t *testing.T) {
 	}{
 		{
 			name:     "guesses",
-			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", Settings: &api.SetupSettings{Path: "/p"}, Candidates: &[]api.SetupTest{{Name: "go", Command: "go test ./..."}}, Next: &api.Next{Guide: "check them"}}},
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", Settings: &api.SetupSettings{Path: "/p"}, Candidates: &[]api.SetupTest{{Name: "go", Command: "go test ./..."}}}},
 			wantCode: ExitPassed,
-			want:     `{"ok":true,"repo":"/repo","settings":{"path":"/p","found":false},"candidates":[{"name":"go","command":"go test ./..."}],"next":{"guide":"check them"}}`,
+			want:     `{"ok":true,"repo":"/repo","settings":{"path":"/p","found":false},"candidates":[{"name":"go","command":"go test ./..."}]}`,
 		},
 		{
 			name:     "outside a worktree",
-			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "no_worktree", Message: "not a git repository"}, Next: &api.Next{Guide: "move"}}},
+			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "no_worktree", Message: "not a git repository"}}},
 			wantCode: ExitInput,
-			want:     `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"},"next":{"guide":"move"}}`,
+			want:     `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
 		},
 		{
 			name:     "a broken disk",
@@ -107,34 +107,34 @@ func TestSetup(t *testing.T) {
 		{
 			name:     "a check that passes",
 			args:     []string{"setup", "check", "proposal.json"},
-			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "passed", Tests: &[]api.SetupCheckedTest{}, Warnings: &[]string{}, Next: &api.Next{Guide: "apply it"}}},
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "passed", Tests: &[]api.SetupCheckedTest{}, Warnings: &[]string{}}},
 			wantCall: "check",
 			wantCode: ExitPassed,
-			want:     `{"ok":true,"repo":"/repo","state":"passed","tests":[],"warnings":[],"next":{"guide":"apply it"}}`,
+			want:     `{"ok":true,"repo":"/repo","state":"passed","tests":[],"warnings":[]}`,
 		},
 		{
 			name:     "a check with failing tests",
 			args:     []string{"setup", "check", "/tmp/p.json"},
-			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "failing", Next: &api.Next{Guide: "n"}}},
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "failing"}},
 			wantCall: "check",
 			wantCode: ExitFailed,
-			want:     `{"ok":true,"repo":"/repo","state":"failing","next":{"guide":"n"}}`,
+			want:     `{"ok":true,"repo":"/repo","state":"failing"}`,
 		},
 		{
 			name:     "a check with commands that cannot run",
 			args:     []string{"setup", "check", "proposal.json"},
-			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "broken", Next: &api.Next{Guide: "n"}}},
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Repo: "/repo", State: "broken"}},
 			wantCall: "check",
 			wantCode: ExitFailed,
-			want:     `{"ok":true,"repo":"/repo","state":"broken","next":{"guide":"n"}}`,
+			want:     `{"ok":true,"repo":"/repo","state":"broken"}`,
 		},
 		{
 			name:     "an invalid proposal",
 			args:     []string{"setup", "check", "proposal.json"},
-			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "settings_invalid", Message: "bad"}, Next: &api.Next{Guide: "fix it"}}},
+			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "settings_invalid", Message: "bad"}}},
 			wantCall: "check",
 			wantCode: ExitInput,
-			want:     `{"ok":false,"error":{"code":"settings_invalid","message":"bad"},"next":{"guide":"fix it"}}`,
+			want:     `{"ok":false,"error":{"code":"settings_invalid","message":"bad"}}`,
 		},
 		{
 			name:     "the runtime cannot be reached",
@@ -147,18 +147,18 @@ func TestSetup(t *testing.T) {
 		{
 			name:     "apply",
 			args:     []string{"setup", "apply", "proposal.json", "--accept-failed"},
-			fake:     fakeSetup{out: api.SetupOutput{OK: true, Path: settings, Action: "created", Next: &api.Next{Guide: "commit"}}},
+			fake:     fakeSetup{out: api.SetupOutput{OK: true, Path: settings, Action: "created"}},
 			wantCall: "apply",
 			wantCode: ExitPassed,
-			want:     `{"ok":true,"path":"` + settings + `","action":"created","next":{"guide":"commit"}}`,
+			want:     `{"ok":true,"path":"` + settings + `","action":"created"}`,
 		},
 		{
 			name:     "apply without a check",
 			args:     []string{"setup", "apply", "proposal.json"},
-			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "not_checked", Message: "differs"}, Next: &api.Next{Guide: "check it"}}},
+			fake:     fakeSetup{out: api.SetupOutput{Error: &api.Problem{Code: "not_checked", Message: "differs"}}},
 			wantCall: "apply",
 			wantCode: ExitInput,
-			want:     `{"ok":false,"error":{"code":"not_checked","message":"differs"},"next":{"guide":"check it"}}`,
+			want:     `{"ok":false,"error":{"code":"not_checked","message":"differs"}}`,
 		},
 		{
 			name:     "apply with a broken disk",
@@ -172,8 +172,7 @@ func TestSetup(t *testing.T) {
 			name:     "missing proposal file",
 			args:     []string{"setup", "check", "nope.json"},
 			wantCode: ExitInput,
-			want: `{"ok":false,"error":{"code":"proposal_unreadable","message":"open /repo/sub/nope.json: file does not exist"},
-				"next":{"guide":"setup: Error codes"}}`,
+			want:     `{"ok":false,"error":{"code":"proposal_unreadable","message":"open /repo/sub/nope.json: file does not exist"}}`,
 		},
 		{name: "no subcommand", args: []string{"setup"}, wantCode: ExitInput},
 		{name: "unknown subcommand", args: []string{"setup", "write"}, wantCode: ExitInput},
@@ -203,7 +202,7 @@ func TestSetup(t *testing.T) {
 			switch fake.called {
 			case "check":
 				rq := fake.checkRq
-				if rq.Dir != "/repo/sub" || rq.Settings != "proposal" || rq.File != tt.args[2] || len(rq.Env) != 1 {
+				if rq.Dir != "/repo/sub" || rq.Settings != "proposal" || len(rq.Env) != 1 {
 					t.Errorf("check request = %+v", rq)
 				}
 				if want := "redpact: checking unit: go test ./...\nok\nredpact: unit passed (exit 0)\n"; stderr.String() != want {

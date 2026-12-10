@@ -27,17 +27,14 @@ type TestRequest struct {
 }
 
 // TestOutput is the answer to a TestRequest. The runtime writes it and
-// `redpact test` prints it as it is: the run plus ok, next, link or
+// `redpact test` prints it as it is: the run plus ok, link or
 // error.
 type TestOutput struct {
 	OK bool `json:"ok"`
 	*evidence.Info
 	Tests []evidence.Test `json:"tests,omitempty"`
 	Error *Problem        `json:"error,omitempty"`
-	Next  *Next           `json:"next,omitempty"`
-	// ReportSettings is how to write the report, when next asks for one.
-	ReportSettings *ReportSettings `json:"reportSettings,omitempty"`
-	Link           string          `json:"link,omitempty"`
+	Link  string          `json:"link,omitempty"`
 }
 
 // Passed reports whether the answer is a finished run whose tests passed.
@@ -71,54 +68,9 @@ var TestCodes = []string{
 	string(runner.NoTestsMatched), string(runner.NotSupported), "docker_unavailable", "runtime_mismatch", "internal", "interrupted",
 }
 
-// TestAnswer is the answer for a run and its web page. A passing full run
-// is the moment the agent writes its report, so its next says how, in
-// style.
-func TestAnswer(run evidence.Run, link string, style config.Report) TestOutput {
-	out := TestOutput{OK: true, Info: &run.Info, Tests: run.Tests, Link: link}
-	fix, tell := len(run.Conflicts) > 0, false
-	for _, t := range run.Tests {
-		switch {
-		case t.Result == string(runner.RunnerFailed):
-			fix = true
-		case t.Result != string(runner.Failed):
-		case t.State == evidence.TestStateBrokenOnBase:
-			// Not this worktree's doing: the agent tells the user.
-			tell = true
-		default:
-			fix = true
-		}
-	}
-	switch {
-	case fix:
-		out.Next = &Next{Command: TestCommand, Guide: GuideTestOutput}
-	case tell:
-		out.Next = &Next{Guide: GuideTestOutput}
-	case run.Status == evidence.StatusFinished:
-		out.Next = passedNext(run)
-	}
-	out.ReportSettings = reportSettings(out.Next, style)
-	return out
-}
-
-// passedNext is what a finished run without failures asks next.
-func passedNext(run evidence.Run) *Next {
-	switch run.Scope {
-	case config.ScopeChange, config.ScopeNamed:
-		// Keep working with redpact test; a full run comes before a report.
-		return &Next{Command: FullCommand, Guide: GuideWorkflow}
-	case config.ScopeFull:
-		if run.Result != evidence.ResultPassed {
-			return nil
-		}
-		// The verdict then stays unverified: the run has to cover the code
-		// as it is.
-		if slices.Contains(run.Verdict.Reasons, evidence.ReasonSourceChanged) {
-			return &Next{Command: FullCommand, Guide: GuideTestOutput}
-		}
-		return submit
-	}
-	return nil
+// TestAnswer is the answer for a run and its web page.
+func TestAnswer(run evidence.Run, link string) TestOutput {
+	return TestOutput{OK: true, Info: &run.Info, Tests: run.Tests, Link: link}
 }
 
 // TestRefusal is the answer for tests that could not run. Its code is one
@@ -133,8 +85,8 @@ func TestRefusal(err error) TestOutput {
 	case errors.As(err, &coded) && slices.Contains(TestCodes, coded.ErrorCode()):
 		code = coded.ErrorCode()
 	}
-	_, problem, next := testRefusals.answer(code, message)
-	return TestOutput{Error: problem, Next: next}
+	_, problem := testRefusals.answer(code, message)
+	return TestOutput{Error: problem}
 }
 
 // Interrupted is the answer for a Ctrl-C while waiting for the runtime.
@@ -145,12 +97,10 @@ func Interrupted(runID, link string) TestOutput {
 	if runID == "" || link == "" {
 		return TestOutput{
 			Error: &Problem{Code: "interrupted", Message: "interrupted before the runtime confirmed a run"},
-			Next:  errorNext,
 		}
 	}
 	return TestOutput{
 		Error: &Problem{Code: "interrupted", Message: "interrupted while waiting for run " + runID},
-		Next:  errorNext,
 		Link:  link,
 	}
 }
@@ -236,17 +186,15 @@ func writeRun(w http.ResponseWriter, run evidence.Run, err error) {
 	writeJSON(w, http.StatusAccepted, run)
 }
 
-// runAnswer is what `redpact test` prints for a run: next in the report
-// style of the run's worktree and the run's web page on this runtime.
+// runAnswer is what `redpact test` prints for a run, with its web page on
+// this runtime.
 func (h *handler) runAnswer(w http.ResponseWriter, r *http.Request) {
 	run, err := h.Runs.Run(r.PathValue("id"))
 	if err != nil {
 		writeAppError(w, err)
 		return
 	}
-	// Settings that cannot be read leave the machine's style.
-	loaded, _ := h.Worktrees.Settings(r.Context(), run.Worktree)
-	writeJSON(w, http.StatusOK, TestAnswer(run, h.runLink(run.ID), h.reportStyle(loaded.Settings)))
+	writeJSON(w, http.StatusOK, TestAnswer(run, h.runLink(run.ID)))
 }
 
 // runLink is a run's web page on this runtime.
@@ -273,7 +221,7 @@ func (h *handler) runLink(id string) string {
 func (c Client) Test(ctx context.Context, req TestRequest, environ []string, progress func(evidence.Event)) (TestOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, req.Dir)
 	if err != nil || refused != nil {
-		return TestOutput{Error: refused, Next: testRefusals.next(refused)}, err
+		return TestOutput{Error: refused}, err
 	}
 	path := checkoutPath(co.ID)
 	plan, err := ask[TestPlan](ctx, c, http.MethodPost, path+":planTests", req)
@@ -367,9 +315,6 @@ type LocalTester struct {
 	// Env is this process's environment; the runner gives each test what
 	// it lists.
 	Env []string
-	// Style returns how work reports are written for the worktree
-	// containing dir; nil means the defaults.
-	Style func(ctx context.Context, dir string) config.Report
 }
 
 func (l LocalTester) Test(ctx context.Context, req TestRequest, progress func(evidence.Event)) (TestOutput, error) {
@@ -384,11 +329,7 @@ func (l LocalTester) Test(ctx context.Context, req TestRequest, progress func(ev
 	if err != nil {
 		return TestRefusal(err), nil
 	}
-	style := config.Report{}
-	if l.Style != nil {
-		style = l.Style(ctx, run.Worktree)
-	}
-	return TestAnswer(run, "", style.Over(config.Report{})), nil
+	return TestAnswer(run, ""), nil
 }
 
 // publishFunc turns a progress callback into an evidence.Publisher.

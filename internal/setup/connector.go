@@ -50,8 +50,9 @@ const pluginID = "redpact@redpact"
 // scope; empty for a target it cannot install for. Claude Code installs the
 // plugin for the user or the repository. Codex installs plugins for the
 // user only, so a repository gets the skill file through the skills CLI,
-// which reads the same marketplace. Redpact itself never writes the skill:
-// `redpact guide` carries everything that changes with the version.
+// which reads the same marketplace. Redpact never writes the skill where
+// people's agents read it: the plugin updates apart from the binary, and the
+// skill compares its contract with `redpact context`.
 func InstallCommand(target Target, scope Scope) string {
 	switch {
 	case target == TargetClaude && scope == ScopeUser:

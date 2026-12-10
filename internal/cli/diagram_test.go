@@ -47,7 +47,7 @@ func runDiagram(t *testing.T, f *fakeDiagrams, args ...string) (int, map[string]
 // The CLI reads the page, which lives in the caller's sandbox, sends its
 // bytes and prints the runtime's answer as it is.
 func TestProjectDiagram(t *testing.T) {
-	kept := api.ProjectOutput{OK: true, Project: "community", Bytes: 26, Link: "http://127.0.0.1:7357/x", Next: &api.Next{Guide: api.GuideSetupDiagram}}
+	kept := api.ProjectOutput{OK: true, Project: "community", Bytes: 26, Link: "http://127.0.0.1:7357/x"}
 	tests := []struct {
 		name     string
 		args     []string
@@ -62,9 +62,9 @@ func TestProjectDiagram(t *testing.T) {
 		{"two files", []string{"a.html", "b.html"}, &fakeDiagrams{}, ExitInput, "", false},
 		{"a flag", []string{"arch.html", "--replace"}, &fakeDiagrams{}, ExitInput, "", false},
 		{"an unreadable file", []string{"missing.html"}, &fakeDiagrams{}, ExitInput, "page_unreadable", false},
-		{"a refusal", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "too_large", Message: "x"}, Next: &api.Next{Guide: api.GuideSetupErrors}}}, ExitInput, "too_large", true},
-		{"outside a worktree", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}, Next: &api.Next{Guide: api.GuideSetupErrors}}}, ExitInput, "no_worktree", true},
-		{"git missing", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "git_missing", Message: "x"}, Next: &api.Next{Guide: api.GuideSetupErrors}}}, ExitEnv, "git_missing", true},
+		{"a refusal", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "too_large", Message: "x"}}}, ExitInput, "too_large", true},
+		{"outside a worktree", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "no_worktree", Message: "x"}}}, ExitInput, "no_worktree", true},
+		{"git missing", []string{"arch.html"}, &fakeDiagrams{out: api.ProjectOutput{Error: &api.Problem{Code: "git_missing", Message: "x"}}}, ExitEnv, "git_missing", true},
 		{"an old runtime", []string{"arch.html"}, &fakeDiagrams{err: &api.Error{Code: "runtime_mismatch", Message: "old"}}, ExitEnv, "runtime_mismatch", true},
 		{"no runtime", []string{"arch.html"}, &fakeDiagrams{err: errors.New("no data folder")}, ExitEnv, "internal", true},
 	}
@@ -84,7 +84,7 @@ func TestProjectDiagram(t *testing.T) {
 				}
 			}
 			if tt.wantCode == "" {
-				if tt.wantExit == ExitPassed && (out["ok"] != true || out["link"] != kept.Link || out["next"] == nil) {
+				if tt.wantExit == ExitPassed && (out["ok"] != true || out["link"] != kept.Link) {
 					t.Fatalf("out = %v", out)
 				}
 				return
@@ -92,9 +92,6 @@ func TestProjectDiagram(t *testing.T) {
 			e, _ := out["error"].(map[string]any)
 			if out["ok"] != false || e["code"] != tt.wantCode {
 				t.Fatalf("out = %v, want error %s", out, tt.wantCode)
-			}
-			if tt.wantCode != "internal" && out["next"] == nil {
-				t.Fatalf("out = %v, want next", out)
 			}
 		})
 	}

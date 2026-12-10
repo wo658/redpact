@@ -66,8 +66,7 @@ func TestTestAnswer(t *testing.T) {
 			},
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_compared"]},
 				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"failed","exitCode":1,"durationMs":20}],
-				"warnings":["w"],
-				"next":{"command":"redpact test","guide":"redpact test output"}}`,
+				"warnings":["w"]}`,
 		},
 		{
 			name: "runner failed",
@@ -82,8 +81,7 @@ func TestTestAnswer(t *testing.T) {
 				}},
 			},
 			want: `{"ok":true,"worktree":"/repo","status":"finished","result":"failed","verdict":{"state":"unverified","reasons":["not_run"]},
-				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"runner_failed","exitCode":1,"durationMs":20,"detail":"timed out after 30m0s"}],
-				"next":{"command":"redpact test","guide":"redpact test output"}}`,
+				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"runner_failed","exitCode":1,"durationMs":20,"detail":"timed out after 30m0s"}]}`,
 		},
 		{
 			name: "failures compared with the base",
@@ -106,8 +104,7 @@ func TestTestAnswer(t *testing.T) {
 					{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"failed","exitCode":1,"state":"new_failure","runs":1,"base":{"result":"passed"}},
 					{"name":"lint","mode":"in-process","command":"lint","status":"finished","result":"failed","exitCode":1,"state":"broken_on_base","runs":1,"base":{"result":"failed","exitCode":1}},
 					{"name":"web","mode":"in-process","command":"npm test","status":"finished","result":"failed","exitCode":1,"state":"flaky","runs":3},
-					{"name":"vet","mode":"in-process","command":"go vet","status":"finished","result":"passed","state":"healthy","runs":1}],
-				"next":{"command":"redpact test","guide":"redpact test output"}}`,
+					{"name":"vet","mode":"in-process","command":"go vet","status":"finished","result":"passed","state":"healthy","runs":1}]}`,
 		},
 		{
 			// Passing commands can still be blocked by a merge conflict.
@@ -117,44 +114,12 @@ func TestTestAnswer(t *testing.T) {
 				"verdict":{"state":"blocked","reasons":["conflict"]},"startedAt":"2026-12-01T15:30:45Z","finishedAt":"2026-12-01T15:31:00Z",
 				"source":{"start":{"commit":"abc","changes":""},"end":{"commit":"abc","changes":""}},
 				"base":{"branch":"main","commit":"b1"},"conflicts":["a.txt","dir/b.txt"],
-				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"passed","exitCode":0,"durationMs":20}],
-				"next":{"command":"redpact test","guide":"redpact test output"}}`,
+				"tests":[{"name":"unit","mode":"in-process","command":"go test","status":"finished","result":"passed","exitCode":0,"durationMs":20}]}`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sameJSON(t, TestAnswer(tt.run, tt.link, defaultStyle), tt.want)
-		})
-	}
-}
-
-func TestTestAnswerNextAfterPassing(t *testing.T) {
-	tests := []struct {
-		name         string
-		scope        config.Scope
-		style        config.Report
-		reasons      []evidence.Reason
-		want         *Next
-		wantSettings *ReportSettings
-	}{
-		{name: "full while the code changed", scope: config.ScopeFull, reasons: []evidence.Reason{evidence.ReasonSourceChanged}, want: &Next{Command: FullCommand, Guide: GuideTestOutput}},
-		{name: "full", scope: config.ScopeFull, want: submit, wantSettings: &ReportSettings{Format: config.FormatHTML}},
-		{name: "full in Korean", scope: config.ScopeFull, style: config.Report{Language: "ko"}, want: submit, wantSettings: &ReportSettings{Language: "ko", Format: config.FormatHTML}},
-		{name: "before scopes"},
-		{name: "change", scope: config.ScopeChange, want: &Next{Command: FullCommand, Guide: GuideWorkflow}},
-		{name: "named", scope: config.ScopeNamed, want: &Next{Command: FullCommand, Guide: GuideWorkflow}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			run := passedRun()
-			run.Scope = tt.scope
-			if tt.reasons != nil {
-				run.Verdict = evidence.Verdict{State: evidence.StateUnverified, Reasons: tt.reasons}
-			}
-			got := TestAnswer(run, "", tt.style.Over(config.Report{}))
-			if !reflect.DeepEqual(got.Next, tt.want) || !reflect.DeepEqual(got.ReportSettings, tt.wantSettings) {
-				t.Fatalf("next = %+v, reportSettings = %+v; want %+v, %+v", got.Next, got.ReportSettings, tt.want, tt.wantSettings)
-			}
+			sameJSON(t, TestAnswer(tt.run, tt.link), tt.want)
 		})
 	}
 }
@@ -168,22 +133,22 @@ func TestTestRefusal(t *testing.T) {
 		{
 			name: "a coded error from the runtime",
 			err:  &Error{Code: "settings_invalid", Message: "bad"},
-			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad"}}`,
 		},
 		{
 			name: "runtime mismatch",
 			err:  &Error{Code: "runtime_mismatch", Message: "old runtime"},
-			want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"runtime_mismatch","message":"old runtime"}}`,
 		},
 		{
 			name: "an API code test does not list",
 			err:  &Error{Code: "shutting_down", Message: "closing"},
-			want: `{"ok":false,"error":{"code":"internal","message":"closing"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"closing"}}`,
 		},
 		{
 			name: "unexpected",
 			err:  errors.New("disk on fire"),
-			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"internal","message":"disk on fire"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -204,14 +169,12 @@ func TestInterrupted(t *testing.T) {
 		{
 			name: "run in the runtime", runID: "20261201-153045-a1b2c3", link: link,
 			want: `{"ok":false,"link":"` + link + `",
-				"error":{"code":"interrupted","message":"interrupted while waiting for run 20261201-153045-a1b2c3"},
-				"next":{"guide":"Error codes"}}`,
+				"error":{"code":"interrupted","message":"interrupted while waiting for run 20261201-153045-a1b2c3"}}`,
 		},
 		{
 			name: "before the runtime confirmed a run",
 			want: `{"ok":false,
-				"error":{"code":"interrupted","message":"interrupted before the runtime confirmed a run"},
-				"next":{"guide":"Error codes"}}`,
+				"error":{"code":"interrupted","message":"interrupted before the runtime confirmed a run"}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -245,11 +208,11 @@ func TestPlanTestsRoute(t *testing.T) {
 		{name: "no passthrough", body: `{"scope":"full"}`, plan: runner.Plan{Tests: []config.Def{{Name: "vet"}}}, want: 200, wantOut: `{"passthrough":[]}`, wantReq: &runner.Request{Dir: "/wt/a", Scope: config.ScopeFull}},
 		{
 			name: "not set up", body: `{"scope":"change"}`, planErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")}, want: 422,
-			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Error codes"}}}`,
+			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"not_setup","message":"no settings"}}}`,
 		},
 		{
 			name: "git cannot run", body: `{}`, planErr: &runner.Error{Code: runner.GitMissing, Err: errors.New("git cannot run")}, want: 503,
-			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}}`,
+			wantOut: `{"passthrough":null,"refused":{"ok":false,"error":{"code":"git_missing","message":"git cannot run"}}}`,
 		},
 		{name: "bad json", body: `{`, want: 400, wantOut: `{"error":{"code":"invalid_request","message":"unexpected EOF"}}`},
 	}
@@ -278,15 +241,13 @@ func TestPlanTestsRoute(t *testing.T) {
 	}
 }
 
-// The runtime writes the whole answer for a run: next in the report style
-// of the run's worktree and the run's page on this runtime.
+// The runtime writes the whole answer for a run, with the run's page on
+// this runtime.
 func TestRunAnswerRoute(t *testing.T) {
 	s := newServer(t, nil)
 	run := passedRun()
 	run.ID, run.Worktree, run.Scope = "r1", "/wt/a", config.ScopeFull
 	s.runs.run = &run
-	s.worktrees.loaded = runner.Loaded{Root: "/wt/a", Settings: config.Settings{Report: config.Report{Language: "ko"}}}
-	s.machine = config.Local{Report: config.Report{Language: "en", Format: config.FormatHTML}}
 	resp := s.do(t, http.MethodGet, "/api/v1/runs/r1/testOutput", "", nil)
 	body := readBody(t, resp)
 	if resp.StatusCode != http.StatusOK {
@@ -296,14 +257,11 @@ func TestRunAnswerRoute(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	want, err := json.Marshal(TestAnswer(run, s.URL+"/#/runs/r1", config.Report{Language: "ko", Format: config.FormatHTML}.Over(config.Report{})))
+	want, err := json.Marshal(TestAnswer(run, s.URL+"/#/runs/r1"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	sameJSON(t, got, string(want))
-	if !reflect.DeepEqual(s.worktrees.asked, []string{"/wt/a"}) {
-		t.Fatalf("settings read for %v, want the run's worktree", s.worktrees.asked)
-	}
 	if resp := s.do(t, http.MethodGet, "/api/v1/runs/missing/testOutput", "", nil); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("missing run: status %d, want 404", resp.StatusCode)
 	}
@@ -323,8 +281,8 @@ func TestLocalTesterRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Error == nil || out.Error.Code != "no_worktree" || !reflect.DeepEqual(out.Next, errorNext) {
-		t.Fatalf("answer = %+v, want no_worktree with its next", out)
+	if out.Error == nil || out.Error.Code != "no_worktree" {
+		t.Fatalf("answer = %+v, want no_worktree", out)
 	}
 }
 
@@ -350,7 +308,7 @@ func TestClientTest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	want, _ := json.Marshal(TestAnswer(rt.run, "LINK", config.Report{}))
+	want, _ := json.Marshal(TestAnswer(rt.run, "LINK"))
 	sameJSON(t, out, string(want))
 	if want := []evidence.EventType{evidence.RunQueued, evidence.TestLog, evidence.RunFinished}; !reflect.DeepEqual(seen, want) {
 		t.Fatalf("events = %v, want %v", seen, want)
@@ -383,16 +341,16 @@ func TestClientTestRefusals(t *testing.T) {
 	}{
 		{
 			name: "a folder outside a repository", dir: "/tmp",
-			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"no git repository at /tmp"}}`,
 		},
 		{
 			name: "a git that cannot run", dir: "/nogit",
-			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"git_missing","message":"git cannot run"}}`,
 		},
-		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"},"next":{"guide":"Set it up."}}`},
+		{name: "the plan is refused", dir: "/unset", want: `{"ok":false,"error":{"code":"not_setup","message":"no settings"}}`},
 		{
 			name: "the settings broke after the plan", dir: "/bad",
-			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad settings"},"next":{"guide":"Error codes"}}`,
+			want: `{"ok":false,"error":{"code":"settings_invalid","message":"bad settings"}}`,
 		},
 	}
 	for _, tt := range tests {

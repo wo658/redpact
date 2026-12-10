@@ -50,7 +50,7 @@ func writeInstruction(t *testing.T, dir, name, text string) {
 	}
 }
 
-func TestInstructionsForGuide(t *testing.T) {
+func TestInstructionsForDir(t *testing.T) {
 	home := t.TempDir()
 	repo := t.TempDir()
 	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
@@ -62,7 +62,7 @@ func TestInstructionsForGuide(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := Instructions{Home: home, Worktree: git.CLI{}}.ForGuide(context.Background(), filepath.Join(repo, "sub"))
+	got := Instructions{Home: home, Worktree: git.CLI{}}.ForDir(context.Background(), filepath.Join(repo, "sub"))
 	machine := strings.Index(got, "Write to me in Korean.")
 	repository := strings.Index(got, "Start reports with a table.")
 	if machine < 0 || repository < machine {
@@ -73,11 +73,11 @@ func TestInstructionsForGuide(t *testing.T) {
 	}
 
 	// Outside a repository only the machine's apply.
-	if got := (Instructions{Home: home, Worktree: git.CLI{}}).ForGuide(context.Background(), t.TempDir()); !strings.Contains(got, "Korean") || strings.Contains(got, "table") {
+	if got := (Instructions{Home: home, Worktree: git.CLI{}}).ForDir(context.Background(), t.TempDir()); !strings.Contains(got, "Korean") || strings.Contains(got, "table") {
 		t.Fatalf("outside a repository: %q", got)
 	}
 	// No data folder and no files: nothing.
-	if got := (Instructions{Worktree: git.CLI{}}).ForGuide(context.Background(), t.TempDir()); got != "" {
+	if got := (Instructions{Worktree: git.CLI{}}).ForDir(context.Background(), t.TempDir()); got != "" {
 		t.Fatalf("without files: %q, want nothing", got)
 	}
 }

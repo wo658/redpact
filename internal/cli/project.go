@@ -110,7 +110,6 @@ func projectCommand(ctx context.Context, args []string, env Env) int {
 	if err != nil {
 		printJSON(env, api.ProjectOutput{
 			Error: &api.Problem{Code: "proposal_unreadable", Message: err.Error()},
-			Next:  &api.Next{Guide: api.GuideSetupErrors},
 		})
 		return ExitInput
 	}
@@ -118,7 +117,7 @@ func projectCommand(ctx context.Context, args []string, env Env) int {
 		return projectAnswer(env, api.ProjectOutput{}, errNoLists)
 	}
 	if sub == "check" {
-		out, err := env.Projects.Check(ctx, api.ProjectCheckRequest{List: string(content), File: positional[0]})
+		out, err := env.Projects.Check(ctx, api.ProjectCheckRequest{List: string(content)})
 		return projectAnswer(env, out, err)
 	}
 	out, err := env.Projects.Apply(ctx, api.ProjectApplyRequest{List: string(content), Replace: replace})

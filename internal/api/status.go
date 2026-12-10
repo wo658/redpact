@@ -26,7 +26,6 @@ type StatusOutput struct {
 	// Report is set once a report is stored for the worktree.
 	Report *StatusReport `json:"report,omitempty"`
 	Error  *Problem      `json:"error,omitempty"`
-	Next   *Next         `json:"next,omitempty"`
 }
 
 // StatusAnswer is what the runtime answers a checkout's status with: the
@@ -91,31 +90,15 @@ func storedStatus(stored report.Report, now evidence.SourceState) statusKnown {
 }
 
 // statusOf is the answer for a worktree's settings as read (loaded, err)
-// and what the runtime keeps of it. A delivery comes first in next, then
-// open change requests.
+// and what the runtime keeps of it.
 func statusOf(loaded runner.Loaded, err error, known statusKnown) StatusOutput {
 	if err == nil {
-		next := &Next{Command: TestCommand, Guide: GuideWorkflow}
-		if stored := known.Report; stored != nil {
-			asked := len(stored.ChangeRequests) > 0
-			var d evidence.Delivery
-			if stored.Delivery != nil {
-				d = *stored.Delivery
-			}
-			switch merge := deliveryNext(stored.State, d, asked); {
-			case merge != nil:
-				next = merge
-			case asked:
-				next = runTests
-			}
-		}
 		return StatusOutput{
 			OK:       true,
 			Worktree: loaded.Root,
 			Settings: &StatusSettings{Found: true, Valid: true, Tests: nonNil(loaded.TestNames()), Warnings: nonNil(loaded.Warnings)},
 			Services: known.Services,
 			Report:   known.Report,
-			Next:     next,
 		}
 	}
 	var rerr *runner.Error
@@ -126,7 +109,6 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown) StatusOutput {
 		Worktree: loaded.Root,
 		Report:   known.Report,
 		Error:    &Problem{Code: string(rerr.Code), Message: rerr.Err.Error()},
-		Next:     statusRefusals.guide(),
 	}
 	if loaded.Root != "" {
 		out.Settings = &StatusSettings{Found: rerr.Code != runner.NotSetup, Tests: []string{}, Warnings: []string{}}
@@ -188,7 +170,7 @@ func nonNil(s []string) []string {
 func (c Client) Status(ctx context.Context, dir string) (StatusAnswer, error) {
 	co, refused, err := c.checkoutOf(ctx, dir)
 	if err != nil || refused != nil {
-		return StatusAnswer{StatusOutput: StatusOutput{Error: refused, Next: statusRefusals.next(refused)}}, err
+		return StatusAnswer{StatusOutput: StatusOutput{Error: refused}}, err
 	}
 	return ask[StatusAnswer](ctx, c, http.MethodGet, checkoutPath(co.ID)+"/status", nil)
 }

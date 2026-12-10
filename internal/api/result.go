@@ -37,15 +37,14 @@ type ResultRequest struct {
 }
 
 // ResultOutput is the answer to a ResultRequest. The runtime sends it and
-// `redpact result` prints it as it is: the report plus ok, next, link or
+// `redpact result` prints it as it is: the report plus ok, link or
 // error.
 type ResultOutput struct {
 	OK bool `json:"ok"`
 	*report.View
 	Error *Problem `json:"error,omitempty"`
-	Next  *Next    `json:"next,omitempty"`
-	// ReportSettings is how to write the report, when next asks for one
-	// or a summary was refused for how it was written.
+	// ReportSettings is how to write the report, when a summary was
+	// refused for how it was written.
 	ReportSettings *ReportSettings `json:"reportSettings,omitempty"`
 	Link           string          `json:"link,omitempty"`
 }
@@ -63,17 +62,17 @@ var resultRefusals = refusals{other: http.StatusInternalServerError, codes: map[
 }}
 
 // ResultOf is the answer for a report and its web page.
-func ResultOf(v report.View, link string, style config.Report) ResultOutput {
-	next := reportNext(v)
-	return ResultOutput{OK: true, View: &v, Next: next, ReportSettings: reportSettings(next, style), Link: link}
+func ResultOf(v report.View, link string) ResultOutput {
+	return ResultOutput{OK: true, View: &v, Link: link}
 }
 
 // resultFailure is the answer for an error code of ResultCodes.
 func resultFailure(code, message string, style config.Report) ResultOutput {
-	_, problem, next := resultRefusals.answer(code, message)
-	out := ResultOutput{Error: problem, Next: next}
+	_, problem := resultRefusals.answer(code, message)
+	out := ResultOutput{Error: problem}
 	if code == "invalid_request" {
-		out.ReportSettings = reportSettingsOf(style)
+		settings := ReportSettingsOf(style)
+		out.ReportSettings = &settings
 	}
 	return out
 }
@@ -145,7 +144,7 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bo
 	if err != nil {
 		return resultFailure(reportCode(err), reportMessage(err, root), style)
 	}
-	return ResultOf(view, h.reportLink(view.ID), style)
+	return ResultOf(view, h.reportLink(view.ID))
 }
 
 // reportCode is the code of ResultCodes a report service error means.
@@ -193,8 +192,7 @@ func (h *handler) reportLink(id string) string {
 func (c Client) Result(ctx context.Context, req ResultRequest) (ResultOutput, error) {
 	co, refused, err := c.checkoutOf(ctx, req.Dir)
 	if err != nil || refused != nil {
-		// Neither refusal's next names a summary, so no style is needed.
-		return ResultOutput{Error: refused, Next: resultRefusals.next(refused)}, err
+		return ResultOutput{Error: refused}, err
 	}
 	return ask[ResultOutput](ctx, c, http.MethodPost, agentPath(co.ID)+":submitReport", req)
 }

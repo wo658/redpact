@@ -1,0 +1,186 @@
+# Redpact commands and their answers
+
+Every command prints one JSON object on stdout; progress and logs go to
+stderr. An answer is a resource, or `"ok": false` with `error.code` and
+`error.message` ([errors.md](errors.md)).
+
+## `redpact status`
+
+```json
+{"ok": true, "worktree": "/path/to/worktree",
+ "settings": {"found": true, "valid": true, "tests": ["unit"], "warnings": []}}
+```
+
+`settings.found` is false when `.redpact/settings.json` is missing;
+`settings.valid` is false when it cannot be used. When `ok` is false, `error`
+says why. Status never runs tests. For a workspace session, `services` lists running
+services by name and maps each container TCP port to its host address.
+
+Once the worktree has a work report, status adds `report`: `state`,
+`version` and `changeRequests`, the changes asked for that you have not
+answered yet, and `delivery` while the work is being merged or after that
+ended (see Work report below).
+
+## `redpact test` output
+
+- `ok`: false when the request could not run at all; then only `error`
+  (`code`, `message`) is present.
+- `result`: `passed` when every selected test passed, otherwise `failed`.
+- `scope`: `change` (the tests your changes touch), `full` (every default
+  test) or `named`. A change run that cannot tell what is touched runs as
+  `full` and says why in `escalated`. `skipped[]` lists the tests it left out.
+- `verdict.state`: `ready`, `blocked`, `stale` or `unverified`.
+  `verdict.reasons` explains anything but `ready`: `new_failures` (a test
+  fails here and passes on the base branch), `conflict` (the branch does not
+  merge into the base branch cleanly; `conflicts` lists the paths: merge the
+  base branch into yours, resolve them, commit and run again), `not_run` (a
+  test did not run to its end), `not_compared` (a failure could not be
+  compared with the base branch), `flaky` (a test failed that has also passed
+  on this same code) or `source_changed` (the code changed while the tests
+  ran: run again without editing meanwhile) or `partial` (not a full run).
+- `tests[]`: one entry per test with `name`, `command`, `result`, `exitCode`
+  and `durationMs`.
+- `tests[].state`: what the result means next to the base branch. Redpact
+  runs each failed command on the base branch too (its log is on stderr as
+  `<name>@base`) and remembers earlier results on the same code:
+  - `healthy`: passed.
+  - `new_failure`: fails here, passes on the base. This worktree broke it;
+    fix it.
+  - `broken_on_base`: fails on the base too. This worktree did not break it
+    and it does not count against the verdict. Tell the user; fix it only if
+    that is your task.
+  - `flaky`: both passed and failed on this same code. Run again; if it keeps
+    changing, tell the user.
+  - `not_compared`: failed, and the base has no result, for example because
+    the base worktree lacks installed dependencies. Treat it as yours.
+- `tests[].base`: the command's result on the base branch. `tests[].runs`:
+  how often it ran on this same code. `base`: the base branch and commit.
+  `mergeBase`: the commit a change run counted the changes from.
+- `tests[].result`: `passed` when the command exited 0, `failed` when it
+  exited with any other code, `runner_failed` when it did not run to its end.
+- When `result` is `failed`, read that test's log on stderr: it is the
+  command's own output and says what broke, whether a test, the build or a
+  lint rule.
+- `tests[].cases`: when the test has a `results` setting, its failed cases
+  with `suite`, `name`, `message` and `log` (the lines of the test's log that
+  hold the case's output, written after the command's own). After a compared
+  failure each case has `state` `new_failure` (yours to fix) or
+  `broken_on_base`, counted over all failed cases in `newFailures` and
+  `baseFailures`; both are present, even when zero, only when the cases
+  were compared. `caseCounts` counts every case. The exit code still
+  decides `result`.
+- `tests[].detail`: set when `result` is `runner_failed`, meaning the command
+  could not start, the shell could not run it (exit 126 or 127: a program is
+  missing or not executable), it timed out or was canceled. Its exit code
+  says nothing about the code. For a missing program, ask the user to run
+  `redpact doctor`; a fresh worktree may also lack installed dependencies
+  such as `node_modules`.
+- `warnings`: settings that work but should be written differently.
+- `id`, `checkoutId`, `status`, `startedAt`, `finishedAt`: the run and the
+  worktree it belongs to. `source` is the commit and a hash of uncommitted
+  changes at the start and end of the run. `link` opens the run in the web
+  UI. None of them needs action.
+
+## Work report
+
+`redpact result` without a flag prints the report: `state` (`draft`,
+`review`, `merging`, `merged`, `merge_failed`, `pr_open`), `version`,
+`summary` (`format`, and `stale` once the code changed after it), `facts`,
+`changeRequests` and `delivery`. It exits 0 whatever the state.
+
+Work is delivered by Redpact, not by you. A person who read the report asks
+Redpact to merge it, or to open a pull request; Redpact merges the branch in
+a worktree of its own and moves the target branch, or pushes the branch and
+opens the pull request on GitHub. When the target moved since your branch
+left it, a local merge runs the default tests on the merged code first and
+is refused if it broke a test that passes on the target; otherwise your full
+run is the evidence. Redpact merges nothing for a pull request: it pushes
+only a branch that already holds `origin/<target>`. When the work may go
+out as a pull request, fetch origin and merge `origin/<target>` into your
+branch, resolve any conflicts and commit before `redpact test --full`, so
+the code people review on GitHub is the code your run tested. Never
+merge, push or otherwise deliver the work yourself, and never ask the
+runtime to.
+
+What each delivery means:
+
+- `merging`: the merge is running on the commit the person asked for.
+- `merged`: the work is on `delivery.into`.
+- `pr_open`: a pull request is open at `delivery.url`; people review and
+  merge it on GitHub.
+- `merge_failed`: nothing was merged; `delivery.reason` and
+  `delivery.detail` say why, and a change request (`"by": "redpact"`)
+  names what the branch must change when the code is the cause
+  (`conflict`, `tests_failed`, `agent_failed`, `agent_overreach`,
+  `uncommitted`, `base_not_merged`). Any change goes through a new full
+  run and a new summary, which a person reviews again. After
+  `target_moved`, `target_dirty` or `canceled` the code is not the cause.
+  After `stale` the code, the summary or the change requests moved on
+  while the merge waited. After `remote_diverged`, `push_failed`,
+  `gh_failed`, `pr_closed` or `internal` the remote or Redpact failed;
+  what happens to the branch is the user's call.
+
+- A merge is bound to the commit the worktree held when the person asked for
+  it. A commit after that ends the merge with `stale`, so leave the code as
+  it is while it is being merged. Changes that are not committed do not change
+  the report and are never merged.
+- Never merge your own work, and never write to the data folder or call the
+  runtime to change a report: merging is the person's decision.
+- A summary does not change the verdict. Do not submit one in place of
+  fixing a failed test.
+
+## Releasing a worktree
+
+A repository that runs its tests in containers keeps a workspace volume per
+worktree: its files and build output, so the next run only copies what
+changed. Leave a session in place after submitting the report so the
+reviewer can use its services. Redpact cleans it up after merge. To end
+a session early, run `redpact release` in its worktree. With `keep: "run"`, release the volume when the task and report are done.
+
+It prints `ok`, `worktree`, `checkoutId`, `containers` and `volumes`, the
+containers and volumes it removed; both are empty when there was nothing to
+release, as in a repository that runs its tests on the host. It refuses with `busy` while a
+test run of the worktree is queued or running: wait for the run, then
+release. When only some removals worked, `error.code` is `partial` and
+`failed` lists what is left; run it again.
+Releasing loses nothing the report rests on. If you work in the worktree
+again, the next `redpact test` copies the files afresh. Redpact also removes
+a volume on its own once its worktree is gone or no run used it for 7 days.
+
+## `redpact doctor`
+
+Checks git, the programs the declared tests call, Docker and the agent CLIs,
+and prints how to install what is missing. `--json` prints `ok` and
+`checks[]` (`name`, `level` of `ok`, `error` or `warning`, `detail`,
+`install`). Run it when a test cannot start because a program is missing.
+Show its `install` lines to the user; never run them yourself.
+
+## Exploratory HTTP checks
+
+When you want a reviewable record of requests to a running application,
+run `redpact explore start "<question>"` in its worktree. Use
+`redpact explore curl [options] URL` for each request you choose to record.
+It accepts a single HTTP(S) URL, method (`-X`), headers (`-H`), literal
+body (`-d`, `--data-raw`, `--json`) and response headers (`-i`).
+Read the response before choosing the next request. End with
+`redpact explore finish --result pass --note "<what you observed>"`.
+Use `fail` for a failed expectation or omit the result for an observation.
+`explore curl` writes the response body to stdout, so explore prints no
+JSON: its errors are plain text on stderr, and it exits 2 when the command
+was called wrongly (for example `curl` before `start`, or a URL that is not
+HTTP) and 1 when a recorded request failed.
+The Tests tab shows the session after refresh. Headers and query strings
+stay out of the record. Body previews can contain sensitive data.
+Continue to run the project's automated checks for the work report.
+
+## Exit codes
+
+For `redpact test`; the other commands use 0, 2 and 3 the same way.
+
+| Exit | Meaning |
+|---|---|
+| 0 | every selected test passed |
+| 1 | a test failed or a runner failed: read `tests[]` |
+| 2 | input or settings problem: read `error.code` |
+| 3 | environment problem or internal error |
+| 130 | interrupted (Ctrl-C); the run goes on in the runtime |

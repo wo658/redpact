@@ -17,14 +17,16 @@ func TestBuildSetup(t *testing.T) {
 	want := []string{
 		"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk", "--allowedTools",
 		"Read", "Grep", "Glob", "Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)",
-		"Bash(redpact guide:*)", "Bash(redpact setup scan:*)",
+		"Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)",
 		"--disallowedTools", "WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit",
 		"--setting-sources", "",
 		"--settings", settings,
 		"--mcp-config", `{"mcpServers":{}}`, "--strict-mcp-config",
+		// The agent reads the entry skill of this binary's own version.
+		"--plugin-dir", "/Users/me/Library/Caches/redpact/plugin/abc",
 		"--session-id", session,
 	}
-	cmd, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: worktree, GitDir: gitDir, Home: home, Session: session})
+	cmd, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessClaude, Worktree: worktree, GitDir: gitDir, Home: home, Session: session, Plugin: "/Users/me/Library/Caches/redpact/plugin/abc"})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}

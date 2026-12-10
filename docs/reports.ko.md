@@ -22,7 +22,7 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   `redpact result`가 거부합니다.
 - 요약은 기본적으로 HTML 페이지이고, 저장소의 `report.format` 설정에 따라
   Markdown일 수도 있습니다([설정](./settings.md#보고서와-전달) 참고).
-  `redpact guide report`가 에이전트에게 페이지 만드는 법을 알려 줍니다.
+  redpact skill이 에이전트에게 페이지 만드는 법을 알려 줍니다.
 - 요약은 판정을 바꾸지 않습니다.
 - 플래그 없이 `redpact result`를 실행하면 보고서를 JSON으로 출력합니다.
   `state`, `version`, `facts`, 열린 `changeRequests`, `delivery`가 들어

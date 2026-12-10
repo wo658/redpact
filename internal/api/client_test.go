@@ -66,27 +66,23 @@ type clientCommand struct {
 	// which never names the folder.
 	path string
 	sent string
-	// worktree says the folder is resolved to its checkout first, and
-	// next is the command's next step outside a repository.
+	// worktree says the folder is resolved to its checkout first.
 	worktree bool
-	next     string
 }
 
 func clientCommands() []clientCommand {
 	ctx := context.Background()
 	return []clientCommand{
 		{
-			name: "status", path: "GET /api/v1/checkouts/abc/status", sent: `null`, worktree: true, next: `{"guide":"Error codes"}`,
+			name: "status", path: "GET /api/v1/checkouts/abc/status", sent: `null`, worktree: true,
 			call: func(c Client, dir string) (any, error) { return c.Status(ctx, dir) },
 		},
 		{
 			name: "release", path: "POST /api/v1/checkouts/abc:release", sent: `null`, worktree: true,
-			next: `{"guide":"Error codes"}`,
 			call: func(c Client, dir string) (any, error) { return c.Release(ctx, dir) },
 		},
 		{
 			name: "result", path: "POST /api/v1/agent/checkouts/abc:submitReport", sent: `{"file":"notes.md","submit":true,"summary":"s"}`, worktree: true,
-			next: `{"guide":"Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.Result(ctx, ResultRequest{Dir: dir, Summary: "s", File: "notes.md", Submit: true})
 			},
@@ -100,22 +96,19 @@ func clientCommands() []clientCommand {
 			call: func(c Client, dir string) (any, error) { return c.UnsetLocalValue(ctx, dir, "A") },
 		},
 		{
-			name: "setup check", path: "POST /api/v1/checkouts/abc:checkSettings", sent: `{"file":"p.json","settings":"{}"}`, worktree: true,
-			next: `{"guide":"setup: Error codes"}`,
+			name: "setup check", path: "POST /api/v1/checkouts/abc:checkSettings", sent: `{"settings":"{}"}`, worktree: true,
 			call: func(c Client, dir string) (any, error) {
-				return c.CheckSetup(ctx, SetupCheckRequest{Dir: dir, Settings: "{}", File: "p.json"}, nil)
+				return c.CheckSetup(ctx, SetupCheckRequest{Dir: dir, Settings: "{}"}, nil)
 			},
 		},
 		{
 			name: "setup apply", path: "POST /api/v1/checkouts/abc:applySettings", sent: `{"acceptFailed":false,"replace":true,"settings":"{}"}`, worktree: true,
-			next: `{"guide":"setup: Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.ApplySetup(ctx, SetupApplyRequest{Dir: dir, Settings: "{}", Replace: true})
 			},
 		},
 		{
 			name: "project diagram", path: "POST /api/v1/agent/checkouts/abc:uploadDiagram", sent: `{"file":"arch.html","html":"x"}`, worktree: true,
-			next: `{"guide":"setup: Error codes"}`,
 			call: func(c Client, dir string) (any, error) {
 				return c.Diagram(ctx, DiagramRequest{Dir: dir, HTML: "x", File: "arch.html"})
 			},
@@ -146,9 +139,9 @@ func clientCommands() []clientCommand {
 			},
 		},
 		{
-			name: "project check", path: "POST /api/v1/projectLists:check", sent: `{"file":"l.json","list":"{}"}`,
+			name: "project check", path: "POST /api/v1/projectLists:check", sent: `{"list":"{}"}`,
 			call: func(c Client, _ string) (any, error) {
-				return c.CheckProjectList(ctx, ProjectCheckRequest{List: "{}", File: "l.json"})
+				return c.CheckProjectList(ctx, ProjectCheckRequest{List: "{}"})
 			},
 		},
 		{
@@ -168,7 +161,7 @@ func clientCommands() []clientCommand {
 
 // Every command's client prints what the runtime answered, a refusal
 // included, and refuses a folder outside a repository, or a missing git,
-// itself with the command's own next step.
+// itself.
 func TestClientCommands(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -177,19 +170,17 @@ func TestClientCommands(t *testing.T) {
 		body     string
 		worktree bool
 		// wantAsked says the command's route was asked; wantCode is the
-		// answer's error code, "" for ok; wantNext is "command" for the
-		// command's own next.
+		// answer's error code, "" for ok.
 		wantAsked bool
 		wantCode  string
-		wantNext  string
 		wantErr   bool
 	}{
 		{name: "an answer", dir: "/wt", status: 200, body: `{"ok":true}`, wantAsked: true},
 		{name: "a refusal is an answer", dir: "/wt", status: 409, body: `{"ok":false,"error":{"code":"busy","message":"x"}}`, wantAsked: true, wantCode: "busy"},
 		{name: "so is the router's", dir: "/wt", status: 401, body: `{"error":{"code":"unauthorized","message":"no"}}`, wantAsked: true, wantCode: "unauthorized"},
 		{name: "no JSON is an error", dir: "/wt", status: 502, body: `bad gateway`, wantAsked: true, wantErr: true},
-		{name: "a folder outside a repository", dir: "/tmp", worktree: true, wantCode: "no_worktree", wantNext: "command"},
-		{name: "a git that cannot run", dir: "/nogit", worktree: true, wantCode: "git_missing", wantNext: "command"},
+		{name: "a folder outside a repository", dir: "/tmp", worktree: true, wantCode: "no_worktree"},
+		{name: "a git that cannot run", dir: "/nogit", worktree: true, wantCode: "git_missing"},
 		{name: "a runtime that cannot register the folder", dir: "/broken", worktree: true, wantErr: true},
 	}
 	for _, cmd := range clientCommands() {
@@ -225,32 +216,16 @@ func TestClientCommands(t *testing.T) {
 					t.Fatal(err)
 				}
 				var got struct {
-					OK    bool            `json:"ok"`
-					Error *Problem        `json:"error"`
-					Next  json.RawMessage `json:"next"`
+					OK    bool     `json:"ok"`
+					Error *Problem `json:"error"`
 				}
 				data, _ := json.Marshal(out)
 				_ = json.Unmarshal(data, &got)
-				said := string(got.Next)
-				wantNext := tc.wantNext
-				if wantNext == "command" {
-					wantNext = cmd.next
-				}
-				if _, env := out.(EnvOutput); env {
-					// People read env's answers: the code and message say it.
-					wantNext = ""
-				}
-				if _, explore := out.(ExploreOutput); explore {
-					// `redpact explore` prints a refusal's message alone.
-					wantNext = ""
-				}
 				switch {
 				case tc.wantCode == "" && (!got.OK || got.Error != nil):
 					t.Fatalf("answer %s, want ok", data)
 				case tc.wantCode != "" && (got.Error == nil || got.Error.Code != tc.wantCode || got.Error.Message == ""):
 					t.Fatalf("answer %s, want %s with its message", data, tc.wantCode)
-				case said != wantNext:
-					t.Fatalf("next %s, want %s", said, wantNext)
 				}
 			})
 		}
@@ -265,7 +240,7 @@ func TestClientDiagramKeepsAPageTooLarge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rt.paths) != 0 || out.Error == nil || out.Error.Code != "too_large" || out.Next == nil || out.Next.Guide != GuideSetupErrors {
+	if len(rt.paths) != 0 || out.Error == nil || out.Error.Code != "too_large" {
 		t.Fatalf("asked %q, answer %+v; want too_large before any request", rt.paths, out)
 	}
 }
