@@ -1,8 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-// The shell hands every toolbar the sidebar's open button while the sidebar
-// is hidden or the window is narrow, so it sits at the toolbar's left end,
-// as Finder's does, rather than floating over the page.
+// In a narrow window the shell hands every toolbar the drawer's button, so
+// it sits at the toolbar's left end, as Finder's does. A wide window's
+// button floats instead, to glide between the sidebar and the toolbar.
 export const SidebarToggleContext = createContext<ReactNode>(null);
 
 export function SidebarToggleSlot() {
