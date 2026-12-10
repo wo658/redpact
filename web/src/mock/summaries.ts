@@ -8,26 +8,41 @@ interface Page {
   title: string;
   // The six-line plan the guide asks for, kept at the top of the style.
   plan: string;
-  // --bg, --ink, --muted, --line, --soft, --accent, --warn, --warn-bg, --ok, --no.
+  // The work's own hues: --accent, --warn, --warn-bg, --ok, --no and any
+  // extra. The ground, ink and lines are always the app's (GROUND).
   colours: string;
   css: string;
   body: string;
   script?: string;
 }
 
+// The page sits on the app's own surface and follows its theme, as the
+// guide's Light and dark asks: only the work's hues are the page's own.
+// --soft is the surface figures and controls sit on, the same ground.
+const GROUND = `
+--bg: var(--rp-bg); --ink: var(--rp-fg); --muted: var(--rp-muted); --line: var(--rp-line); --soft: var(--rp-bg);`;
+
 // Shared bones: the reset and type scale every page starts from, and the
-// checklist counter. Each page brings its own colours and picture.
+// checklist counter. Each page brings its own colours and picture. The page
+// uses a wide pane: content up to 1240px with a gutter of its own, and from
+// 960px each section's heading takes a column beside its body, so no
+// section is a narrow column beside empty space.
 const BASE = `
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--rp-sans); overflow-x: clip; }
-main { max-width: 960px; margin: 0 auto; padding: clamp(20px, 4vw, 40px); }
+main { max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 48px); }
 h1 { margin: 0 0 12px; font-size: clamp(28px, 4.2vw, 38px); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
 .lead { margin: 0 0 24px; max-width: 64ch; color: var(--muted); font-size: 17px; }
 section { padding: 28px 0 4px; border-top: 1px solid var(--line); margin-top: 28px; }
 h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+@media (min-width: 960px) {
+  section { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); column-gap: clamp(32px, 4vw, 64px); align-items: start; }
+  section > h2 { grid-column: 1; grid-row: 1 / span 12; }
+  section > :not(h2) { grid-column: 2; }
+}
 p { margin: 0 0 12px; max-width: 68ch; }
 code, .mono { font-family: var(--rp-mono); font-size: 14px; }
 a[data-file] { font-family: var(--rp-mono); font-size: 14px; color: var(--accent); }
@@ -63,7 +78,7 @@ function page(p: Page): string {
   return [
     `<!doctype html><html lang="en"><head><title>${p.title}</title><style>`,
     `/* ${p.plan.trim()} */`,
-    `:root { ${p.colours.trim()} }`,
+    `:root { ${GROUND.trim()} ${p.colours.trim()} }`,
     BASE,
     p.css,
     "</style></head><body><main>",
@@ -82,17 +97,15 @@ const decided = (rows: [string, string, string][]) =>
     .map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`)
     .join("")}</tbody></table></div>`;
 
-// Field notebook: blue pencil on graph paper, marker yellow on what changed.
+// Field notebook: blue pencil, marker yellow on what changed.
 const NOTEBOOK = `
---bg: light-dark(#f7f9fb, #10161d); --ink: light-dark(#1b2430, #e4e9ef); --muted: light-dark(#566273, #9aa6b4);
---line: light-dark(#d5dde6, #2a3542); --soft: light-dark(#ffffff, #17202a); --accent: light-dark(#1f5fbf, #7aa8f0);
+--accent: light-dark(#1f5fbf, #7aa8f0);
 --mark: light-dark(#ffd84d, #8a7420); --warn: light-dark(#8a5a00, #f0c36a); --warn-bg: light-dark(#fff6d9, #2a2310);
 --ok: light-dark(#1d7a46, #6fd39b); --no: light-dark(#b3261e, #ff8a80);`;
 
-// Signal box: warm white, ink, one signal red, track grey.
+// Signal box: one signal red, track grey.
 const SIGNAL = `
---bg: light-dark(#fbfaf7, #14171a); --ink: light-dark(#14171a, #ecebe6); --muted: light-dark(#5c636b, #9da4ac);
---line: light-dark(#dcd9d1, #2c3136); --soft: light-dark(#ffffff, #1b1f23); --accent: light-dark(#d7261e, #ff6b5f);
+--accent: light-dark(#d7261e, #ff6b5f);
 --track: light-dark(#8a9199, #6b737b); --warn: light-dark(#8a5a00, #f0c36a); --warn-bg: light-dark(#fbf1d9, #2a2412);
 --ok: light-dark(#1d7a46, #6fd39b); --no: light-dark(#d7261e, #ff6b5f);`;
 
@@ -101,7 +114,7 @@ const orderRefund = page({
   plan: `VOICE   work: dense, exact, calm
    IDEA    the order's ledger: what was captured, what went back, what is left
    PICTURE one 30.00 capture as a strip; pick a refund and see the strip and the API answer change
-   COLOUR  field notebook: graph-paper ground, ink, blue pencil, marker yellow on the refused part
+   COLOUR  field notebook: the app's ground and ink, blue pencil, marker yellow on the refused part
    TYPE    system sans for text, mono for the request and response
    LAYOUT  title and lead over a full-width strip, the call under it; stacks below 600px`,
   colours: NOTEBOOK,
@@ -364,7 +377,7 @@ const upgradeSpring = page({
   plan: `VOICE   work: plain, reassuring where it is the same, sharp where it is not
    IDEA    the access table a security review signs off: every route, who may call it, before and after
    PICTURE a route-by-role table, one row changed and marked in red
-   COLOUR  signal box: warm white, ink, signal red on the one change, track grey elsewhere
+   COLOUR  signal box: the app's ground and ink, signal red on the one change, track grey elsewhere
    TYPE    system sans, mono for routes
    LAYOUT  title over the full-width table; the table scrolls inside its own box when narrow`,
   colours: SIGNAL,
@@ -439,12 +452,11 @@ const couponApi = page({
   plan: `VOICE   work: exact about money, short
    IDEA    the receipt the customer gets, with coupons ticked on and off
    PICTURE a live receipt for an 80.00 basket; ticking coupons applies the stacking rule or shows the refusal
-   COLOUR  receipt paper, ink, green for money taken off, red for a refusal
+   COLOUR  the app's ground and ink, green for money taken off, red for a refusal
    TYPE    system sans, tabular figures
    LAYOUT  the coupon switches beside the receipt on wide panes, above it when narrow`,
   colours: `
---bg: light-dark(#f6f5f1, #121412); --ink: light-dark(#1c1f1c, #e8eae6); --muted: light-dark(#5d635d, #9ea59e);
---line: light-dark(#dcdad2, #2b302b); --soft: light-dark(#ffffff, #1a1d1a); --accent: light-dark(#1f7a4a, #6fd39b);
+--accent: light-dark(#1f7a4a, #6fd39b);
 --warn: light-dark(#8a5a00, #f0c36a); --warn-bg: light-dark(#fbf1d9, #2a2412); --ok: light-dark(#1f7a4a, #6fd39b); --no: light-dark(#b3261e, #ff8a80);`,
   css: `
 .fig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
@@ -634,7 +646,7 @@ const stockAlerts = page({
   plan: `VOICE   work: plain, honest about what was not verified
    IDEA    a route through the system, the way a signal box shows a line
    PICTURE the restock route as a row of stations with labelled arrows, the new steps marked red
-   COLOUR  signal box: warm white, ink, signal red for the new steps, track grey for what existed
+   COLOUR  signal box: the app's ground and ink, signal red for the new steps, track grey for what existed
    TYPE    system sans, mono for classes
    LAYOUT  title and the warning first, the route full width under it, vertical below 600px`,
   colours: SIGNAL,
@@ -652,7 +664,7 @@ const stockAlerts = page({
   body: `
 <h1>Customers who watch a product get one email when it is back in stock</h1>
 <p class="lead">A customer can watch a sold-out product. When its stock goes from zero to more than zero, every watcher gets one email, and is not emailed again until they watch it anew.</p>
-<div class="left unverified"><strong>Not verified end to end.</strong> The api tests did not run: <code>./gradlew</code> is not executable in this worktree (exit 126). The unit tests pass, but nothing has sent a real email through the app yet.</div>
+<div class="left unverified"><strong>Not verified end to end.</strong> The api tests did not run: <code>infra/mock-gateway/start.sh</code>, which starts the payment mock, is not executable in this worktree (exit 126). The unit tests pass, but nothing has sent a real email through the app yet.</div>
 <ol class="route" aria-label="Restock route">
   <li><b>Stock update</b><small>ProductRepository</small></li>
   <li class="arrow" aria-hidden="true">0 → more</li>

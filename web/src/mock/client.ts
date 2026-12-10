@@ -1,6 +1,7 @@
 import { ApiError, noDelivery, type Client, type FailureChoice } from "../api/client";
 import { mockAgentLimits, seedAgentRuns, validToken } from "./agents";
 import { mockFileChange } from "./files";
+import { commitChanges, mockHistories } from "./histories";
 import { mockInbox } from "./inbox";
 import { mockDiagramPages, mockEnvironment, mockProjects, mockRepos, mockStacks } from "./projects";
 import { mockSkills } from "./skills";
@@ -252,6 +253,45 @@ const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
 const hash = (n: number) =>
   [1, 2, 3, 4, 5].map((k) => (Math.imul(n * 2654435761 + k * 40503, 2246822519) >>> 0).toString(16).padStart(8, "0")).join("");
 
+// What Gradle prints before a test task, and the cases the seeds' runs pass.
+const gradleStart = (task: string) => [
+  "Starting a Gradle Daemon (subsequent builds will be faster)",
+  "> Task :compileKotlin UP-TO-DATE",
+  "> Task :compileTestKotlin",
+  `> Task :${task}`,
+  "",
+];
+const unitCases = [
+  "OrderServiceTest > totals",
+  "OrderServiceTest > totals_with_vat",
+  "OrderServiceTest > rejects_empty_basket",
+  "MoneyTest > rounds_half_even",
+  "MoneyTest > keeps_currency",
+  "ProductCatalogTest > finds_by_sku",
+  "ProductCatalogTest > hides_archived",
+  "LoginServiceTest > locks_after_five_failures",
+  "LoginServiceTest > resets_on_success",
+  "CouponTest > percent_off",
+  "CouponTest > expires_at_midnight_utc",
+  "PaymentClientTest > builds_capture_request",
+];
+const apiCases = [
+  "OrderApiTest > list_orders",
+  "OrderApiTest > create_order",
+  "OrderApiTest > get_order",
+  "OrderApiTest > cancel_order",
+  "CheckoutApiTest > checkout_with_card",
+  "CheckoutApiTest > checkout_rejects_empty_cart",
+  "UserApiTest > sign_up",
+  "UserApiTest > login",
+  "UserApiTest > login_rate_limited",
+  "CatalogApiTest > list_products",
+  "CatalogApiTest > product_detail",
+  "PaymentApiTest > capture",
+  "PaymentApiTest > refund_webhook",
+  "HealthApiTest > ready",
+];
+
 // buildTests makes a seed's two test commands, as settings.json would name
 // them: in-process unit tests and out-of-process API tests, which carry the
 // seed's failures. The API tests write JUnit results, so each failure
@@ -272,26 +312,44 @@ function buildTests(s: Seed): { tests: TestRun[]; logs: Record<string, string> }
   };
   const api: TestRun = { name: "api", mode: "out-of-process", command: "./gradlew apiTest", status: "running" };
   const logs: Record<string, string> = {
-    unit: ["> Task :test", "OrderServiceTest > totals PASSED", "BUILD SUCCESSFUL"].join("\n"),
+    unit: [
+      ...gradleStart("test"),
+      ...unitCases.map((c) => `${c} PASSED`),
+      "",
+      `${unitCases.length} tests completed`,
+      "",
+      "BUILD SUCCESSFUL in 1m 4s",
+      "7 actionable tasks: 3 executed, 4 up-to-date",
+    ].join("\n"),
   };
   if (s.result === "running") {
     logs.api = [
-      "> Task :apiTest",
-      "OrderApiTest > list_orders PASSED",
-      "OrderApiTest > create_order PASSED",
+      ...gradleStart("apiTest"),
+      "> Task :startMockGateway",
+      "mock-gateway listening on 127.0.0.1:18080",
+      ...apiCases.slice(0, 6).map((c) => `${c} PASSED`),
       "SearchApiTest > search_by_name STARTED",
     ].join("\n");
     return { tests: [unit, api], logs };
   }
   if (s.broken) {
     Object.assign(api, { status: "finished", result: "runner_failed", detail: s.broken, durationMs: 1_000 });
-    logs.api = ["> Task :apiTest", "/bin/sh: ./gradlew: Permission denied"].join("\n");
+    logs.api = ["> Task :apiTest", "> Task :startMockGateway", "/bin/sh: infra/mock-gateway/start.sh: Permission denied"].join("\n");
     return { tests: [unit, api], logs };
   }
 
   const failed = s.failures.length > 0;
-  const out = ["> Task :apiTest", "OrderApiTest > list_orders PASSED", ...s.failures.map((f) => `${f.replace(".", " > ")} FAILED`)];
-  out.push(failed ? "BUILD FAILED" : "BUILD SUCCESSFUL");
+  const out = [
+    ...gradleStart("apiTest"),
+    "> Task :startMockGateway",
+    "mock-gateway listening on 127.0.0.1:18080",
+    ...apiCases.map((c) => `${c} PASSED`),
+    ...s.failures.map((f) => `${f.replace(".", " > ")} FAILED`),
+    "",
+    `${apiCases.length + s.failures.length} tests completed, ${s.failures.length} failed`,
+    "",
+  ];
+  out.push(failed ? "BUILD FAILED in 2m 8s" : "BUILD SUCCESSFUL in 2m 8s");
   const cases = s.failures.map((f, i): TestCase => {
     const [suite, name] = f.split(".");
     const message = "expected status 200 but was 502";
@@ -605,6 +663,8 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
     updating: false,
   });
   const skills = mockSkills();
+  // The repositories no sample agent works in have people's history.
+  const histories = mockHistories(ago);
 
   // filesAt is the repository at a commit: the base files, plus the files a
   // task changed in this commit and the ones before it on its branch.
@@ -638,6 +698,10 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
       }
     });
     return files;
+  };
+  const treeAt = (repoId: string, sha: string): Map<string, string[]> => {
+    const h = histories.get(repoId);
+    return h ? (h.trees.get(sha) ?? new Map()) : filesAt(sha);
   };
   const listeners = new Set<(e: RuntimeEvent) => void>();
   const emit = (e: RuntimeEvent) => listeners.forEach((l) => l(e));
@@ -911,17 +975,28 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
   return {
     listCheckouts: async () => clone(db.checkouts),
     getCheckout: async (id) => clone(checkout(id)),
-    // Only shop-api has history; the other repositories are empty.
+    // shop-api's history holds the agents' worktrees; the other
+    // repositories have only what people committed.
     getRepoGraph: async (repoId) => {
       const r = repo(repoId);
-      return r.name === db.repo.repo
-        ? clone(db.repo)
-        : { repoId: r.id, repo: r.name, base: r.base, commits: [], branches: [], truncated: false };
+      if (r.name === db.repo.repo) {
+        return clone(db.repo);
+      }
+      const h = histories.get(r.id);
+      return h ? clone(h.graph) : { repoId: r.id, repo: r.name, base: r.base, commits: [], branches: [], truncated: false };
     },
     // A task's files are spread over its commits, oldest commit first; base
     // commits and working changes get small generated changes.
     getCommitChanges: async (repoId, sha) => {
       repo(repoId);
+      const h = histories.get(repoId);
+      if (h) {
+        const changes = commitChanges(h, sha);
+        if (!changes) {
+          throw new ApiError("not_found", 404);
+        }
+        return changes;
+      }
       const wipOf = sha.startsWith("wip:") ? sha.slice(4) : null;
       if (wipOf) {
         const w = db.board.items.find((i) => i.checkoutId === wipOf);
@@ -950,8 +1025,8 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
         .replace(/^_|_$/g, "");
       return [mockFileChange(`src/app/${slug}.kt`, 6, 1)];
     },
-    getTree: async (repoId, sha) => (repo(repoId), [...filesAt(sha).keys()].toSorted()),
-    getFile: async (repoId, sha, path) => (repo(repoId), filesAt(sha).get(path) ?? null),
+    getTree: async (repoId, sha) => (repo(repoId), [...treeAt(repoId, sha).keys()].toSorted()),
+    getFile: async (repoId, sha, path) => (repo(repoId), treeAt(repoId, sha).get(path) ?? null),
     getChanges: async (checkoutId) => {
       const w = db.board.items.find((i) => i.checkoutId === checkoutId);
       if (!w) {

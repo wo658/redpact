@@ -251,7 +251,13 @@ describe("App", () => {
   });
 
   it("says when no agent works in a repository yet", async () => {
-    mount();
+    const client = createMockClient({ stepMs: 200 });
+    const graph = client.getRepoGraph;
+    client.getRepoGraph = async (repoId) => {
+      const g = await graph(repoId);
+      return g.repo === "billing-api" ? { ...g, commits: [], branches: [] } : g;
+    };
+    mount(client);
     await go("#/history/commit");
     const picker = await screen.findByRole("group", { name: "Repository" });
     await act(async () => {
