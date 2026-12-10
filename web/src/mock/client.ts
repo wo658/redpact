@@ -1356,7 +1356,7 @@ export function createMockClient({ stepMs = 1500 }: { stepMs?: number } = {}): C
             timeout: "30m0s",
             default: true,
             paths: ["src/**", "build.gradle.kts"],
-            uses: ["app", "postgres", "redis", "llm=mock"],
+            uses: ["shop-api", "postgres", "redis", "llm=mock"],
             results: { format: "junit", path: "build/test-results/apiTest/*.xml" },
             env: { passthrough: ["JAVA_TOOL_OPTIONS"] },
           },

@@ -28,7 +28,7 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 22px;
+        gap: 24px;
         max-width: 1120px;
         margin: 0 auto;
         padding: 28px clamp(16px, 4vw, 40px);
@@ -37,50 +37,39 @@
         margin: 0;
         font-size: 16px;
       }
-      /* One row per test repository: the repository, then each layer it
-         depends on, an arrow between each. */
-      .flows {
+      h2 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      /* The system as a grid: components in the odd columns, the calls
+         between them in the even ones, one row per call. */
+      .arch {
         display: grid;
-        gap: 14px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .flow {
-        display: flex;
+        grid-template-columns: minmax(130px, 1fr) 130px minmax(150px, 1.2fr) 150px minmax(170px, 1.3fr);
+        grid-auto-rows: minmax(56px, auto);
         align-items: center;
-        flex-wrap: wrap;
-        gap: 0;
-      }
-      .group {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 8px;
-        border: 1px dashed #d0d7de;
-        border-radius: 12px;
+        min-width: 760px;
       }
       .box {
-        min-width: 132px;
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin: 4px 0;
         padding: 10px 14px;
         border: 1.5px solid #8c959f;
         border-radius: 10px;
         background: #f6f8fa;
       }
       .box b {
-        display: block;
         font-size: 15px;
       }
       .box small {
-        display: block;
         color: #59636e;
         font-size: 12px;
-        white-space: nowrap;
-      }
-      .repo {
-        background: #fff;
-        border-color: #57606a;
-        min-width: 120px;
       }
       .app {
         background: #ddf4ff;
@@ -96,13 +85,12 @@
       }
       .edge {
         position: relative;
-        flex: 0 0 auto;
-        width: 76px;
-        height: 28px;
+        height: 30px;
         margin: 0 6px;
         color: #59636e;
         font-size: 12px;
         text-align: center;
+        white-space: nowrap;
       }
       .edge::before {
         content: "";
@@ -123,9 +111,56 @@
       }
       .edge span {
         position: relative;
-        top: -8px;
+        top: -9px;
         padding: 0 4px;
         background: #fff;
+      }
+      /* A call down the same column. */
+      .down {
+        justify-self: start;
+        width: 30px;
+        height: 100%;
+        min-height: 40px;
+        margin: 0 0 0 28px;
+        text-align: left;
+      }
+      .down::before {
+        left: 50%;
+        right: auto;
+        top: 0;
+        bottom: 7px;
+        border-top: 0;
+        border-left: 1.5px solid #6e7781;
+      }
+      .down::after {
+        left: calc(50% - 5px);
+        right: auto;
+        top: auto;
+        bottom: 0;
+        border: 5px solid transparent;
+        border-top: 8px solid #6e7781;
+        border-bottom: 0;
+      }
+      .down span {
+        position: absolute;
+        top: calc(50% - 9px);
+        left: 24px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 6px 12px 6px 0;
+        border-bottom: 1px solid #d8dee4;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: #59636e;
+        font-weight: 500;
       }
       .key {
         display: flex;
@@ -145,10 +180,6 @@
         border-radius: 3px;
         background: #f6f8fa;
       }
-      .key .k-repo::before {
-        border-color: #57606a;
-        background: #fff;
-      }
       .key .k-app::before {
         border-color: #0969da;
         background: #ddf4ff;
@@ -161,78 +192,69 @@
         border-style: dashed;
         background: #fff;
       }
-      @media (max-width: 640px) {
-        .flow {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-        .edge {
-          width: 28px;
-          height: 32px;
-          margin: 4px 0 4px 24px;
-        }
-        .edge::before {
-          left: 50%;
-          right: auto;
-          top: 0;
-          bottom: 7px;
-          border-top: 0;
-          border-left: 1.5px solid #6e7781;
-        }
-        .edge::after {
-          left: calc(50% - 4px);
-          right: auto;
-          top: auto;
-          bottom: 0;
-          border: 5px solid transparent;
-          border-top: 8px solid #6e7781;
-          border-bottom: 0;
-        }
-        .edge span {
-          position: absolute;
-          left: 22px;
-          top: 6px;
-        }
-      }
     </style>
   </head>
   <body>
     <main>
-      <h1>Commerce: what each repository's tests depend on</h1>
-      <ul class="flows">
-        <li class="flow" aria-label="billing-api tests use postgres">
-          <div class="box repo"><b>billing-api</b><small>tests</small></div>
-          <div class="edge" aria-hidden="true"><span>uses</span></div>
-          <div class="group">
-            <div class="box"><b>postgres</b><small>postgres:16 · per worktree</small></div>
+      <h1>Commerce architecture</h1>
+      <div class="scroll">
+        <div
+          class="arch"
+          role="img"
+          aria-label="web calls shop-api's API. shop-api creates invoices in billing-api, keeps orders and users in postgres, sessions and carts in redis, and ranks search with the external llm. billing-api writes invoices to postgres."
+        >
+          <div class="box app" style="grid-column: 1; grid-row: 1 / span 5; align-self: center">
+            <b>web</b><small>app · React, repository web</small>
           </div>
-        </li>
-        <li class="flow" aria-label="shop-api tests use postgres, redis and llm">
-          <div class="box repo"><b>shop-api</b><small>tests</small></div>
-          <div class="edge" aria-hidden="true"><span>uses</span></div>
-          <div class="group">
-            <div class="box"><b>postgres</b><small>postgres:16 · per worktree</small></div>
-            <div class="box"><b>redis</b><small>redis:7 compose · per worktree</small></div>
-            <div class="box external"><b>llm</b><small>external · shared</small></div>
+          <div class="edge" style="grid-column: 2; grid-row: 1 / span 5" aria-hidden="true"><span>calls /api</span></div>
+          <div class="box app" style="grid-column: 3; grid-row: 1 / span 5">
+            <b>shop-api</b><small>app · orders, checkout, search</small>
           </div>
-        </li>
-        <li class="flow" aria-label="web tests use the app, which uses postgres and redis">
-          <div class="box repo"><b>web</b><small>tests</small></div>
-          <div class="edge" aria-hidden="true"><span>uses</span></div>
-          <div class="group">
-            <div class="box app"><b>app</b><small>shop-api build · per worktree</small></div>
-          </div>
-          <div class="edge" aria-hidden="true"><span>depends on</span></div>
-          <div class="group">
-            <div class="box"><b>postgres</b><small>postgres:16 · per worktree</small></div>
-            <div class="box"><b>redis</b><small>redis:7 compose · per worktree</small></div>
-          </div>
-        </li>
-      </ul>
-      <div class="key">
-        <span class="k-repo">Repository</span><span>Container</span><span class="k-app">App</span
-        ><span class="k-external">External, shared</span>
+          <div class="edge" style="grid-column: 4; grid-row: 1" aria-hidden="true"><span>creates invoices</span></div>
+          <div class="box app" style="grid-column: 5; grid-row: 1"><b>billing-api</b><small>app · invoices, tax</small></div>
+          <div class="edge down" style="grid-column: 5; grid-row: 2" aria-hidden="true"><span>writes invoices</span></div>
+          <div class="edge" style="grid-column: 4; grid-row: 3" aria-hidden="true"><span>orders, users</span></div>
+          <div class="box" style="grid-column: 5; grid-row: 3"><b>postgres</b><small>container · postgres:16</small></div>
+          <div class="edge" style="grid-column: 4; grid-row: 4" aria-hidden="true"><span>sessions, cart</span></div>
+          <div class="box" style="grid-column: 5; grid-row: 4"><b>redis</b><small>compose · redis:7 from shop-api</small></div>
+          <div class="edge" style="grid-column: 4; grid-row: 5" aria-hidden="true"><span>ranks search</span></div>
+          <div class="box external" style="grid-column: 5; grid-row: 5"><b>llm</b><small>external · shared, mock in tests</small></div>
+        </div>
       </div>
+      <div class="key">
+        <span class="k-app">App, built from its repository</span><span>Container</span><span class="k-external">External, shared</span>
+      </div>
+      <section>
+        <h2>What each repository's tests start</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Test</th>
+                <th>Starts, per worktree unless shared</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>web</td>
+                <td>e2e</td>
+                <td>web, shop-api, billing-api, postgres, redis, llm</td>
+              </tr>
+              <tr>
+                <td>shop-api</td>
+                <td>api</td>
+                <td>shop-api (this worktree's code), billing-api, postgres, redis, llm=mock</td>
+              </tr>
+              <tr>
+                <td>billing-api</td>
+                <td>api</td>
+                <td>billing-api (this worktree's code), postgres</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </body>
 </html>

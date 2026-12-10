@@ -32,9 +32,9 @@ describe("InfraPage", () => {
     const postgres = await within(list).findByRole("listitem", { name: "postgres" });
     expect(within(postgres).getByText("Starting")).toBeTruthy();
     expect(postgres.textContent).toContain("postgres:16 · 1 running · Starting for 1 worktree");
-    const app = within(list).getByRole("listitem", { name: "app" });
+    const app = within(list).getByRole("listitem", { name: "shop-api" });
     expect(within(app).getByText("Ready")).toBeTruthy();
-    expect(app.textContent).toContain("App of shop-api · Uses postgres, redis · 1 running");
+    expect(app.textContent).toContain("App of shop-api · Uses postgres, redis, billing-api, llm · 1 running");
     expect(within(list).getByRole("listitem", { name: "llm" }).textContent).toContain("external · Variants mock, api");
     // Worktree copies have no backing yet.
     expect(screen.queryByText("Worktree copies")).toBeNull();

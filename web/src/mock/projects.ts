@@ -27,8 +27,9 @@ export const mockProjects: Project[] = [
   project("9b3a6d2e1f47", "Ledger", ["9b3a6d2e1f47"]),
 ];
 
-// Stacks in the shape GET /api/v1/projects/<project>/stack answers. Commerce's
-// postgres is starting for a run. Ledger shows Docker not answering, so its
+// Stacks in the shape GET /api/v1/projects/<project>/stack answers. Commerce
+// is three apps, each named for its repository: web calls shop-api, which
+// calls billing-api. Commerce's postgres is starting for a run. Ledger shows Docker not answering, so its
 // container service is down.
 const at = "2026-12-02T09:00:00Z";
 const inst = (service: string, checkoutId: string, state: StackInstance["state"]): StackInstance => ({
@@ -45,15 +46,37 @@ export const mockStacks: Stack[] = [
     projectId: "a1c4e9f02b7d",
     services: [
       {
-        name: "app",
+        name: "web",
+        kind: "app",
+        repo: "web",
+        source: "base",
+        state: "ready",
+        detail: "",
+        variants: [],
+        uses: ["shop-api"],
+        instances: [],
+      },
+      {
+        name: "shop-api",
         kind: "app",
         repo: "shop-api",
         source: "base",
         state: "ready",
         detail: "",
         variants: [],
-        uses: ["postgres", "redis"],
-        instances: [inst("app", "co-3", "running")],
+        uses: ["postgres", "redis", "billing-api", "llm"],
+        instances: [inst("shop-api", "co-3", "running")],
+      },
+      {
+        name: "billing-api",
+        kind: "app",
+        repo: "billing-api",
+        source: "base",
+        state: "ready",
+        detail: "",
+        variants: [],
+        uses: ["postgres"],
+        instances: [inst("billing-api", "co-3", "running")],
       },
       {
         name: "llm",
