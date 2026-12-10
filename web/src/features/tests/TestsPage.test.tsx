@@ -54,6 +54,12 @@ describe("TestsPage", () => {
     // No run heading: the tab and the rows say what the run means.
     expect(screen.queryByRole("heading", { level: 2, name: /new failure/ })).toBeNull();
 
+    // The failed cases are a list of their own under their test, drawn
+    // hanging off it.
+    const cases = within(list()).getByRole("list", { name: "api failures" });
+    expect(cases.classList.contains("test-cases")).toBe(true);
+    expect(within(cases).getAllByRole("listitem")).toHaveLength(2);
+
     const first = pick("capture_is_idempotent");
     expect(first.getAttribute("aria-pressed")).toBe("true");
     expect(first.textContent).toContain("PaymentClientTest");

@@ -97,7 +97,7 @@ function RunView({ run, base }: { run: Run; base: string }) {
             <li key={t.name}>
               <TestRow t={t} base={base} on={current === t.name} onPick={() => setPicked(t.name)} />
               {cards.some((k) => k.test === t.name) && (
-                <ul className="tests-list">
+                <ul className="tests-list test-cases" aria-label={`${t.name} failures`}>
                   {cards
                     .filter((k) => k.test === t.name)
                     .map((k) => (
