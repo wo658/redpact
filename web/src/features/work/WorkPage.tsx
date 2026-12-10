@@ -113,6 +113,8 @@ export function WorkPage({
   };
 
   const testing = c.queuePosition !== null || Boolean(row?.run);
+  // The last run's new failures, marked on the Tests tab.
+  const newFailures = (run.data?.tests ?? []).reduce((n, t) => n + (t.newFailures ?? 0), 0);
   const kind = headerKind({ report: r ?? null, verdict: r?.facts.verdict?.state ?? null, testing });
   const canRequest = r ? reportActions(r).requestChanges : false;
   const openChanges = (text = "") => {
@@ -236,6 +238,7 @@ export function WorkPage({
                 href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
                 current: t === tab,
                 lines: t === "changes" && row ? lineTotals(row.files) : undefined,
+                failures: t === "tests" ? newFailures : undefined,
               }))}
             />
           }

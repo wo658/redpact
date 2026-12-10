@@ -36,7 +36,7 @@ export function RunsTab({ project }: { project: Project }) {
   const limits = useAgentLimits();
   const [picked, setPicked] = useState<string>();
   const [height, split] = useSplit(200, 120, 640);
-  const side = useSideSplit({ name: "agent-runs", initial: 760, min: 360, mainMin: 400, side: "left" });
+  const side = useSideSplit({ name: "agent-runs", initial: 680, min: 360, mainMin: 360, side: "left" });
   const now = useNow(15_000);
 
   if (!checkouts.data || (mine.length > 0 && !agents.data)) {

@@ -252,6 +252,8 @@ describe("work header and report", () => {
     mount(client);
     await openReport("fix/payment-timeout");
     expect(await headerButtons("Merge")).toEqual(["Merge", "Delivery options", "Ask"]);
+    // The Tests tab says why before it is opened.
+    expect(await screen.findByRole("img", { name: "2 new failures" })).toBeTruthy();
     await pick("Request a fix…");
     expect(requests()).toEqual(["Request a fix…"]);
     const dialog = await screen.findByRole("dialog", { name: "Request a fix" });

@@ -1093,8 +1093,12 @@
     justify-self: end;
   }
   /* Service row and the worktree copies table. */
+  /* Name and its line on the left, the state at the far right. */
   .svc-row {
-    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .svc-row > .Badge {
+    justify-self: end;
   }
   .svc-name {
     display: flex;
@@ -2171,12 +2175,12 @@
   .runs-layout > .side-splitter {
     display: none;
   }
-  @container (min-width: 1300px) {
+  @container (min-width: 860px) {
     .runs-layout {
       flex-direction: row;
     }
     .runs-layout > .ag-list {
-      width: min(var(--side, 760px), calc(100% - 400px));
+      width: min(var(--side, 680px), calc(100% - 360px));
       max-height: none !important;
     }
     .runs-layout > .splitter {
@@ -2540,5 +2544,34 @@
   }
   .file-bar-changes > span {
     margin-right: 4px;
+  }
+}
+
+/* Beside the picked run, the list keeps the columns a person scans: the
+   run's kind, branch, state, start and its Stop. The rest shows in the run. */
+@layer app {
+  @container (min-width: 860px) {
+    .runs-layout > .ag-list .c-opt {
+      display: none;
+    }
+    .runs-layout > .ag-list :is(td, th) {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+  }
+}
+@layer app {
+  .tab-failures {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+    color: var(--bad);
+  }
+  .tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-background-danger-solid, #ff383c);
   }
 }
