@@ -242,9 +242,10 @@ describe("App", () => {
   });
 
   // As a Mac app's Settings…: in the app's menu, the project menu here,
-  // and on ⌘, from anywhere; not a link at the bottom of the sidebar.
-  it("opens settings from the project menu and with ⌘,", async () => {
+  // and on ⌘, from anywhere; a window over the current screen, not a page.
+  it("opens settings over the current screen from the project menu and with ⌘,", async () => {
     mount();
+    await go("#/history/changes");
     const switcher = await within(sidebar()).findByRole("button", { name: /switch project/ });
     expect(within(sidebar()).queryByRole("link", { name: "Settings" })).toBeNull();
     fireEvent.keyDown(switcher, { key: "Enter" });
@@ -253,29 +254,38 @@ describe("App", () => {
     await act(async () => {
       fireEvent.click(item);
     });
-    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
-    await go("#/history/changes");
+    const win = await screen.findByRole("dialog", { name: "Settings" });
+    expect(window.location.hash).toBe("#/history/changes");
+    expect(screen.getByRole("heading", { level: 1, name: "History" })).toBeTruthy();
+    fireEvent.keyDown(win, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
     await act(async () => {
       fireEvent.keyDown(window, { key: ",", metaKey: true });
     });
-    await waitFor(() => expect(window.location.hash).toBe("#/settings/repository"));
+    expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
+    // Following a link out of Settings closes it.
+    await go("#/infra/services");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
   });
 
   it("sets the text size in settings", async () => {
     mount();
-    await go("#/settings/app");
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    const sizes = screen.getByRole("radiogroup", { name: "Text size" });
-    expect(within(sizes).getByRole("radio", { checked: true }).textContent).toBe("100%");
+    await within(sidebar()).findByRole("button", { name: /switch project/ });
     await act(async () => {
-      fireEvent.click(within(sizes).getByRole("radio", { name: "113%" }));
+      fireEvent.keyDown(window, { key: ",", metaKey: true });
+    });
+    const win = await screen.findByRole("dialog", { name: "Settings" });
+    fireEvent.click(within(win).getByRole("button", { name: "This browser" }));
+    const size = within(win).getByRole("button", { name: "Text size: 100%" });
+    fireEvent.keyDown(size, { key: "Enter" });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: "113%" }));
     });
     expect(document.documentElement.style.fontSize).toBe("18px");
+    fireEvent.click(within(win).getByRole("button", { name: "Agents" }));
     expect(
       within(await screen.findByRole("listitem", { name: "Codex" })).getByText("npx skills add wo658/redpact --skill redpact -a codex -g"),
     ).toBeTruthy();
-    await go("#/settings/repository");
-    expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();
   });
 
   it("shows Infra's services and the agents' runs", async () => {

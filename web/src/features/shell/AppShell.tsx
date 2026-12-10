@@ -22,7 +22,7 @@ import { CommitFiles } from "../changes/FilesAndDiff";
 import { HistoryPage } from "../history/HistoryPage";
 import { InfraPage } from "../infra/InfraPage";
 import { ReportPage } from "../report/ReportPage";
-import { SettingsPage } from "../settings/SettingsPage";
+import { SettingsWindow } from "../settings/SettingsWindow";
 import { SetupPage } from "../setup/SetupPage";
 import { GetStartedPage } from "../start/GetStartedPage";
 import { TestsPage } from "../tests/TestsPage";
@@ -35,7 +35,6 @@ const pageNames: Record<Route["page"], string> = {
   agents: "Agents",
   infra: "Infra",
   setup: "Set up",
-  settings: "Settings",
   start: "Get started",
   work: "",
 };
@@ -50,6 +49,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const [projectId, setProjectId] = useState<string>();
   const client = useClient();
   const [toast, setToast] = useState<{ key: string; text: string; action?: ToastAction }>();
+  const [settings, setSettings] = useState(false);
 
   const project = known?.projects.find((p) => p.id === projectId) ?? known?.projects[0];
   const repos = project ? project.repoIds.flatMap((id) => known?.repos.find((r) => r.id === id) ?? []) : [];
@@ -112,17 +112,25 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     setDrawer(false);
     toggle.current?.focus();
   }, []);
-  // ⌘, opens Settings from anywhere, as in every Mac app.
+  // ⌘, opens Settings from anywhere, as in every Mac app. It is a window
+  // over the current page; following a link out of it closes it.
   useEffect(() => {
-    function settings(event: KeyboardEvent) {
+    function open(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key === "," && !event.defaultPrevented) {
         event.preventDefault();
-        window.location.hash = routeHref({ page: "settings", tab: "repository" });
+        setSettings(true);
       }
     }
-    window.addEventListener("keydown", settings);
-    return () => window.removeEventListener("keydown", settings);
+    const close = () => setSettings(false);
+    window.addEventListener("keydown", open);
+    window.addEventListener("hashchange", close);
+    return () => {
+      window.removeEventListener("keydown", open);
+      window.removeEventListener("hashchange", close);
+    };
   }, []);
+  const openSettings = useCallback(() => setSettings(true), []);
+  const closeSettings = useCallback(() => setSettings(false), []);
   useEffect(() => {
     const media = window.matchMedia?.(query);
     function resize(event: MediaQueryListEvent) {
@@ -226,7 +234,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
         id="workspace-sidebar"
         className={!compact && collapsed ? "side-frame is-collapsed" : "side-frame"}
         hidden={compact && !drawer}
-        inert={!visible}
+        inert={!visible || settings}
         onClick={(event) => {
           if (drawer && event.target instanceof Element && event.target.closest("a[href]")) {
             dismiss();
@@ -249,11 +257,13 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
           setup={setupStatus(repoTests ?? [])}
           showStart={!offline && Boolean(known) && (!project || route.page === "start")}
           offline={offline}
+          onOpenSettings={openSettings}
         />
       </div>
-      <main inert={drawer} className="shell-main">
+      <main inert={drawer || settings} className="shell-main">
         <SidebarToggleContext.Provider value={toolbarToggle}>{content}</SidebarToggleContext.Provider>
       </main>
+      {settings && <SettingsWindow key={project?.id} project={project} repos={repos} signIn={SignIn} onClose={closeSettings} />}
       {updatedTo && (
         <Toast
           key={updatedTo}
@@ -330,8 +340,6 @@ function PageFor({ route, project, repos, onCopied }: { route: Route; project: P
       return <InfraPage key={project.id} project={project} tab={route.tab} />;
     case "setup":
       return <SetupPage key={project.id} repos={repos} checkoutId={route.checkout} />;
-    case "settings":
-      return <SettingsPage key={project.id} project={project} repos={repos} tab={route.tab} signIn={SignIn} />;
     case "start":
       return <GetStartedPage signIn={LoginDialog} />;
   }

@@ -4,30 +4,75 @@ import type { Client } from "../../api/client";
 import { ClientProvider } from "../../api/provider";
 import { createMockClient } from "../../mock/client";
 import { mockProjects, mockRepos } from "../../mock/projects";
-import type { SettingsTab } from "../../model/route";
-import { SettingsPage } from "./SettingsPage";
+import { SettingsWindow, type SettingsPane } from "./SettingsWindow";
 
 const commerce = mockProjects[0];
 const repos = mockRepos.filter((r) => commerce.repoIds.includes(r.id));
 
 // The shell passes the Agents sign-in group; a stand-in marks its place.
+// Its own dialog opens over Settings, as the token dialogs do.
 function SignIn() {
-  return <section aria-label="Sign-in" />;
-}
-
-function mount(tab: SettingsTab = "repository", client: Client = createMockClient()) {
-  render(
-    <ClientProvider client={client}>
-      <SettingsPage project={commerce} repos={repos} tab={tab} signIn={SignIn} />
-    </ClientProvider>,
+  return (
+    <section aria-label="Sign-in">
+      <div role="dialog" aria-modal="true" aria-label="Store a Claude setup token">
+        <input aria-label="Setup token" />
+      </div>
+    </section>
   );
 }
 
-describe("SettingsPage", () => {
+function mount(pane?: SettingsPane, client: Client = createMockClient(), onClose = vi.fn()) {
+  render(
+    <ClientProvider client={client}>
+      <SettingsWindow project={commerce} repos={repos} signIn={SignIn} onClose={onClose} />
+    </ClientProvider>,
+  );
+  if (pane) {
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", { name: pane }));
+  }
+  return onClose;
+}
+
+// openRepo opens a repository's settings from the Repositories list.
+async function openRepo(name: string) {
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("button", { name: `Open ${name} settings` }));
+  });
+}
+
+describe("SettingsWindow", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     delete document.documentElement.dataset.theme;
+  });
+
+  // A window over the current screen, as macOS Settings: a sidebar picks
+  // the part, grouped by where it lives.
+  it("opens as a window whose sidebar picks the part", async () => {
+    mount();
+    const win = screen.getByRole("dialog", { name: "Settings" });
+    expect(win.getAttribute("aria-modal")).toBe("true");
+    const nav = within(win).getByRole("navigation", { name: "Settings" });
+    expect(nav.textContent).toContain(`Project · ${commerce.name}`);
+    expect(nav.textContent).toContain("On this computer");
+    const parts = within(nav).getAllByRole("button");
+    expect(parts.map((b) => b.textContent)).toEqual(["Repositories", "This browser", "Agents", "This machine"]);
+    expect(within(nav).getByRole("button", { current: "page" }).textContent).toBe("Repositories");
+    expect(within(win).getByRole("heading", { level: 2, name: "Repositories" })).toBeTruthy();
+    fireEvent.click(within(nav).getByRole("button", { name: "This machine" }));
+    expect(within(win).getByRole("heading", { level: 2, name: "This machine" })).toBeTruthy();
+    expect(await screen.findByText("unix:///var/run/docker.sock")).toBeTruthy();
+  });
+
+  it("closes from its button and on Esc, but not on an Esc meant for a dialog over it", async () => {
+    const onClose = mount("Agents");
+    fireEvent.keyDown(screen.getByLabelText("Setup token"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("heading", { level: 2, name: "Agents" }), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("names the project's services and links to Infra", async () => {
@@ -37,32 +82,33 @@ describe("SettingsPage", () => {
     expect(await within(link).findByText("app, llm, postgres, redis")).toBeTruthy();
   });
 
-  it("splits into Repository and App tabs, each its own link", async () => {
+  // Each repository row says what its settings file holds; a missing file
+  // is said in the same grey words.
+  it("lists the repositories, each with what its settings hold", async () => {
     mount();
-    const tabs = await screen.findByRole("tablist", { name: "Settings" });
-    expect(within(tabs).getByRole("tab", { selected: true }).textContent).toBe("Repository");
-    expect(within(tabs).getByRole("tab", { name: "App" }).getAttribute("href")).toBe("#/settings/app");
+    const list = await screen.findByRole("region", { name: "Repositories" });
+    const shop = await within(list).findByRole("button", { name: "Open shop-api settings" });
+    expect(await within(shop).findByText("3 tests · 2 run by default")).toBeTruthy();
+    expect(within(within(list).getByRole("button", { name: "Open web settings" })).getByText("No settings file")).toBeTruthy();
   });
 
-  // Segments are only the page's first level; a choice inside a view is a
-  // pop-up button, the value with up-down chevrons, as macOS draws one.
-  it("picks the repository from a pop-up button, not a second row of segments", async () => {
+  it("opens a repository's settings, with a back button to the list", async () => {
     mount();
-    const scope = await screen.findByRole("region", { name: "Repository" });
-    expect(within(scope).queryByRole("radiogroup")).toBeNull();
-    const popup = within(scope).getByRole("button", { name: repos[0].name });
-    expect(popup.getAttribute("aria-haspopup")).toBe("menu");
-    fireEvent.keyDown(popup, { key: "Enter" });
-    const items = await screen.findAllByRole("menuitemradio");
-    expect(items.map((i) => i.textContent)).toEqual(repos.map((r) => r.name));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitemradio", { name: repos[1].name }));
-    });
-    expect(within(scope).getByRole("button", { name: repos[1].name })).toBeTruthy();
+    await openRepo("billing-api");
+    expect(screen.getByRole("heading", { level: 2, name: "billing-api" })).toBeTruthy();
+    expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to repositories" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Repositories" })).toBeTruthy();
+    // Another part and back again starts at the list.
+    await openRepo("shop-api");
+    fireEvent.click(screen.getByRole("button", { name: "This browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Repositories" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Repositories" })).toBeTruthy();
   });
 
   it("shows everything a repository's settings declare", async () => {
     mount();
+    await openRepo("shop-api");
     const tests = await screen.findByRole("region", { name: "Tests" });
     const api = await within(tests).findByRole("listitem", { name: "api" });
     expect(within(api).getByText("llm=mock")).toBeTruthy();
@@ -78,18 +124,20 @@ describe("SettingsPage", () => {
     expect(await within(local).findByText("DATABASE_URL")).toBeTruthy();
   });
 
-  it("shows this machine's settings on the App tab", async () => {
-    mount("app");
-    const machine = await screen.findByRole("region", { name: "This machine" });
-    expect(await within(machine).findByText("unix:///var/run/docker.sock")).toBeTruthy();
-    expect(within(machine).getByText("127.0.0.1:23357")).toBeTruthy();
+  it("shows this machine's settings, the agents' sign-in and this browser's layout", async () => {
+    mount("This machine");
+    const runtime = await screen.findByRole("region", { name: "Runtime" });
+    expect(await within(runtime).findByText("unix:///var/run/docker.sock")).toBeTruthy();
+    expect(within(runtime).getByText("127.0.0.1:23357")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     expect(screen.getByRole("region", { name: "Sign-in" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "This browser" }));
     expect(screen.getByRole("button", { name: "Reset pane sizes" })).toBeTruthy();
   });
 
   // The limits every role runs under, moved here from Agents › Permissions.
-  it("shows each agent role's fixed limits on the App tab", async () => {
-    mount("app");
+  it("shows each agent role's fixed limits under Agents", async () => {
+    mount("Agents");
     const limits = await screen.findByRole("region", { name: "Limits" });
     const table = await within(limits).findByRole("table", { name: "Limits" });
     const ask = (await within(table).findByRole("rowheader", { name: "ask" })).closest("tr")!;
@@ -110,7 +158,7 @@ describe("SettingsPage", () => {
       codex.places = codex.places.map((p) => (p.repoName === "shop-api" ? { ...p, state: "installed" } : p));
       return o;
     };
-    mount("app", client);
+    mount("Agents", client);
     const skills = await screen.findByRole("region", { name: "Skills" });
     expect(within(skills).queryByRole("link")).toBeNull();
 
@@ -126,18 +174,24 @@ describe("SettingsPage", () => {
     expect(within(codex).getByRole("button", { name: "Copy the Codex install command" })).toBeTruthy();
   });
 
-  it("picks the theme", async () => {
-    mount("app");
-    const themes = await screen.findByRole("radiogroup", { name: "Theme" });
-    expect(within(themes).getByRole("radio", { checked: true }).textContent).toBe("System");
+  // A setting with a few fixed choices is a dropdown.
+  it("picks the theme from a dropdown", async () => {
+    mount("This browser");
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    const theme = screen.getByRole("button", { name: "Theme: System" });
+    expect(theme.getAttribute("aria-haspopup")).toBe("menu");
+    fireEvent.keyDown(theme, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitemradio");
+    expect(items.map((i) => i.textContent)).toEqual(["System", "Light", "Dark"]);
     await act(async () => {
-      fireEvent.click(within(themes).getByRole("radio", { name: "Dark" }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
     });
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("button", { name: "Theme: Dark" })).toBeTruthy();
   });
 
   it("shows the runtime's version", async () => {
-    mount("app");
+    mount("This machine");
     const runtime = await screen.findByRole("region", { name: "Runtime" });
     expect(await within(runtime).findByText("v0.1.0")).toBeTruthy();
   });
@@ -148,7 +202,7 @@ describe("SettingsPage", () => {
     let applied = 0;
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
-    mount("app", {
+    mount("This machine", {
       ...mock,
       getHealth: async () => ({ version: running }),
       getUpdate: async () => ({
@@ -190,7 +244,7 @@ describe("SettingsPage", () => {
       fromSource: false,
       updating: false,
     });
-    mount("app", {
+    mount("This machine", {
       ...mock,
       getHealth: async () => ({ version: "v0.1.0" }),
       getUpdate: async () => view(),
@@ -212,7 +266,7 @@ describe("SettingsPage", () => {
 
   it("shows why a check on demand failed", async () => {
     const mock = createMockClient();
-    mount("app", {
+    mount("This machine", {
       ...mock,
       checkUpdate: async () => {
         throw new Error("download: 503");
@@ -227,7 +281,7 @@ describe("SettingsPage", () => {
 
   it("does not offer updates to a build from source", async () => {
     const mock = createMockClient();
-    mount("app", {
+    mount("This machine", {
       ...mock,
       getUpdate: async () => ({ current: "dev+abc", available: false, fromSource: true, updating: false }),
     });

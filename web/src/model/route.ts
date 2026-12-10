@@ -1,16 +1,15 @@
 // The app's pages as URL hashes (#/work/<checkout>/tests). A hash needs no
 // help from the runtime's server, and a reload or a shared link opens the
-// same page. Anything unknown opens History.
+// same page. Anything unknown opens History. Settings is a window over
+// the current page, not a page, so it has no address.
 
 export const workTabs = ["report", "tests", "changes"] as const;
 export const historyTabs = ["changes", "tree", "commit"] as const;
 export const infraTabs = ["services", "architecture"] as const;
-export const settingsTabs = ["repository", "app"] as const;
 
 export type WorkTab = (typeof workTabs)[number];
 export type HistoryTab = (typeof historyTabs)[number];
 export type InfraTab = (typeof infraTabs)[number];
-export type SettingsTab = (typeof settingsTabs)[number];
 
 export type Route =
   // file: on the Diff tab, the changed file to open, as a report links it.
@@ -19,7 +18,6 @@ export type Route =
   | { page: "agents" }
   | { page: "infra"; tab: InfraTab }
   | { page: "setup"; checkout?: string }
-  | { page: "settings"; tab: SettingsTab }
   | { page: "start" };
 
 export type Page = Route["page"];
@@ -63,8 +61,6 @@ export function parseRoute(hash: string): Route {
       return { page, tab: tabOf(infraTabs, a) };
     case "setup":
       return a ? { page, checkout: a } : { page };
-    case "settings":
-      return { page, tab: tabOf(settingsTabs, a) };
     case "start":
       return { page };
     default:
@@ -85,7 +81,6 @@ export function routeHref(r: Route): string {
       }
       return `#/history/${r.tab}` + (r.repo && r.sha ? `/${encodeURIComponent(r.repo)}/${encodeURIComponent(r.sha)}` : "");
     case "infra":
-    case "settings":
       return `#/${r.page}/${r.tab}`;
     case "setup":
       return r.checkout ? `#/setup/${encodeURIComponent(r.checkout)}` : "#/setup";

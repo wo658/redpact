@@ -8,8 +8,8 @@ import { LoginDialog } from "./LoginDialog";
 import { TokenDialog, type TokenAction } from "./TokenDialog";
 
 // SignIn: how the agents Redpact starts sign in. Settings shows it as one
-// of its groups.
-export function SignIn({ group = false }: { group?: boolean }) {
+// of its groups, in its rows: the buttons sit under the state they change.
+export function SignIn() {
   const { data, loading, error, set } = useAgentSignIn();
   const [action, setAction] = useState<TokenAction>();
   const [signingIn, setSigningIn] = useState(false);
@@ -23,52 +23,50 @@ export function SignIn({ group = false }: { group?: boolean }) {
   const closeSignIn = useCallback(() => setSigningIn(false), []);
   return (
     <section aria-labelledby="h-signin">
-      <div className={group ? "section-title set-title" : "section-title"}>
-        {group ? (
-          <h3 className="t-body t-strong" id="h-signin">
-            Sign-in
-          </h3>
-        ) : (
-          <h2 className="t-section" id="h-signin">
-            Sign-in
-          </h2>
-        )}
+      <div className="section-title set-title">
+        <h3 className="t-body t-strong" id="h-signin">
+          Sign-in
+        </h3>
       </div>
       {!data ? (
         <Status loading={loading} error={error} />
       ) : (
-        <div className="card list">
-          <div className="list-row" style={{ gridTemplateColumns: "160px minmax(0, 1fr) auto" }}>
+        <ul className="list set-list">
+          <li className="list-row set-row" aria-label="Claude setup token">
             <span className="t-strong">Claude setup token</span>
-            <span className="t-meta">{data.tokenStored ? uiCopy.signIn.tokenStored : uiCopy.signIn.tokenMissing}</span>
-            <span className="row">
-              <Button color="primary" variant="soft" size="sm" pill onClick={() => setSigningIn(true)}>
-                {data.tokenStored ? "Sign in again…" : uiCopy.signIn.signIn}
-              </Button>
-              {data.tokenStored ? (
-                <>
-                  <Button color="secondary" variant="outline" size="sm" pill onClick={() => setAction("replace")}>
-                    Replace token…
-                  </Button>
-                  <Button color="secondary" variant="ghost" size="sm" pill onClick={() => setAction("remove")}>
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                <Button color="secondary" variant="outline" size="sm" pill onClick={() => setAction("store")}>
-                  Store token…
+            <span className="set-main">
+              <span className="t-meta">{data.tokenStored ? uiCopy.signIn.tokenStored : uiCopy.signIn.tokenMissing}</span>
+              <span className="row set-actions">
+                <Button color="primary" variant="soft" size="sm" pill onClick={() => setSigningIn(true)}>
+                  {data.tokenStored ? "Sign in again…" : uiCopy.signIn.signIn}
                 </Button>
-              )}
+                {data.tokenStored ? (
+                  <>
+                    <Button color="secondary" variant="outline" size="sm" pill onClick={() => setAction("replace")}>
+                      Replace token…
+                    </Button>
+                    <Button color="secondary" variant="ghost" size="sm" pill onClick={() => setAction("remove")}>
+                      Remove
+                    </Button>
+                  </>
+                ) : (
+                  <Button color="secondary" variant="outline" size="sm" pill onClick={() => setAction("store")}>
+                    Store token…
+                  </Button>
+                )}
+              </span>
             </span>
-          </div>
-          <div className="list-row" style={{ gridTemplateColumns: "160px minmax(0, 1fr)" }}>
+          </li>
+          <li className="list-row set-row" aria-label="Codex CLI">
             <span className="t-strong">Codex CLI</span>
-            <span className="t-meta">
-              Run <code>codex login</code> in a terminal on this machine with the account that runs Redpact. Check your session with{" "}
-              <code>codex login status</code>.
+            <span className="set-main t-meta">
+              <span>
+                Run <code>codex login</code> in a terminal on this machine with the account that runs Redpact. Check your session with{" "}
+                <code>codex login status</code>.
+              </span>
             </span>
-          </div>
-        </div>
+          </li>
+        </ul>
       )}
       {signingIn && <LoginDialog onClose={closeSignIn} onDone={onSignedIn} />}
       {action && (
