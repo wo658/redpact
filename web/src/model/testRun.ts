@@ -34,7 +34,9 @@ export interface FailureCard {
 
 // failureCards lists a run's new failures. Of a test that fails only here,
 // the cases the base passes or lacks; when its cases were not compared,
-// every failed case.
+// every failed case. A test with no failed cases gets none: its own row
+// already says it is a new failure and opens its whole log, and a card
+// keyed by its name would be picked together with it.
 export function failureCards(run: Run): FailureCard[] {
   return run.tests.flatMap((t): FailureCard[] => {
     if (t.result !== "failed" || t.state !== "new_failure") {
@@ -42,7 +44,7 @@ export function failureCards(run: Run): FailureCard[] {
     }
     const cases = (t.cases ?? []).map((c, i) => ({ c, i })).filter(({ c }) => c.status === "failed");
     if (cases.length === 0) {
-      return [{ key: t.name, test: t.name, name: t.name, group: t.command }];
+      return [];
     }
     const compared = cases.some(({ c }) => c.state !== undefined);
     return cases

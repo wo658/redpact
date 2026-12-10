@@ -52,11 +52,8 @@ describe("failureCards", () => {
   it.each<[string, TestRun[], { name: string; group: string; test: string; caseIndex?: number }[]]>([
     ["no failures", [mk({})], []],
     ["a failure the base shares is not new", [failed({ state: "broken_on_base" })], []],
-    [
-      "a new failure without cases is the test itself",
-      [failed({ name: "api", command: "./gradlew apiTest" })],
-      [{ name: "api", group: "./gradlew apiTest", test: "api" }],
-    ],
+    // Its own row already says so; a card under it would only repeat it.
+    ["a new failure without cases has no card", [failed({ name: "api", command: "./gradlew apiTest" })], []],
     [
       "compared cases: only the new ones, by their index",
       [
