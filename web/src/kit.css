@@ -3831,3 +3831,81 @@
     }
   }
 }
+
+/* Toolbar in a narrow pane, as a window snapped to half a small laptop's
+   screen. It asks the main pane's width, not the window's, so an open
+   sidebar counts. The middle stops being centered so the title takes the
+   slack and the tools keep their size; segments drop their wide minimum.
+   Narrower still, the view switch takes a row of its own under the title
+   and the tools, its segments sharing the width, as an iPhone's do. */
+@layer app {
+  .shell-main {
+    container: main / inline-size;
+  }
+  @container main (max-width: 760px) {
+    .page .ph {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .ph-views .tab,
+    .ph-views .repo-picker button {
+      min-width: 0;
+      padding: 0 12px;
+    }
+    .page .ph-text {
+      align-items: center;
+    }
+    /* The count alone, in a capsule as the toolbar's other groups. */
+    .ph-text .side-count {
+      min-width: 24px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--toolbar-fill);
+      font: 500 0.75rem/24px var(--sans);
+      text-align: center;
+    }
+    .ph-views .tab-lines,
+    .ph-text .side-count-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @container main (max-width: 640px) {
+    .page .ph {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "text actions"
+        "views views";
+      row-gap: 0;
+      padding-bottom: 8px;
+    }
+    .page .ph-text {
+      grid-area: text;
+      min-height: 52px;
+    }
+    .page .ph-actions {
+      grid-area: actions;
+    }
+    .page .ph-views {
+      grid-area: views;
+      justify-self: stretch;
+    }
+    .page .ph-views:empty {
+      display: none;
+    }
+    .ph-views :is(.tabs, .repo-picker) {
+      flex: 1;
+    }
+    .ph-views .tab,
+    .ph-views .repo-picker button {
+      flex: 1;
+    }
+  }
+  .side-count {
+    white-space: nowrap;
+  }
+}

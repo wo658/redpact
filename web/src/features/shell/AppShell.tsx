@@ -222,7 +222,10 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     <>
       {sidebarToggle}
       {compact && !offline && Boolean(inbox?.counts.needs_you) && (
-        <span className="side-count t-meta">{inbox?.counts.needs_you} need you</span>
+        <span className="side-count t-meta">
+          {inbox?.counts.needs_you}
+          <span className="side-count-label"> need you</span>
+        </span>
       )}
     </>
   ) : null;

@@ -39,7 +39,7 @@ export function Tabs({ label, panel, tabs }: { label: string; panel: string; tab
             </span>
           )}
           {t.lines && (
-            <span className="tab-count">
+            <span className="tab-count tab-lines">
               <span className="add">+{t.lines.added}</span> <span className="del">−{t.lines.deleted}</span>
             </span>
           )}
