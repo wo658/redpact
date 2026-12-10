@@ -63,11 +63,26 @@ describe("App", () => {
     expect(within(sidebar()).queryByText("Sample data") !== null).toBe(shown);
   });
 
-  it("keeps the sidebar beside the page with no button to hide it", async () => {
+  it("hides the sidebar from its round button and keeps the choice", async () => {
+    // Node may lack storage; the choice lives in this one.
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+    });
     mount();
     await screen.findByRole("heading", { name: "History" });
-    expect(sidebar()).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
+    // jsdom has no `inert` property, only the attribute.
+    const folded = () => document.getElementById("workspace-sidebar")!.hasAttribute("inert");
+    expect(folded()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(folded()).toBe(true);
+    cleanup();
+    mount();
+    await screen.findByRole("heading", { name: "History" });
+    expect(folded()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(folded()).toBe(false);
   });
 
   it("lays out the sidebar: project, pages, then worktree status groups", async () => {

@@ -103,10 +103,11 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
   const query = "(max-width: 960px)";
   const [compact, setCompact] = useState(() => window.matchMedia?.(query).matches ?? false);
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggle = useRef<HTMLButtonElement>(null);
-  // The sidebar always shows beside the page, as the design draws it; only
-  // a narrow window folds it into a drawer.
-  const visible = compact ? drawer : true;
+  // A wide window shows the sidebar beside the page until its button folds
+  // it away; a narrow one keeps it in a drawer.
+  const visible = compact ? drawer : !collapsed;
   const dismiss = useCallback(() => {
     setDrawer(false);
     toggle.current?.focus();
@@ -148,7 +149,12 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     };
   }, [drawer, dismiss]);
   function toggleSidebar() {
-    setDrawer(!drawer);
+    if (compact) {
+      setDrawer(!drawer);
+      return;
+    }
+    setCollapsed(!collapsed);
+    writeCollapsed(!collapsed);
   }
 
   let content;
@@ -184,16 +190,20 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     );
   }
 
+  // In a wide window one button serves both places: beside the project
+  // while the sidebar shows, at the toolbar's left end once it is folded.
+  // It is the same element in both, so it glides between them.
+  const [open, shut] = compact ? ["Close sidebar", "Open sidebar"] : ["Hide sidebar", "Show sidebar"];
   const sidebarToggle = (
     <button
-      className="sidebar-toggle"
+      className={compact ? "sidebar-toggle" : "sidebar-toggle sidebar-toggle-float"}
       type="button"
       ref={toggle}
       onClick={toggleSidebar}
       aria-expanded={visible}
       aria-controls="workspace-sidebar"
-      aria-label={visible ? "Close sidebar" : "Open sidebar"}
-      title={visible ? "Close sidebar" : "Open sidebar"}
+      aria-label={visible ? open : shut}
+      title={visible ? open : shut}
     >
       <PanelLeft className="icon" aria-hidden="true" />
     </button>
@@ -209,11 +219,14 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     </>
   ) : null;
   return (
-    <div className="rp shell">
+    <div className={!compact && collapsed ? "rp shell is-collapsed" : "rp shell"}>
       {drawer && <div className="sidebar-backdrop" onClick={dismiss} />}
+      {!compact && sidebarToggle}
       <div
         id="workspace-sidebar"
-        hidden={!visible}
+        className={!compact && collapsed ? "side-frame is-collapsed" : "side-frame"}
+        hidden={compact && !drawer}
+        inert={!visible}
         onClick={(event) => {
           if (drawer && event.target instanceof Element && event.target.closest("a[href]")) {
             dismiss();
@@ -258,6 +271,23 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
       {toast && <Toast key={toast.key} text={toast.text} action={toast.action} onDone={() => setToast(undefined)} />}
     </div>
   );
+}
+
+// The folded sidebar is a per-browser convenience; storage may be off.
+const collapsedKey = "redpact.sidebarCollapsed";
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(collapsedKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeCollapsed(collapsed: boolean) {
+  try {
+    localStorage.setItem(collapsedKey, collapsed ? "1" : "0");
+  } catch {
+    // Only the choice is lost; the sidebar still folds.
+  }
 }
 
 // useRuntimeUpdate returns the runtime's version once it differs from the

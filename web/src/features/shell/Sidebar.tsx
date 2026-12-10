@@ -40,7 +40,11 @@ export function Sidebar({
   const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});
   return (
     <nav className="side" aria-label="Workspace">
-      {!offline && project && <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />}
+      {/* The shell's round sidebar button floats over the room kept at the
+          head's right end, beside the project. */}
+      <div className="side-head">
+        {!offline && project && <ProjectSwitcher projects={projects} current={project} onPick={onPickProject} />}
+      </div>
 
       <div className="side-nav">
         {showStart && (

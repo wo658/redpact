@@ -2958,8 +2958,8 @@
     border-top: 0;
   }
 
-  /* The sidebar toggle sits at the toolbar's left end when the sidebar is
-     hidden or the window is narrow, as Finder's does. */
+  /* In a narrow window the drawer's button sits at the toolbar's left end,
+     as Finder's does. */
   .ph-text > .sidebar-toggle {
     margin-left: -8px;
   }
@@ -3545,5 +3545,90 @@
     width: 14px;
     height: 14px;
     flex: none;
+  }
+}
+
+/* Folding the sidebar. The frame narrows to nothing while the sidebar keeps
+   its width inside it, so the rows slide out rather than squeeze, and the
+   one round button glides from beside the project to the toolbar's left
+   end on the same curve; the toolbar's title makes room for it. */
+@layer app {
+  .shell {
+    --side-width: 240px;
+    --side-ease: 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .side-frame {
+    flex: none;
+    width: var(--side-width);
+    overflow: clip;
+    transition:
+      width var(--side-ease),
+      visibility 0s;
+  }
+  .side-frame.is-collapsed {
+    width: 0;
+    visibility: hidden;
+    transition:
+      width var(--side-ease),
+      visibility 0s 280ms;
+  }
+  .side-head {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 48px;
+    padding-right: 40px;
+  }
+  .side-head > .side-project {
+    flex: 1 1 auto;
+  }
+  .sidebar-toggle-float {
+    position: fixed;
+    z-index: 6;
+    top: var(--toggle-top-open);
+    left: var(--toggle-left-open);
+    border: 1px solid var(--border);
+    background: light-dark(var(--surface), rgb(255 255 255 / 10%));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    transition:
+      top var(--side-ease),
+      left var(--side-ease),
+      background-color 120ms,
+      color 120ms;
+  }
+  .shell {
+    --toggle-top-open: 20px;
+    --toggle-left-open: calc(var(--side-width) - 12px - 32px);
+    --toggle-top-shut: 10px;
+    --toggle-left-shut: 12px;
+  }
+  .shell.is-collapsed .sidebar-toggle-float {
+    top: var(--toggle-top-shut);
+    left: var(--toggle-left-shut);
+  }
+  .shell .page .ph-text {
+    transition: padding-left var(--side-ease);
+  }
+  .shell.is-collapsed .page .ph-text {
+    padding-left: 36px;
+  }
+  .shell.is-collapsed .shell-main {
+    border-inline-start-color: transparent;
+  }
+  @media (max-width: 960px) {
+    .side-frame {
+      width: auto;
+      overflow: visible;
+    }
+    .side-head {
+      padding-right: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .side-frame,
+    .sidebar-toggle-float,
+    .shell .page .ph-text {
+      transition: none;
+    }
   }
 }
