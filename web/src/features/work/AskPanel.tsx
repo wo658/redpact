@@ -123,12 +123,12 @@ export function AskPanel({
             description={uiCopy.askPanel.introduction}
           />
         )}
-        {outdated && <p className="t-meta tone-warn">{uiCopy.askPanel.versionChanged(reviewed, version)}</p>}
+        {outdated && <p className="t-meta">{uiCopy.askPanel.versionChanged(reviewed, version)}</p>}
         {shown?.turns.map((t) => (
           <Turn key={t.id} record={t} onUseAnswer={outdated ? null : onUseAnswer} />
         ))}
         {refusal && (
-          <p role="alert" className="tone-fail">
+          <p role="alert" className="tone-idle">
             {refusal}
           </p>
         )}
@@ -162,8 +162,8 @@ export function AskPanel({
         )}
         <Button
           type="submit"
-          color="secondary"
-          variant="soft"
+          color={question.trim() === "" ? "secondary" : "primary"}
+          variant={question.trim() === "" ? "soft" : "solid"}
           size="sm"
           pill
           uniform
@@ -212,14 +212,14 @@ function Turn({ record, onUseAnswer }: { record: AgentRecord; onUseAnswer: ((tex
             item.kind === "text" ? (
               <MessageResponse key={i} text={item.text ?? ""} />
             ) : (
-              <p key={i} className="ask-text mono tone-fail">
+              <p key={i} className="ask-text mono tone-idle">
                 {item.text}
               </p>
             ),
           )}
           {running && <p className="t-meta">Answering…</p>}
           {output.error && <Status loading={false} error={output.error} />}
-          {ended && <p className="tone-fail">{ended}</p>}
+          {ended && <p className="tone-idle">{ended}</p>}
           {record.state === "exited" && answer && onUseAnswer && (
             <div>
               <Button color="secondary" variant="outline" size="sm" pill onClick={() => onUseAnswer(answer)}>

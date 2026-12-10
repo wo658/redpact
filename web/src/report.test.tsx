@@ -246,6 +246,19 @@ describe("work header and report", () => {
     expect(retest).toHaveBeenCalledTimes(1);
   });
 
+  // Tests that could not run leave nothing to judge, so running them is the
+  // next step on every tab, not only on Tests.
+  it("runs the tests again from the report when they could not run", async () => {
+    const client = createMockClient();
+    const retest = vi.spyOn(client, "retest");
+    mount(client);
+    await openReport("feat/stock-alerts");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Run tests" }));
+    });
+    expect(retest).toHaveBeenCalledTimes(1);
+  });
+
   it("offers blocked work's Merge, and a fix built from its failed cases from the Ask composer", async () => {
     const client = createMockClient();
     const requestChanges = vi.spyOn(client, "requestChanges");

@@ -2,13 +2,14 @@ import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { LoadingIndicator } from "@openai/apps-sdk-ui/components/Indicator";
 import type { StateTone } from "../model/inbox";
 
-// The SDK Badge color for each tone.
+// The SDK Badge color for each tone: red only for what blocks a merge, blue
+// for work under way, grey for the rest, as macOS draws status.
 export const badgeColor = {
-  pass: "success",
+  pass: "secondary",
   fail: "danger",
-  warn: "warning",
+  warn: "secondary",
   run: "info",
-  info: "info",
+  info: "secondary",
   idle: "secondary",
 } as const satisfies Record<StateTone, string>;
 
@@ -22,11 +23,7 @@ export function StateBadge({ label, tone }: { label: string; tone: StateTone }) 
   );
 }
 
-// StateDot is the same tone as a dot, for the sidebar.
+// StateDot is the same tone as an 8px dot, for the sidebar.
 export function StateDot({ label, tone }: { label: string; tone: StateTone }) {
-  return (
-    <span className={`tone-${tone}`} role="img" aria-label={label}>
-      ●
-    </span>
-  );
+  return <span className={`state-dot tone-${tone}`} role="img" aria-label={label} />;
 }

@@ -168,7 +168,7 @@ function LevelIcon({ level }: { level: "ok" | "error" | "warning" }) {
   }
   return (
     <CircleAlert
-      className={`icon ${level === "error" ? "tone-fail" : "tone-warn"}`}
+      className={`icon ${level === "error" ? "tone-idle" : "tone-warn"}`}
       aria-label={level === "error" ? "Missing" : "Warning"}
     />
   );
@@ -332,7 +332,7 @@ function ReposStep({ rows, onNext }: { rows: RepoRow[]; onNext: () => void }) {
           </Button>
         </div>
         {error && (
-          <p className="t-meta tone-fail" role="alert">
+          <p className="t-meta tone-idle" role="alert">
             {error}
           </p>
         )}
