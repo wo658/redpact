@@ -2496,33 +2496,63 @@
     padding: 0;
     font: 500 0.75rem/1 var(--mono);
   }
-  /* The branch is the window's title; it opens its own copy menu. It is
-     drawn as the toolbar's other groups are, one grey capsule of their
-     height. */
-  .branch-menu {
+  /* Every toolbar's title is a chip: a page's name or a work's branch,
+     opening a menu of where else to go. It is drawn as the toolbar's other
+     groups are, one grey capsule of their height. */
+  .head-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     min-width: 0;
     height: 36px;
     padding: 0 12px 0 16px;
     border-radius: 999px;
     background: var(--toolbar-fill);
-    font: 600 0.8125rem/1.125rem var(--mono);
+    font: 600 0.8125rem/1.125rem var(--sans);
     color: var(--text);
     cursor: pointer;
   }
-  .branch-menu:hover,
-  .branch-menu[aria-expanded="true"] {
+  .head-chip.branch-menu {
+    font-family: var(--mono);
+  }
+  .head-chip:hover,
+  .head-chip[aria-expanded="true"] {
     background: color-mix(in srgb, var(--text) 6%, var(--toolbar-fill));
   }
-  .branch-menu .icon {
+  .head-chip .icon {
     flex: none;
     color: var(--muted);
   }
-  .ph .t-title:has(> .branch-menu) {
+  .head-chip .head-chip-lead {
+    color: var(--text);
+  }
+  .head-chip .state-dot {
+    flex: none;
+  }
+  .ph .t-title:has(> .head-chip) {
     min-width: 0;
     display: flex;
+    align-items: center;
+  }
+  .ph-trail-sep {
+    padding: 0 8px;
+    color: var(--muted);
+    font-weight: 400;
+    white-space: pre;
+  }
+  .head-menu-row {
+    width: 100%;
+    gap: 8px;
+  }
+  .head-menu-row .icon {
+    color: var(--muted);
+  }
+  .head-menu-label {
+    flex: 1 1 auto;
+  }
+  .head-menu-group {
+    padding: 8px 12px 4px;
+    color: var(--muted);
   }
   .ask-compose {
     position: relative;

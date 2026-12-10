@@ -3,6 +3,7 @@ import { Bot, Check, ChevronsUpDown, Database, History, ListChecks, Rocket, Sett
 import type { Inbox, Project } from "../../api/types";
 import { workGroups, workState } from "../../model/inbox";
 import { routeHref, type Page, type Route } from "../../model/route";
+import type { HeaderNav } from "../../ui/HeaderNav";
 import { StateDot } from "../../ui/StateBadge";
 
 const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
@@ -11,6 +12,39 @@ const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
   { page: "infra", label: "Infra", icon: Database, to: { page: "infra", tab: "services" } },
   { page: "setup", label: "Set up", icon: ListChecks, to: { page: "setup" } },
 ];
+
+// headerNav is the sidebar's pages and worktrees for the toolbars' chips:
+// the same lists, words and links, so a folded sidebar loses no way on.
+export function headerNav(
+  route: Route,
+  inbox: Inbox | undefined,
+  words: { infra: { word: string } | null; setup: { word: string } | null },
+): HeaderNav {
+  return {
+    pages: nav.map((n) => ({
+      label: n.label,
+      icon: n.icon,
+      href: routeHref(n.to),
+      current: route.page === n.page,
+      word: n.page === "infra" || n.page === "setup" ? words[n.page]?.word : undefined,
+    })),
+    work: workGroups(inbox?.rows ?? []).map((g) => ({
+      title: g.title,
+      rows: g.rows.map((r) => {
+        const state = workState(r);
+        const on = route.page === "work" && route.checkout === r.checkoutId;
+        return {
+          id: r.checkoutId,
+          branch: r.branch,
+          href: routeHref(on ? route : { page: "work", checkout: r.checkoutId, tab: state.tab }),
+          state: { label: state.label, tone: state.tone },
+          note: state.note,
+          current: on,
+        };
+      }),
+    })),
+  };
+}
 
 export function Sidebar({
   route,

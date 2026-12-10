@@ -41,7 +41,7 @@ export function SetupPage({ repos, checkoutId }: { repos: Repo[]; checkoutId?: s
   // stays in the centred column every page shares.
   return (
     <div className="page compact-page page-fill">
-      <PageHeader title={picked ? `Set up / ${picked.repo.name}` : "Set up"}>
+      <PageHeader title="Set up" trail={picked?.repo.name}>
         {picked?.checkout && <span className="t-meta mono">{picked.checkout.branch} · claude</span>}
       </PageHeader>
       <div className="setup">
