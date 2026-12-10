@@ -267,7 +267,7 @@ describe("App", () => {
     // An old link to a removed Agents tab still opens the page.
     await go("#/agents/skills");
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(await screen.findByRole("table", { name: "Agents Redpact started" })).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Agents Redpact started" })).toBeTruthy();
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });

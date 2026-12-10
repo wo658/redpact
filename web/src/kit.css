@@ -1065,11 +1065,48 @@
   }
   /* Service row and the worktree copies table. */
   /* Name and its line on the left, the state at the far right. */
+  /* As the design draws Services: rows on hairlines inset 16px from the
+     panel's edges, 48px high, the name 13px/500, a 96px state badge. */
+  .svc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 16px 16px;
+  }
+  .svc-panel.is-centered {
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 52px);
+    box-sizing: border-box;
+  }
+  .svc-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .svc-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+  .svc-row:first-child {
+    border-top: 0;
+  }
+  .svc-title {
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
   .svc-row > .Badge {
-    justify-self: end;
+    width: 96px;
+    justify-content: flex-start;
   }
   .svc-name {
     display: flex;
@@ -1136,7 +1173,6 @@
   .ag-pane > .log {
     flex: 1 1 auto;
     min-height: 0;
-    border-radius: 0 0 var(--r-lg) var(--r-lg);
   }
   .ag-list {
     flex: none;
@@ -1984,7 +2020,7 @@
     --badge-text-color: light-dark(var(--orange-700), var(--orange-300));
   }
   /* The SDK's danger icon badge keeps a light fill in dark mode. */
-  [data-theme="dark"] .EmptyMessage-IconBadge[data-color="danger"] {
+  [data-theme="dark"] .state-icon.is-danger {
     --badge-background-color: var(--color-background-danger-soft-alpha);
   }
   /* Verdict banners: only the title and icon carry the color. */
@@ -2159,8 +2195,8 @@
     }
     .runs-layout > .side-splitter {
       display: block;
-      width: 1px;
-      background: var(--border);
+      width: 8px;
+      background: transparent;
     }
     .runs-layout > .side-splitter::after {
       content: "";
@@ -2545,14 +2581,110 @@
 /* Beside the picked run, the list keeps the columns a person scans: the
    run's kind, branch, state, start and its Stop. The rest shows in the run. */
 @layer app {
-  @container (min-width: 860px) {
-    .runs-layout > .ag-list .c-opt {
-      display: none;
-    }
-    .runs-layout > .ag-list :is(td, th) {
-      padding-left: 12px;
-      padding-right: 12px;
-    }
+  /* As the design draws Runs: a 600px list of rounded rows, no rules
+     between them, beside the picked run's output. */
+  .ag-list {
+    padding: 8px 16px 16px;
+  }
+  .ag-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ag-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto auto auto auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 8px 10px; /* off-grid: the design's run row inset */
+    border-radius: 14px;
+    cursor: pointer;
+    font-size: 0.8125rem;
+  }
+  .ag-row:hover {
+    background: var(--hover);
+  }
+  .ag-row.is-on {
+    background: var(--pick);
+  }
+  [data-list]:focus-within .ag-row.is-on,
+  .page:not(:has([data-list]:focus-within)) [data-list="main"] .ag-row.is-on {
+    --text: #ffffff;
+    --muted: rgb(255 255 255 / 80%);
+    background: var(--color-background-primary-solid);
+    color: #ffffff;
+  }
+  [data-list]:focus-within .ag-row.is-on :is(.Badge, .Button),
+  .page:not(:has([data-list]:focus-within)) [data-list="main"] .ag-row.is-on :is(.Badge, .Button) {
+    background: rgb(255 255 255 / 20%);
+    border-color: transparent;
+    box-shadow: none;
+    color: #ffffff;
+  }
+  .ag-role,
+  .ag-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ag-role {
+    gap: 0;
+  }
+  .ag-role .ag-pick {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .ag-work {
+    display: flex;
+    align-items: center;
+    gap: 6px; /* off-grid: the design's gap before a version */
+    min-width: 0;
+  }
+  .ag-branch {
+    font: 400 0.8125rem/1.125rem var(--mono);
+  }
+  .ag-branch .branch-prefix {
+    color: var(--muted);
+  }
+  .ag-branch .branch-name {
+    font-weight: 500;
+  }
+  .ag-num {
+    font: 400 0.75rem/1rem var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .ag-stop {
+    display: flex;
+    justify-content: flex-end;
+    width: 56px;
+  }
+  .ag-pane {
+    gap: 8px;
+    padding: 16px 16px 16px 8px;
+  }
+  .ag-pane-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 4px;
+    min-width: 0;
+  }
+  .ag-pane-head h2 {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .ag-pane > .log {
+    border-radius: 18px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+    padding: 12px 16px;
+    white-space: pre;
+    overflow-wrap: normal;
   }
 }
 @layer app {
@@ -2773,16 +2905,51 @@
   .state {
     padding: 40px 24px;
   }
-  .state .Title,
-  .state [class*="Title"] {
-    font-size: 0.9375rem;
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .state-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .state-icon > svg {
+    width: 24px;
+    height: 24px;
+  }
+  .state-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 384px;
+  }
+  .state-title {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
     font-weight: 500;
     letter-spacing: -0.01em;
   }
-  .state [class*="Description"] {
+  .state-desc {
     font-size: 0.8125rem;
     line-height: 1.625;
-    margin-top: 4px;
+    color: var(--muted);
+  }
+  .state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
   }
 
   /* Pane dividers are invisible at rest. */
@@ -3288,5 +3455,14 @@
   .toast-btn svg {
     width: 12px;
     height: 12px;
+  }
+}
+
+/* Badges carry their state's icon, 14px, as the design draws them. */
+@layer app {
+  .state-badge > .state-badge-icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
   }
 }

@@ -29,6 +29,17 @@ import { TestsPage } from "../tests/TestsPage";
 import { WorkPage } from "../work/WorkPage";
 import { Sidebar } from "./Sidebar";
 
+// What the toolbar calls each page when the page itself cannot draw.
+const pageNames: Record<Route["page"], string> = {
+  history: "History",
+  agents: "Agents",
+  infra: "Infra",
+  setup: "Set up",
+  settings: "Settings",
+  start: "Get started",
+  work: "",
+};
+
 // AppShell is the window: the sidebar, and the page the URL names beside it.
 // Without the runtime there is nothing to show but how to start it.
 export function AppShell({ sample = false }: { sample?: boolean }) {
@@ -146,7 +157,8 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
     content = (
       <>
         <div className="page compact-page page-bare">
-          <PageHeader title="" />
+          {/* The page's name stays, as the design draws it. */}
+          <PageHeader title={pageNames[route.page]} />
         </div>
         <AppOffline onRetry={health.refresh} />
       </>
