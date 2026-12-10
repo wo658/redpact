@@ -278,22 +278,21 @@ describe("App", () => {
     });
     expect(document.documentElement.style.fontSize).toBe("18px");
     expect(
-      within(await screen.findByRole("listitem", { name: "claude" })).getByText(
-        "npx skills add wo658/redpact --skill redpact -a claude-code -g",
-      ),
+      within(await screen.findByRole("listitem", { name: "Codex" })).getByText("npx skills add wo658/redpact --skill redpact -a codex -g"),
     ).toBeTruthy();
     await go("#/settings/repository");
     expect(await screen.findByRole("listitem", { name: "unit" })).toBeTruthy();
   });
 
-  it("shows Infra's services and Agents' tabs", async () => {
+  it("shows Infra's services and the agents' runs", async () => {
     mount();
     await go("#/infra/services");
     expect(await screen.findByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
     expect(await screen.findByText("postgres")).toBeTruthy();
+    // An old link to a removed Agents tab still opens the page.
     await go("#/agents/skills");
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Skills");
+    expect(await screen.findByRole("table", { name: "Agents Redpact started" })).toBeTruthy();
     await go("#/setup");
     expect(await screen.findByRole("heading", { level: 1, name: /^Set up/ })).toBeTruthy();
   });

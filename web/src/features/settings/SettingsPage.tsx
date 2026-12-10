@@ -4,7 +4,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Check, ChevronRight, ChevronsUpDown, Copy } from "lucide-react";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   useAgentLimits,
   useEnvironment,
@@ -17,8 +17,11 @@ import {
   useUpdate,
 } from "../../api/queries";
 import { useClient } from "../../api/context";
-import type { DeclaredTest, MachineSettings, Project, Repo, RepoTests, SkillPlace } from "../../api/types";
+import type { AgentLimits, DeclaredTest, MachineSettings, Project, Repo, RepoTests, SkillAgent } from "../../api/types";
+import { limitsRow } from "../../model/limits";
 import { routeHref, settingsTabs, type SettingsTab } from "../../model/route";
+import { skillSummary } from "../../model/skills";
+import { Status } from "../../ui/status";
 import { DEFAULT_TEXT_SCALE, TEXT_SCALES, scaleLabel, type TextScale } from "../../model/textSize";
 import { copyText } from "../../ui/clipboard";
 import { PageHeader } from "../../ui/PageHeader";
@@ -664,93 +667,124 @@ function PullRequests({ repos }: { repos: Repo[] }) {
   );
 }
 
-// AgentSkills: whether the entry skill is installed for you, and the
-// command that installs it for every project. Agents › Skills shows it per
-// repository.
-const skillStateLabels: Record<string, string> = {
-  installed: "Installed",
-  not_installed: "Not installed",
-  no_worktree: "Folder is gone",
-};
-
+// AgentSkills: whether each coding agent finds the entry skill, and the
+// command that installs it for you where it does not. Redpact never writes
+// the skill.
 function AgentSkills({ project }: { project: Project }) {
   const { data } = useSkills(project.id);
-  const userPlace = (target: string) => data?.agents.find((a) => a.target === target)?.places.find((p) => p.scope === "user");
   return (
-    <Group
-      id="s-skills"
-      title="Skills"
-      control={
-        <a className="set-link" href={routeHref({ page: "agents", tab: "skills" })}>
-          Agents · Skills
-          <ChevronRight className="icon" aria-hidden="true" />
-        </a>
-      }
-    >
-      <InstallRow target="claude" place={userPlace("claude")} />
-      <InstallRow target="codex" place={userPlace("codex")} />
+    <Group id="s-skills" title="Skills" note={uiCopy.settingsPage.skillsHelp}>
+      {data?.agents.map((a) => (
+        <InstallRow key={a.target} agent={a} />
+      ))}
     </Group>
   );
 }
 
-function InstallRow({ target, place }: { target: "claude" | "codex"; place?: SkillPlace }) {
-  const state = place?.state;
-  const userInstall = place?.install ?? "";
+function InstallRow({ agent }: { agent: SkillAgent }) {
+  const s = skillSummary(agent);
   const [copied, setCopied] = useState(false);
-  const copy = () =>
-    copyText(userInstall).then(
+  const copy = (command: string) =>
+    copyText(command).then(
       () => setCopied(true),
       () => setCopied(false),
     );
   return (
     <Row
-      label={target}
+      label={s.label}
       main={
         <>
-          {state && <span>{skillStateLabels[state] ?? state} for you</span>}
-          {userInstall && <Code>{userInstall}</Code>}
+          <span>{s.state}</span>
+          {s.install && <Code>{s.install}</Code>}
+          {s.repos && <Meta>{s.repos}</Meta>}
         </>
       }
       end={
-        <Button
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          pill
-          uniform
-          aria-label={copied ? "Copied" : `Copy the ${target} install command`}
-          onClick={() => void copy()}
-        >
-          {copied ? <Check className="icon" aria-hidden="true" /> : <Copy className="icon" aria-hidden="true" />}
-        </Button>
+        s.install && (
+          <Button
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            pill
+            uniform
+            aria-label={copied ? "Copied" : `Copy the ${s.label} install command`}
+            onClick={() => void copy(s.install!)}
+          >
+            {copied ? <Check className="icon" aria-hidden="true" /> : <Copy className="icon" aria-hidden="true" />}
+          </Button>
+        )
       }
     />
   );
 }
 
+// Limits: what each agent Redpact starts may do. The runtime fixes them;
+// no setting widens them, so the table only shows them.
 function Limits() {
-  const { data } = useAgentLimits();
+  const { data, loading, error } = useAgentLimits();
   return (
-    <Group
-      id="s-limits"
-      title="Limits"
-      control={
-        <a className="set-link" href={routeHref({ page: "agents", tab: "permissions" })}>
-          Agents · Permissions
-          <ChevronRight className="icon" aria-hidden="true" />
-        </a>
-      }
-    >
-      <Row
-        label="Every agent"
-        main={
-          <>
-            <span>{data ? `${data.timeoutMinutes} min each · Redpact does every Git write` : "…"}</span>
-            <Meta>{uiCopy.settingsPage.agentLimits}</Meta>
-          </>
-        }
-      />
-    </Group>
+    <section aria-labelledby="s-limits">
+      <div className="section-title set-title">
+        <h3 className="t-body t-strong" id="s-limits">
+          Limits
+        </h3>
+      </div>
+      {data ? <LimitsTable limits={data} /> : <Status loading={loading} error={error} />}
+    </section>
+  );
+}
+
+function LimitsTable({ limits }: { limits: AgentLimits }) {
+  return (
+    <>
+      <p className="t-meta set-note">{uiCopy.settingsPage.harnessLimits(limits.harness === "claude" ? "Claude Code" : limits.harness)}</p>
+      <div className="card">
+        <table className="ag-table" aria-label="Limits">
+          <thead>
+            <tr className="t-label">
+              <th scope="col">Role</th>
+              <th scope="col">Writes</th>
+              <th scope="col">Commands and tools</th>
+              <th scope="col">Network</th>
+              <th scope="col">Time limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {limits.roles.map((r) => {
+              const row = limitsRow(r, limits.timeoutMinutes);
+              return (
+                <tr key={r.role}>
+                  <th scope="row">{r.role}</th>
+                  <td>{row.writes}</td>
+                  <td style={{ whiteSpace: "normal" }}>
+                    {row.tools.map((t, i) => (
+                      <Fragment key={t.text}>
+                        {i > 0 && ", "}
+                        {t.code ? <code>{t.text}</code> : t.text}
+                      </Fragment>
+                    ))}
+                    {row.commits && "; Redpact commits"}
+                  </td>
+                  <td>{row.network}</td>
+                  <td>{row.time}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="t-meta card-note">
+        {uiCopy.settingsPage.unreadablePaths(
+          limits.unreadable.map((p, i) => (
+            <Fragment key={p}>
+              {i > 0 && ", "}
+              <code>{p}</code>
+            </Fragment>
+          )),
+          limits.dataFolderUnreadable && " and Redpact's data folder",
+        )}
+      </p>
+    </>
   );
 }
 

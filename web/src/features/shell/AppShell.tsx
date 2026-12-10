@@ -16,7 +16,7 @@ import { uiCopy } from "../../ui/copy";
 import { Toast, type ToastAction } from "../../ui/Toast";
 import { AgentsPage } from "../agents/AgentsPage";
 import { LoginDialog } from "../agents/LoginDialog";
-import { SignIn } from "../agents/PermissionsTab";
+import { SignIn } from "../agents/SignIn";
 import { ChangesPage } from "../changes/ChangesPage";
 import { CommitFiles } from "../changes/FilesAndDiff";
 import { HistoryPage } from "../history/HistoryPage";
@@ -311,7 +311,7 @@ function PageFor({ route, project, repos, onCopied }: { route: Route; project: P
         />
       );
     case "agents":
-      return <AgentsPage key={project.id} project={project} tab={route.tab} />;
+      return <AgentsPage key={project.id} project={project} />;
     case "infra":
       return <InfraPage key={project.id} project={project} tab={route.tab} />;
     case "setup":

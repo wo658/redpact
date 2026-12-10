@@ -31,9 +31,9 @@ Redpact never writes or replaces it.
 
 `redpact connect`, run in the repository, says whether it has the skill for
 Claude Code and settings yet, and prints the command that installs the
-skill. The Agents › Skills page
-of the dashboard shows the same for every repository and agent, with the
-command that installs the skill where it is missing.
+skill. The Skills group in the dashboard's Settings › App says, for each
+coding agent, whether it is installed for you, and gives the command that
+installs it where it is not.
 
 ## 2. Ask the agent to set Redpact up
 

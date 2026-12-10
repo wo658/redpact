@@ -87,6 +87,45 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: "Reset pane sizes" })).toBeTruthy();
   });
 
+  // The limits every role runs under, moved here from Agents › Permissions.
+  it("shows each agent role's fixed limits on the App tab", async () => {
+    mount("app");
+    const limits = await screen.findByRole("region", { name: "Limits" });
+    const table = await within(limits).findByRole("table", { name: "Limits" });
+    const ask = (await within(table).findByRole("rowheader", { name: "ask" })).closest("tr")!;
+    expect(within(ask).getByText("Nothing")).toBeTruthy();
+    expect(within(ask).getByText("30 min")).toBeTruthy();
+    expect(within(limits).getByText(/Unreadable to every agent/).textContent).toContain("and Redpact's data folder");
+    expect(within(limits).queryByRole("link")).toBeNull();
+  });
+
+  // The skill installed for you covers every repository, so a repository's
+  // own copy only matters where it is missing for you.
+  it("says where each agent has the skill and gives the command where it does not", async () => {
+    const client = createMockClient();
+    const list = client.listSkills.bind(client);
+    client.listSkills = async (project) => {
+      const o = await list(project);
+      const codex = o.agents.find((a) => a.target === "codex")!;
+      codex.places = codex.places.map((p) => (p.repoName === "shop-api" ? { ...p, state: "installed" } : p));
+      return o;
+    };
+    mount("app", client);
+    const skills = await screen.findByRole("region", { name: "Skills" });
+    expect(within(skills).queryByRole("link")).toBeNull();
+
+    const claude = await within(skills).findByRole("listitem", { name: "Claude Code" });
+    expect(await within(claude).findByText("Installed for you")).toBeTruthy();
+    expect(within(claude).queryByRole("button")).toBeNull();
+    expect(within(claude).queryByText(/npx skills add/)).toBeNull();
+
+    const codex = within(skills).getByRole("listitem", { name: "Codex" });
+    expect(within(codex).getByText("Not installed for you")).toBeTruthy();
+    expect(within(codex).getByText("npx skills add wo658/redpact --skill redpact -a codex -g")).toBeTruthy();
+    expect(within(codex).getByText("Installed in shop-api")).toBeTruthy();
+    expect(within(codex).getByRole("button", { name: "Copy the Codex install command" })).toBeTruthy();
+  });
+
   it("picks the theme", async () => {
     mount("app");
     const themes = await screen.findByRole("radiogroup", { name: "Theme" });
