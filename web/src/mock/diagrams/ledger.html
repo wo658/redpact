@@ -103,11 +103,17 @@
         border-top: 8px solid #6e7781;
         border-bottom: 0;
       }
+      /* The label sits on the arrow, inside its own column, so the last
+         column's label is not cut at the edge. */
       .edge span {
         position: absolute;
         top: 15px;
-        left: calc(50% + 6px);
-        white-space: nowrap;
+        left: 50%;
+        max-width: 100%;
+        transform: translateX(-50%);
+        padding: 1px 4px;
+        background: #fff;
+        text-align: center;
       }
       /* A call between two boxes of the same row: a bracket under them,
          from the centre of the first to the centre of the second. */
