@@ -195,6 +195,7 @@ function DeliveryNote({ d, branch, checkoutId }: { checkoutId: string; d: Delive
   return (
     <Toast
       color={deliveryColor(d)}
+      busy={deliveryInProgress(d.state) && d.state !== "queued"}
       title={deliveryHeadline(d, branch)}
       description={
         reason || d.conflicts.length > 0 || d.url || d.runId ? (

@@ -265,7 +265,7 @@ export function AppShell({ sample = false }: { sample?: boolean }) {
           title={uiCopy.runtimeUpdated.title}
           description={uiCopy.runtimeUpdated.reloadFor(updatedTo)}
           actions={
-            <button type="button" className="mt-1 font-medium underline" onClick={() => window.location.reload()}>
+            <button type="button" className="toast-link" onClick={() => window.location.reload()}>
               Reload
             </button>
           }

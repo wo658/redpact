@@ -1,7 +1,6 @@
 import { uiCopy } from "../../ui/copy";
 import { Toast } from "../../ui/Toast";
-import { Button } from "@openai/apps-sdk-ui/components/Button";
-import { Network, RotateCcw } from "lucide-react";
+import { Network } from "lucide-react";
 import { Fragment } from "react";
 import { useDiagram, useStack } from "../../api/queries";
 import type { Project, ServiceState, StackService } from "../../api/types";
@@ -16,7 +15,8 @@ import { Status } from "../../ui/status";
 import { Tabs } from "../../ui/Tabs";
 
 const tabLabels: Record<InfraTab, string> = { services: "Services", architecture: "Architecture" };
-const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "fail" };
+// A service down blocks no merge, so it is grey as the design draws it.
+const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "idle" };
 const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "Starting", down: "Down" };
 
 // InfraPage: the project's services and an agent-drawn
@@ -53,15 +53,17 @@ function Services({ projectId }: { projectId: string }) {
   return (
     <div id="infra-panel" role="tabpanel" aria-label="Services" className="tab-panel">
       {down && (
+        // Grey, as the design draws it: no test of this work failed; the
+        // engine is away, and the note stays until it is back.
         <Toast
-          color="danger"
+          color="warning"
+          persist
           title={down}
           description={uiCopy.infraPage.dockerUnavailable}
           actions={
-            <Button color="secondary" variant="outline" size="sm" pill onClick={refresh}>
-              <RotateCcw className="icon" aria-hidden="true" />
+            <button type="button" className="toast-link" onClick={refresh}>
               Check again
-            </Button>
+            </button>
           }
         />
       )}
