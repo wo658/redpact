@@ -25,13 +25,16 @@ const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "
 export function InfraPage({ project, tab }: { project: Project; tab: InfraTab }) {
   return (
     <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page"}>
-      <PageHeader title="Infra">
-        <Tabs
-          label="Infra"
-          panel="infra-panel"
-          tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
-        />
-      </PageHeader>
+      <PageHeader
+        title="Infra"
+        views={
+          <Tabs
+            label="Infra"
+            panel="infra-panel"
+            tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
+          />
+        }
+      />
       {tab === "architecture" ? <Architecture project={project} /> : <Services projectId={project.id} />}
     </div>
   );

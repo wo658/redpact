@@ -58,7 +58,7 @@ export function HistoryPage({
 
   return (
     <div className="page compact-page page-wide page-fill">
-      <PageHeader title="History">{picker}</PageHeader>
+      <PageHeader title="History" views={picker} />
       {!d || !repo ? (
         <Status loading={loading} error={error} />
       ) : !hasData ? (

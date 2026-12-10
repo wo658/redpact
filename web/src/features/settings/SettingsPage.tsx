@@ -39,15 +39,17 @@ export type SignInGroup = ComponentType<{ group?: boolean }>;
 
 export function SettingsPage({ project, repos, tab, signIn }: { project: Project; repos: Repo[]; tab: SettingsTab; signIn: SignInGroup }) {
   return (
-    <div className="page page-narrow">
-      <header className="work-head">
-        <PageHeader title="Settings" />
-        <Tabs
-          label="Settings"
-          panel="settings-panel"
-          tabs={settingsTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "settings", tab: t }), current: t === tab }))}
-        />
-      </header>
+    <div className="page compact-page page-read">
+      <PageHeader
+        title="Settings"
+        views={
+          <Tabs
+            label="Settings"
+            panel="settings-panel"
+            tabs={settingsTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "settings", tab: t }), current: t === tab }))}
+          />
+        }
+      />
       <div id="settings-panel" role="tabpanel" aria-label={tabLabels[tab]} className="set-panel">
         {tab === "repository" ? (
           <RepositoryTab project={project} repos={repos} />

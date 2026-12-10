@@ -582,30 +582,11 @@
     gap: 4px;
     min-width: 0;
   }
-  .ph-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
   .ph-actions {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
     align-items: center;
-  }
-  .crumb {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .work-head {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
   }
 
   /* Tabs */
@@ -2088,23 +2069,8 @@
   .compact-page .tab {
     padding-block: 8px;
   }
-  .compact-page .work-head {
-    gap: 0;
-  }
-  .work-head .ph-text,
-  .work-views {
-    display: flex;
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .work-head .ph-actions,
   .report-tools {
     margin-left: auto;
-  }
-  .work-views {
-    min-height: 40px;
-    padding-inline: var(--card-x);
   }
   .compact-page .card,
   .compact-page .artifact {
@@ -2190,10 +2156,6 @@
   .history-panes.side-by-side {
     flex-direction: row;
   }
-  .work-head .ph-actions .Button {
-    min-height: 26px;
-    height: 26px;
-  }
 }
 
 @layer app {
@@ -2212,13 +2174,6 @@
     width: 100%;
     max-width: 760px;
     margin-inline: auto;
-  }
-  .work-head .ph .Badge {
-    height: 26px;
-    font-size: 12px;
-  }
-  .work-head .ph .Button {
-    font-size: 12px;
   }
   #agents-panel.is-split {
     container-type: inline-size;
@@ -2312,87 +2267,6 @@
   line-height: 1;
 }
 
-/* Work header, two rows in the way Linear heads a pull request: the first
-   says where the work is (repo, branch, state, More actions) over a hairline;
-   the second holds the tabs and their tools, then the one decision and Ask.
-   Every control there is a 28px pill so the row reads as one set. */
-@layer app {
-  .work-head .ph {
-    min-height: 44px;
-    border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  }
-  .work-head .ph-text {
-    gap: 4px;
-  }
-  .work-head .crumb {
-    gap: 4px;
-    font-size: 0.8125rem;
-  }
-  .work-head .ph-title {
-    gap: 4px;
-  }
-  .work-head .ph-title > .icon {
-    width: 15px;
-    height: 15px;
-  }
-  .work-head .t-title {
-    font: 500 0.8125rem/1.25rem var(--sans);
-  }
-  .ph-state {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    margin-left: 2px;
-    font-size: 0.8125rem;
-    color: var(--muted);
-  }
-  .work-views {
-    min-height: 44px;
-  }
-  .work-views .ph-actions {
-    margin-left: auto;
-    gap: 8px;
-  }
-  .work-views .tabs {
-    gap: 8px;
-  }
-  .work-views .tab {
-    height: 26px;
-    padding: 0 12px;
-    margin: 0;
-    border: 0;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
-    font: 500 0.78125rem/1 var(--sans);
-  }
-  .work-views .tab.is-on {
-    box-shadow: none;
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-    font-weight: 500;
-  }
-  .work-views .tab-count {
-    background: none;
-    padding: 0;
-    font-weight: 500;
-  }
-  .work-views .report-tools {
-    margin-left: 0;
-  }
-  .work-views .ph-actions .Button,
-  .work-views .report-tools .Button,
-  .work-views .report-tools [class*="SelectControl"] {
-    min-height: 28px;
-    height: 28px;
-    font-size: 0.78125rem;
-  }
-  .work-views .split-btn {
-    gap: 0;
-  }
-  .work-views .split-btn > .Button:nth-child(2) {
-    margin-left: -1px;
-  }
-}
-
 /* Under the work header the tabs' content shares the header's surface: no
    grey bar or rule starts a second band, the way Linear's diff sits under
    its tabs. Only the file list keeps a faint line beside the diff. */
@@ -2407,30 +2281,195 @@
   .work-content .files-side > .tree {
     padding-top: 4px;
   }
-  .work-views .tab-count .add,
-  .work-views .tab-count .del {
-    font-size: 0.75rem;
-  }
 }
 
 /* On the Report tab its own tools follow the tabs after a short rule: the
    version and Copy belong to the report, not to the work. */
 @layer app {
-  .work-views .report-tools:not(:empty) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .work-views .report-tools:not(:empty)::before {
-    content: "";
-    width: 1px;
-    height: 16px;
-    margin-inline: 4px;
-    background: color-mix(in srgb, var(--text) 20%, transparent);
-  }
   .report-version {
     padding: 0 4px;
     font: 500 0.78125rem/1 var(--sans);
     color: var(--muted);
+  }
+}
+
+/* Toolbar: one 52px row, as Xcode's. The page's name on the left, its view
+   switch in the middle, its tools on the right. No line at rest: an edge
+   and a soft shadow show only once content scrolls under it. */
+@layer app {
+  .page > header.ph {
+    padding: 0;
+    margin: 0;
+    background: var(--surface);
+    animation: toolbar-edge linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 8px;
+  }
+  @keyframes toolbar-edge {
+    to {
+      box-shadow:
+        0 1px 0 var(--border),
+        0 8px 16px -12px rgb(0 0 0 / 25%);
+    }
+  }
+  .page .ph {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding-inline: 16px;
+  }
+  .page .ph .t-title {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .page .ph-text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .page .ph-views {
+    justify-self: center;
+    display: flex;
+  }
+  .page .ph-actions {
+    justify-self: end;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .page .ph-views:empty,
+  .page .ph-actions:empty {
+    display: block;
+  }
+
+  /* The view switch: segments in one capsule, lighter than the bar, with a
+     hairline. The shown segment is a darker grey, as any selection. */
+  .ph-views .tabs,
+  .ph-views .repo-picker {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .ph-views .tab,
+  .ph-views .repo-picker button {
+    height: 28px;
+    padding: 0 12px;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    font: 500 0.8125rem/1 var(--sans);
+    color: var(--text) !important;
+  }
+  .ph-views .tab:hover,
+  .ph-views .repo-picker button:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .ph-views .tab.is-on,
+  .ph-views .repo-picker button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    font-weight: 500;
+  }
+}
+
+/* Toolbar groups: opaque capsules lighter than the bar, with a hairline, as
+   macOS draws them with Reduce transparency on. A button in one is a ghost;
+   a button that is on is a darker grey, never white or blue. */
+@layer app {
+  .page .ph-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .tool-group .Button {
+    min-height: 28px;
+    height: 28px;
+    font-size: 0.8125rem;
+  }
+  .tool-group .Button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  .tool-group.split-btn > .Button:first-child {
+    padding-inline: 12px;
+  }
+  .ph-views .tab-count {
+    background: none;
+    padding: 0;
+    font-weight: 500;
+  }
+  /* The branch is the window's title; it opens its own copy menu. */
+  .branch-menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font: 600 0.8125rem/1.125rem var(--mono);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .branch-menu:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .branch-menu .icon {
+    color: var(--muted);
+  }
+  .ph .t-title:has(> .branch-menu) {
+    min-width: 0;
+    display: flex;
+    margin-left: -8px;
+  }
+  .ask-compose {
+    position: relative;
+  }
+  .ask-compose .ask-request {
+    color: var(--muted);
+  }
+}
+@layer app {
+  .tool-group.split-btn > .Button {
+    border-radius: 999px;
+  }
+  .ask-compose:has(> .ask-request) {
+    flex-wrap: wrap;
+  }
+  .ask-compose:has(> .ask-request) > .Textarea-Container {
+    flex-basis: 100%;
+  }
+  .ask-compose > .ask-request {
+    margin-right: auto;
+  }
+}
+
+/* A reading column (Settings, Get started): one column, at most 720px,
+   starting 32px under the toolbar, in the middle of the panel. */
+@layer app {
+  .page.compact-page.page-read {
+    --content-max: 720px;
+  }
+  .page-read > :not(header) {
+    padding-top: 32px;
+    padding-bottom: 40px;
+  }
+}
+@layer app {
+  .start-overview {
+    margin: 0 0 24px;
+    white-space: pre-line;
   }
 }

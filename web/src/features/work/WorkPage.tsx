@@ -4,19 +4,18 @@ import { SideSplitter, useSideSplit } from "../../ui/split";
 import { Toast } from "../../ui/Toast";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
-import { ChevronDown, GitMerge, MessageSquare } from "lucide-react";
+import { ChevronDown, MessageSquare, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useClient } from "../../api/context";
 import { useCheckout, useDeliveryOptions, useInbox, useReport, useRun } from "../../api/queries";
 import { deliveryRefusalIsPause, deliveryRefusalText } from "../../model/delivery";
-import { workState } from "../../model/inbox";
 import { refusalText, reportActions } from "../../model/report";
 import { deliveryModeLabels, deliveryTitle, fixNote, fixTargets, headerKind, type DeliveryMode } from "../../model/review";
 import { routeHref, type WorkTab } from "../../model/route";
 import { ReportToolbar } from "../../ui/reportToolbar";
 import { Status } from "../../ui/status";
 import { Tabs } from "../../ui/Tabs";
-import { WorkHeader, type MenuAction } from "../../ui/WorkHeader";
+import { ToolbarButton, WorkHeader } from "../../ui/WorkHeader";
 import { ChangeRequestDialog } from "./ChangeRequestDialog";
 import { PushDialog } from "./PushDialog";
 import { consentToPush, pushConsented } from "../../ui/pushConsent";
@@ -147,20 +146,19 @@ export function WorkPage({
   const deliver = (how: DeliveryMode) => withConsent(how, () => act(() => deliverAs(how), deliveryRefusalText, deliveryRefusalIsPause));
 
   // deliveryButton is the header's one decision and, in its menu, how to
-  // deliver. Work that is not ready keeps it, outlined: merging it is still
-  // the person's call. Built only for kinds that come from a loaded report.
-  const deliveryButton = (ready: boolean) => {
+  // deliver: one word in a capsule, as a toolbar holds no solid button.
+  // Blocked work keeps it too: merging it is still the person's call.
+  // Built only for kinds that come from a loaded report.
+  const deliveryButton = () => {
     const title = deliveryTitle(mode, r!.version, into);
-    const look = ready ? ({ color: "primary" } as const) : ({ color: "secondary", variant: "outline" } as const);
     return (
-      <span className="split-btn">
-        <Button {...look} size="sm" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
-          <GitMerge className="icon" aria-hidden="true" />
+      <span className="tool-group split-btn" role="group" aria-label="Delivery">
+        <Button color="secondary" variant="ghost" size="sm" pill disabled={busy} title={title} onClick={() => deliver(mode)}>
           {deliveryModeLabels[mode]}
         </Button>
         <Menu>
           <Menu.Trigger>
-            <Button {...look} size="sm" pill uniform disabled={busy} aria-label="Delivery options">
+            <Button color="secondary" variant="ghost" size="sm" pill uniform disabled={busy} aria-label="Delivery options">
               <ChevronDown className="icon" aria-hidden="true" />
             </Button>
           </Menu.Trigger>
@@ -187,37 +185,36 @@ export function WorkPage({
       </span>
     );
   };
-  // Review decides one thing, merging, so the header shows only that; the
-  // other ways to move the work on wait in More actions.
+  // Review decides one thing, merging, so the header shows only that.
+  // Asking for changes or a fix starts in the Ask panel, and running the
+  // tests again is a tool of the Tests tab.
   const openFix = () => {
     setDialogError(undefined);
     setDialog({ kind: "fix" });
   };
-  const rerun: MenuAction = { label: "Rerun tests", onSelect: () => act(() => client.retest(checkoutId)) };
 
   let actions: ReactNode = null;
-  const menu: MenuAction[] = [];
+  let request: { label: string; onSelect: () => void } | null = null;
   switch (kind) {
     case "ready":
     case "merge_failed":
-      actions = deliveryButton(true);
-      menu.push({ label: "Request changes…", onSelect: () => openChanges() });
+      actions = deliveryButton();
+      request = { label: "Request changes…", onSelect: () => openChanges() };
       break;
     case "blocked":
       if (r && reportActions(r).merge) {
-        actions = deliveryButton(false);
+        actions = deliveryButton();
       }
-      menu.push({ label: "Request a fix…", onSelect: openFix }, rerun);
-      break;
-    case "broken":
-      menu.push(rerun);
+      request = { label: "Request a fix…", onSelect: openFix };
       break;
     case "none":
       if (r?.state === "merging" && r.delivery?.how !== "pr") {
         actions = (
-          <Button color="secondary" variant="outline" size="sm" pill disabled>
-            Merging…
-          </Button>
+          <span className="tool-group" role="group" aria-label="Delivery">
+            <Button color="secondary" variant="ghost" size="sm" pill disabled>
+              Merging…
+            </Button>
+          </span>
         );
       }
       break;
@@ -226,51 +223,52 @@ export function WorkPage({
   return (
     <ReportToolbar.Provider value={toolbar}>
       <div className={fill ? "page compact-page page-wide page-fill" : "page compact-page work-tests"}>
-        <header className="work-head">
-          <WorkHeader
-            branch={c.branch}
-            path={c.path}
-            state={row ? workState(row) : undefined}
-            crumb={[{ label: row?.repo ?? c.repo }]}
-            menu={menu}
-            onCopied={onCopied}
-            views={
-              <>
-                <Tabs
-                  label="Work"
-                  panel="work-panel"
-                  tabs={(Object.keys(tabLabels) as WorkTab[]).map((t) => ({
-                    label: tabLabels[t],
-                    href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
-                    current: t === tab,
-                    lines: t === "changes" && row ? lineTotals(row.files) : undefined,
-                  }))}
-                />
-                {/* The report's own tools (its version) sit right after the tabs, as the Report tab's. */}
-                <div className="report-tools" ref={setToolbar} />
-              </>
-            }
-            actions={
-              <>
-                {actions}
-                <Button
-                  color="secondary"
-                  variant="outline"
-                  size="sm"
-                  pill
-                  uniform
-                  aria-label="Ask"
+        <WorkHeader
+          branch={c.branch}
+          path={c.path}
+          onCopied={onCopied}
+          views={
+            <Tabs
+              label="Work"
+              panel="work-panel"
+              tabs={(Object.keys(tabLabels) as WorkTab[]).map((t) => ({
+                label: tabLabels[t],
+                href: routeHref({ page: "work", checkout: checkoutId, tab: t }),
+                current: t === tab,
+                lines: t === "changes" && row ? lineTotals(row.files) : undefined,
+              }))}
+            />
+          }
+          tools={
+            <>
+              {/* The report's own tools (its version) and the Tests tab's, before the decision. */}
+              <div className="report-tools" ref={setToolbar} />
+              {tab === "tests" && r?.facts.runId && (
+                <span className="tool-group" role="group" aria-label="Tests">
+                  <ToolbarButton label="Run tests" disabled={busy || testing} onClick={() => act(() => client.retest(checkoutId))}>
+                    <Play className="icon" aria-hidden="true" />
+                  </ToolbarButton>
+                </span>
+              )}
+            </>
+          }
+          actions={
+            <>
+              {actions}
+              <span className="tool-group" role="group" aria-label="Ask panel">
+                <ToolbarButton
+                  label="Ask"
                   aria-pressed={ask && !!r?.summary}
                   disabled={!r?.summary}
                   title={r?.summary ? uiCopy.workPage.askAboutThisWork : uiCopy.workPage.askNeedsAReport}
                   onClick={() => setAsk(!ask)}
                 >
                   <MessageSquare className="icon" />
-                </Button>
-              </>
-            }
-          />
-        </header>
+                </ToolbarButton>
+              </span>
+            </>
+          }
+        />
         <div
           id="work-panel"
           role="tabpanel"
@@ -283,7 +281,7 @@ export function WorkPage({
             {ask && r?.summary && (
               <>
                 <SideSplitter label="Resize the Ask panel" {...split} />
-                <AskPanel checkoutId={checkoutId} version={r.version} onUseAnswer={canRequest ? openChanges : null} />
+                <AskPanel checkoutId={checkoutId} version={r.version} onUseAnswer={canRequest ? openChanges : null} request={request} />
               </>
             )}
           </div>

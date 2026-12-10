@@ -172,19 +172,14 @@ describe("App", () => {
     const review = await screen.findByRole("link", { name: "Open the review" });
     await go(review.getAttribute("href")!);
     expect(await screen.findByRole("heading", { level: 1, name: "feat/order-refund" })).toBeTruthy();
-    expect(screen.getByText("Ready")).toBeTruthy();
     const tabs = within(screen.getByRole("tablist", { name: "Work" })).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Report", "Tests", "Diff+312 −10"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Report");
     // Merging starts from the report; there is no Deliver tab.
     expect(screen.queryByRole("tab", { name: /Deliver/ })).toBeNull();
-    // The More actions menu holds the other ways on, then copies the branch and the worktree path.
-    fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual([
-      "Request changes…",
-      "Copy branch name",
-      "Copy worktree path",
-    ]);
+    // No More menu: the branch's own menu copies its name and the worktree path.
+    fireEvent.keyDown(screen.getByRole("button", { name: "feat/order-refund" }), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Copy branch name", "Copy worktree path"]);
   });
 
   it("shows the last run's new failures in the Tests tab", async () => {
