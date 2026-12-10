@@ -2822,3 +2822,358 @@
     min-height: calc(100vh - 52px);
   }
 }
+
+/* Ask panel, Tests log and Report tools at the design's sizes. */
+@layer app {
+  .compact-page .review > .side-splitter {
+    margin-inline: 0;
+  }
+  .compact-page .review > .ask,
+  .review > .ask {
+    border-inline-start: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .ask > .card-head {
+    min-height: 44px;
+    padding: 0 8px;
+    border-bottom: 0;
+  }
+  .ask > .card-head h2,
+  .ask > .card-head .t-section {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .ask-head-tools .Button {
+    height: 32px;
+    min-height: 32px;
+  }
+  .ask-head-tools .Button[data-uniform] {
+    width: 32px;
+  }
+  .conv-content {
+    gap: 20px;
+    padding: 8px 12px;
+  }
+  .conv-empty {
+    padding: 24px;
+  }
+  .msg-user > .msg-content {
+    max-width: 85%;
+    padding: 8px 14px; /* off-grid: the design's bubble padding */
+    border-radius: 16px 16px 4px 16px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    font-size: 0.8125rem;
+    line-height: 1.625;
+  }
+  .msg-assistant {
+    padding-left: 34px; /* off-grid: the 24px mark, then 10px to the text */
+  }
+  .msg-assistant > .msg-content {
+    padding: 2px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.625;
+  }
+  .ask-avatar {
+    width: 24px;
+    height: 24px;
+  }
+  /* The composer: the request button and Send sit inside the text box. */
+  .ask-compose {
+    display: block;
+    padding: 8px;
+    border-top: 0;
+  }
+  .ask-compose .Textarea-Container {
+    border-radius: 16px;
+  }
+  .ask-compose textarea {
+    min-height: 88px;
+    padding: 12px 48px 40px 12px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .ask-compose > .ask-request {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    margin: 0;
+  }
+  .ask-compose > .Button[type="submit"] {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+
+  /* Logs: a grey well with 20px lines; the failing line is tinted red
+     with a rule at its start. */
+  .log {
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--term-bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+    line-height: 1.25rem;
+  }
+  .log .hl {
+    margin: 0 -16px;
+    padding: 0 16px;
+    background: color-mix(in srgb, #ff383c 10%, transparent);
+    box-shadow: inset 2px 0 0 #ff383c;
+  }
+  .test-row h3,
+  .test-row .mono {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Diff and History at the design's sizes. */
+@layer app {
+  .tree-row {
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px 0 calc(var(--depth) * 12px + 8px);
+    border-radius: 12px;
+  }
+  .tree-row[aria-selected="true"] .tree-name {
+    font-weight: 500;
+  }
+  .tree-stat {
+    display: flex;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+  .tree-mark {
+    font-weight: 600;
+  }
+  .file-bar {
+    padding: 0 8px;
+  }
+  .file-path {
+    padding: 0 4px;
+  }
+  .file-bar .Button {
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+  }
+
+  /* History: flat panes, the picked commit a rounded row. */
+  .g-row {
+    grid-template-columns: 88px minmax(0, 1fr) 96px 64px 96px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 0.8125rem;
+  }
+  .g-row.is-on .g-msg {
+    font-weight: 500;
+  }
+  .g-row .chip,
+  .g-msg .chip {
+    padding: 0 8px;
+    border-radius: 8px;
+    font-weight: 500;
+  }
+  .commit-info {
+    padding: 16px 20px;
+  }
+  .commit-info .t-meta {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
+/* Settings and Set up at the design's sizes: groups are rows on hairlines,
+   not cards; labels are grey 13px in a 180px column. */
+@layer app {
+  .page-read > :not(header) {
+    padding-inline: 24px;
+    padding-bottom: 32px;
+  }
+  .set-scope {
+    gap: 32px;
+  }
+  .set-scope + .set-scope {
+    border-top: 0;
+    padding-top: 32px;
+  }
+  .set-scope > h2,
+  .set-scope > .t-section,
+  .set-title,
+  .set-title :is(h2, h3, .t-body, .t-strong) {
+    font: 600 0.8125rem/1.125rem var(--sans);
+  }
+  .compact-page .set-title,
+  .set-title {
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+  }
+  .set-note {
+    margin: 0 0 4px;
+    line-height: 1.375;
+  }
+  .set-list {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .set-list > .list-row,
+  .set-list > li {
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .set-row {
+    grid-template-columns: 180px minmax(0, 1fr) auto;
+    gap: 16px;
+    min-height: 36px;
+    padding: 10px 0; /* off-grid: the design's row padding */
+    font-size: 0.8125rem;
+  }
+  .set-row > :first-child {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .set-main {
+    font-size: 0.8125rem;
+  }
+  .set-main .t-meta {
+    line-height: 1.375;
+  }
+  .set-end {
+    align-self: start;
+  }
+  .set-row code {
+    font-size: 0.8125rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .set-chip {
+    padding: 2px 6px; /* off-grid: the design's chip padding */
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    line-height: 1rem;
+  }
+  .set-kv {
+    grid-template-columns: 72px minmax(0, 1fr);
+    margin-top: 4px;
+  }
+  .set-link {
+    font-size: 0.75rem;
+    color: var(--accent-text) !important;
+  }
+  .set-row .SegmentedControl {
+    height: 36px;
+    padding: 2px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  /* Set up: the repository list is a plain 260px column. */
+  .setup {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .compact-page .setup-repos,
+  .setup-repos {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 12px;
+  }
+  .setup-repos > .card-head {
+    min-height: 28px;
+    padding: 0 8px;
+    border-bottom: 0;
+  }
+  .setup-repos > .card-head :is(h2, .t-section) {
+    font: 600 0.6875rem/0.875rem var(--sans);
+    color: var(--muted);
+  }
+  .setup-repos > .list {
+    gap: 2px;
+  }
+  .wt-row {
+    padding: 6px 10px; /* off-grid: the design's row padding */
+    border-top: 0;
+    border-radius: 14px;
+  }
+  .setup-repo-line .t-strong {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .wt-row .mono {
+    font-size: 0.8125rem;
+  }
+  .setup .ask-list,
+  .setup .ask-compose {
+    max-width: none;
+  }
+  .setup .ask {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .proposal {
+    border: 0;
+    border-radius: 18px;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .proposal > .card-head {
+    min-height: 0;
+    padding: 14px; /* off-grid: the design's card padding */
+    border-bottom: 0;
+  }
+  .proposal > .log {
+    max-height: none;
+    margin: 0 14px 14px; /* off-grid: the design's card padding */
+    border-radius: 14px;
+  }
+  .proposal-foot {
+    border-top: 0;
+    gap: 12px;
+  }
+}
+
+/* Dialogs at the design's sizes: 448px wide, 24px in, the title with no
+   rule under it, the page blurred behind. */
+@layer app {
+  .dialog-backdrop {
+    backdrop-filter: blur(4px);
+  }
+  .compact-page .dialog,
+  .dialog {
+    width: min(448px, 100%);
+    border: 0;
+    border-radius: 28px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .dialog > .card-head {
+    min-height: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .dialog > .card-head :is(h2, .t-section) {
+    font: 500 1rem/1.5rem var(--sans);
+  }
+  .dialog-body {
+    gap: 24px;
+    padding: 0;
+    font-size: 0.8125rem;
+  }
+  .dialog-field > :is(span, legend):first-child {
+    font: 500 0.8125rem/1.125rem var(--sans);
+  }
+  .dialog textarea {
+    min-height: 120px;
+    font-size: 0.8125rem;
+  }
+  .dialog .Textarea-Container {
+    border-radius: 16px;
+  }
+}

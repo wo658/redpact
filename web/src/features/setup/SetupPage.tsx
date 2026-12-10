@@ -399,10 +399,11 @@ function ToolLine({ item }: { item: AgentItem }) {
   );
 }
 
+// A check of proposed settings blocks no merge, so its result is grey.
 const CHECK_BADGE = {
-  passed: { label: "Passed", color: "success" },
-  failing: { label: "Failing", color: "danger" },
-  broken: { label: "Cannot run", color: "danger" },
+  passed: { label: "Passed", color: "secondary" },
+  failing: { label: "Failing", color: "secondary" },
+  broken: { label: "Cannot run", color: "secondary" },
 } as const satisfies Record<SetupCheck["state"], { label: string; color: string }>;
 
 // Proposal is settings the agent proposed, with Redpact's check and apply.
@@ -479,7 +480,7 @@ function Proposal({
             {result ? (
               <span className="t-meta">{label}</span>
             ) : (
-              <Badge color="secondary" variant="soft" size="sm">
+              <Badge color="secondary" variant="outline" size="sm">
                 {replaces ? "Replaces settings" : "New file"}
               </Badge>
             )}
@@ -534,7 +535,7 @@ function Proposal({
           <div className="card-head">
             <span className="setup-proposal-name">
               <h3 className="t-strong t-body">Check of proposal {number}</h3>
-              <Badge color={CHECK_BADGE[result.state].color} variant="soft" size="sm">
+              <Badge color={CHECK_BADGE[result.state].color} variant="outline" size="sm">
                 {CHECK_BADGE[result.state].label}
               </Badge>
             </span>

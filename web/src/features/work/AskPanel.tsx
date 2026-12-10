@@ -123,7 +123,7 @@ export function AskPanel({
             description={uiCopy.askPanel.introduction}
           />
         )}
-        {outdated && <p className="t-meta tone-warn">{uiCopy.askPanel.versionChanged(reviewed, version)}</p>}
+        {outdated && <p className="t-meta">{uiCopy.askPanel.versionChanged(reviewed, version)}</p>}
         {shown?.turns.map((t) => (
           <Turn key={t.id} record={t} onUseAnswer={outdated ? null : onUseAnswer} />
         ))}
@@ -162,8 +162,8 @@ export function AskPanel({
         )}
         <Button
           type="submit"
-          color="secondary"
-          variant="soft"
+          color={question.trim() === "" ? "secondary" : "primary"}
+          variant={question.trim() === "" ? "soft" : "solid"}
           size="sm"
           pill
           uniform

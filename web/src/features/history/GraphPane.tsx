@@ -50,7 +50,7 @@ export function GraphPane({
   const now = fixedNow ?? clock;
   const list = useRef<HTMLUListElement>(null);
   const width = graphWidth(d.lanes);
-  const columns = `${width}px minmax(0, 1fr) 96px 96px 80px`;
+  const columns = `${width}px minmax(0, 1fr) 96px 64px 96px`;
 
   // Selection made outside the list (the sidebar, a parent link) scrolls to it.
   useEffect(() => {
