@@ -1080,8 +1080,12 @@
   .test-pick:disabled:hover {
     background: none;
   }
-  .test-pick.is-case {
-    padding-inline-start: 24px;
+  /* A test's failed cases hang off a guide line under it, as in an outline,
+     so they read as its children rather than as more tests. */
+  .test-cases {
+    margin-inline-start: 12px;
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--border-strong);
   }
   .test-text {
     display: flex;
