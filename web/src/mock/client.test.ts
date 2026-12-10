@@ -597,8 +597,8 @@ describe("mock skills", () => {
   it("gives each place the command that installs the skill there", async () => {
     const api = createMockClient();
     const [claude, codex] = (await api.listSkills(COMMERCE)).agents;
-    expect(claude.places[0].install).toBe("npx skills add wo658/redpact --skill redpact -a claude-code -g");
-    expect(claude.places[1].install).toBe("npx skills add wo658/redpact --skill redpact -a claude-code");
+    expect(claude.places[0].install).toBe("claude plugin install redpact --marketplace wo658/redpact --scope user");
+    expect(claude.places[1].install).toBe("claude plugin install redpact --marketplace wo658/redpact --scope project");
     expect(codex.places[1].install).toBe("npx skills add wo658/redpact --skill redpact -a codex");
     await expect(api.listSkills("nope")).rejects.toMatchObject({ code: "not_found", status: 404 });
   });

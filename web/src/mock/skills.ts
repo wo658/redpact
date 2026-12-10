@@ -42,7 +42,12 @@ export function mockSkills() {
       }
       const agents = (["claude", "codex"] as const).map((target) => {
         const places: SkillPlace[] = [
-          { scope: "user", path: `~/${skillFile(target, "user")}`, state: stateOf(`${target}:user`), install: installCommand(target, "user") },
+          {
+            scope: "user",
+            path: `~/${skillFile(target, "user")}`,
+            state: stateOf(`${target}:user`),
+            install: installCommand(target, "user"),
+          },
         ];
         for (const id of repoIds) {
           const r = mockRepos.find((x) => x.id === id)!;
