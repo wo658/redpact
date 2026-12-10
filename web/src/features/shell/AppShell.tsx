@@ -294,7 +294,7 @@ function PageFor({ route, project, repos, onCopied }: { route: Route; project: P
       return (
         <WorkPage key={route.checkout} checkoutId={route.checkout} projectId={project.id} tab={route.tab} onCopied={onCopied}>
           {route.tab === "report" && <ReportPage checkoutId={route.checkout} />}
-          {route.tab === "tests" && <TestsPage runId={route.run} checkoutId={route.checkout} projectId={project.id} />}
+          {route.tab === "tests" && <TestsPage runId={route.run} checkoutId={route.checkout} />}
           {route.tab === "changes" && <ChangesPage checkoutId={route.checkout} file={route.file} />}
         </WorkPage>
       );

@@ -18,8 +18,6 @@ export function ago(iso: string, now: number): string {
   return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 // FailureCard is one new failure: a failed case, or the whole test when its
 // cases are unknown. group is the case's suite (its class or file), or the
 // command a test without cases ran.
@@ -61,61 +59,6 @@ export function failureCards(run: Run): FailureCard[] {
   });
 }
 
-// newFailureCount counts new failures as cases where they were compared,
-// else as the cards that stand for them.
-function newFailureCount(run: Run, cards: FailureCard[]): number {
-  return run.tests.reduce((n, t) => {
-    if (t.result !== "failed" || t.state !== "new_failure") {
-      return n;
-    }
-    return n + (t.newFailures ?? cards.filter((c) => c.test === t.name).length);
-  }, 0);
-}
-
-export interface RunHeading {
-  title: string;
-  // The commit the run tested, short; the screen sets it in code type.
-  sha: string;
-  meta: string[];
-}
-
-// runHeading is the line over a run and the facts under it. uncommitted is
-// the worktree's uncommitted work now; it is named when it is newer than the
-// run, since the run could not have tested it.
-export function runHeading(run: Run, base: string, uncommitted: { files: number; at: string } | null): RunHeading {
-  const sha = run.source?.start?.commit.slice(0, 7) ?? "";
-  if (run.status === "running" || run.status === "queued") {
-    return { title: "Run on", sha, meta: [run.status === "queued" ? "Queued" : "Running"] };
-  }
-  const broken = run.tests.filter((t) => t.result === "runner_failed");
-  if (broken.length > 0) {
-    return { title: `${broken.map((t) => t.name).join(" and ")} could not run`, sha, meta: [...run.verdict.reasons] };
-  }
-
-  const finished = run.tests.filter((t) => t.status === "finished");
-  const passed = finished.reduce((n, t) => n + (t.caseCounts ? t.caseCounts.passed : t.result === "passed" ? 1 : 0), 0);
-  const onBase = finished.reduce((n, t) => n + (t.baseFailures ?? (t.result === "failed" && t.state === "broken_on_base" ? 1 : 0)), 0);
-  const meta: string[] = [];
-  if (passed > 0) {
-    meta.push(`${passed} passed`);
-  }
-  if (onBase > 0) {
-    meta.push(`${onBase} also ${onBase === 1 ? "fails" : "fail"} on ${base}`);
-  }
-  if (uncommitted && Date.parse(uncommitted.at) > Date.parse(run.finishedAt ?? run.startedAt)) {
-    meta.push(`${plural(uncommitted.files, "uncommitted file")}, not in this run`);
-  }
-
-  const cards = failureCards(run);
-  if (cards.length > 0) {
-    return { title: `${plural(newFailureCount(run, cards), "new failure")} vs ${base}`, sha, meta };
-  }
-  if (run.result === "passed") {
-    return { title: `All ${plural(finished.length, "test")} passed`, sha, meta: [] };
-  }
-  return { title: `No new failures vs ${base}`, sha, meta };
-}
-
 // testBadge names where one test stands, in the inbox's tones.
 export function testBadge(t: TestRun, base: string): { label: string; tone: StateTone } {
   if (t.status === "running") {
@@ -125,7 +68,8 @@ export function testBadge(t: TestRun, base: string): { label: string; tone: Stat
     return { label: t.status === "queued" ? "Queued" : "Canceled", tone: "idle" };
   }
   if (t.result === "runner_failed") {
-    return { label: "Did not finish", tone: "fail" };
+    // Grey: the run proves nothing, but nothing is wrong with the work.
+    return { label: "Did not finish", tone: "warn" };
   }
   if (t.result === "passed") {
     return { label: "Passed", tone: "pass" };
@@ -138,7 +82,8 @@ export function testBadge(t: TestRun, base: string): { label: string; tone: Stat
     case "flaky":
       return { label: "Flaky", tone: "warn" };
     default:
-      return { label: `Exit ${t.exitCode}`, tone: "fail" };
+      // Grey until compared: only a new failure blocks the merge.
+      return { label: `Exit ${t.exitCode}`, tone: "warn" };
   }
 }
 

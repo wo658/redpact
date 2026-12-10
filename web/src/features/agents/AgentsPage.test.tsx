@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Client } from "../../api/client";
 import { ClientProvider } from "../../api/provider";
@@ -17,12 +19,25 @@ function mount(client: Client = createMockClient()) {
   return client;
 }
 
+// The selectors kit.css makes a size container: the runs layout puts the
+// list beside the output only inside one of them.
+const containers = [
+  ...readFileSync(join(__dirname, "../../kit.css"), "utf8").matchAll(/([^{}]+)\{[^{}]*container-type:\s*inline-size/g),
+].map((m) => m[1].trim());
+
 const rowOf = async (name: RegExp) => (await screen.findByRole("button", { name })).closest("tr")!;
 
 describe("AgentsPage", () => {
   afterEach(() => cleanup());
 
   describe("Runs", () => {
+    it("sits in a size container, so the list goes beside the output when there is room", async () => {
+      mount();
+      await screen.findByRole("table", { name: "Agents Redpact started" });
+      const layout = document.querySelector(".runs-layout")!;
+      expect(containers.some((sel) => layout.parentElement!.closest(sel))).toBe(true);
+    });
+
     it("lists the agents Redpact started, newest first, with their state", async () => {
       mount();
       const table = await screen.findByRole("table", { name: "Agents Redpact started" });
