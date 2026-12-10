@@ -9,7 +9,7 @@ import { StateDot } from "../../ui/StateBadge";
 const nav: { page: Page; label: string; icon: LucideIcon; to: Route }[] = [
   { page: "history", label: "History", icon: History, to: { page: "history", tab: "changes" } },
   { page: "agents", label: "Agents", icon: Bot, to: { page: "agents" } },
-  { page: "infra", label: "Infra", icon: Database, to: { page: "infra", tab: "services" } },
+  { page: "infra", label: "Infra", icon: Database, to: { page: "infra" } },
   { page: "setup", label: "Set up", icon: ListChecks, to: { page: "setup" } },
 ];
 

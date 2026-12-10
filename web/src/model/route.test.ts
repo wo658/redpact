@@ -12,8 +12,7 @@ describe("routes", () => {
     ["#/history/changes", { page: "history", tab: "changes" }],
     ["#/history/tree", { page: "history", tab: "tree" }],
     ["#/agents", { page: "agents" }],
-    ["#/infra/services", { page: "infra", tab: "services" }],
-    ["#/infra/architecture", { page: "infra", tab: "architecture" }],
+    ["#/infra", { page: "infra" }],
     ["#/setup", { page: "setup" }],
     ["#/setup/co-1", { page: "setup", checkout: "co-1" }],
   ];
@@ -40,7 +39,9 @@ describe("routes", () => {
     ["#/agents/runs", { page: "agents" }],
     ["#/agents/skills", { page: "agents" }],
     ["#/agents/permissions", { page: "agents" }],
-    ["#/infra", { page: "infra", tab: "services" }],
+    // Infra had Services and Architecture tabs; both now share the page.
+    ["#/infra/services", { page: "infra" }],
+    ["#/infra/architecture", { page: "infra" }],
     // Settings is a window over a page now, not a page of its own.
     ["#/settings", { page: "history", tab: "changes" }],
     ["#/settings/app", { page: "history", tab: "changes" }],

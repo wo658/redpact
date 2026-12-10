@@ -5,18 +5,16 @@
 
 export const workTabs = ["report", "tests", "changes"] as const;
 export const historyTabs = ["changes", "tree", "commit"] as const;
-export const infraTabs = ["services", "architecture"] as const;
 
 export type WorkTab = (typeof workTabs)[number];
 export type HistoryTab = (typeof historyTabs)[number];
-export type InfraTab = (typeof infraTabs)[number];
 
 export type Route =
   // file: on the Diff tab, the changed file to open, as a report links it.
   | { page: "work"; checkout: string; tab: WorkTab; file?: string; run?: string }
   | { page: "history"; tab: HistoryTab; repo?: string; sha?: string; checkout?: string }
   | { page: "agents" }
-  | { page: "infra"; tab: InfraTab }
+  | { page: "infra" }
   | { page: "setup"; checkout?: string }
   | { page: "start" };
 
@@ -57,8 +55,9 @@ export function parseRoute(hash: string): Route {
     // Agents once had tabs; an old link's tab is ignored.
     case "agents":
       return { page };
+    // Infra had Services and Architecture tabs; an old link's tab is ignored.
     case "infra":
-      return { page, tab: tabOf(infraTabs, a) };
+      return { page };
     case "setup":
       return a ? { page, checkout: a } : { page };
     case "start":
@@ -80,8 +79,6 @@ export function routeHref(r: Route): string {
         return `#/history/${r.tab}/${encodeURIComponent(r.repo)}/worktree/${encodeURIComponent(r.checkout)}`;
       }
       return `#/history/${r.tab}` + (r.repo && r.sha ? `/${encodeURIComponent(r.repo)}/${encodeURIComponent(r.sha)}` : "");
-    case "infra":
-      return `#/${r.page}/${r.tab}`;
     case "setup":
       return r.checkout ? `#/setup/${encodeURIComponent(r.checkout)}` : "#/setup";
     default:

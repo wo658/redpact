@@ -6,16 +6,15 @@ import { ClientProvider } from "../../api/provider";
 import type { Project } from "../../api/types";
 import { createMockClient } from "../../mock/client";
 import { mockProjects } from "../../mock/projects";
-import type { InfraTab } from "../../model/route";
 import { InfraPage } from "./InfraPage";
 
 const [commerce, ledger] = mockProjects;
 
-function mount(project: Project, tab: InfraTab, client: Client = createMockClient()) {
+function mount(project: Project, client: Client = createMockClient()) {
   render(
     <ClientProvider client={client}>
       <ToastRegion>
-        <InfraPage project={project} tab={tab} />
+        <InfraPage project={project} />
       </ToastRegion>
     </ClientProvider>,
   );
@@ -26,9 +25,8 @@ describe("InfraPage", () => {
   afterEach(() => cleanup());
 
   it("lists the services with their state and what each is", async () => {
-    mount(commerce, "services");
+    mount(commerce);
     const list = await screen.findByRole("list", { name: "Services" });
-    expect(screen.queryByRole("heading", { name: "Services" })).toBeNull();
     const postgres = await within(list).findByRole("listitem", { name: "postgres" });
     expect(within(postgres).getByText("Starting")).toBeTruthy();
     expect(postgres.textContent).toContain("postgres:16 · 1 running · Starting for 1 worktree");
@@ -44,7 +42,7 @@ describe("InfraPage", () => {
   it("says Docker is down in a toast, and checks again", async () => {
     const client = createMockClient();
     const getStack = vi.spyOn(client, "getStack");
-    mount(ledger, "services", client);
+    mount(ledger, client);
     const alert = await screen.findByRole("status", { name: "Docker is not reachable" });
     expect(within(alert).getByText("Docker is not reachable")).toBeTruthy();
     expect(within(alert).getByText(/Docker Desktop, OrbStack or colima/)).toBeTruthy();
@@ -56,8 +54,21 @@ describe("InfraPage", () => {
     expect(getStack.mock.calls.length).toBe(calls + 1);
   });
 
+  it("shows the diagram beside the services, with no tabs to switch", async () => {
+    mount(commerce);
+    const arch = await screen.findByRole("region", { name: "Architecture" });
+    const services = screen.getByRole("region", { name: "Services" });
+    expect(arch.parentElement).toBe(services.parentElement);
+    expect(arch.parentElement?.classList.contains("infra-split")).toBe(true);
+    expect(within(services).getByRole("heading", { name: "Services" })).toBeTruthy();
+    expect(within(arch).getByRole("heading", { name: "Architecture" })).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(await within(services).findByRole("listitem", { name: "postgres" })).toBeTruthy();
+    expect(await within(arch).findByTitle("Commerce architecture")).toBeTruthy();
+  });
+
   it("shows the agent's diagram in a sandboxed frame with when it came", async () => {
-    mount(commerce, "architecture");
+    mount(commerce);
     const frame = (await screen.findByTitle("Commerce architecture")) as HTMLIFrameElement;
     expect(frame.tagName).toBe("IFRAME");
     expect(frame.getAttribute("sandbox")).toBe("");
@@ -68,7 +79,7 @@ describe("InfraPage", () => {
   it("says how an agent hands a diagram in when there is none", async () => {
     const client = createMockClient();
     vi.spyOn(client, "getDiagram").mockResolvedValue(null);
-    mount(ledger, "architecture", client);
+    mount(ledger, client);
     expect(await screen.findByText("No architecture diagram yet")).toBeTruthy();
     expect(screen.getByText("redpact project diagram <file.html>")).toBeTruthy();
     expect(screen.getByText("Ask your coding agent to draw one.").previousElementSibling?.tagName).toBe("BR");
