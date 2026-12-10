@@ -1,42 +1,46 @@
 import { uiCopy } from "../../ui/copy";
 import { Toast } from "../../ui/Toast";
 import { Database, Network } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { useDiagram, useStack } from "../../api/queries";
 import type { Project, ServiceState, StackService } from "../../api/types";
 import type { StateTone } from "../../model/inbox";
-import { infraTabs, routeHref, type InfraTab } from "../../model/route";
 import { engineDown, serviceParts } from "../../model/stack";
 import { ArtifactFrame } from "../../ui/ArtifactFrame";
 import { PageHeader } from "../../ui/PageHeader";
 import { StateBadge } from "../../ui/StateBadge";
 import { StateMessage } from "../../ui/StateMessage";
 import { Status } from "../../ui/status";
-import { Tabs } from "../../ui/Tabs";
 
-const tabLabels: Record<InfraTab, string> = { services: "Services", architecture: "Architecture" };
 // A service down blocks no merge, so it is grey as the design draws it.
 const serviceTone: Record<ServiceState, StateTone> = { ready: "pass", starting: "run", down: "idle" };
 const serviceLabel: Record<ServiceState, string> = { ready: "Ready", starting: "Starting", down: "Down" };
 
-// InfraPage: the project's services and an agent-drawn
-// diagram of how they fit together. Worktree copies of services wait
-// for leases, so the page does not list them yet.
-export function InfraPage({ project, tab }: { project: Project; tab: InfraTab }) {
+// InfraPage: an agent-drawn diagram of how the project's services fit
+// together, beside the services themselves, so a service's state reads
+// against its place in the diagram. Worktree copies of services wait for
+// leases, so the page does not list them yet.
+export function InfraPage({ project }: { project: Project }) {
   return (
-    <div className={tab === "architecture" ? "page compact-page page-wide page-fill" : "page compact-page page-wide"}>
-      <PageHeader
-        title="Infra"
-        views={
-          <Tabs
-            label="Infra"
-            panel="infra-panel"
-            tabs={infraTabs.map((t) => ({ label: tabLabels[t], href: routeHref({ page: "infra", tab: t }), current: t === tab }))}
-          />
-        }
-      />
-      {tab === "architecture" ? <Architecture project={project} /> : <Services projectId={project.id} />}
+    <div className="page compact-page page-wide page-fill">
+      <PageHeader title="Infra" />
+      <div className="infra-split">
+        <Architecture project={project} />
+        <Services projectId={project.id} />
+      </div>
     </div>
+  );
+}
+
+function Half({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className={`infra-half ${className}`} aria-labelledby={id}>
+      <h2 className="t-section infra-half-title" id={id}>
+        {label}
+      </h2>
+      {children}
+    </section>
   );
 }
 
@@ -44,19 +48,14 @@ function Services({ projectId }: { projectId: string }) {
   const { data, loading, error, refresh } = useStack(projectId);
   if (!data) {
     return (
-      <div id="infra-panel" role="tabpanel" aria-label="Services" className="tab-panel svc-panel is-centered">
+      <Half label="Services" className="svc-panel is-centered">
         <Status loading={loading} error={error} />
-      </div>
+      </Half>
     );
   }
   const down = engineDown(data.services);
   return (
-    <div
-      id="infra-panel"
-      role="tabpanel"
-      aria-label="Services"
-      className={data.services.length === 0 ? "tab-panel svc-panel is-centered" : "tab-panel svc-panel"}
-    >
+    <Half label="Services" className={data.services.length === 0 ? "svc-panel is-centered" : "svc-panel"}>
       {down && (
         // Grey, as the design draws it: no test of this work failed; the
         // engine is away, and the note stays until it is back.
@@ -81,7 +80,7 @@ function Services({ projectId }: { projectId: string }) {
           ))}
         </ul>
       )}
-    </div>
+    </Half>
   );
 }
 
@@ -109,7 +108,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle:
 function Architecture({ project }: { project: Project }) {
   const { data, loading, error } = useDiagram(project.id);
   return (
-    <div id="infra-panel" role="tabpanel" aria-label="Architecture" className="arch">
+    <Half label="Architecture" className="arch">
       {data === undefined ? (
         <Status loading={loading} error={error} />
       ) : data === null ? (
@@ -128,6 +127,6 @@ function Architecture({ project }: { project: Project }) {
           }
         />
       )}
-    </div>
+    </Half>
   );
 }

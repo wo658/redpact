@@ -289,7 +289,7 @@ describe("App", () => {
     });
     expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
     // Following a link out of Settings closes it.
-    await go("#/infra/services");
+    await go("#/infra");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
   });
 
@@ -317,7 +317,7 @@ describe("App", () => {
 
   it("shows Infra's services and the agents' runs", async () => {
     mount();
-    await go("#/infra/services");
+    await go("#/infra");
     expect(await screen.findByRole("heading", { level: 1, name: "Infra" })).toBeTruthy();
     expect(await screen.findByText("postgres")).toBeTruthy();
     // An old link to a removed Agents tab still opens the page.

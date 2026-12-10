@@ -8,10 +8,6 @@
         box-sizing: border-box;
         min-width: 0;
       }
-      html,
-      body {
-        height: 100%;
-      }
       body {
         margin: 0;
         background: #fff;
@@ -24,14 +20,12 @@
           sans-serif;
       }
       main {
-        min-height: 100%;
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 24px;
-        max-width: 1120px;
+        gap: 22px;
+        max-width: 820px;
         margin: 0 auto;
-        padding: 28px clamp(16px, 4vw, 40px);
+        padding: 24px 16px;
       }
       h1 {
         margin: 0;
@@ -43,33 +37,36 @@
       }
       .scroll {
         overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 12px;
       }
-      /* The system as a grid: components in the odd columns, the calls
-         between them in the even ones, one row per call. */
+      /* The system top to bottom: each component in a cell, each call an
+         arrow from the caller's row down to the callee's. */
       .arch {
         display: grid;
-        grid-template-columns: minmax(130px, 1fr) 130px minmax(150px, 1.2fr) 150px minmax(170px, 1.3fr);
-        grid-auto-rows: minmax(56px, auto);
-        align-items: center;
-        min-width: 760px;
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        column-gap: 12px;
+        min-width: 460px;
       }
       .box {
-        align-self: stretch;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        margin: 4px 0;
-        padding: 10px 14px;
+        padding: 9px 12px;
         border: 1.5px solid #8c959f;
         border-radius: 10px;
         background: #f6f8fa;
       }
       .box b {
+        display: block;
         font-size: 15px;
       }
       .box small {
+        display: block;
         color: #59636e;
         font-size: 12px;
+      }
+      .wide {
+        justify-self: center;
+        width: min(100%, 300px);
+        text-align: center;
       }
       .app {
         background: #ddf4ff;
@@ -85,66 +82,61 @@
       }
       .edge {
         position: relative;
-        height: 30px;
-        margin: 0 6px;
+        height: 52px;
         color: #59636e;
         font-size: 12px;
-        text-align: center;
-        white-space: nowrap;
       }
       .edge::before {
         content: "";
         position: absolute;
-        left: 0;
-        right: 7px;
-        top: 50%;
-        border-top: 1.5px solid #6e7781;
+        left: 50%;
+        top: 2px;
+        bottom: 9px;
+        border-left: 1.5px solid #6e7781;
       }
       .edge::after {
         content: "";
         position: absolute;
-        right: 0;
-        top: calc(50% - 5px);
-        border: 5px solid transparent;
-        border-left: 8px solid #6e7781;
-        border-right: 0;
-      }
-      .edge span {
-        position: relative;
-        top: -9px;
-        padding: 0 4px;
-        background: #fff;
-      }
-      /* A call down the same column. */
-      .down {
-        justify-self: start;
-        width: 30px;
-        height: 100%;
-        min-height: 40px;
-        margin: 0 0 0 28px;
-        text-align: left;
-      }
-      .down::before {
-        left: 50%;
-        right: auto;
-        top: 0;
-        bottom: 7px;
-        border-top: 0;
-        border-left: 1.5px solid #6e7781;
-      }
-      .down::after {
-        left: calc(50% - 5px);
-        right: auto;
-        top: auto;
-        bottom: 0;
+        left: calc(50% - 4.5px);
+        bottom: 2px;
         border: 5px solid transparent;
         border-top: 8px solid #6e7781;
         border-bottom: 0;
       }
-      .down span {
+      .edge span {
         position: absolute;
-        top: calc(50% - 9px);
-        left: 24px;
+        top: 15px;
+        left: calc(50% + 6px);
+        white-space: nowrap;
+      }
+      /* A call between two boxes of the same row: a bracket under them,
+         from the centre of the first to the centre of the second. */
+      .under {
+        position: relative;
+        height: 34px;
+        margin: 0 calc((100% - 12px) / 4);
+        border: 1.5px solid #6e7781;
+        border-top: 0;
+        border-radius: 0 0 8px 8px;
+        color: #59636e;
+        font-size: 12px;
+        text-align: center;
+      }
+      .under::after {
+        content: "";
+        position: absolute;
+        right: -5.75px;
+        top: 0;
+        border: 5px solid transparent;
+        border-bottom: 8px solid #6e7781;
+        border-top: 0;
+      }
+      .under span {
+        position: relative;
+        top: 24px;
+        padding: 0 4px;
+        background: #fff;
+        white-space: nowrap;
       }
       table {
         width: 100%;
@@ -165,7 +157,7 @@
       .key {
         display: flex;
         flex-wrap: wrap;
-        gap: 18px;
+        gap: 6px 18px;
         color: #59636e;
         font-size: 13px;
       }
@@ -200,25 +192,24 @@
       <div class="scroll">
         <div
           class="arch"
+          style="--cols: 4"
           role="img"
           aria-label="web calls shop-api's API. shop-api creates invoices in billing-api, keeps orders and users in postgres, sessions and carts in redis, and ranks search with the external llm. billing-api writes invoices to postgres."
         >
-          <div class="box app" style="grid-column: 1; grid-row: 1 / span 5; align-self: center">
-            <b>web</b><small>app · React, repository web</small>
-          </div>
-          <div class="edge" style="grid-column: 2; grid-row: 1 / span 5" aria-hidden="true"><span>calls /api</span></div>
-          <div class="box app" style="grid-column: 3; grid-row: 1 / span 5">
+          <div class="box app wide" style="grid-column: 1 / span 4; grid-row: 1"><b>web</b><small>app · React storefront</small></div>
+          <div class="edge" style="grid-column: 1 / span 4; grid-row: 2" aria-hidden="true"><span>calls /api</span></div>
+          <div class="box app wide" style="grid-column: 1 / span 4; grid-row: 3">
             <b>shop-api</b><small>app · orders, checkout, search</small>
           </div>
-          <div class="edge" style="grid-column: 4; grid-row: 1" aria-hidden="true"><span>creates invoices</span></div>
-          <div class="box app" style="grid-column: 5; grid-row: 1"><b>billing-api</b><small>app · invoices, tax</small></div>
-          <div class="edge down" style="grid-column: 5; grid-row: 2" aria-hidden="true"><span>writes invoices</span></div>
-          <div class="edge" style="grid-column: 4; grid-row: 3" aria-hidden="true"><span>orders, users</span></div>
-          <div class="box" style="grid-column: 5; grid-row: 3"><b>postgres</b><small>container · postgres:16</small></div>
-          <div class="edge" style="grid-column: 4; grid-row: 4" aria-hidden="true"><span>sessions, cart</span></div>
-          <div class="box" style="grid-column: 5; grid-row: 4"><b>redis</b><small>compose · redis:7 from shop-api</small></div>
-          <div class="edge" style="grid-column: 4; grid-row: 5" aria-hidden="true"><span>ranks search</span></div>
-          <div class="box external" style="grid-column: 5; grid-row: 5"><b>llm</b><small>external · shared, mock in tests</small></div>
+          <div class="edge" style="grid-column: 1; grid-row: 4" aria-hidden="true"><span>invoices</span></div>
+          <div class="edge" style="grid-column: 2; grid-row: 4" aria-hidden="true"><span>orders, users</span></div>
+          <div class="edge" style="grid-column: 3; grid-row: 4" aria-hidden="true"><span>sessions, cart</span></div>
+          <div class="edge" style="grid-column: 4; grid-row: 4" aria-hidden="true"><span>ranks search</span></div>
+          <div class="box app" style="grid-column: 1; grid-row: 5"><b>billing-api</b><small>app · invoices, tax</small></div>
+          <div class="box" style="grid-column: 2; grid-row: 5"><b>postgres</b><small>container · postgres:16</small></div>
+          <div class="box" style="grid-column: 3; grid-row: 5"><b>redis</b><small>compose · redis:7</small></div>
+          <div class="box external" style="grid-column: 4; grid-row: 5"><b>llm</b><small>external · shared</small></div>
+          <div class="under" style="grid-column: 1 / span 2; grid-row: 6" aria-hidden="true"><span>writes invoices</span></div>
         </div>
       </div>
       <div class="key">
@@ -232,7 +223,7 @@
               <tr>
                 <th>Repository</th>
                 <th>Test</th>
-                <th>Starts, per worktree unless shared</th>
+                <th>Starts</th>
               </tr>
             </thead>
             <tbody>
@@ -244,12 +235,12 @@
               <tr>
                 <td>shop-api</td>
                 <td>api</td>
-                <td>shop-api (this worktree's code), billing-api, postgres, redis, llm=mock</td>
+                <td>shop-api from the worktree, billing-api, postgres, redis, llm=mock</td>
               </tr>
               <tr>
                 <td>billing-api</td>
                 <td>api</td>
-                <td>billing-api (this worktree's code), postgres</td>
+                <td>billing-api from the worktree, postgres</td>
               </tr>
             </tbody>
           </table>

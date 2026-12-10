@@ -334,7 +334,7 @@ function RepositoriesPane({ project, repos, onOpen }: { project: Project; repos:
           </h3>
         </div>
         <div className="list set-list">
-          <a className="list-row set-row" href={routeHref({ page: "infra", tab: "services" })}>
+          <a className="list-row set-row" href={routeHref({ page: "infra" })}>
             <span className="t-strong">Services</span>
             <span className={names.length > 0 ? "ell" : "ell t-meta"}>{stack ? names.join(", ") || "None listed" : "…"}</span>
             <ChevronRight className="icon" aria-hidden="true" />
