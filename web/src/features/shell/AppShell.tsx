@@ -344,7 +344,7 @@ function PageFor({ route, project, repos, onCopied }: { route: Route; project: P
     case "agents":
       return <AgentsPage key={project.id} project={project} />;
     case "infra":
-      return <InfraPage key={project.id} project={project} tab={route.tab} />;
+      return <InfraPage key={project.id} project={project} />;
     case "setup":
       return <SetupPage key={project.id} repos={repos} checkoutId={route.checkout} />;
     case "start":

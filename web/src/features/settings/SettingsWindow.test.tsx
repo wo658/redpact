@@ -78,7 +78,7 @@ describe("SettingsWindow", () => {
   it("names the project's services and links to Infra", async () => {
     mount();
     const link = await screen.findByRole("link", { name: /Services/ });
-    expect(link.getAttribute("href")).toBe("#/infra/services");
+    expect(link.getAttribute("href")).toBe("#/infra");
     expect(await within(link).findByText("app, llm, postgres, redis")).toBeTruthy();
   });
 

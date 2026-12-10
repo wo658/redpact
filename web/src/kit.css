@@ -1125,11 +1125,11 @@
     padding: 8px 16px 16px;
   }
   .svc-panel.is-centered {
-    flex: 1 1 auto;
-    align-items: center;
     justify-content: center;
-    min-height: calc(100vh - 52px);
-    box-sizing: border-box;
+  }
+  .svc-panel.is-centered > :not(.infra-half-title) {
+    align-self: center;
+    margin-block: auto;
   }
   .svc-list {
     display: flex;
@@ -1267,16 +1267,50 @@
     gap: 8px;
     margin-top: 4px;
   }
-  /* Infra › Architecture: the diagram fills the page below the tabs. */
-  .arch {
+  /* Infra: the diagram and the services share the page in two halves,
+     each filling the height below the header and scrolling on its own.
+     A narrow window has no room for two, so they stack: the diagram on
+     top at a height it can be read at, the services below. */
+  .infra-split {
     flex: 1 1 0;
     min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    padding: 8px 16px 16px;
+  }
+  /* The split already insets the halves from the page's edges. */
+  .infra-split > .svc-panel {
+    padding: 0;
+  }
+  .infra-half {
+    min-height: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+  }
+  .infra-half-title {
+    margin: 0;
   }
   .arch > .artifact {
     flex: 1 1 auto;
     min-height: 0;
+  }
+  @media (max-width: 960px) {
+    .page-fill:has(> .infra-split) {
+      height: auto;
+    }
+    .infra-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .infra-half {
+      overflow: visible;
+    }
+    .arch {
+      height: 70vh;
+    }
   }
   @media (max-width: 1000px) {
     .copy-row {
