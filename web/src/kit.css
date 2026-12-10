@@ -1124,12 +1124,10 @@
     gap: 16px;
     padding: 8px 16px 16px;
   }
-  .svc-panel.is-centered {
-    justify-content: center;
-  }
-  .svc-panel.is-centered > :not(.infra-half-title) {
-    align-self: center;
-    margin-block: auto;
+  .svc-empty {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
   }
   .svc-list {
     display: flex;
@@ -1275,7 +1273,8 @@
     flex: 1 1 0;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The diagram is the page's centre; the services are names and states. */
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 24px;
     padding: 8px 16px 16px;
   }
@@ -1298,12 +1297,25 @@
     flex: 1 1 auto;
     min-height: 0;
   }
+  /* The frame a diagram fills, kept when there is none yet. */
+  .arch-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+  }
   @media (max-width: 960px) {
     .page-fill:has(> .infra-split) {
       height: auto;
     }
     .infra-split {
       grid-template-columns: minmax(0, 1fr);
+      align-content: start;
     }
     .infra-half {
       overflow: visible;

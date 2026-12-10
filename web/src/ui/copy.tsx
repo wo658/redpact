@@ -72,10 +72,9 @@ export const uiCopy = {
   },
   infraPage: {
     dockerUnavailable: "Install or start a Docker engine: Docker Desktop, OrbStack or colima.",
-    noServices: "No services",
-    servicesInstructions: (
+    noServices: (
       <>
-        This project lists no services. An agent sets them up with <code>redpact project</code>.
+        No services yet. An agent sets them up with <code>redpact project</code>.
       </>
     ),
     noDiagram: "No architecture diagram yet",
