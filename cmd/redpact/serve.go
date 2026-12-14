@@ -90,6 +90,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	// the rest of the service is filled in below.
 	repoService := checkout.NewService(tracked, store.FS{}, checkouts)
 	repoService.CacheBoard(listReadTTL)
+	repoService.Bases = tracked
 	skillCatalog := setup.Catalog{
 		Service:  setup.ConnectorService{Worktree: git.CLI{}, Files: store.FS{}},
 		Projects: repoService,

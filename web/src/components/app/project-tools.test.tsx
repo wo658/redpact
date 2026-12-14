@@ -47,6 +47,39 @@ it("scopes test information and local names to the selected repository", async (
   expect(read).toHaveBeenCalledWith("repos/r%2F1/localValues", expect.anything());
 });
 
+it("picks a repository's base branch and goes back to the inferred one", async () => {
+  // Radix Select asks the browser for pointer capture and scrolling, which jsdom lacks.
+  Object.assign(Element.prototype, { hasPointerCapture: () => false, releasePointerCapture() {}, scrollIntoView() {} });
+  const choice = { repoId: "r/1", base: "main", chosen: false, branches: ["develop", "main", "origin/develop"] };
+  const read = vi.fn(async () => choice);
+  const write = vi
+    .fn()
+    .mockResolvedValueOnce({ ...choice, base: "develop", chosen: true })
+    .mockResolvedValueOnce(choice);
+  render(<ProjectSettings project={project} read={read} write={write} dark={false} onDark={vi.fn()} />);
+  const picker = await screen.findByRole("combobox", { name: "Base branch of web" });
+  expect(picker.textContent).toBe("Automatic (main)");
+  expect(read).toHaveBeenCalledWith("repos/r%2F1/base", expect.anything());
+
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole("option", { name: "develop" }));
+  expect(write).toHaveBeenLastCalledWith("repos/r%2F1/base", { branch: "develop" });
+  await screen.findByText("develop", { selector: "[data-slot=select-value]" });
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Base branch of web" }));
+  // A chosen base hides what Redpact would infer, so the option names none.
+  fireEvent.click(await screen.findByRole("option", { name: "Automatic" }));
+  expect(write).toHaveBeenLastCalledWith("repos/r%2F1/base");
+  await screen.findByText("Automatic (main)", { selector: "[data-slot=select-value]" });
+});
+
+it("keeps a chosen branch that is gone visible instead of guessing another", async () => {
+  const read = vi.fn(async () => ({ repoId: "r/1", base: "release", chosen: true, branches: ["main"] }));
+  render(<ProjectSettings project={project} read={read} write={vi.fn()} dark={false} onDark={vi.fn()} />);
+  const picker = await screen.findByRole("combobox", { name: "Base branch of web" });
+  expect(picker.textContent).toBe("release (missing)");
+});
+
 it("loads a saved project diagram only in a fully sandboxed frame", async () => {
   const read = vi.fn(async (path: string) =>
     path.endsWith("/stack") ? { services: [] } : { url: "/api/v1/projects/a%2Fb/diagram:render?v=1" },

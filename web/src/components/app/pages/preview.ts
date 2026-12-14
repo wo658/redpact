@@ -71,6 +71,8 @@ const data: Record<string, unknown> = {
   "projects/1/inbox": { rows: [] },
   "repos/0/graph": graph,
   "repos/1/graph": { ...graph, commits: [], branches: [] },
+  "repos/0/base": { repoId: "0", base: "main", chosen: false, branches: ["develop", "main", "origin/main"] },
+  "repos/1/base": { repoId: "1", base: "main", chosen: false, branches: ["main"] },
   "repos/0/localValues": { names: ["DATABASE_URL", "PORT"] },
   "repos/0/tests": {
     tests: [
@@ -94,7 +96,7 @@ export const demo: Story = {
       path = path.replace(/\?scope=unmerged$/, "");
       return path.startsWith("agents/") ? data["agents/demo/output"] : (data[path] ?? []);
     },
-    write: async (path) => {
+    write: async (path, body?: { branch?: string }) => {
       if (path.endsWith("/questions")) {
         return { id: crypto.randomUUID(), state: "exited", session: "demo" };
       }
@@ -110,6 +112,9 @@ export const demo: Story = {
       }
       if (path.endsWith(":deliver")) {
         return { state: "merged" };
+      }
+      if (path.endsWith("/base")) {
+        return { repoId: "0", base: body?.branch ?? "main", chosen: !!body, branches: ["develop", "main", "origin/main"] };
       }
       if (path === "checkouts") {
         return { id: "history", projectId: "0", repoId: "0" };

@@ -78,6 +78,49 @@ func TestBase(t *testing.T) {
 	}
 }
 
+// A person picks the base branch per repository; the choice wins over
+// what Base would infer and clearing it brings the inferred one back.
+func TestChosenBase(t *testing.T) {
+	repo, wt, _ := historyRepo(t)
+	ctx := context.Background()
+	c := CLI{}
+	if got, err := c.ChosenBase(ctx, repo); err != nil || got != "" {
+		t.Fatalf("ChosenBase before a choice = %q, %v; want none", got, err)
+	}
+	if err := c.SetBase(ctx, wt, "feature"); err != nil {
+		t.Fatalf("SetBase: %v", err)
+	}
+	for _, dir := range []string{repo, wt} {
+		if got, err := c.Base(ctx, dir); err != nil || got != "feature" {
+			t.Fatalf("Base in %s = %q, %v; want the chosen feature", dir, got, err)
+		}
+	}
+	if got, err := c.ChosenBase(ctx, repo); err != nil || got != "feature" {
+		t.Fatalf("ChosenBase = %q, %v; want feature", got, err)
+	}
+	for range 2 {
+		if err := c.SetBase(ctx, repo, ""); err != nil {
+			t.Fatalf("clearing SetBase: %v", err)
+		}
+	}
+	if got, err := c.Base(ctx, repo); err != nil || got != "main" {
+		t.Fatalf("Base after clearing = %q, %v; want main", got, err)
+	}
+}
+
+func TestBranches(t *testing.T) {
+	repo, _, _ := historyRepo(t)
+	gitRun(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitRun(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	want := []string{"feature", "main", "origin/main"}
+	if got, err := (CLI{}).Branches(context.Background(), repo); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Branches = %q, %v; want %q", got, err, want)
+	}
+	if got, err := newTracked().Branches(context.Background(), repo); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Tracked Branches = %q, %v; want %q", got, err, want)
+	}
+}
+
 func TestBaseUnborn(t *testing.T) {
 	repo := t.TempDir()
 	gitRun(t, repo, "init", "-q", "-b", "trunk")

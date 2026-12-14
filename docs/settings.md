@@ -132,6 +132,23 @@ values show as `***` in logs. Agents never set or read them: when a test
 fails because a variable is missing, the agent tells you its name and asks
 you to run `redpact env set`.
 
+## Base branch
+
+The base branch is the branch work merges into. Redpact compares failures
+with it, picks the tests a change touches from what changed since it, checks
+merges against it and runs other repositories' apps from it. It is not in
+`.redpact/settings.json`, because people who share a repository may merge
+into different branches.
+
+Unless you pick one, Redpact uses the branch `origin/HEAD` names, then
+`main`, then `master`, then the branch the main worktree has checked out.
+To pick one, open the dashboard's Settings, General, and choose it next to
+the repository; Automatic goes back to the inferred one. The choice is kept
+in the repository's own Git config as `redpact.base`, on this machine only,
+so `git config redpact.base develop` does the same. A picked branch that is
+later deleted stays the base until you pick another: Redpact never swaps it
+for a guess, and runs compare with nothing until then.
+
 ## Reports and delivery
 
 Two more sections shape the review:

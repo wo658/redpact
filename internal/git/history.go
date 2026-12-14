@@ -26,7 +26,7 @@ const logFormat = "--format=%H%x1f%P%x1f%an%x1f%cI%x1f%s"
 const zeroOID = "0000000000000000000000000000000000000000"
 
 // Base returns the branch work in repo is merged into (Base).
-func (CLI) Base(ctx context.Context, repo string) (string, error) {
+func (c CLI) Base(ctx context.Context, repo string) (string, error) {
 	var f BaseFacts
 	// Missing or not symbolic: no remote default.
 	if ref, err := output(ctx, repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); err == nil {
@@ -42,6 +42,9 @@ func (CLI) Base(ctx context.Context, repo string) (string, error) {
 		return "", err
 	}
 	f.Current = strings.TrimSpace(current)
+	if f.Chosen, err = c.ChosenBase(ctx, repo); err != nil {
+		return "", err
+	}
 	return Base(f), nil
 }
 

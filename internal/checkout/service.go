@@ -76,6 +76,9 @@ type Service struct {
 	// Agents tells which agent Redpact started runs in a checkout; nil
 	// reports none.
 	Agents Agents
+	// Bases reads and sets the base branch people pick; nil leaves every
+	// base inferred.
+	Bases BaseGit
 	// Now tells the time for agent states; nil reads the clock.
 	Now func() time.Time
 

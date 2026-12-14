@@ -82,6 +82,8 @@ type snapshot struct {
 	originHead string
 	// worktrees as git lists them, before gone folders are left out.
 	worktrees []Worktree
+	// chosen is the base branch picked in the repository's config, or "".
+	chosen string
 }
 
 // place is where a worktree folder's git data is.
@@ -175,8 +177,8 @@ func (t *Tracked) trusted(s *snapshot, now time.Time) bool {
 	return s.print.latest.Before(s.takenAt.Add(-t.racy)) && now.Sub(s.takenAt) < t.maxAge
 }
 
-// take asks git for the refs and worktrees of the repository dir belongs
-// to: two processes whatever the number of worktrees.
+// take asks git for the refs, worktrees and chosen base of the repository
+// dir belongs to: three processes whatever the number of worktrees.
 func take(ctx context.Context, dir string) (*snapshot, error) {
 	refs, err := output(ctx, dir, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags")
 	if err != nil {
@@ -200,6 +202,9 @@ func take(ctx context.Context, dir string) (*snapshot, error) {
 		return nil, err
 	}
 	s.worktrees = parseWorktrees(list)
+	if s.chosen, err = (CLI{}).ChosenBase(ctx, dir); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -298,7 +303,7 @@ func (t *Tracked) Base(ctx context.Context, repo string) (string, error) {
 	if current == line {
 		current = ""
 	}
-	f := BaseFacts{OriginHead: s.originHead, Current: current, Local: []string{}}
+	f := BaseFacts{OriginHead: s.originHead, Current: current, Local: []string{}, Chosen: s.chosen}
 	for ref := range s.refs {
 		if name, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
 			f.Local = append(f.Local, name)

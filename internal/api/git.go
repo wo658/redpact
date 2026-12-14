@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 )
 
@@ -25,6 +27,8 @@ type Repos interface {
 	Stack(ctx context.Context, projectID string) (checkout.Stack, error)
 	Inbox(ctx context.Context, projectID string) (checkout.Inbox, error)
 	Work(ctx context.Context, repoID string) (checkout.Board, error)
+	Base(ctx context.Context, repoID string) (checkout.BaseChoice, error)
+	SetBase(ctx context.Context, repoID, branch string) (checkout.BaseChoice, error)
 }
 
 func (h *handler) listProjects(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +101,37 @@ func (h *handler) checkoutFile(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) repoTests(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Repos.Tests(r.Context(), r.PathValue("repo"))
+	writeGit(w, v, err)
+}
+
+func (h *handler) repoBase(w http.ResponseWriter, r *http.Request) {
+	v, err := h.Repos.Base(r.Context(), r.PathValue("repo"))
+	writeGit(w, v, err)
+}
+
+func (h *handler) setRepoBase(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Branch string `json:"branch"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil || req.Branch == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "the request must be a JSON object with branch")
+		return
+	}
+	h.changeBase(w, r, req.Branch)
+}
+
+func (h *handler) clearRepoBase(w http.ResponseWriter, r *http.Request) {
+	h.changeBase(w, r, "")
+}
+
+// changeBase picks or clears a repository's base. Every checkout of the
+// repository now compares with another branch, so the change is told as a
+// moved shared ref: caches drop it and the web reads again.
+func (h *handler) changeBase(w http.ResponseWriter, r *http.Request, branch string) {
+	v, err := h.Repos.SetBase(r.Context(), r.PathValue("repo"), branch)
+	if err == nil && h.Events != nil {
+		h.Events.Publish(evidence.Event{Type: evidence.CheckoutChanged, At: h.Now().UTC()})
+	}
 	writeGit(w, v, err)
 }
 

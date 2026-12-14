@@ -62,6 +62,8 @@ func TestBaseFacts(t *testing.T) {
 		facts BaseFacts
 		want  string
 	}{
+		{"chosen wins over origin head", BaseFacts{Chosen: "release", OriginHead: "develop", Local: []string{"develop", "main"}, Current: "x"}, "release"},
+		{"chosen remote branch", BaseFacts{Chosen: "origin/develop", Local: []string{"main"}}, "origin/develop"},
 		{"origin head with a local branch", BaseFacts{OriginHead: "develop", Local: []string{"develop", "main"}, Current: "x"}, "develop"},
 		{"origin head without a local branch", BaseFacts{OriginHead: "trunk", Local: []string{"main"}, Current: "x"}, "origin/trunk"},
 		{"main", BaseFacts{Local: []string{"master", "main", "x"}, Current: "x"}, "main"},

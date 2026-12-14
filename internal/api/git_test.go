@@ -11,6 +11,7 @@ import (
 
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/config"
+	"github.com/wo658/redpact/internal/evidence"
 	"github.com/wo658/redpact/internal/git"
 )
 
@@ -198,6 +199,67 @@ func TestInboxScope(t *testing.T) {
 			}
 			if resp.StatusCode != 200 || in.ProjectID != "tracked" || len(in.Warnings) != 1 || len(in.Rows) != tt.done+1 || in.Counts[checkout.GroupDone] != tt.done || in.Counts[checkout.GroupUnsubmitted] != 1 || in.Rows[0].Branch != "new" || (tt.done == 1 && in.Rows[1].Branch != "pr") {
 				t.Fatalf("unexpected inbox: %+v", in)
+			}
+		})
+	}
+}
+
+func (fakeRepos) Base(_ context.Context, id string) (checkout.BaseChoice, error) {
+	if id != "r1" {
+		return checkout.BaseChoice{}, checkout.ErrNotFound
+	}
+	return checkout.BaseChoice{RepoID: id, Base: "main", Branches: []string{"develop", "main"}}, nil
+}
+
+func (fakeRepos) SetBase(_ context.Context, id, branch string) (checkout.BaseChoice, error) {
+	if id != "r1" {
+		return checkout.BaseChoice{}, checkout.ErrNotFound
+	}
+	if branch != "" && branch != "develop" && branch != "main" {
+		return checkout.BaseChoice{}, fmt.Errorf("%w: no branch %q", checkout.ErrInvalid, branch)
+	}
+	if branch == "" {
+		return checkout.BaseChoice{RepoID: id, Base: "main", Branches: []string{"develop", "main"}}, nil
+	}
+	return checkout.BaseChoice{RepoID: id, Base: branch, Chosen: true, Branches: []string{"develop", "main"}}, nil
+}
+
+// A picked or cleared base moves every checkout of the repository, so the
+// change is told to the web like a moved shared ref.
+func TestBaseEndpoints(t *testing.T) {
+	tests := []struct {
+		method, path, body string
+		status             int
+		want               string
+		changed            bool
+	}{
+		{"GET", "/api/v1/repos/r1/base", "", 200, `{"repoId":"r1","base":"main","chosen":false,"branches":["develop","main"]}`, false},
+		{"GET", "/api/v1/repos/nope/base", "", 404, `"not_found"`, false},
+		{"POST", "/api/v1/repos/r1/base", `{"branch":"develop"}`, 200, `{"repoId":"r1","base":"develop","chosen":true,`, true},
+		{"POST", "/api/v1/repos/r1/base", `{"branch":"gone"}`, 400, `"invalid_request"`, false},
+		{"POST", "/api/v1/repos/r1/base", `{"branch":""}`, 400, `"invalid_request"`, false},
+		{"POST", "/api/v1/repos/r1/base", `not json`, 400, `"invalid_request"`, false},
+		{"POST", "/api/v1/repos/nope/base", `{"branch":"main"}`, 404, `"not_found"`, false},
+		{"DELETE", "/api/v1/repos/r1/base", "", 200, `"chosen":false`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path+" "+tt.body, func(t *testing.T) {
+			s := newServer(t, nil)
+			past, _, stop := s.bus.Subscribe(0, true, "")
+			stop()
+			resp := s.do(t, tt.method, tt.path, tt.body, nil)
+			body := strings.TrimSpace(readBody(t, resp))
+			if resp.StatusCode != tt.status || !strings.Contains(body, tt.want) {
+				t.Fatalf("%s %s = %d %s, want %d containing %s", tt.method, tt.path, resp.StatusCode, body, tt.status, tt.want)
+			}
+			after, _, stop := s.bus.Subscribe(0, true, "")
+			stop()
+			changed := false
+			for _, e := range after[len(past):] {
+				changed = changed || (e.Event.Type == evidence.CheckoutChanged && e.Event.CheckoutID == "")
+			}
+			if changed != tt.changed {
+				t.Fatalf("checkout.changed published = %v, want %v", changed, tt.changed)
 			}
 		})
 	}
