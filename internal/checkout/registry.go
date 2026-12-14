@@ -195,6 +195,10 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 		c.Delivery = &d
 	}
 	if c.Repo == "" {
+		// Keep the report discoverable without treating a missing path as a repository.
+		if ref := c.Report; ref != nil && ref.ArchivedRepoID != "" {
+			c.RepoID, c.ProjectID, c.Branch = ref.ArchivedRepoID, ref.ArchivedProjectID, ref.ArchivedBranch
+		}
 		return c
 	}
 	if c.Base != nil {

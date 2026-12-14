@@ -101,9 +101,13 @@ const (
 
 // ReportRef points at a checkout's work report once a summary was submitted.
 type ReportRef struct {
-	ID          string      `json:"id"`
-	State       ReportState `json:"state"`
-	SubmittedAt time.Time   `json:"submittedAt"`
+	// Internal grouping keys for merged worktrees that Git can no longer describe.
+	ArchivedRepoID    string      `json:"-"`
+	ArchivedProjectID string      `json:"-"`
+	ArchivedBranch    string      `json:"-"`
+	ID                string      `json:"id"`
+	State             ReportState `json:"state"`
+	SubmittedAt       time.Time   `json:"submittedAt"`
 	// OpenRequests counts change requests no summary answered yet; a
 	// draft with some waits on the agent, not on a first summary.
 	OpenRequests int `json:"openRequests,omitempty"`

@@ -41,6 +41,10 @@ var (
 // Report is the stored part of a checkout's report. The zero value is a
 // checkout nobody reported on yet.
 type Report struct {
+	// Snapshot preserves the submitted comparison once the base includes the branch.
+	Snapshot  *Facts `json:"snapshot,omitempty"`
+	RepoID    string `json:"repoId,omitempty"`
+	ProjectID string `json:"projectId,omitempty"`
 	// Version counts the submitted summaries.
 	Version        int             `json:"version"`
 	Summary        *Summary        `json:"summary,omitempty"`

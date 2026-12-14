@@ -92,6 +92,7 @@ it("requests the reviewed version and target only on an explicit merge", async (
   fireEvent.click(screen.getByRole("button", { name: "Merge" }));
   expect(write).toHaveBeenCalledWith("checkouts/history:deliver", { version: 3, how: "merge", into: "main" });
   const message = await screen.findByText("Merge requested.");
+  expect(screen.getByRole("button", { name: "All", pressed: true })).toBeDefined();
   expect(message.closest("[data-sonner-toast]")).not.toBeNull();
 });
 it("starts a full run from the selected worktree menu", async () => {
@@ -554,4 +555,72 @@ it("does not send a change request against the latest version while an earlier v
   fireEvent.keyDown(trigger, { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitemradio", { name: /v2/ }));
   expect(screen.getByRole("textbox", { name: "Message" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("links only the selected worktree's running app", async () => {
+  render(<Dashboard />);
+  const link = await screen.findByRole("link", { name: /127.0.0.1:4312/ });
+  expect(link.getAttribute("href")).toBe("http://127.0.0.1:4312");
+  fireEvent.click(screen.getByRole("button", { name: "fix/cache" }));
+  expect(screen.queryByText(/127.0.0.1:4312/)).toBeNull();
+});
+
+it("reads a merged HTML report by link after the checkout disappears", async () => {
+  window.history.replaceState(null, "", "#/reports/gone");
+  try {
+    render(
+      <Dashboard
+        read={async (path, signal) => {
+          if (path === "reports/gone") {
+            return {
+              checkoutId: "gone",
+              state: "merged",
+              version: 2,
+              summary: { format: "html", text: "<p>Saved explanation</p>" },
+              facts: { branch: "feat/archive", base: "main", commits: [], files: { changed: 2, insertions: 15, deletions: 4 } },
+            };
+          }
+          if (path === "checkouts/gone") {
+            throw new Error("Missing worktree");
+          }
+          return stories.Overview.args!.read!(path, signal);
+        }}
+      />,
+    );
+    const frame = await screen.findByTitle("Work report");
+    expect(frame.getAttribute("srcdoc")).toContain("Saved explanation");
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+  } finally {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+});
+
+it("excludes dependency, base and foreign addresses and keeps failed apps unlinked", async () => {
+  const running = { state: "running", host: "127.0.0.1", ports: { 0: 4312 }, checkoutId: "history" };
+  render(
+    <Dashboard
+      read={async (path, signal) => {
+        if (path === "projects/0/stack") {
+          return {
+            services: [
+              { name: "db", kind: "container", instances: [running] },
+              {
+                name: "api",
+                kind: "app",
+                instances: [
+                  { ...running, base: true },
+                  { ...running, checkoutId: "cache" },
+                  { ...running, commit: "another-repo" },
+                  { ...running, state: "failed" },
+                ],
+              },
+            ],
+          };
+        }
+        return stories.Overview.args!.read!(path, signal);
+      }}
+    />,
+  );
+  expect(await screen.findByText("Failed")).toBeDefined();
+  expect(screen.queryByRole("link", { name: /4312/ })).toBeNull();
 });

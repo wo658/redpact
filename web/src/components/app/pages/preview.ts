@@ -63,7 +63,14 @@ const data: Record<string, unknown> = {
   "projects/0/stack": {
     projectId: "0",
     services: [
-      { name: "api", kind: "app", state: "ready", uses: ["postgres"], instances: [{ state: "running" }], variants: [] },
+      {
+        name: "api",
+        kind: "app",
+        state: "ready",
+        uses: ["postgres"],
+        instances: [{ state: "running", checkoutId: "history", host: "127.0.0.1", ports: { 0: 4312 } }],
+        variants: [],
+      },
       { name: "postgres", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
     ],
   },

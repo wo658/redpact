@@ -338,6 +338,10 @@ func (s *Service) work(ctx context.Context, repo Repo, all []evidence.Checkout) 
 	}
 	var off []evidence.Checkout
 	for _, c := range all {
+		if c.RepoID == repo.ID && c.Repo == "" && c.Report != nil && c.Report.State == evidence.ReportStateMerged {
+			b.Items = append(b.Items, NewItem(c, repo.Base, nil, git.Changes{}))
+			continue
+		}
 		if c.RepoID != repo.ID || c.Repo == "" || c.Branch == "" || c.Branch == repo.Base {
 			continue
 		}
@@ -345,6 +349,10 @@ func (s *Service) work(ctx context.Context, repo Repo, all []evidence.Checkout) 
 	}
 	for i, r := range s.items(ctx, off, repo.Base) {
 		if r.err != nil {
+			if c := off[i]; c.Report != nil && c.Report.State == evidence.ReportStateMerged {
+				c.Ahead, c.Behind = nil, nil
+				b.Items = append(b.Items, NewItem(c, repo.Base, nil, git.Changes{}))
+			}
 			b.Warnings = append(b.Warnings, fmt.Sprintf("cannot read the checkout at %s: %v", off[i].Path, r.err))
 			continue
 		}

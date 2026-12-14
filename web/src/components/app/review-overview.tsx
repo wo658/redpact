@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ReportMarkdown } from "./report-markdown";
 import { ReportDocument } from "./report-document";
-import type { Read } from "./resource";
+import type { Stack } from "@/api/generated/checkout";
+import { useResource, type Read } from "./resource";
 import type { View } from "@/api/generated/report";
 
 import {
@@ -43,6 +44,8 @@ type ReportView = Pick<View, "summary" | "version"> &
   Partial<Pick<View, "state" | "versions" | "changeRequests">> & { facts: Pick<View["facts"], "files" | "commits"> };
 
 export function ReviewOverview({
+  projectId,
+  revision,
   read,
   onVersionChange,
   selectedVersion,
@@ -56,6 +59,8 @@ export function ReviewOverview({
   loading,
   failed,
 }: {
+  projectId?: string;
+  revision?: number;
   read?: Read;
   selectedVersion?: number;
   onVersionChange?: (version: number) => void;
@@ -155,7 +160,7 @@ export function ReviewOverview({
             {older ? (
               <p className="whitespace-pre-wrap wrap-anywhere">{older.summary || "This summary wasn’t recorded."}</p>
             ) : view?.summary ? (
-              <Report view={view} hasTitle={!!title} tree={tree} read={read} open={open} />
+              <Report view={view} hasTitle={!!title} tree={tree} read={view.state === "merged" ? undefined : read} open={open} />
             ) : failed ? (
               <InlineAlert>Couldn’t load the report.</InlineAlert>
             ) : loading ? (
@@ -204,12 +209,24 @@ export function ReviewOverview({
             {statusLabel ?? "No verdict"}
           </span>
         </section>
+        {read && projectId && <WorktreeApps read={read} projectId={projectId} checkoutId={tree.checkoutId} revision={revision ?? 0} />}
         <button onClick={() => open("Tests")} className="flex w-full items-center gap-2 rounded-md text-sm font-medium hover:text-primary">
           <FlaskConical className="size-4 text-muted-foreground" />
           View tests<span className="ml-auto tabular-nums text-muted-foreground">{tests}</span>
           <ArrowUpRight className="size-3.5 text-muted-foreground" />
         </button>
-        <FilesPanel tree={tree} count={view?.facts.files.changed} open={open} />
+        {view?.state === "merged" && !tree.files?.length && view.facts.files.changed > 0 ? (
+          <section>
+            <h2 className="mb-2 font-medium text-muted-foreground">Files changed</h2>
+            <div className="flex gap-2 tabular-nums">
+              {view.facts.files.changed}
+              <span className="text-success">+{view.facts.files.insertions}</span>
+              <span className="text-destructive">−{view.facts.files.deletions}</span>
+            </div>
+          </section>
+        ) : (
+          <FilesPanel tree={tree} count={view?.facts.files.changed} open={open} />
+        )}
       </aside>
     </section>
   );
@@ -261,6 +278,31 @@ function FilesPanel({ tree, count, open }: { tree: Tree; count?: number; open: (
     </section>
   );
 }
+export function ArchivedReport({ view }: { view: View }) {
+  const { branch, base } = view.facts;
+  const tree: Tree = {
+    checkoutId: view.checkoutId,
+    branch,
+    base,
+    repo: "",
+    repoId: "",
+    path: "",
+    report: null,
+    verdict: null,
+    group: "done",
+    run: null,
+  };
+  return (
+    <section className="mx-auto max-w-4xl py-6">
+      <h1 className="mb-2 text-2xl font-semibold">{branch || "Work report"}</h1>
+      <p className="mb-6 text-muted-foreground">
+        Merged{base && " into " + base} · v{view.version}
+      </p>
+      <Report view={view} tree={tree} hasTitle={false} open={() => {}} />
+    </section>
+  );
+}
+
 function Report({
   view,
   hasTitle,
@@ -285,7 +327,15 @@ function Report({
       </div>
       {summary.stale && <p>The code changed after this report.</p>}
       {summary.format === "html" ? (
-        <ReportDocument text={summary.text} version={version} state={view.state} facts={view.facts} tree={tree} read={read} open={open} />
+        <ReportDocument
+          text={summary.text}
+          version={version}
+          state={view.state}
+          facts={view.facts}
+          tree={tree}
+          read={view.state === "merged" ? undefined : read}
+          open={open}
+        />
       ) : summary.format === "markdown" ? (
         <ReportMarkdown text={hasTitle ? summary.text.trim().split("\n").slice(1).join("\n") : summary.text} />
       ) : (
@@ -299,5 +349,57 @@ function Report({
         </div>
       )}
     </article>
+  );
+}
+
+function WorktreeApps({ read, projectId, checkoutId, revision }: { read: Read; projectId: string; checkoutId: string; revision: number }) {
+  const stack = useResource<Stack>(read, "projects/" + encodeURIComponent(projectId) + "/stack", revision);
+  const apps = stack.data?.services?.flatMap((service) =>
+    service.kind === "app"
+      ? (service.instances ?? [])
+          .filter((instance) => instance.checkoutId === checkoutId && !instance.base && !instance.commit)
+          .map((instance) => ({ ...instance, name: service.name }))
+      : [],
+  );
+  return (
+    <section>
+      <h2 className="mb-2 font-medium text-muted-foreground">Redpact apps</h2>
+      {!apps?.length && <p className="text-muted-foreground">{apps ? "Not running" : stack.loading ? "Checking…" : "Unavailable"}</p>}
+      {apps?.map(({ name, state, host, ports, startedAt }) => {
+        const running = state === "running";
+        const port = ports?.[0];
+        const address =
+          running &&
+          (host === "127.0.0.1" || host === "localhost" || host === "[::1]") &&
+          port &&
+          Number.isInteger(port) &&
+          port > 0 &&
+          port <= 65535
+            ? host + ":" + port
+            : undefined;
+        return (
+          <div className="mb-2" key={name + startedAt + port}>
+            <div className="flex items-center gap-2">
+              <span className={running ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-muted-foreground"} />
+              <span className="truncate font-medium">{name}</span>
+              <span className="ml-auto text-xs text-muted-foreground">
+                {running ? "Running" : state === "starting" ? "Starting" : "Failed"}
+              </span>
+            </div>
+            {address && (
+              <a
+                className="ml-4 inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
+                href={"http://" + address}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {address}
+                <ArrowUpRight className="size-3.5" />
+              </a>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
