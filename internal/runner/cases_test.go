@@ -60,34 +60,55 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 		wantCaseCount int
 	}{
 		{
-			name: "cases split into new and failing on the base", tree: "t1",
+			name: "different failures on each branch", tree: "t1", here: here[1:2],
+			baseStatus: Failed, baseCases: baseCases, baseRead: true,
+			wantState:    evidence.TestStateNewFailure,
+			wantStates:   []evidence.TestState{evidence.TestStateNewFailure},
+			wantCompared: true, wantNew: 1,
+			wantCounts: &evidence.CaseCounts{Failed: 1},
+		},
+		{
+			name: "same failure on different trees", tree: "t1", here: here[2:],
 			baseStatus: Failed, baseCases: baseCases, baseRead: true,
 			wantState:    evidence.TestStateBrokenOnBase,
+			wantStates:   []evidence.TestState{evidence.TestStateBrokenOnBase},
+			wantCompared: true, wantOnBase: 1,
+			wantCounts:   &evidence.CaseCounts{Failed: 1},
+			wantWarnings: []string{"unit fails on main too (b1b1b1b), so this worktree did not break it."},
+		},
+		{
+			name: "no failed case explains the exit code", tree: "t1", here: here[:1],
+			baseStatus: Failed, baseCases: baseCases, baseRead: true,
+			wantState:    evidence.TestStateNotCompared,
+			wantCompared: true,
+			wantCounts:   &evidence.CaseCounts{Passed: 1},
+		},
+		{
+			name: "cases split into new and failing on the base", tree: "t1",
+			baseStatus: Failed, baseCases: baseCases, baseRead: true,
+			wantState:    evidence.TestStateNewFailure,
 			wantStates:   []evidence.TestState{evidence.TestStateNewFailure, evidence.TestStateBrokenOnBase},
 			wantCompared: true, wantNew: 1, wantOnBase: 1,
-			wantCounts:   &evidence.CaseCounts{Passed: 1, Failed: 2},
-			wantWarnings: []string{"unit fails on main too (b1b1b1b), so this worktree did not break it."},
+			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 		},
 		{
 			name: "the base results were not read", tree: "t1",
 			baseStatus: Failed, baseCases: nil, baseRead: false,
 			baseNote:   "cannot read the results: no go test -json events",
-			wantState:  evidence.TestStateBrokenOnBase,
+			wantState:  evidence.TestStateNotCompared,
 			wantStates: []evidence.TestState{"", ""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 2},
 			wantWarnings: []string{
 				"unit on main: cannot read the results: no go test -json events; its cases were not compared.",
-				"unit fails on main too (b1b1b1b), so this worktree did not break it.",
 			},
 		},
 		{
 			name: "counts cover the failed cases a test does not keep", tree: "t1", here: many,
 			baseStatus: Failed, baseCases: manyBase, baseRead: true,
-			wantState:    evidence.TestStateBrokenOnBase,
+			wantState:    evidence.TestStateNewFailure,
 			wantCompared: true, wantNew: evidence.MaxCases + 1, wantOnBase: 1,
 			wantCounts:    &evidence.CaseCounts{Failed: evidence.MaxCases + 2},
 			wantCaseCount: evidence.MaxCases,
-			wantWarnings:  []string{"unit fails on main too (b1b1b1b), so this worktree did not break it."},
 		},
 		{
 			name: "the base ran the base's own code", tree: "base-tree",
@@ -112,12 +133,11 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 			here:       here[:2],
 			baseStatus: Failed, baseCases: baseCases, baseRead: true,
 			readErr:    errors.New("b.xml: XML syntax error"),
-			wantState:  evidence.TestStateBrokenOnBase,
+			wantState:  evidence.TestStateNotCompared,
 			wantStates: []evidence.TestState{""},
 			wantCounts: &evidence.CaseCounts{Passed: 1, Failed: 1},
 			wantWarnings: []string{
 				"unit: cannot read the results: b.xml: XML syntax error",
-				"unit fails on main too (b1b1b1b), so this worktree did not break it.",
 			},
 		},
 	}
@@ -140,8 +160,16 @@ func TestTestComparesCasesWithTheBase(t *testing.T) {
 				t.Fatalf("Test: %v", err)
 			}
 			unit := run.Tests[0]
+			wantVerdict := map[evidence.TestState]evidence.State{
+				evidence.TestStateNewFailure:   evidence.StateBlocked,
+				evidence.TestStateBrokenOnBase: evidence.StateReady,
+				evidence.TestStateNotCompared:  evidence.StateUnverified,
+			}[tt.wantState]
+			if run.Result != evidence.ResultFailed || run.Verdict.State != wantVerdict {
+				t.Fatalf("result = %s, verdict = %+v, want failed and %s", run.Result, run.Verdict, wantVerdict)
+			}
 			if unit.State != tt.wantState {
-				t.Fatalf("state = %s, want %s: cases refine the command's state, never replace it", unit.State, tt.wantState)
+				t.Fatalf("state = %s, want %s", unit.State, tt.wantState)
 			}
 			var states []evidence.TestState
 			for _, c := range unit.Cases {

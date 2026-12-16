@@ -71,14 +71,18 @@ func TestClassify(t *testing.T) {
 		{name: "passed", here: ResultPassed, passes: 1, want: TestStateHealthy},
 		{name: "passed again", here: ResultPassed, passes: 3, want: TestStateHealthy},
 		{name: "fails here, passes on base", here: ResultFailed, base: ResultPassed, fails: 1, want: TestStateNewFailure},
-		{name: "fails on both", here: ResultFailed, base: ResultFailed, fails: 1, want: TestStateBrokenOnBase},
+		{name: "fails on both without case evidence", here: ResultFailed, base: ResultFailed, fails: 1, want: TestStateNotCompared},
 		{name: "fails here, base unknown", here: ResultFailed, fails: 2, want: TestStateNotCompared},
 		{name: "failed after passing on the same code", here: ResultFailed, base: ResultPassed, passes: 1, fails: 1, want: TestStateFlaky},
 		{name: "passed after failing on the same code", here: ResultPassed, passes: 1, fails: 1, want: TestStateFlaky},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Classify(tt.here, tt.base, tt.passes, tt.fails); got != tt.want {
+			test := Test{Result: string(tt.here)}
+			if tt.base != "" {
+				test.Base = &BaseTest{Result: string(tt.base)}
+			}
+			if got := test.Classify(false, tt.passes, tt.fails); got != tt.want {
 				t.Fatalf("Classify = %s, want %s", got, tt.want)
 			}
 		})

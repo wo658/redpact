@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -136,6 +137,15 @@ func (o *Opener) Open(ctx context.Context, root string, ws config.Workspace, opt
 // sync. fresh starts from a new workspace volume. run labels the
 // container, so a sweep can tell whose it is.
 func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fresh bool, run string, out io.Writer) (*WorkspaceSession, error) {
+	s, err := o.prepare(ctx, root, ws, fresh, fresh, run, out)
+	if !fresh && errors.Is(err, errInterruptedSync) {
+		// Keep session services and cache volumes. Only the workspace is incomplete.
+		return o.prepare(ctx, root, ws, true, false, run, out)
+	}
+	return s, err
+}
+
+func (o *Opener) prepare(ctx context.Context, root string, ws config.Workspace, replaceWorkspace, resetServices bool, run string, out io.Writer) (*WorkspaceSession, error) {
 	checkout := evidence.CheckoutID(root)
 	// Use is recorded before anything is touched, so a sweep that reads
 	// it never takes a volume a run is about to use.
@@ -188,13 +198,13 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 	} else if run != "" {
 		spec.Labels[docker.LabelRun] = run
 	}
-	if have && (!keep || fresh || found.Spec != spec.Labels[docker.LabelSpec]) {
+	if have && (!keep || replaceWorkspace || found.Spec != spec.Labels[docker.LabelSpec]) {
 		if err := o.Engine.Remove(ctx, found.ID); err != nil {
 			return nil, fmt.Errorf("remove the old workspace container: %w", err)
 		}
 		have = false
 	}
-	if fresh || !keep {
+	if resetServices || !keep {
 		owner[docker.LabelKind] = docker.KindService
 		ids, err := o.Engine.ContainerIDs(ctx, owner)
 		if err != nil {
@@ -206,7 +216,7 @@ func (o *Opener) open(ctx context.Context, root string, ws config.Workspace, fre
 			}
 		}
 	}
-	if fresh {
+	if replaceWorkspace {
 		if err := o.Engine.RemoveVolume(ctx, vol); err != nil {
 			return nil, fmt.Errorf("start from a new workspace volume: %w", err)
 		}

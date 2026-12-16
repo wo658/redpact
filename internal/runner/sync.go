@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/wo658/redpact/internal/evidence"
@@ -17,7 +18,7 @@ type WorkspaceGit interface {
 
 // WorkspaceVolume is a workspace volume that files are synced into.
 type WorkspaceVolume interface {
-	// Marker returns the tree the volume was last synced to, "" when none.
+	// Marker returns the synced tree, syncInProgress, or "" on a new volume.
 	Marker(ctx context.Context) (string, error)
 	Delete(ctx context.Context, paths []string) error
 	// Copy copies paths from the worktree at root into the volume.
@@ -25,12 +26,12 @@ type WorkspaceVolume interface {
 	SetMarker(ctx context.Context, tree string) error
 }
 
+const syncInProgress = "syncing"
+
+var errInterruptedSync = errors.New("workspace sync was interrupted")
+
 // Sync brings the volume up to date with the worktree at root. checkout
 // names the ref that keeps the synced tree.
-//
-// The marker moves only after every step succeeded. A run that fails
-// halfway leaves the old marker, so the next one applies the same changes
-// again; deleting and copying twice does no harm.
 func Sync(ctx context.Context, git WorkspaceGit, vol WorkspaceVolume, root, checkout string, include []string) (evidence.SyncPlan, error) {
 	now, err := git.WorktreeTree(ctx, root, "refs/redpact/synced/"+checkout)
 	if err != nil {
@@ -40,9 +41,19 @@ func Sync(ctx context.Context, git WorkspaceGit, vol WorkspaceVolume, root, chec
 	if err != nil {
 		return evidence.SyncPlan{}, err
 	}
+	if synced == syncInProgress {
+		return evidence.SyncPlan{}, errInterruptedSync
+	}
 	plan, err := planFor(ctx, git, root, synced, now, include)
 	if err != nil {
 		return evidence.SyncPlan{}, err
+	}
+	// If the host reverts a change after a partial copy, the next diff
+	// cannot see the leftover file. Invalidate the tree before any writes.
+	if len(plan.Delete) > 0 || len(plan.Copy) > 0 {
+		if err := vol.SetMarker(ctx, syncInProgress); err != nil {
+			return plan, err
+		}
 	}
 	if len(plan.Delete) > 0 {
 		if err := vol.Delete(ctx, plan.Delete); err != nil {
