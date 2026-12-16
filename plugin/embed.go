@@ -6,7 +6,7 @@ package plugin
 
 import "embed"
 
-// Files is the plugin folder: plugin.json and skills/.
+// Files is the plugin folder: both manifests and skills/.
 //
-//go:embed plugin.json skills
+//go:embed plugin.json .claude-plugin skills
 var Files embed.FS

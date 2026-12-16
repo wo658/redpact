@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -153,6 +154,22 @@ func TestPluginPackagesTheSkill(t *testing.T) {
 	}
 	if len(skills) != 1 || skills[0].Name() != "redpact" {
 		t.Fatalf("skills holds %v, want the redpact skill alone", skills)
+	}
+}
+
+// Anthropic's plugin directory and Claude Code look for the manifest in
+// .claude-plugin/, while the Agent Plugins 1.0 manifest sits at the root.
+// Both describe the same plugin, so they differ only in the schema line.
+func TestClaudeManifestMatchesThePlugin(t *testing.T) {
+	var root, claude map[string]any
+	decode(t, []byte(read(t, "plugin.json")), &root)
+	decode(t, []byte(read(t, ".claude-plugin/plugin.json")), &claude)
+	delete(root, "$schema")
+	if _, ok := claude["$schema"]; ok {
+		t.Error(".claude-plugin/plugin.json names a schema; Claude's manifest has none")
+	}
+	if !reflect.DeepEqual(root, claude) {
+		t.Errorf(".claude-plugin/plugin.json = %v, want the root manifest without its schema: %v", claude, root)
 	}
 }
 
