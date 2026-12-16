@@ -34,7 +34,7 @@ func (f fingerprint) equal(o fingerprint) bool {
 // packed-refs live there), every folder under refs/heads, refs/remotes and
 // refs/tags (a branch with a slash lives in a subfolder, and only that
 // folder changes), each worktree's folder and HEAD, and a reftable
-// repository's tables. Files the folders already cover are stated too, so
+// repository's tables, and the config that holds the chosen base branch. Files the folders already cover are stated too, so
 // an in-place rewrite shows by size or inode.
 func fingerprintOf(common string) (fingerprint, error) {
 	var f fingerprint
@@ -60,7 +60,7 @@ func fingerprintOf(common string) (fingerprint, error) {
 		return fingerprint{}, err
 	}
 	add(common, info)
-	for _, name := range []string{"HEAD", "packed-refs", "refs", "reftable", "reftable/tables.list"} {
+	for _, name := range []string{"HEAD", "config", "packed-refs", "refs", "reftable", "reftable/tables.list"} {
 		stat(filepath.Join(common, name))
 	}
 	for _, name := range []string{"refs/heads", "refs/remotes", "refs/tags"} {

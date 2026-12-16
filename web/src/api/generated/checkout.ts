@@ -321,6 +321,25 @@ export interface Repo {
   base: string;
 }
 /**
+ * BaseChoice is a repository's base branch and the branches it can be.
+ */
+export interface BaseChoice {
+  repoId: string;
+  /**
+   * Base is the branch work is merged into, or "" when it has none.
+   */
+  base: string;
+  /**
+   * Chosen is true when a person picked Base, false when Redpact
+   * inferred it. A chosen branch that is gone stays the base.
+   */
+  chosen: boolean;
+  /**
+   * Branches are the local branches, then the remote-tracking ones.
+   */
+  branches: string[];
+}
+/**
  * Project is the repositories that share one service list. A repository in no
  * list is a project of its own.
  */

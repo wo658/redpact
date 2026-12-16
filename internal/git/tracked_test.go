@@ -179,6 +179,14 @@ func TestTrackedSeesEveryMove(t *testing.T) {
 		{name: "the base branch reset back", move: func(t *testing.T, repo, _ string) {
 			gitRun(t, repo, "reset", "-q", "--hard", "HEAD~1")
 		}},
+		{name: "a base branch chosen", move: func(t *testing.T, repo, _ string) {
+			gitRun(t, repo, "config", "redpact.base", "feature")
+		}},
+		{
+			name:  "a chosen base branch cleared",
+			setup: func(t *testing.T, repo, _ string) { gitRun(t, repo, "config", "redpact.base", "feature") },
+			move:  func(t *testing.T, repo, _ string) { gitRun(t, repo, "config", "--unset", "redpact.base") },
+		},
 		{name: "the worktree detached", move: func(t *testing.T, _, wt string) {
 			gitRun(t, wt, "checkout", "-q", "--detach", "HEAD~1")
 		}},

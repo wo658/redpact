@@ -22,6 +22,18 @@ type Repo struct {
 	Base string `json:"base"`
 }
 
+// BaseChoice is a repository's base branch and the branches it can be.
+type BaseChoice struct {
+	RepoID string `json:"repoId"`
+	// Base is the branch work is merged into, or "" when it has none.
+	Base string `json:"base"`
+	// Chosen is true when a person picked Base, false when Redpact
+	// inferred it. A chosen branch that is gone stays the base.
+	Chosen bool `json:"chosen"`
+	// Branches are the local branches, then the remote-tracking ones.
+	Branches []string `json:"branches"`
+}
+
 // Project is the repositories that share one service list. A repository in no
 // list is a project of its own.
 type Project struct {

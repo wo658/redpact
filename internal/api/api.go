@@ -110,7 +110,8 @@ type Config struct {
 	Docker DockerFinder
 	// Reveal shows a folder in the system's file manager.
 	Reveal func(ctx context.Context, dir string) error
-	// Now is the clock for sign-in codes; nil means time.Now.
+	// Now is the clock for sign-in codes and the events handlers publish;
+	// nil means time.Now.
 	Now func() time.Time
 	// Settings reads config.json, which the API lists naming its secrets
 	// only.
@@ -224,6 +225,9 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/v1/repos/{repo}/graph", h.repoGraph)
 	api.HandleFunc("GET /api/v1/repos/{repo}/work", h.work)
 	api.HandleFunc("GET /api/v1/repos/{repo}/tests", h.repoTests)
+	api.HandleFunc("GET /api/v1/repos/{repo}/base", h.repoBase)
+	api.HandleFunc("POST /api/v1/repos/{repo}/base", h.setRepoBase)
+	api.HandleFunc("DELETE /api/v1/repos/{repo}/base", h.clearRepoBase)
 	api.HandleFunc("GET /api/v1/repos/{repo}/localValues", h.listLocalValues)
 	api.HandleFunc("GET /api/v1/repos/{repo}/baseApp", h.getBaseApp)
 	api.HandleFunc("POST /api/v1/repos/{repo}/baseApp:start", h.startBaseApp)

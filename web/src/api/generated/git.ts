@@ -139,4 +139,8 @@ export interface BaseFacts {
    * Current is the main worktree's branch, or "" when detached.
    */
   Current: string;
+  /**
+   * Chosen is the branch the person picked for the repository, or "".
+   */
+  Chosen: string;
 }

@@ -142,14 +142,21 @@ type BaseFacts struct {
 	Local []string
 	// Current is the main worktree's branch, or "" when detached.
 	Current string
+	// Chosen is the branch the person picked for the repository, or "".
+	Chosen string
 }
 
 // Base picks the branch work is merged into.
 //
-// The branch origin/HEAD names comes first, since that is what the hosting
-// side calls the default; then main, master and finally whatever the main
-// worktree has checked out.
+// A branch the person chose comes first, even one that is gone: it is
+// never swapped for a guess, so a run compares with nothing rather than
+// with a branch they did not pick. Then the branch origin/HEAD names,
+// since that is what the hosting side calls the default; then main, master
+// and finally whatever the main worktree has checked out.
 func Base(f BaseFacts) string {
+	if f.Chosen != "" {
+		return f.Chosen
+	}
 	if f.OriginHead != "" {
 		if slices.Contains(f.Local, f.OriginHead) {
 			return f.OriginHead

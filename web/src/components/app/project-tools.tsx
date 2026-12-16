@@ -1,8 +1,9 @@
+import { toast } from "sonner";
 import { InlineAlert } from "@/components/ui/alert";
 import { PageToolbar } from "./page-toolbar";
 import { useCallback, useState } from "react";
 import type { Checkout } from "@/api/generated/evidence";
-import type { Stack } from "@/api/generated/checkout";
+import type { BaseChoice, Stack } from "@/api/generated/checkout";
 import type { BaseAppOutput } from "@/api/generated/api";
 import type { Listing } from "@/api/generated/config";
 import type { DiagramView } from "@/api/generated/api";
@@ -177,6 +178,59 @@ function BaseAppControl({ repoId, read, write, revision }: { repoId: string; rea
   );
 }
 
+// automatic is the picker's value for the base Redpact infers.
+const automatic = "\u0000automatic";
+
+// BaseBranch picks the repository's base branch for this machine, or
+// leaves it to Redpact. A picked branch that is gone stays shown as it is:
+// the runtime never swaps it for a guess.
+function BaseBranch({ repoId, name, read, write }: { repoId: string; name: string; read: Read; write?: Write }) {
+  const path = "repos/" + encodeURIComponent(repoId) + "/base";
+  const loaded = useResource<BaseChoice>(read, path, 0);
+  const [changed, setChanged] = useState<BaseChoice>();
+  const [pending, setPending] = useState(false);
+  const choice = changed ?? loaded.data;
+  if (loaded.loading) {
+    return <Spinner aria-label={"Loading the base branch of " + name} />;
+  }
+  if (!choice) {
+    return <span className="text-muted-foreground">Base branch unavailable</span>;
+  }
+  const gone = choice.chosen && !choice.branches.includes(choice.base);
+  async function pick(value: string) {
+    if (!write || pending) {
+      return;
+    }
+    setPending(true);
+    try {
+      setChanged((await (value === automatic ? write(path) : write(path, { branch: value }))) as BaseChoice);
+    } catch {
+      toast.error("Couldn’t change the base branch");
+    } finally {
+      setPending(false);
+    }
+  }
+  const inferred = choice.chosen ? "" : choice.base;
+  return (
+    <Select value={choice.chosen ? choice.base : automatic} onValueChange={pick} disabled={!write || pending}>
+      <SelectTrigger size="sm" aria-label={"Base branch of " + name} className="max-w-56">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectItem value={automatic}>{inferred ? "Automatic (" + inferred + ")" : "Automatic"}</SelectItem>
+          {gone && <SelectItem value={choice.base}>{choice.base + " (missing)"}</SelectItem>}
+          {choice.branches.map((branch) => (
+            <SelectItem key={branch} value={branch}>
+              {branch}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function ProjectSettings({
   project,
   read,
@@ -217,11 +271,20 @@ export function ProjectSettings({
           <div className="py-4">
             <h3 className="mb-2 font-medium">{project.name}</h3>
             {project.repos.map((item) => (
-              <div key={item.id} className="flex flex-wrap justify-between gap-2 py-1 text-sm">
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
                 <span className="break-all">{item.name}</span>
-                <span className="text-muted-foreground">{item.known ? "Connected" : "Not connected"}</span>
+                {item.known ? (
+                  <BaseBranch repoId={item.id} name={item.name} read={read} write={write} />
+                ) : (
+                  <span className="text-muted-foreground">Not connected</span>
+                )}
               </div>
             ))}
+            {project.repos.some((item) => item.known) && (
+              <FieldDescription className="mt-2">
+                The base branch is what work merges into and what failures are compared with. It is kept on this machine only.
+              </FieldDescription>
+            )}
           </div>
         )}
         {write && onConnected && <ConnectRepository embedded write={write} onConnected={onConnected} />}
