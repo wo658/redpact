@@ -94,6 +94,102 @@ it("requests the reviewed version and target only on an explicit merge", async (
   const message = await screen.findByText("Merge requested.");
   expect(message.closest("[data-sonner-toast]")).not.toBeNull();
 });
+const origin = "git@github.com:acme/waitlist.git";
+function withOptions(options: object, extra: Record<string, unknown> = {}) {
+  const read = Dashboard.args.read!;
+  return async (path: string, signal: AbortSignal) => {
+    if (path === "checkouts/vacancy/deliveryOptions") {
+      return options;
+    }
+    if (path in extra) {
+      return extra[path];
+    }
+    return read(path, signal);
+  };
+}
+
+it("opens a pull request on origin from the merge options", async () => {
+  const write = vi.fn(async () => ({ state: "queued", how: "pr" }));
+  render(<Dashboard write={write} />);
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  await screen.findByText(/Work report · v2/);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Merge options" }), { key: "Enter" });
+  const item = await screen.findByRole("menuitem", { name: /Open pull request/ });
+  expect(item.textContent).toContain(origin);
+  fireEvent.click(item);
+  expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "pr", into: "main", remote: origin });
+  expect(await screen.findByText("Pull request requested.")).toBeDefined();
+});
+
+it("offers a pull request first when the settings pick it", async () => {
+  const write = vi.fn(async () => ({ state: "queued", how: "pr" }));
+  render(<Dashboard write={write} read={withOptions({ how: "pr", pr: { available: true, reason: "", remote: origin } })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  await screen.findByText(/Work report · v2/);
+  fireEvent.click(await screen.findByRole("button", { name: "Open pull request" }));
+  expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "pr", into: "main", remote: origin });
+});
+
+it("says why a pull request cannot be opened", async () => {
+  const write = vi.fn(async () => ({}));
+  const reason = "gh is not signed in";
+  render(<Dashboard write={write} read={withOptions({ how: "pr", pr: { available: false, reason, remote: origin } })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  await screen.findByText(/Work report · v2/);
+  expect(screen.getByRole("button", { name: "Merge" }).hasAttribute("disabled")).toBe(false);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Merge options" }), { key: "Enter" });
+  const item = await screen.findByRole("menuitem", { name: /Open pull request/ });
+  expect(item.getAttribute("aria-disabled")).toBe("true");
+  expect(item.textContent).toContain(reason);
+  fireEvent.click(item);
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("links the open pull request", async () => {
+  const url = "https://github.com/acme/waitlist/pull/42";
+  const delivery = { state: "pr_open", how: "pr", into: "main", url };
+  const read = Dashboard.args.read!;
+  render(
+    <Dashboard
+      read={async (path, signal) => {
+        const value = await read(path, signal);
+        if (path === "reports/vacancy") {
+          return { ...(value as object), state: "pr_open", delivery };
+        }
+        return value;
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  const link = await screen.findByRole("link", { name: "View pull request" });
+  expect(link.getAttribute("href")).toBe(url);
+  expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+});
+
+it("retries a failed pull request as a pull request", async () => {
+  const write = vi.fn(async () => ({ state: "queued", how: "pr" }));
+  const read = Dashboard.args.read!;
+  const delivery = { state: "failed", how: "pr", into: "main", reason: "push_failed", detail: "push rejected" };
+  render(
+    <Dashboard
+      write={write}
+      read={async (path, signal) => {
+        if (path === "checkouts/vacancy/deliveryOptions") {
+          return { how: "merge", pr: { available: true, reason: "", remote: origin } };
+        }
+        const value = await read(path, signal);
+        if (path === "reports/vacancy") {
+          return { ...(value as object), state: "merge_failed", delivery };
+        }
+        return value;
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry pull request" }));
+  expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "pr", into: "main", remote: origin });
+});
+
 it("starts a full run from the selected worktree menu", async () => {
   const write = vi.fn(async () => ({ id: "demo" }));
   render(<Dashboard write={write} />);
@@ -208,7 +304,8 @@ it("opens the first review beside the queue with Redpact tabs and adjacent actio
   expect(main.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Diff", "Tests"]);
   expect(main.getByRole("tab", { name: "Overview", selected: true })).toBeDefined();
   expect(main.getByRole("button", { name: "Merge" }).classList.contains("bg-primary")).toBe(true);
-  expect(main.getByRole("button", { name: "Merge" }).nextElementSibling).toBe(main.getByRole("button", { name: "Agent" }));
+  expect(main.getByRole("button", { name: "Merge" }).nextElementSibling).toBe(main.getByRole("button", { name: "Merge options" }));
+  expect(main.getByRole("button", { name: "Merge" }).parentElement?.nextElementSibling).toBe(main.getByRole("button", { name: "Agent" }));
 });
 
 it("opens the chosen file first and keeps the chat draft across review tabs", async () => {

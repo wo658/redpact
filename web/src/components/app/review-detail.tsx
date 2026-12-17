@@ -3,7 +3,8 @@ import { InlineAlert } from "@/components/ui/alert";
 // Reviews split view adapted from github.com/ln-dev7/circle (MIT, licenses/circle.txt).
 import { useState, useEffect, useRef } from "react";
 import { WorktreeHeader } from "./worktree-header";
-import { ReviewToolbar } from "./review-toolbar";
+import { ReviewToolbar, type DeliverHow } from "./review-toolbar";
+import type { DeliveryOptions } from "@/api/generated/api";
 import { ReviewOverview } from "./review-overview";
 import { ReviewDiff } from "./review-diff";
 import type { View } from "@/api/generated/report";
@@ -52,6 +53,7 @@ export function ReviewDetail({
   const report = useResource<View>(read, ref ? "reports/" + encodeURIComponent(ref.id) : "", revision);
   const view = report.data;
   const commands = useResource<Listing>(read, "repos/" + encodeURIComponent(tree.repoId) + "/tests", 0);
+  const options = useResource<DeliveryOptions>(read, path + "/deliveryOptions", 0);
   const changes = useResource<Changes>(read, tab === "Diff" ? path + "/changes" : "", view?.version ?? 0);
   const ids = [
     ...new Set(
@@ -79,6 +81,11 @@ export function ReviewDetail({
   const merging = mode === "pending";
   const retry = mode === "retry";
   const settled = mode === "settled";
+  const pr = options.data?.pr;
+  // A retry or a delivery under way keeps the way it was asked for; otherwise
+  // the settings pick, unless a pull request cannot be opened.
+  const how: DeliverHow = (retry || merging) && delivery?.how ? delivery.how : options.data?.how === "pr" && pr?.available ? "pr" : "merge";
+  const prUrl = delivery?.state === "pr_open" || (!delivery?.state && view?.state === "pr_open") ? delivery?.url : undefined;
   const waiting = checkout.loading || report.loading || latest.loading || past.loading;
   const failed = report.failed || checkout.failed || latest.failed;
   const wasActive = useRef(false);
@@ -220,14 +227,24 @@ export function ReviewDetail({
           agentDisabled={agentDisabled}
           chat={chat}
           onAgent={() => setChat(!chat)}
-          onMerge={() => {
+          how={how}
+          pr={pr}
+          url={prUrl || undefined}
+          onMerge={(asked) => {
             if (view && ready) {
-              void act(async () => {
-                const next = (await write(path + ":deliver", { version: view.version, how: "merge", into: base })) as Delivery;
-                wasActive.current = true;
-                setAccepted({ delivery: next, previous: view });
-                setRevision((n) => n + 1);
-              }, "Merge requested.");
+              const body =
+                asked === "pr"
+                  ? { version: view.version, how: asked, into: base, remote: pr?.remote ?? "" }
+                  : { version: view.version, how: asked, into: base };
+              void act(
+                async () => {
+                  const next = (await write(path + ":deliver", body)) as Delivery;
+                  wasActive.current = true;
+                  setAccepted({ delivery: { ...next, how: next.how || asked }, previous: view });
+                  setRevision((n) => n + 1);
+                },
+                asked === "pr" ? "Pull request requested." : "Merge requested.",
+              );
             }
           }}
         />

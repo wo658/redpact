@@ -111,6 +111,8 @@ const data: Record<string, unknown> = {
   "reports/signup": report("signup", 1, "fix/duplicate-signup", ["c81e5d2"], total(signupChanges), rows[1].verdict!, signupSummary),
   "checkouts/vacancy/changes": { total: total(vacancyChanges), files: vacancyChanges },
   "checkouts/signup/changes": { total: total(signupChanges), files: signupChanges },
+  "checkouts/vacancy/deliveryOptions": { how: "merge", pr: { available: true, reason: "", remote: "git@github.com:acme/waitlist.git" } },
+  "checkouts/signup/deliveryOptions": { how: "merge", pr: { available: true, reason: "", remote: "git@github.com:acme/waitlist.git" } },
   "runs/run-vacancy": run("run-vacancy", "vacancy", passing, rows[0].verdict!),
   "runs/run-signup": run("run-signup", "signup", [passing[0], mysqlFailure, ...passing.slice(2)], rows[1].verdict!),
   // What "Run all tests" starts: the same tests, passing again.
