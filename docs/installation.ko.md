@@ -73,7 +73,7 @@ Install Redpact and set it up for this repository.
 `main`에 기능을 더하거나 버그를 고친 변경은 모두 다음 버전으로 릴리스됩니다.
 
 - **대시보드:** 하루에 한 번 새 릴리스를 확인하고, 있으면 사이드바에
-  "Update available"을 표시합니다. Settings → App → Version에서 설치합니다.
+  "Update available"을 표시합니다. Settings → Machine에서 설치합니다.
 - **터미널:** `redpact update`는 최신 릴리스를 설치하고,
   `redpact update --check`는 새 릴리스가 있는지만 알려 줍니다.
 

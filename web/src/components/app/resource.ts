@@ -36,17 +36,24 @@ export function useResource<T>(read: Read, path: string, revision: number) {
   return { ...state, loading: state.revision !== revision };
 }
 
-export type Write = (path: string, body?: object) => Promise<unknown>;
-export async function writeApi(path: string, body?: object) {
+// A body is sent with POST unless method says otherwise; no body deletes.
+export type Write = (path: string, body?: object, method?: "PUT" | "PATCH") => Promise<unknown>;
+export async function writeApi(path: string, body?: object, method?: "PUT" | "PATCH") {
   const response = await fetch("/api/v1/" + path, {
-    method: body ? "POST" : "DELETE",
+    method: method ?? (body ? "POST" : "DELETE"),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw Object.assign(new Error("Request failed"), { status: response.status });
+    const answer = (await response.json().catch(() => undefined)) as { error?: { code?: string } } | undefined;
+    throw Object.assign(new Error("Request failed"), { status: response.status, code: answer?.error?.code });
   }
   return response.json();
+}
+
+// errorCode is the runtime's code for a refused write, when it sent one.
+export function errorCode(error: unknown) {
+  return (error as { code?: string } | undefined)?.code ?? "";
 }
 
 const inboxEvents = new Set([

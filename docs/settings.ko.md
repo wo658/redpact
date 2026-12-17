@@ -138,6 +138,9 @@ redpact env list                 # 이름만 출력합니다
 redpact env unset DATABASE_URL
 ```
 
+대시보드의 Settings › Environment에서도 같은 일을 합니다. 이름을 보여 주고 값을
+설정하거나 지우며, 설정한 값은 다시 보여 주지 않습니다.
+
 저장소의 모든 테스트가 이 값을 받고, `env.set`이 이 값보다 우선하며, 로그에는
 값이 `***`로 표시됩니다. 에이전트는 이 값을 설정하거나 읽지 않습니다. 변수가
 없어 테스트가 실패하면 에이전트는 변수 이름을 알려 주고 `redpact env set`을

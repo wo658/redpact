@@ -17,6 +17,8 @@ import { WorktreeTests } from "@/components/work/test-results";
 import { label, type Tree } from "./navigation";
 import { deliveryStatus, mergeBlocker } from "./delivery-status";
 import { ChatPanel, type createChatStore } from "./chat-panel";
+import { ChangeRequest } from "./change-request";
+import { Button } from "@/components/ui/button";
 import { useResource, type Read, type Write } from "./resource";
 
 export function ReviewDetail({
@@ -47,6 +49,7 @@ export function ReviewDetail({
   const [accepted, setAccepted] = useState<{ delivery: Delivery; previous?: View }>();
   const [previousRun, setPreviousRun] = useState<string | null>();
   const [viewingVersion, setViewingVersion] = useState<number>();
+  const [asking, setAsking] = useState(false);
   const path = "checkouts/" + encodeURIComponent(tree.checkoutId);
   const checkout = useResource<Checkout>(read, path, revision);
   const ref = checkout.data?.report === undefined ? tree.report : checkout.data.report;
@@ -155,7 +158,9 @@ export function ReviewDetail({
 
   function runAll() {
     void act(async () => {
-      const result = (await write(path + "/runs", { scope: "full" })) as Run;
+      // Retest passes the runtime's own environment to the tests, as a
+      // run from the web has no shell to take variables from.
+      const result = (await write(path + ":retest", {})) as Run;
       const id = result.id;
       if (id) {
         wasActive.current = true;
@@ -195,6 +200,7 @@ export function ReviewDetail({
         }}
         onReveal={() => void act(() => write(path + ":reveal", {}), "Folder requested.")}
         onCopy={(value, message) => void act(() => navigator.clipboard.writeText(value), message)}
+        onRequestChanges={view?.state === "review" && ref && !earlierVersion ? () => setAsking(true) : undefined}
         onRemove={() =>
           void act(async () => {
             await write(path);
@@ -207,6 +213,24 @@ export function ReviewDetail({
         <InlineAlert className="mx-3 mt-2 w-auto">
           {delivery?.detail || delivery?.reason?.replaceAll("_", " ") || "Couldn’t merge this branch."}
           {!!delivery?.conflicts?.length && " · " + delivery.conflicts.join(", ")}
+          {!!delivery?.conflicts?.length && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 block"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const next = (await write(path + ":fix", {})) as Delivery;
+                  wasActive.current = true;
+                  setAccepted({ delivery: { ...next, how: next.how || delivery.how }, previous: view });
+                  setRevision((n) => n + 1);
+                }, "Conflict resolution requested.")
+              }
+            >
+              Resolve conflicts
+            </Button>
+          )}
         </InlineAlert>
       )}
       <Tabs
@@ -305,6 +329,18 @@ export function ReviewDetail({
           </div>
         </div>
       </Tabs>
+      {ref && (
+        <ChangeRequest
+          open={asking}
+          onOpenChange={setAsking}
+          onSend={async (body) => {
+            await write("reports/" + encodeURIComponent(ref.id) + "/changeRequests", { body });
+            toast.success("Change request sent.", { id: tree.checkoutId + "changes" });
+            setRevision((n) => n + 1);
+            onRefresh?.();
+          }}
+        />
+      )}
     </div>
   );
 }

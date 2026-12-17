@@ -196,7 +196,7 @@ it("starts a full run from the selected worktree menu", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
   fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Run all tests" }));
-  expect(write).toHaveBeenCalledWith("checkouts/vacancy/runs", { scope: "full" });
+  expect(write).toHaveBeenCalledWith("checkouts/vacancy:retest", {});
   await screen.findByText("kafka");
 });
 

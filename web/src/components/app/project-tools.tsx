@@ -19,6 +19,9 @@ import { useResource, type Read, type Write } from "./resource";
 import { Services, Diagram, BaseAppRows } from "./catalog/infra";
 import { SetupEditor } from "./setup-editor";
 import { TestCommands } from "./catalog/settings";
+import { MachineSettings } from "./machine-settings";
+import { AgentSettings } from "./agent-settings";
+import { TextSize } from "./text-size";
 
 type ConnectProps = { write: Write; onConnected: (projectId: string) => void };
 export function ConnectRepository({ write, onConnected, embedded = false }: ConnectProps & { embedded?: boolean }) {
@@ -239,22 +242,26 @@ export function ProjectSettings({
   trees = [],
   write,
   onConnected,
-}: ProjectProps & Partial<ConnectProps> & { dark: boolean; onDark: (value: boolean) => void; trees?: Tree[] }) {
+  initialSection = "general",
+}: ProjectProps & Partial<ConnectProps> & { dark: boolean; onDark: (value: boolean) => void; trees?: Tree[]; initialSection?: string }) {
   const [selected, pick] = useState("");
   const [revision, refresh] = useState(0);
-  const [section, setSection] = useState("general");
+  const [section, setSection] = useState(initialSection);
   const repos = project?.repos.filter((repo) => repo.known) ?? [];
   const repo = repos.find((r) => r.id === selected) ?? repos[0];
   const prefix = repo && section !== "general" ? "repos/" + encodeURIComponent(repo.id) : "";
   const listing = useResource<Listing>(read, prefix && prefix + "/tests", revision);
   const local = useResource<{ names?: string[] }>(read, prefix && section === "environment" ? prefix + "/localValues" : "", revision);
+  const [changedNames, setChangedNames] = useState<{ repo: string; names: string[] }>();
   const config = listing.data;
-  const names = local.data?.names;
+  const names = changedNames && changedNames.repo === repo?.id && !local.loading ? changedNames.names : local.data?.names;
   const checkoutTrees = trees.filter((t) => t.repoId === repo?.id);
   return (
     <Tabs value={section} onValueChange={setSection} className="min-w-0 text-sm">
       <TabsList aria-label="Settings" className="max-w-full">
         <TabsTrigger value="general">General</TabsTrigger>
+        <TabsTrigger value="machine">Machine</TabsTrigger>
+        <TabsTrigger value="agents">Agents</TabsTrigger>
         {repo && (
           <>
             <TabsTrigger value="tests">Tests</TabsTrigger>
@@ -267,6 +274,7 @@ export function ProjectSettings({
           <FieldLabel htmlFor="appearance">Dark mode</FieldLabel>
           <Switch id="appearance" checked={dark} onCheckedChange={onDark} />
         </Field>
+        <TextSize />
         {project && (
           <div className="py-4">
             <h3 className="mb-2 font-medium">{project.name}</h3>
@@ -289,7 +297,13 @@ export function ProjectSettings({
         )}
         {write && onConnected && <ConnectRepository embedded write={write} onConnected={onConnected} />}
       </TabsContent>
-      {section !== "general" && repo && (
+      <TabsContent value="machine" className="py-3">
+        {section === "machine" && <MachineSettings read={read} write={write} />}
+      </TabsContent>
+      <TabsContent value="agents" className="py-3">
+        {section === "agents" && <AgentSettings read={read} write={write} projectId={project?.id} />}
+      </TabsContent>
+      {(section === "tests" || section === "environment") && repo && (
         <div className="flex flex-wrap items-center gap-3 pt-3">
           <Select value={repo.id} onValueChange={pick}>
             <SelectTrigger aria-label="Repository">
@@ -310,15 +324,15 @@ export function ProjectSettings({
           </Button>
         </div>
       )}
-      {listing.loading && <Spinner aria-label="Loading settings" />}
-      {listing.failed && <InlineAlert>Couldn’t load repository settings.</InlineAlert>}
+      {prefix && listing.loading && <Spinner aria-label="Loading settings" />}
+      {prefix && listing.failed && <InlineAlert>Couldn’t load repository settings.</InlineAlert>}
       <TabsContent value="tests">
         {config && (
           <>
             {config.found && !config.valid && <InlineAlert>Invalid settings</InlineAlert>}
             <TestCommands tests={config.tests ?? []} />
             {write && checkoutTrees.length > 0 && (
-              <SetupEditor key={repo?.id} trees={checkoutTrees} write={write} onApplied={() => refresh((n) => n + 1)} />
+              <SetupEditor key={repo?.id} trees={checkoutTrees} read={read} write={write} onApplied={() => refresh((n) => n + 1)} />
             )}
           </>
         )}
@@ -336,17 +350,97 @@ export function ProjectSettings({
         ) : local.failed ? (
           <InlineAlert>Couldn’t load names.</InlineAlert>
         ) : names?.length ? (
-          <ul>
+          <ul className="flex flex-col gap-1">
             {names.map((name) => (
-              <li key={name} className="font-mono text-xs break-all">
-                {name}
+              <li key={name} className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs break-all">{name}</span>
+                {write && repo && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={"Remove " + name}
+                    onClick={() =>
+                      void changeValue(write, repo.id, name).then(
+                        (next) => setChangedNames({ repo: repo.id, names: next }),
+                        () => toast.error("Couldn’t remove " + name),
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         ) : (
           <p className="text-muted-foreground">No local values</p>
         )}
+        {write && repo && (
+          <LocalValueForm
+            key={repo.id}
+            write={write}
+            repoId={repo.id}
+            onNames={(next) => setChangedNames({ repo: repo.id, names: next })}
+          />
+        )}
       </TabsContent>
     </Tabs>
+  );
+}
+
+// changeValue sets a local value, or removes it when value is undefined,
+// and answers the names after the change. The value never comes back.
+async function changeValue(write: Write, repoId: string, name: string, value?: string) {
+  const path = "repos/" + encodeURIComponent(repoId) + "/localValues/" + encodeURIComponent(name);
+  const answer = (await (value === undefined ? write(path) : write(path, { value }, "PATCH"))) as { names?: string[] };
+  return answer.names ?? [];
+}
+
+function LocalValueForm({ write, repoId, onNames }: { write: Write; repoId: string; onNames: (names: string[]) => void }) {
+  const [name, setName] = useState("");
+  const [value, setValue] = useState("");
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <form
+      aria-label="Set a local value"
+      className="flex flex-col gap-2 border-t pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim() || !value || pending) {
+          return;
+        }
+        setPending(true);
+        setFailed(false);
+        changeValue(write, repoId, name.trim(), value).then(
+          (next) => {
+            setName("");
+            setValue("");
+            setPending(false);
+            onNames(next);
+          },
+          () => {
+            setFailed(true);
+            setPending(false);
+          },
+        );
+      }}
+    >
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field>
+          <FieldLabel htmlFor="local-name">Name</FieldLabel>
+          <Input id="local-name" className="font-mono" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="local-value">Value</FieldLabel>
+          <Input id="local-value" type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+        </Field>
+      </div>
+      <FieldDescription>Values stay on this machine. Redpact shows only their names.</FieldDescription>
+      {failed && <InlineAlert>Couldn’t set this value.</InlineAlert>}
+      <Button size="sm" type="submit" className="self-start" disabled={pending || !name.trim() || !value}>
+        Set value
+      </Button>
+    </form>
   );
 }

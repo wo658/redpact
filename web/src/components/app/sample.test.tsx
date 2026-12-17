@@ -32,3 +32,24 @@ it("builds the demo in mock mode", () => {
   const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
   expect(scripts["build:demo"]).toContain("VITE_API=mock");
 });
+
+it("fills every Settings tab of the demo from sample data", async () => {
+  const { fireEvent } = await import("@testing-library/react");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new Error("no runtime"))),
+  );
+  vi.stubGlobal("EventSource", vi.fn());
+  render(<App {...await appProps("mock")} />);
+  await screen.findByRole("button", { name: "feat/vacancy-alerts" });
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect((await screen.findByRole("combobox", { name: "Base branch of waitlist-api" })).textContent).toBe("Automatic (main)");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Machine" }));
+  expect(await screen.findByText("Up to date")).toBeDefined();
+  expect(await screen.findByText("Offer first")).toBeDefined();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Agents" }));
+  expect(await screen.findByText("Claude Code login")).toBeDefined();
+  expect(await screen.findByText("Time limit")).toBeDefined();
+  expect(await screen.findByText("For you")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
