@@ -78,13 +78,10 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
     ? projects.data?.find((p) => p.id === owner.data?.projectId)
     : (projects.data?.find((p) => p.id === projectId) ?? projects.data?.[0]);
   const scope = link ? "All" : filter;
-  const readInbox = useCallback<Read>(
-    (path, signal) => read(scope === "Unmerged" ? path + "?scope=unmerged" : path, signal),
-    [read, scope],
-  );
-  const inbox = useResource<{ rows: Tree[] }>(readInbox, project ? "projects/" + escapeId(project.id) + "/inbox" : "", revision);
-  // Older runtimes return every row even when a scope is requested.
-  const trees = (inbox.data?.rows ?? []).filter((t) => scope === "All" || !isMerged(t));
+  // The whole inbox, not ?scope=unmerged: the worktree being looked at stays
+  // in Unmerged after it is merged, so its row has to arrive with the rest.
+  const inbox = useResource<{ rows: Tree[] }>(read, project ? "projects/" + escapeId(project.id) + "/inbox" : "", revision);
+  const trees = (inbox.data?.rows ?? []).filter((t) => scope === "All" || !isMerged(t) || t.checkoutId === checkout);
   const repos = project?.repos?.filter((r) => r.known) ?? [];
   const activePage = link ? "Work" : page;
   const tree = link
@@ -92,6 +89,11 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
     : activePage === "Work" || activePage === "Inbox"
       ? (trees.find((t) => t.checkoutId === checkout) ?? trees[0])
       : undefined;
+  // Hold the worktree shown first as if it were picked, so a merge does not
+  // swap it for the next one in the list.
+  if (!link && !checkout && tree) {
+    setCheckout(tree.checkoutId);
+  }
   const repo = repos.find((r) => r.id === (tree?.repoId ?? repoId)) ?? repos[0];
   const repoPath = repo ? "repos/" + escapeId(repo.id) : "";
   const graph = useResource<Graph>(read, repoPath && activePage === "Git Graph" ? repoPath + "/graph" : "", revision);

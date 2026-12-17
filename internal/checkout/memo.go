@@ -92,16 +92,11 @@ func (c *Cache) sweep() {
 	}
 }
 
-// Forget drops every kept answer; reads under way still finish for the
-// callers waiting on them.
+// Forget drops every answer, also those being read: a read under way began
+// before the change Forget is told of, so later callers read again and its
+// answer is not kept. It still finishes for the callers already waiting.
 func (c *Cache) Forget() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for key, e := range c.entries {
-		select {
-		case <-e.done:
-			delete(c.entries, key)
-		default:
-		}
-	}
+	clear(c.entries)
 }

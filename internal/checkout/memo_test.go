@@ -130,3 +130,41 @@ func TestReleasesWaitersOnPanic(t *testing.T) {
 		t.Fatal("a waiter hung after the read panicked")
 	}
 }
+
+// A read under way when Forget is called began before the change it was
+// told of, so callers after Forget read again and its answer is not kept.
+func TestForgetDropsAReadUnderWay(t *testing.T) {
+	m, _ := newCache()
+	started, release := make(chan struct{}), make(chan struct{})
+	old := make(chan any, 1)
+	go func() {
+		v, _ := m.Do("k", func() (any, error) {
+			close(started)
+			<-release
+			return "before", nil
+		})
+		old <- v
+	}()
+	<-started
+	m.Forget()
+	after := make(chan any, 1)
+	go func() {
+		v, _ := m.Do("k", func() (any, error) { return "after", nil })
+		after <- v
+	}()
+	select {
+	case v := <-after:
+		if v != "after" {
+			t.Fatalf("a read after Forget got %v, want a new read", v)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a read after Forget waited on the read from before it")
+	}
+	close(release)
+	if v := <-old; v != "before" {
+		t.Fatalf("the read under way got %v, want its own answer", v)
+	}
+	if v, _ := m.Do("k", func() (any, error) { return "again", nil }); v != "after" {
+		t.Fatalf("kept %v, want the answer read after Forget", v)
+	}
+}

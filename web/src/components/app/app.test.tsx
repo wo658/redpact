@@ -462,7 +462,7 @@ it("distinguishes files sharing a basename before opening their diff", async () 
   render(
     <Dashboard
       read={async (path, signal) => {
-        if (path === "projects/0/inbox?scope=unmerged") {
+        if (path === "projects/0/inbox") {
           const { rows } = await import("./review-examples");
           return { rows: [{ ...rows[0], files: paths.map((name) => ({ path: name, insertions: 1, deletions: 0 })) }] };
         }
@@ -493,7 +493,6 @@ it("tracks unmerged work by default and switches the detail with the list", asyn
   render(<Dashboard read={read} />);
   const list = within(await screen.findByRole("region", { name: "Worktree list" }));
   expect(list.getByRole("button", { name: "Unmerged", pressed: true })).toBeDefined();
-  expect(read).toHaveBeenCalledWith("projects/0/inbox?scope=unmerged", expect.anything());
   expect(list.queryByText("feat/signup-api")).toBeNull();
   fireEvent.click(list.getByRole("button", { name: "All" }));
   fireEvent.click(await list.findByText("feat/signup-api"));
@@ -543,6 +542,46 @@ it("refreshes the sidebar on Git events and releases the stream on unmount", asy
   expect(await screen.findByRole("button", { name: "second" })).toBeDefined();
   unmount();
   expect(close).toHaveBeenCalled();
+});
+
+it.each([
+  { name: "a worktree picked in the list", pick: true },
+  { name: "the worktree shown first", pick: false },
+])("keeps tracking $name when it is merged under Unmerged", async ({ pick }) => {
+  const { App } = await import("./app");
+  const stream = Object.assign(new EventTarget(), { close: vi.fn() });
+  vi.stubGlobal("EventSource", function EventStream() {
+    return stream;
+  });
+  let merged = false;
+  const rows = () => [
+    merged
+      ? { checkoutId: "landing", branch: "landing", group: "done", reasons: [{ kind: "merged" }] }
+      : { checkoutId: "landing", branch: "landing", group: "needs_you", reasons: [{ kind: "review" }] },
+    { checkoutId: "other", branch: "other", group: "idle", reasons: [] },
+  ];
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(
+      url.endsWith("/projects")
+        ? [{ id: "0", name: "Example", repos: [] }]
+        : url.includes("/inbox")
+          ? { rows: rows().filter((t) => !url.includes("scope=unmerged") || t.group !== "done") }
+          : {},
+    ),
+  );
+  render(<App />);
+  const list = within(await screen.findByRole("region", { name: "Worktree list" }));
+  if (pick) {
+    fireEvent.click(await list.findByRole("button", { name: "landing" }));
+  }
+  expect(await list.findByRole("button", { name: "landing", current: true })).toBeDefined();
+  merged = true;
+  stream.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "merge.state" }) }));
+  expect(await list.findByText("Merged")).toBeDefined();
+  expect(list.getByRole("button", { name: "landing", current: true })).toBeDefined();
+  expect(list.getByRole("button", { name: "Unmerged", pressed: true })).toBeDefined();
+  fireEvent.click(list.getByRole("button", { name: "other" }));
+  expect(list.queryByRole("button", { name: "landing" })).toBeNull();
 });
 
 it("opens a merged worktree from a report link even when it is not first", async () => {
