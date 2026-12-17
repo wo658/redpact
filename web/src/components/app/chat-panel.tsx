@@ -2,7 +2,7 @@ import { InlineAlert } from "@/components/ui/alert";
 // Adapted from ln-dev7/circle, components/common/agent/agent-chat (MIT, licenses/circle.txt).
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { ArrowUp, X, Plus, Maximize2, Minimize2, MousePointer2 } from "lucide-react";
+import { ArrowUp, X, Plus, Maximize2, Minimize2, MousePointer2, Square } from "lucide-react";
 import type { AgentRecord, AgentItem } from "@/api/generated/evidence";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -133,7 +133,7 @@ export function ChatPanel({
         {messages.map((record) => (
           <div key={record.id} className="flex flex-col gap-4">
             <p className="max-w-[90%] self-end rounded-lg rounded-br-sm bg-accent px-4 py-2 text-accent-foreground">{record.message}</p>
-            <Answer read={read} record={record} onFinished={onSent} />
+            <Answer read={read} write={write} record={record} onFinished={onSent} />
           </div>
         ))}
         {error && <InlineAlert>Couldn’t send your message. Check the report and agent connection.</InlineAlert>}
@@ -208,8 +208,9 @@ export function ChatPanel({
     </aside>
   );
 }
-function Answer({ read, record, onFinished }: { read: Read; record: AgentRecord; onFinished: () => void }) {
+export function Answer({ read, write, record, onFinished }: { read: Read; write?: Write; record: AgentRecord; onFinished: () => void }) {
   const [revision, setRevision] = useState(0);
+  const [stopping, setStopping] = useState(false);
   const output = useResource<AgentItem[]>(read, "agents/" + encodeURIComponent(record.id) + "/output", revision);
   const status = useResource<AgentRecord[]>(
     read,
@@ -246,7 +247,28 @@ function Answer({ read, record, onFinished }: { read: Read; record: AgentRecord;
       {output.failed || status.failed || final.failed ? (
         <InlineAlert>Couldn’t load the reply.</InlineAlert>
       ) : running ? (
-        " …"
+        <>
+          {" …"}
+          {write && (
+            <Button
+              size="xs"
+              variant="ghost"
+              className="ml-2 text-muted-foreground"
+              aria-label="Stop agent"
+              disabled={stopping}
+              onClick={() => {
+                setStopping(true);
+                write("agents/" + encodeURIComponent(record.id) + ":stop", {}).then(
+                  () => setRevision((n) => n + 1),
+                  () => setStopping(false),
+                );
+              }}
+            >
+              <Square className="fill-current" />
+              Stop
+            </Button>
+          )}
+        </>
       ) : !text && !output.loading && !final.loading ? (
         "No reply received."
       ) : null}

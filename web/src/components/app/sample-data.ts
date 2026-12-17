@@ -144,8 +144,38 @@ const data: Record<string, unknown> = {
   "repos/0/graph": graph,
   "repos/1/graph": { ...graph, repo: "parent-app", commits: [], branches: [] },
   "repos/0/localValues": { names: ["LLM_API_KEY"] },
+  "repos/0/base": { repoId: "0", base: "main", chosen: false, branches: ["main", "release"] },
+  "repos/1/base": { repoId: "1", base: "main", chosen: false, branches: ["main"] },
   "repos/0/tests": { tests: passing.map(({ name, command }) => ({ name, command })) },
   "repos/1/tests": { tests: [] },
+  "runtime/update": { current: "0.9.0", latest: "0.9.0", available: false, fromSource: false, updating: false },
+  environment: {
+    ok: true,
+    checkedAt: "2026-12-17T09:00:00Z",
+    runtime: { version: "0.9.0", os: "darwin", arch: "arm64", pid: 4242, startedAt: "2026-12-17T08:00:00Z" },
+    docker: { reachable: true, addr: "unix:///var/run/docker.sock", reason: "", fix: "" },
+    checks: [
+      { name: "git", kind: "git", level: "ok", version: "2.47.1" },
+      { name: "docker", kind: "docker", level: "ok", version: "28.0.1" },
+      { name: "claude", kind: "agent", level: "ok", version: "2.1.0" },
+    ],
+    unset: [],
+  },
+  machineSettings: { port: 23357, portFixed: false, secrets: [], report: { language: "en", format: "html" }, delivery: { how: "merge" } },
+  agentSignIn: { way: "login", tokenStored: false },
+  agentLimits: {
+    harness: "claude",
+    timeoutMinutes: 30,
+    unreadable: ["~/.ssh", "~/.aws"],
+    dataFolderUnreadable: true,
+    roles: [
+      { role: "review", writes: "nothing", tools: ["Read", "Grep", "Glob"], denied: ["WebFetch"], network: "none" },
+      { role: "merge", writes: "worktree", tools: ["Read", "Edit", "Bash(./gradlew test)"], denied: ["WebFetch"], network: "none" },
+    ],
+  },
+  "skills?project=0": {
+    agents: [{ target: "claude", places: [{ scope: "user", state: "installed", install: "claude plugin install redpact@redpact" }] }],
+  },
 };
 for (const row of rows) {
   const ran = data["runs/run-" + row.checkoutId] !== undefined;
@@ -189,6 +219,15 @@ export const sampleWrite: Write = async (path) => {
   }
   if (path.endsWith(":applySettings")) {
     return { ok: true };
+  }
+  if (path === "runtime/update:check" || path === "runtime:update") {
+    return data["runtime/update"];
+  }
+  if (path.startsWith("agentSignIn")) {
+    return { way: "login", tokenStored: false, status: "canceled", wantsCode: false };
+  }
+  if (path.includes("/localValues/")) {
+    return data["repos/0/localValues"];
   }
   if (path.endsWith(":deliver")) {
     return { state: "merged" };

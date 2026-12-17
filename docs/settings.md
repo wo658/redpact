@@ -145,6 +145,9 @@ redpact env list                 # prints the names only
 redpact env unset DATABASE_URL
 ```
 
+The dashboard's Settings › Environment does the same: it lists the names
+and sets or removes a value, which it never shows again.
+
 Every test of the repository gets them, `env.set` wins over them, and their
 values show as `***` in logs. Agents never set or read them: when a test
 fails because a variable is missing, the agent tells you its name and asks

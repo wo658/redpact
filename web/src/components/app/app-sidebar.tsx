@@ -1,7 +1,8 @@
 import { Reviews } from "./reviews";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUpCircle, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import type { View } from "@/api/generated/setup";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 import { ProjectSettings } from "./project-tools";
-import type { Read, Write } from "./resource";
+import { useResource, type Read, type Write } from "./resource";
 import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar";
 import { label, pages, pageNames, type Navigation, type Workspace, type Tree } from "./navigation";
 
@@ -51,6 +52,9 @@ export function AppSidebar({
   onDark,
 }: Props) {
   const [panel, setPanel] = useState<"Search" | "Settings" | null>(null);
+  const [section, setSection] = useState("general");
+  // The runtime looks for a new release once a day; this only reads what it found.
+  const update = useResource<View>(read ?? previewRead, "runtime/update", 0).data;
   const [query, setQuery] = useState("");
   const search = useCallback(() => {
     setQuery("");
@@ -118,7 +122,15 @@ export function AppSidebar({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button size="icon-sm" aria-label="Settings" variant="ghost" onClick={() => setPanel("Settings")}>
+          <Button
+            size="icon-sm"
+            aria-label="Settings"
+            variant="ghost"
+            onClick={() => {
+              setSection("general");
+              setPanel("Settings");
+            }}
+          >
             <SlidersHorizontal />
           </Button>
           <Button size="icon-sm" aria-label="Search" title="Search (⌘K)" variant="outline" className="rounded-full" onClick={search}>
@@ -153,6 +165,23 @@ export function AppSidebar({
             <Reviews scope={scope} onScope={onScope} key={project?.id} trees={trees} selected={tree} select={(t) => select("Work", t)} />
           )}
         </SidebarContent>
+        {update?.available && !update.updating && (
+          <div className="shrink-0 px-3 pb-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start gap-2 px-2 text-primary"
+              title={update.latest ? "Redpact " + update.latest : undefined}
+              onClick={() => {
+                setSection("machine");
+                setPanel("Settings");
+              }}
+            >
+              <ArrowUpCircle />
+              Update available
+            </Button>
+          </div>
+        )}
       </Sidebar>
       <Dialog
         open={!!panel}
@@ -172,6 +201,7 @@ export function AppSidebar({
           {panel === "Settings" ? (
             <ProjectSettings
               key={project?.id}
+              initialSection={section}
               project={project}
               trees={trees}
               read={read ?? previewRead}

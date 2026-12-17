@@ -1,5 +1,16 @@
 // Adapted from ln-dev7/circle (MIT, licenses/circle.txt).
-import { ChevronRight, Ellipsis, Play, History, SquareTerminal, FolderOpen, GitBranch, Copy, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  Ellipsis,
+  Play,
+  History,
+  SquareTerminal,
+  FolderOpen,
+  GitBranch,
+  Copy,
+  MessageSquareDiff,
+  Trash2,
+} from "lucide-react";
 import { VerdictBadge } from "@/components/work/worktree-list";
 import { Button } from "@/components/ui/button";
 import { MenuToggle } from "./app-sidebar";
@@ -26,6 +37,7 @@ export function WorktreeHeader({
   onReveal,
   onCopy,
   onRemove,
+  onRequestChanges,
 }: {
   tree: Tree;
   files?: { insertions: number; deletions: number };
@@ -40,6 +52,8 @@ export function WorktreeHeader({
   onReveal: () => void;
   onCopy: (value: string, notice: string) => void;
   onRemove: () => void;
+  // onRequestChanges, when set, records changes asked of the report under review.
+  onRequestChanges?: () => void;
 }) {
   return (
     <header aria-label="Worktree" className="flex h-11 shrink-0 items-center gap-2 border-b px-3 text-[13px]">
@@ -99,6 +113,12 @@ export function WorktreeHeader({
             <History />
             View run history
           </DropdownMenuItem>
+          {onRequestChanges && (
+            <DropdownMenuItem onSelect={onRequestChanges}>
+              <MessageSquareDiff />
+              Request changes
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={!tree.path}

@@ -76,8 +76,7 @@ Every change to `main` that adds a feature or fixes a bug is released as the
 next version.
 
 - **Dashboard:** Redpact looks for a new release once a day and shows
-  "Update available" in the sidebar. Install it from Settings → App →
-  Version.
+  "Update available" in the sidebar. Install it from Settings → Machine.
 - **Terminal:** `redpact update` installs the newest release.
   `redpact update --check` only says whether there is one.
 

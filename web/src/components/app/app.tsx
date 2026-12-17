@@ -17,6 +17,7 @@ import { GitGraph } from "./git-graph";
 import { isMerged, type Scope, type Workspace, type Tree, type Navigation } from "./navigation";
 
 import { ReviewDetail } from "./review-detail";
+import { applyTextSize, savedTextSize } from "./text-size";
 import { watchInbox, readApi, writeApi, useResource, type Read, type Write } from "./resource";
 const escapeId = encodeURIComponent;
 function linkedResource() {
@@ -67,6 +68,11 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+  useLayoutEffect(() => {
+    if (read === readApi) {
+      applyTextSize(savedTextSize());
+    }
+  }, [read]);
   const projects = useResource<Workspace[]>(read, "projects", revision);
   const project = link
     ? projects.data?.find((p) => p.id === owner.data?.projectId)

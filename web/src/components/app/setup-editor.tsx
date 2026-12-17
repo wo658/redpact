@@ -8,9 +8,11 @@ import { Field, FieldLabel, FieldDescription } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectTrigger, SelectItem, SelectContent, SelectGroup, SelectValue } from "@/components/ui/select";
 import type { Tree } from "./navigation";
-import type { Write } from "./resource";
+import type { AgentRecord } from "@/api/generated/evidence";
+import type { Read, Write } from "./resource";
+import { Answer } from "./chat-panel";
 
-export function SetupEditor({ trees, write, onApplied }: { trees: Tree[]; write: Write; onApplied: () => void }) {
+export function SetupEditor({ trees, read, write, onApplied }: { trees: Tree[]; read?: Read; write: Write; onApplied: () => void }) {
   const [id, setId] = useState(trees.length === 1 ? trees[0].checkoutId : "");
   const [settings, setSettings] = useState("");
   const [checked, setChecked] = useState<SetupOutput>();
@@ -83,6 +85,7 @@ export function SetupEditor({ trees, write, onApplied }: { trees: Tree[]; write:
           </SelectContent>
         </Select>
         {selected && <p className="text-xs break-all text-muted-foreground">{selected.path}</p>}
+        {selected && read && <SetupAgent key={id} read={read} write={write} path={"checkouts/" + encodeURIComponent(id)} />}
         <Field>
           <FieldLabel htmlFor="setup-settings">Proposed .redpact/settings.json</FieldLabel>
           <Textarea
@@ -141,5 +144,57 @@ export function SetupEditor({ trees, write, onApplied }: { trees: Tree[]; write:
         )}
       </div>
     </details>
+  );
+}
+
+// SetupAgent asks Redpact's setup agent about the selected worktree's tests;
+// it reads the worktree and answers, and the settings are still checked
+// and applied here.
+function SetupAgent({ read, write, path }: { read: Read; write: Write; path: string }) {
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<AgentRecord[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function ask() {
+    const message = draft.trim();
+    if (!message || busy) {
+      return;
+    }
+    setBusy(true);
+    setFailed(false);
+    try {
+      const record = (await write(path + "/setupQuestions", { message, session: messages.at(-1)?.session ?? "" })) as AgentRecord;
+      setMessages((prev) => [...prev, { ...record, message }]);
+      setDraft("");
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
+      {messages.map((record) => (
+        <div key={record.id} className="flex flex-col gap-1 text-sm whitespace-pre-wrap">
+          <p className="font-medium">{record.message}</p>
+          <Answer read={read} write={write} record={record} onFinished={() => {}} />
+        </div>
+      ))}
+      <Field>
+        <FieldLabel htmlFor={path + "-setup-ask"}>Ask the setup agent</FieldLabel>
+        <Textarea
+          id={path + "-setup-ask"}
+          rows={2}
+          disabled={busy}
+          placeholder="Which commands test this repository?"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      </Field>
+      {failed && <InlineAlert>Couldn’t reach the setup agent.</InlineAlert>}
+      <Button size="sm" variant="outline" className="self-start" disabled={busy || !draft.trim()} onClick={() => void ask()}>
+        Ask
+      </Button>
+    </div>
   );
 }
