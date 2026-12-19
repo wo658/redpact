@@ -13,6 +13,7 @@ import { ReportMarkdown } from "./report-markdown";
 import { ReportDocument } from "./report-document";
 import type { Read } from "./resource";
 import type { View } from "@/api/generated/report";
+import type { StatusAnswer } from "@/api/generated/api";
 
 import {
   ChevronDown,
@@ -55,6 +56,7 @@ export function ReviewOverview({
   open,
   loading,
   failed,
+  session,
 }: {
   read?: Read;
   selectedVersion?: number;
@@ -69,6 +71,8 @@ export function ReviewOverview({
   open: (name: "Tests" | "Diff", file?: string) => void;
   loading: boolean;
   failed?: boolean;
+  /** session is the worktree's status, read for the services its session keeps running. */
+  session?: Pick<StatusAnswer, "services" | "warning">;
 }) {
   const [version, setVersion] = useState(selectedVersion);
   const older = view?.versions?.find((item) => item.version === version && item.version < view.version);
@@ -209,8 +213,46 @@ export function ReviewOverview({
           View tests<span className="ml-auto tabular-nums text-muted-foreground">{tests}</span>
           <ArrowUpRight className="size-3.5 text-muted-foreground" />
         </button>
+        {session && <SessionServices session={session} />}
         <FilesPanel tree={tree} count={view?.facts.files.changed} open={open} />
       </aside>
+    </section>
+  );
+}
+// SessionServices lists the containers the worktree's session keeps
+// running, each container port with the address it is published at.
+function SessionServices({ session }: { session: Pick<StatusAnswer, "services" | "warning"> }) {
+  const services = Object.entries(session.services ?? {}).toSorted(([a], [b]) => a.localeCompare(b));
+  return (
+    <section aria-label="Running services">
+      <h2 className="mb-2 font-medium text-muted-foreground">Services</h2>
+      {session.warning ? (
+        <p className="text-xs text-muted-foreground">Couldn’t list services.</p>
+      ) : !services.length ? (
+        <p className="text-xs text-muted-foreground">None running</p>
+      ) : (
+        <ul className="flex flex-col gap-2 text-xs">
+          {services.map(([name, ports]) => (
+            <li key={name} className="flex flex-col gap-0.5">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+                {name}
+              </span>
+              {Object.entries(ports)
+                .toSorted(([a], [b]) => Number(a) - Number(b))
+                .map(([port, address]) => (
+                  <span key={port} className="flex gap-1.5 pl-3 font-mono text-muted-foreground">
+                    <span>{port}</span>
+                    <span aria-hidden="true">→</span>
+                    <span className="truncate select-all text-foreground" title={address}>
+                      {address}
+                    </span>
+                  </span>
+                ))}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

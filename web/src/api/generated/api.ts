@@ -211,3 +211,52 @@ export interface LimitsView {
   dataFolderUnreadable: boolean;
   roles: agent.Limits[];
 }
+/**
+ * StatusOutput is what `redpact status` prints, as it is.
+ */
+export interface StatusOutput {
+  ok: boolean;
+  worktree?: string;
+  settings?: StatusSettings;
+  services?: { [key: string]: { [key: number /* int */]: string}};
+  /**
+   * Report is set once a report is stored for the worktree.
+   */
+  report?: StatusReport;
+  error?: Problem;
+}
+/**
+ * StatusAnswer is what the runtime answers a checkout's status with: the
+ * output `redpact status` prints, and a warning it writes to stderr.
+ */
+export interface StatusAnswer extends StatusOutput {
+  /**
+   * Warning says what the output could not tell, such as why the
+   * session's services could not be listed.
+   */
+  warning?: string;
+}
+/**
+ * StatusSettings is what status says of the worktree's settings file.
+ */
+export interface StatusSettings {
+  found: boolean;
+  valid: boolean;
+  tests: string[];
+  warnings: string[];
+}
+/**
+ * StatusReport is what `redpact status` prints about a stored report.
+ */
+export interface StatusReport {
+  state: evidence.ReportState;
+  version: number /* int */;
+  /**
+   * ChangeRequests holds the open requests' bodies; never null.
+   */
+  changeRequests: string[];
+  /**
+   * Delivery is the delivery that still stands; nil when there is none.
+   */
+  delivery?: evidence.Delivery;
+}
