@@ -84,3 +84,41 @@ type LimitsView struct {
 	DataFolderUnreadable bool           `json:"dataFolderUnreadable"`
 	Roles                []agent.Limits `json:"roles"`
 }
+
+// StatusOutput is what `redpact status` prints, as it is.
+type StatusOutput struct {
+	OK       bool                      `json:"ok"`
+	Worktree string                    `json:"worktree,omitempty"`
+	Settings *StatusSettings           `json:"settings,omitempty"`
+	Services map[string]map[int]string `json:"services,omitempty"`
+	// Report is set once a report is stored for the worktree.
+	Report *StatusReport `json:"report,omitempty"`
+	Error  *Problem      `json:"error,omitempty"`
+}
+
+// StatusAnswer is what the runtime answers a checkout's status with: the
+// output `redpact status` prints, and a warning it writes to stderr.
+type StatusAnswer struct {
+	StatusOutput `tstype:",extends"`
+	// Warning says what the output could not tell, such as why the
+	// session's services could not be listed.
+	Warning string `json:"warning,omitempty"`
+}
+
+// StatusSettings is what status says of the worktree's settings file.
+type StatusSettings struct {
+	Found    bool     `json:"found"`
+	Valid    bool     `json:"valid"`
+	Tests    []string `json:"tests"`
+	Warnings []string `json:"warnings"`
+}
+
+// StatusReport is what `redpact status` prints about a stored report.
+type StatusReport struct {
+	State   evidence.ReportState `json:"state"`
+	Version int                  `json:"version"`
+	// ChangeRequests holds the open requests' bodies; never null.
+	ChangeRequests []string `json:"changeRequests"`
+	// Delivery is the delivery that still stands; nil when there is none.
+	Delivery *evidence.Delivery `json:"delivery,omitempty"`
+}

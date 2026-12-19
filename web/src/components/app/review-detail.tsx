@@ -4,7 +4,7 @@ import { InlineAlert } from "@/components/ui/alert";
 import { useState, useEffect, useRef } from "react";
 import { WorktreeHeader } from "./worktree-header";
 import { ReviewToolbar, type DeliverHow } from "./review-toolbar";
-import type { DeliveryOptions } from "@/api/generated/api";
+import type { DeliveryOptions, StatusAnswer } from "@/api/generated/api";
 import { ReviewOverview } from "./review-overview";
 import { ReviewDiff } from "./review-diff";
 import type { View } from "@/api/generated/report";
@@ -57,6 +57,7 @@ export function ReviewDetail({
   const view = report.data;
   const commands = useResource<Listing>(read, "repos/" + encodeURIComponent(tree.repoId) + "/tests", 0);
   const options = useResource<DeliveryOptions>(read, path + "/deliveryOptions", 0);
+  const session = useResource<StatusAnswer>(read, path + "/status", revision);
   const changes = useResource<Changes>(read, tab === "Diff" ? path + "/changes" : "", view?.version ?? 0);
   const ids = [
     ...new Set(
@@ -287,6 +288,7 @@ export function ReviewDetail({
               open={open}
               loading={report.loading}
               failed={report.failed}
+              session={session.data?.ok ? session.data : undefined}
             />
           </TabsContent>
           <TabsContent value="Diff" className="min-w-0 overflow-auto">
