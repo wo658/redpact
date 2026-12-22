@@ -11,12 +11,12 @@ import { TestsPreview } from "./tests-preview";
 const title = "Keep the selected test run after refresh";
 const body =
   "The selected run now stays open when you refresh the page. Each worktree remembers its own selection.\n\nIf a saved run is no longer available, the latest run opens instead.";
-const running = { mysql: { 3306: "127.0.0.1:55101" }, redis: { 6379: "127.0.0.1:55102" } };
+const running = { mysql: { 3306: "127.0.0.1:55101" }, redis: { 6379: "127.0.0.1:55102" }, web: { 8080: "127.0.0.1:55103" } };
 type Services = "running" | "stopped" | "starting" | "failed";
 type Scenario = "requested" | "markdown" | "ready" | "blocked" | "stale" | "html" | "empty" | "loading" | "error";
 
-// "stopped" starts them after a moment; "starting" never
-// ends and "failed" always fails, once Start is pressed.
+// "stopped" starts them after a moment, "starting" never ends and
+// "failed" always fails, once Start is pressed.
 function useServices(services: Services) {
   const [started, setStarted] = useState(services === "running");
   const session = useMemo(() => (started ? { services: running } : { stoppedServices: Object.keys(running) }), [started]);

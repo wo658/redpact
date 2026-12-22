@@ -85,8 +85,10 @@ in-process 테스트가 기본 테스트입니다.
 않으면 멈추고, 다음 실행 때 다시 시작합니다. 테스트를 실행하지 않고 멈춘
 서비스를 쓰려면 worktree의 Overview에서 Services 옆 **Start**를 누릅니다.
 데이터를 그대로 둔 채 시작하며, 호스트 포트가 바뀔 수 있어 새 주소를 화면에
-보여 줍니다. `keep: "run"`이면 실행이 끝날 때마다 지웁니다. `redpact release`로
-worktree의 컨테이너와 볼륨을 미리 지울 수 있습니다.
+보여 줍니다. 주소를 누르면 웹 서비스는 브라우저로, MySQL · PostgreSQL · Redis ·
+MongoDB 포트는 컴퓨터에 설치된 클라이언트로 엽니다. `keep: "run"`이면 실행이
+끝날 때마다 지웁니다. `redpact release`로 worktree의 컨테이너와 볼륨을 미리 지울
+수 있습니다.
 
 ## 서비스
 

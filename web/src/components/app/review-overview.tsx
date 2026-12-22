@@ -1,6 +1,7 @@
 import { FileIcon } from "./file-icon";
 import { InlineAlert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -18,6 +19,7 @@ import type { StatusAnswer } from "@/api/generated/api";
 
 import {
   ChevronDown,
+  Copy,
   ArrowLeft,
   ArrowUpRight,
   FlaskConical,
@@ -230,6 +232,54 @@ const startErrors: Record<string, string> = {
   docker_unavailable: "Docker isn’t reachable.",
 };
 
+// A browser cannot show these; their links open the app this machine has for
+// them, such as a database client. Any other port is taken for a web server.
+const schemes: Record<number, string> = { 3306: "mysql", 5432: "postgresql", 6379: "redis", 27017: "mongodb" };
+
+// serviceUrl is where clicking a published address leads. Browsers send a
+// host's cookies to every port on it, so a web service on Redpact's own host
+// is opened by the loopback's other name: it must not get Redpact's token.
+function serviceUrl(port: number, address: string) {
+  if (schemes[port]) {
+    return schemes[port] + "://" + address;
+  }
+  const own = window.location.hostname;
+  const other = own === "127.0.0.1" ? "localhost" : own === "localhost" ? "127.0.0.1" : own;
+  return "http://" + (address.startsWith(own + ":") ? other + address.slice(own.length) : address);
+}
+
+function ServiceAddress({ port, address }: { port: number; address: string }) {
+  return (
+    <span className="group flex h-5 items-center gap-1.5 pl-3 font-mono text-muted-foreground">
+      <span>{port}</span>
+      <span aria-hidden="true">→</span>
+      <a
+        href={serviceUrl(port, address)}
+        target={schemes[port] ? undefined : "_blank"}
+        rel="noreferrer"
+        title={address}
+        className="truncate text-foreground hover:text-primary hover:underline"
+      >
+        {address}
+      </a>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={"Copy " + address}
+        className="size-5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={() =>
+          void navigator.clipboard.writeText(address).then(
+            () => toast.success("Address copied."),
+            () => toast.error("Couldn’t copy the address."),
+          )
+        }
+      >
+        <Copy />
+      </Button>
+    </span>
+  );
+}
+
 // SessionServices lists the services the worktree's session keeps: a
 // running one with each container port and the address it is published at,
 // and those stopped for being idle, which one button starts again.
@@ -286,13 +336,7 @@ function SessionServices({ session, onStart }: { session: Session; onStart?: () 
                 {Object.entries(running[name])
                   .toSorted(([a], [b]) => Number(a) - Number(b))
                   .map(([port, address]) => (
-                    <span key={port} className="flex gap-1.5 pl-3 font-mono text-muted-foreground">
-                      <span>{port}</span>
-                      <span aria-hidden="true">→</span>
-                      <span className="truncate select-all text-foreground" title={address}>
-                        {address}
-                      </span>
-                    </span>
+                    <ServiceAddress key={port} port={Number(port)} address={address} />
                   ))}
               </li>
             ) : (

@@ -67,6 +67,31 @@ it("shows no services section before the status is read", () => {
   expect(overview(undefined)).toBeNull();
 });
 
+it.each([
+  { port: 8080, host: "127.0.0.1", href: "http://localhost:55001", target: "_blank" },
+  { port: 8080, host: "192.168.0.5", href: "http://192.168.0.5:55001", target: "_blank" },
+  { port: 3306, host: "127.0.0.1", href: "mysql://127.0.0.1:55001", target: null },
+  { port: 5432, host: "127.0.0.1", href: "postgresql://127.0.0.1:55001", target: null },
+  { port: 6379, host: "127.0.0.1", href: "redis://127.0.0.1:55001", target: null },
+  { port: 27017, host: "127.0.0.1", href: "mongodb://127.0.0.1:55001", target: null },
+])("opens port $port at $host with $href", ({ port, host, href, target }) => {
+  vi.stubGlobal("location", { hostname: "127.0.0.1" });
+  overview({ services: { svc: { [port]: host + ":55001" } } });
+  const link = screen.getByRole("link", { name: host + ":55001" });
+  expect(link.getAttribute("href")).toBe(href);
+  expect(link.getAttribute("target")).toBe(target);
+  vi.unstubAllGlobals();
+});
+
+it("copies an address", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  overview({ services: { redis: { 6379: "127.0.0.1:55002" } } });
+  fireEvent.click(screen.getByRole("button", { name: "Copy 127.0.0.1:55002" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("127.0.0.1:55002"));
+  vi.unstubAllGlobals();
+});
+
 it("offers no start while every service runs", () => {
   overview({ services: { redis: { 6379: "127.0.0.1:55002" } } });
   expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
