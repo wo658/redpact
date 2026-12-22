@@ -220,10 +220,6 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
               chatStore={chatStore}
               initialRunId={runId || undefined}
               onRefresh={refresh}
-              onMergeAccepted={() => {
-                setCheckout(tree.checkoutId);
-                setFilter("All");
-              }}
               tree={tree}
               read={read}
               write={write}

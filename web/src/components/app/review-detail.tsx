@@ -25,7 +25,6 @@ export function ReviewDetail({
   initialRunId,
   chatStore,
   onRefresh,
-  onMergeAccepted,
   tree,
   read,
   write,
@@ -34,7 +33,6 @@ export function ReviewDetail({
   initialRunId?: string;
   chatStore?: ReturnType<typeof createChatStore>;
   onRefresh?: () => void;
-  onMergeAccepted?: () => void;
   tree: Tree;
   read: Read;
   write: Write;
@@ -268,7 +266,6 @@ export function ReviewDetail({
                   const next = (await write(path + ":deliver", body)) as Delivery;
                   wasActive.current = true;
                   setAccepted({ delivery: { ...next, how: next.how || asked }, previous: view });
-                  onMergeAccepted?.();
                   setRevision((n) => n + 1);
                 },
                 asked === "pr" ? "Pull request requested." : "Merge requested.",
