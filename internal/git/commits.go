@@ -79,6 +79,17 @@ type FileChange struct {
 	Status Status   `json:"status"`
 	Old    []string `json:"old" tstype:"string[] | null"`
 	New    []string `json:"new" tstype:"string[] | null"`
+	// OldImage and NewImage name the file's bytes on a side that is a
+	// picture; such a side has no lines.
+	OldImage *Image `json:"oldImage,omitempty"`
+	NewImage *Image `json:"newImage,omitempty"`
+}
+
+// Image is a picture stored in the repository.
+type Image struct {
+	// Blob is the Git object ID its bytes are read by.
+	Blob string `json:"blob"`
+	Size int64  `json:"size"`
 }
 
 // Changes is a capped list of file changes.

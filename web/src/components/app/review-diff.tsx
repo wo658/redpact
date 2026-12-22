@@ -15,11 +15,13 @@ export function ReviewDiff({
   filePath,
   commits,
   stats,
+  imageSource,
 }: {
   changes: { data?: Changes | null; loading: boolean; failed?: boolean };
   filePath: string;
   commits: Commit[];
   stats: FileStat[];
+  imageSource?: (blob: string) => string;
 }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(filePath);
@@ -142,6 +144,7 @@ export function ReviewDiff({
                 file={file}
                 initial={i === 0 || (i < 10 && (file.old?.length ?? 0) + (file.new?.length ?? 0) < 500)}
                 stat={counts.get(file.path)}
+                imageSource={imageSource}
               />
             ))}
           </div>

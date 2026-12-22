@@ -90,6 +90,22 @@ export interface FileChange {
   status: Status;
   old: string[] | null;
   new: string[] | null;
+  /**
+   * OldImage and NewImage name the file's bytes on a side that is a
+   * picture; such a side has no lines.
+   */
+  oldImage?: Image;
+  newImage?: Image;
+}
+/**
+ * Image is a picture stored in the repository.
+ */
+export interface Image {
+  /**
+   * Blob is the Git object ID its bytes are read by.
+   */
+  blob: string;
+  size: number /* int64 */;
 }
 /**
  * Changes is a capped list of file changes.

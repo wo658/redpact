@@ -206,3 +206,8 @@ button[data-pointer-focus][role="tab"]:focus {
 .source-code .token:is(.function, .class-name, .builtin, .property) {
   color: light-dark(#2655a2, #92bfff);
 }
+
+/* A checkerboard behind pictures, so transparent parts show as such. */
+@utility image-backdrop {
+  background: repeating-conic-gradient(var(--muted) 0 25%, var(--card) 0 50%) 0 0 / 16px 16px;
+}

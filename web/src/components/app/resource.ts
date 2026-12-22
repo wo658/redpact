@@ -8,6 +8,11 @@ export async function readApi(path: string, signal: AbortSignal) {
   return response.headers.get("content-type")?.startsWith("text/plain") ? response.text() : response.json();
 }
 
+// imageUrl is where the runtime serves a picture of a repository.
+export function imageUrl(repoId: string, blob: string) {
+  return "/api/v1/repos/" + encodeURIComponent(repoId) + "/images/" + encodeURIComponent(blob);
+}
+
 export function useResource<T>(read: Read, path: string, revision: number) {
   const [state, setState] = useState<{ path: string; revision: number; data?: T; failed?: boolean }>();
   useEffect(() => {

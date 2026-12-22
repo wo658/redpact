@@ -41,7 +41,8 @@ Select one to see:
 - **Report:** the agent's page, shown in a sandboxed frame. It follows the
   dashboard's light or dark theme, and its links can open a changed file.
 - **Diff:** the changes, file by file, with the lines added and removed on
-  the tab.
+  the tab. A changed image shows its old and new versions side by side; you
+  can also swipe between them or fade one into the other.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
 ### Ask questions and request changes

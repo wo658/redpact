@@ -19,7 +19,7 @@ import { deliveryStatus, mergeBlocker } from "./delivery-status";
 import { ChatPanel, type createChatStore } from "./chat-panel";
 import { ChangeRequest } from "./change-request";
 import { Button } from "@/components/ui/button";
-import { useResource, type Read, type Write } from "./resource";
+import { imageUrl, useResource, type Read, type Write } from "./resource";
 
 export function ReviewDetail({
   initialRunId,
@@ -292,7 +292,13 @@ export function ReviewDetail({
             />
           </TabsContent>
           <TabsContent value="Diff" className="min-w-0 overflow-auto">
-            <ReviewDiff changes={changes} filePath={file} commits={view?.facts.commits ?? []} stats={tree.files ?? []} />
+            <ReviewDiff
+              changes={changes}
+              filePath={file}
+              commits={view?.facts.commits ?? []}
+              stats={tree.files ?? []}
+              imageSource={(blob) => imageUrl(tree.repoId, blob)}
+            />
           </TabsContent>
           <TabsContent value="Tests" className="min-w-0 overflow-auto">
             <WorktreeTests

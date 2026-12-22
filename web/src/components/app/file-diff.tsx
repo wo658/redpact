@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { diffArrays } from "diff";
 import { SourceLine, useSyntax, useIdentifier } from "./source-code";
 import { FileIcon } from "./file-icon";
+import { ImageDiff } from "./image-diff";
 import { ChevronRight } from "lucide-react";
 import type { FileStat, FileChange } from "@/api/generated/git";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,19 @@ function compare(file: FileChange) {
 }
 
 // File header adapted from Circle's DiffView (MIT, licenses/circle.txt).
-export function FileDiff({ file, initial, wrap = false, stat }: { file: FileChange; initial: boolean; wrap?: boolean; stat?: FileStat }) {
+export function FileDiff({
+  file,
+  initial,
+  wrap = false,
+  stat,
+  imageSource,
+}: {
+  file: FileChange;
+  initial: boolean;
+  wrap?: boolean;
+  stat?: FileStat;
+  imageSource?: (blob: string) => string;
+}) {
   const [open, setOpen] = useState(initial);
   const [full, setFull] = useState(false);
   const chunks = useMemo(() => (open ? compare(file) : null), [open, file]);
@@ -64,7 +77,9 @@ export function FileDiff({ file, initial, wrap = false, stat }: { file: FileChan
         )}
       </div>
       {open &&
-        (!chunks ? (
+        (imageSource && (file.oldImage || file.newImage) ? (
+          <ImageDiff file={file} source={imageSource} />
+        ) : !chunks ? (
           <p className="border-t p-3 text-muted-foreground">Preview unavailable for binary or large changes.</p>
         ) : (
           <div onDoubleClick={track} className={`border-t font-mono text-xs leading-5 ${wrap ? "" : "overflow-x-auto"}`}>
