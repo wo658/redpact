@@ -227,7 +227,7 @@ func TestEveryRouteNeedsTheToken(t *testing.T) {
 			t.Errorf("%s %s = %d %s, want 401", r.method, r.path, resp.StatusCode, body)
 		}
 	}
-	if len(s.diagrams.calls) != 0 || len(s.reports.calls) != 0 || s.releaser.got != "" || len(s.worktrees.asked) != 0 || len(s.setup.calls) != 0 || len(s.vault.values) != 0 {
+	if len(s.diagrams.calls) != 0 || len(s.reports.calls) != 0 || s.releaser.got != "" || len(s.services.started) != 0 || len(s.worktrees.asked) != 0 || len(s.setup.calls) != 0 || len(s.vault.values) != 0 {
 		t.Fatal("a service was asked without the token")
 	}
 }
@@ -393,7 +393,7 @@ func TestCheckoutRuns(t *testing.T) {
 func TestUnknownCheckout(t *testing.T) {
 	const at, agent = "/api/v1/checkouts/bbbbbbbbbbbb", "/api/v1/agent/checkouts/bbbbbbbbbbbb"
 	routes := []struct{ method, path string }{
-		{"GET", at}, {"GET", at + "/status"}, {"POST", at + "/runs"}, {"POST", at + ":retest"},
+		{"GET", at}, {"GET", at + "/status"}, {"POST", at + "/services:start"}, {"POST", at + "/runs"}, {"POST", at + ":retest"},
 		{"POST", at + ":planTests"}, {"POST", at + ":reveal"}, {"POST", at + ":release"},
 		{"POST", at + ":checkSettings"}, {"POST", at + ":applySettings"},
 		{"POST", agent + ":submitReport"}, {"POST", agent + ":uploadDiagram"},

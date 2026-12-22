@@ -87,6 +87,11 @@ New setup chooses an image from the build files and saves it when you leave
 `workspace` out. By default (`keep: "session"`) the workspace and its
 service containers stay up after a run so a reviewer can use them; they
 stop after `idle` (30 minutes by default) and start again on the next run.
+To use stopped services without a run, press **Start** under Services on the
+worktree's Overview: they start with their data, and the page shows their new
+addresses, since the host ports can change. Click an address to open it: a
+web service in the browser, and a MySQL, PostgreSQL, Redis or MongoDB port in
+the client your computer has for it.
 `keep: "run"` removes them when each run ends. `redpact release` removes a
 worktree's containers and volume early.
 

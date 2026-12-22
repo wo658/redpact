@@ -289,6 +289,14 @@ export function ReviewDetail({
               loading={report.loading}
               failed={report.failed}
               session={session.data?.ok ? session.data : undefined}
+              onStartServices={async () => {
+                try {
+                  await write(path + "/services:start", {});
+                } finally {
+                  // A failed start may still have started some of them.
+                  setRevision((n) => n + 1);
+                }
+              }}
             />
           </TabsContent>
           <TabsContent value="Diff" className="min-w-0 overflow-auto">

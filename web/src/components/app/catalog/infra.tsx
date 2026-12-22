@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { BaseApp, StackService } from "@/api/generated/checkout";
 import { Database, ExternalLink, Server } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { localUrl } from "@/lib/local-url";
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -140,7 +141,7 @@ export function BaseAppRows({
         </div>
         {state === "running" && app?.url && (
           <a
-            href={app.url}
+            href={localUrl(app.url)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1 font-mono underline-offset-2 hover:underline"

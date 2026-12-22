@@ -85,12 +85,21 @@ type LimitsView struct {
 	Roles                []agent.Limits `json:"roles"`
 }
 
+// ServicesView is the services a worktree's session keeps between runs.
+type ServicesView struct {
+	// Services maps each running one to its ports, container port to host
+	// address.
+	Services map[string]map[int]string `json:"services,omitempty"`
+	// StoppedServices names those stopped with their data.
+	StoppedServices []string `json:"stoppedServices,omitempty"`
+}
+
 // StatusOutput is what `redpact status` prints, as it is.
 type StatusOutput struct {
-	OK       bool                      `json:"ok"`
-	Worktree string                    `json:"worktree,omitempty"`
-	Settings *StatusSettings           `json:"settings,omitempty"`
-	Services map[string]map[int]string `json:"services,omitempty"`
+	OK           bool            `json:"ok"`
+	Worktree     string          `json:"worktree,omitempty"`
+	Settings     *StatusSettings `json:"settings,omitempty"`
+	ServicesView `tstype:",extends"`
 	// Report is set once a report is stored for the worktree.
 	Report *StatusReport `json:"report,omitempty"`
 	Error  *Problem      `json:"error,omitempty"`

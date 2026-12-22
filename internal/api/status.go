@@ -11,17 +11,18 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 )
 
-// SessionServices lists the services a worktree's session keeps running,
-// container port to published address; runner.SessionServices is one.
+// SessionServices lists the services a worktree's session keeps and starts
+// the stopped ones again; runner.SessionServices is one.
 type SessionServices interface {
-	List(ctx context.Context, root string) (map[string]map[int]string, error)
+	List(ctx context.Context, root string) (runner.KeptServices, error)
+	Start(ctx context.Context, root string) (runner.KeptServices, error)
 }
 
 // statusKnown is what the runtime keeps of a worktree for status.
 type statusKnown struct {
 	// Report is nil when no report is stored, or it cannot be read.
 	Report   *StatusReport
-	Services map[string]map[int]string
+	Services ServicesView
 	// ServicesError says why the services could not be listed.
 	ServicesError string
 }
@@ -59,8 +60,9 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown) StatusOutput {
 			OK:       true,
 			Worktree: loaded.Root,
 			Settings: &StatusSettings{Found: true, Valid: true, Tests: nonNil(loaded.TestNames()), Warnings: nonNil(loaded.Warnings)},
-			Services: known.Services,
 			Report:   known.Report,
+
+			ServicesView: known.Services,
 		}
 	}
 	var rerr *runner.Error
@@ -115,8 +117,40 @@ func (h *handler) known(ctx context.Context, loaded runner.Loaded, settingsErr e
 	if err != nil {
 		out.ServicesError = err.Error()
 	}
-	out.Services = services
+	out.Services = servicesView(services)
 	return out
+}
+
+func servicesView(kept runner.KeptServices) ServicesView {
+	return ServicesView{Services: kept.Running, StoppedServices: kept.Stopped}
+}
+
+// startServicesRefusals are the codes a start of a session's services
+// answers with.
+var startServicesRefusals = refusals{other: http.StatusInternalServerError, codes: map[string]refusal{
+	string(runner.SessionBusy):         {http.StatusConflict},
+	string(runner.SessionEngineFailed): {http.StatusServiceUnavailable},
+	string(runner.SessionNotReady):     {},
+}}
+
+// startServices starts the services a person finds stopped, without a run.
+func (h *handler) startServices(w http.ResponseWriter, r *http.Request) {
+	c, ok := h.checkoutAt(w, r)
+	if !ok {
+		return
+	}
+	if h.Services == nil {
+		writeError(w, http.StatusServiceUnavailable, "internal", "this runtime cannot start session services")
+		return
+	}
+	// A start goes on in the runtime whether or not the client waits.
+	kept, err := h.Services.Start(context.WithoutCancel(r.Context()), c.Path)
+	if err != nil {
+		status, problem := coded(startServicesRefusals, err, func(e *runner.SessionError) (string, error) { return string(e.Code), e.Err })
+		writeError(w, status, problem.Code, problem.Message)
+		return
+	}
+	writeJSON(w, http.StatusOK, servicesView(kept))
 }
 
 func nonNil(s []string) []string {

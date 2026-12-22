@@ -1,7 +1,10 @@
 import { FileIcon } from "./file-icon";
 import { InlineAlert } from "@/components/ui/alert";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { localUrl } from "@/lib/local-url";
+import { Spinner } from "@/components/ui/spinner";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -11,12 +14,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ReportMarkdown } from "./report-markdown";
 import { ReportDocument } from "./report-document";
-import type { Read } from "./resource";
+import { errorCode, type Read } from "./resource";
 import type { View } from "@/api/generated/report";
 import type { StatusAnswer } from "@/api/generated/api";
 
 import {
   ChevronDown,
+  Copy,
   ArrowLeft,
   ArrowUpRight,
   FlaskConical,
@@ -40,6 +44,8 @@ const statusIcons: Record<string, typeof CircleCheck> = {
   Stale: Clock3,
 };
 
+type Session = Pick<StatusAnswer, "services" | "stoppedServices" | "warning">;
+
 type ReportView = Pick<View, "summary" | "version"> &
   Partial<Pick<View, "state" | "versions" | "changeRequests">> & { facts: Pick<View["facts"], "files" | "commits"> };
 
@@ -57,6 +63,7 @@ export function ReviewOverview({
   loading,
   failed,
   session,
+  onStartServices,
 }: {
   read?: Read;
   selectedVersion?: number;
@@ -71,8 +78,10 @@ export function ReviewOverview({
   open: (name: "Tests" | "Diff", file?: string) => void;
   loading: boolean;
   failed?: boolean;
-  /** session is the worktree's status, read for the services its session keeps running. */
-  session?: Pick<StatusAnswer, "services" | "warning">;
+  /** session is the worktree's status, read for the services its session keeps. */
+  session?: Session;
+  /** onStartServices starts the stopped services and has the status read again. */
+  onStartServices?: () => Promise<unknown>;
 }) {
   const [version, setVersion] = useState(selectedVersion);
   const older = view?.versions?.find((item) => item.version === version && item.version < view.version);
@@ -213,45 +222,131 @@ export function ReviewOverview({
           View tests<span className="ml-auto tabular-nums text-muted-foreground">{tests}</span>
           <ArrowUpRight className="size-3.5 text-muted-foreground" />
         </button>
-        {session && <SessionServices session={session} />}
+        {session && <SessionServices session={session} onStart={onStartServices} />}
         <FilesPanel tree={tree} count={view?.facts.files.changed} open={open} />
       </aside>
     </section>
   );
 }
-// SessionServices lists the containers the worktree's session keeps
-// running, each container port with the address it is published at.
-function SessionServices({ session }: { session: Pick<StatusAnswer, "services" | "warning"> }) {
-  const services = Object.entries(session.services ?? {}).toSorted(([a], [b]) => a.localeCompare(b));
+const startErrors: Record<string, string> = {
+  busy: "This worktree is in use. Try again in a moment.",
+  docker_unavailable: "Docker isn’t reachable.",
+};
+
+// A browser cannot show these; their links open the app this machine has for
+// them, such as a database client. Any other port is taken for a web server.
+const schemes: Record<number, string> = { 3306: "mysql", 5432: "postgresql", 6379: "redis", 27017: "mongodb" };
+
+// serviceUrl is where clicking a published address leads.
+function serviceUrl(port: number, address: string) {
+  return schemes[port] ? schemes[port] + "://" + address : localUrl("http://" + address);
+}
+
+function ServiceAddress({ port, address }: { port: number; address: string }) {
   return (
-    <section aria-label="Running services">
-      <h2 className="mb-2 font-medium text-muted-foreground">Services</h2>
+    <span className="group flex h-5 items-center gap-1.5 pl-3 font-mono text-muted-foreground">
+      <span>{port}</span>
+      <span aria-hidden="true">→</span>
+      <a
+        href={serviceUrl(port, address)}
+        target={schemes[port] ? undefined : "_blank"}
+        rel="noreferrer"
+        title={address}
+        className="truncate text-foreground hover:text-primary hover:underline"
+      >
+        {address}
+      </a>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={"Copy " + address}
+        className="size-5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={() =>
+          void navigator.clipboard.writeText(address).then(
+            () => toast.success("Address copied."),
+            () => toast.error("Couldn’t copy the address."),
+          )
+        }
+      >
+        <Copy />
+      </Button>
+    </span>
+  );
+}
+
+// SessionServices lists the services the worktree's session keeps: a
+// running one with each container port and the address it is published at,
+// and those stopped for being idle, which one button starts again.
+function SessionServices({ session, onStart }: { session: Session; onStart?: () => Promise<unknown> }) {
+  const [starting, setStarting] = useState(false);
+  // The status read before a start ended still says stopped, so the start
+  // stays pending until the next one.
+  const [outdated, setOutdated] = useState<Session>();
+  const [error, setError] = useState("");
+  const latest = useRef(session);
+  useEffect(() => {
+    latest.current = session;
+  }, [session]);
+  const running = session.services ?? {};
+  const stopped = session.stoppedServices ?? [];
+  const names = [...Object.keys(running), ...stopped].toSorted((a, b) => a.localeCompare(b));
+  const pending = starting || outdated === session;
+  async function start() {
+    setStarting(true);
+    setError("");
+    try {
+      await onStart?.();
+      setOutdated(latest.current);
+    } catch (e) {
+      setError(startErrors[errorCode(e)] ?? "Couldn’t start every service.");
+    } finally {
+      setStarting(false);
+    }
+  }
+  return (
+    <section aria-label="Services">
+      <div className="mb-2 flex h-6 items-center justify-between gap-2">
+        <h2 className="font-medium text-muted-foreground">Services</h2>
+        {!!stopped.length && onStart && (
+          <Button variant="outline" size="xs" disabled={pending} onClick={() => void start()}>
+            {pending && <Spinner aria-hidden="true" />}
+            {pending ? "Starting…" : "Start"}
+          </Button>
+        )}
+      </div>
       {session.warning ? (
         <p className="text-xs text-muted-foreground">Couldn’t list services.</p>
-      ) : !services.length ? (
+      ) : !names.length ? (
         <p className="text-xs text-muted-foreground">None running</p>
       ) : (
         <ul className="flex flex-col gap-2 text-xs">
-          {services.map(([name, ports]) => (
-            <li key={name} className="flex flex-col gap-0.5">
-              <span className="flex items-center gap-1.5 font-medium">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-                {name}
-              </span>
-              {Object.entries(ports)
-                .toSorted(([a], [b]) => Number(a) - Number(b))
-                .map(([port, address]) => (
-                  <span key={port} className="flex gap-1.5 pl-3 font-mono text-muted-foreground">
-                    <span>{port}</span>
-                    <span aria-hidden="true">→</span>
-                    <span className="truncate select-all text-foreground" title={address}>
-                      {address}
-                    </span>
-                  </span>
-                ))}
-            </li>
-          ))}
+          {names.map((name) =>
+            running[name] ? (
+              <li key={name} className="flex flex-col gap-0.5">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+                  {name}
+                </span>
+                {Object.entries(running[name])
+                  .toSorted(([a], [b]) => Number(a) - Number(b))
+                  .map(([port, address]) => (
+                    <ServiceAddress key={port} port={Number(port)} address={address} />
+                  ))}
+              </li>
+            ) : (
+              <li key={name} className="flex items-center gap-1.5 text-muted-foreground">
+                <span aria-hidden="true" className="size-1.5 rounded-full border border-current" />
+                <span className="font-medium">{name}</span>
+                <span className="ml-auto">Stopped</span>
+              </li>
+            ),
+          )}
         </ul>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-destructive">
+          {error}
+        </p>
       )}
     </section>
   );

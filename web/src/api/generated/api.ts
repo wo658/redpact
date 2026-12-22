@@ -212,13 +212,26 @@ export interface LimitsView {
   roles: agent.Limits[];
 }
 /**
+ * ServicesView is the services a worktree's session keeps between runs.
+ */
+export interface ServicesView {
+  /**
+   * Services maps each running one to its ports, container port to host
+   * address.
+   */
+  services?: { [key: string]: { [key: number /* int */]: string}};
+  /**
+   * StoppedServices names those stopped with their data.
+   */
+  stoppedServices?: string[];
+}
+/**
  * StatusOutput is what `redpact status` prints, as it is.
  */
-export interface StatusOutput {
+export interface StatusOutput extends ServicesView {
   ok: boolean;
   worktree?: string;
   settings?: StatusSettings;
-  services?: { [key: string]: { [key: number /* int */]: string}};
   /**
    * Report is set once a report is stored for the worktree.
    */
