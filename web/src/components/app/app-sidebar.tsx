@@ -191,8 +191,13 @@ export function AppSidebar({
           }
         }}
       >
-        <DialogContent className={panel === "Settings" ? "max-h-[85dvh] overflow-auto sm:max-w-[38rem]" : undefined}>
-          <DialogHeader>
+        <DialogContent
+          // Settings keeps one size, so switching sections never moves the window.
+          className={
+            panel === "Settings" ? "h-[min(40rem,85dvh)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-3xl" : undefined
+          }
+        >
+          <DialogHeader className={panel === "Settings" ? "border-b p-4" : undefined}>
             <DialogTitle>{panel}</DialogTitle>
             <DialogDescription className="sr-only">
               {panel === "Search" ? "Pages and worktrees" : "Appearance, repositories and tests"}

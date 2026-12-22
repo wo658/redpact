@@ -234,6 +234,17 @@ function BaseBranch({ repoId, name, read, write }: { repoId: string; name: strin
   );
 }
 
+function SectionTab({ value, children }: { value: string; children: string }) {
+  return (
+    <TabsTrigger
+      value={value}
+      className="h-8 flex-none px-2 max-sm:group-data-vertical/tabs:w-auto dark:data-active:text-foreground after:hidden hover:bg-foreground/5 group-data-[variant=line]/tabs-list:data-active:bg-foreground/8 dark:group-data-[variant=line]/tabs-list:data-active:bg-foreground/8"
+    >
+      {children}
+    </TabsTrigger>
+  );
+}
+
 export function ProjectSettings({
   project,
   read,
@@ -257,133 +268,145 @@ export function ProjectSettings({
   const names = changedNames && changedNames.repo === repo?.id && !local.loading ? changedNames.names : local.data?.names;
   const checkoutTrees = trees.filter((t) => t.repoId === repo?.id);
   return (
-    <Tabs value={section} onValueChange={setSection} className="min-w-0 text-sm">
-      <TabsList aria-label="Settings" className="max-w-full">
-        <TabsTrigger value="general">General</TabsTrigger>
-        <TabsTrigger value="machine">Machine</TabsTrigger>
-        <TabsTrigger value="agents">Agents</TabsTrigger>
+    <Tabs
+      orientation="vertical"
+      value={section}
+      onValueChange={setSection}
+      className="h-full min-h-0 min-w-0 flex-col gap-0 text-sm sm:flex-row"
+    >
+      <TabsList
+        aria-label="Settings"
+        variant="line"
+        className="w-full shrink-0 justify-start overflow-x-auto border-b p-2 max-sm:group-data-vertical/tabs:flex-row sm:w-44 sm:self-stretch sm:group-data-vertical/tabs:h-auto sm:border-r sm:border-b-0"
+      >
+        <SectionTab value="general">General</SectionTab>
+        <SectionTab value="machine">Machine</SectionTab>
+        <SectionTab value="agents">Agents</SectionTab>
         {repo && (
           <>
-            <TabsTrigger value="tests">Tests</TabsTrigger>
-            <TabsTrigger value="environment">Environment</TabsTrigger>
+            <SectionTab value="tests">Tests</SectionTab>
+            <SectionTab value="environment">Environment</SectionTab>
           </>
         )}
       </TabsList>
-      <TabsContent value="general" className="divide-y">
-        <Field orientation="horizontal" className="py-4">
-          <FieldLabel htmlFor="appearance">Dark mode</FieldLabel>
-          <Switch id="appearance" checked={dark} onCheckedChange={onDark} />
-        </Field>
-        <TextSize />
-        {project && (
-          <div className="py-4">
-            <h3 className="mb-2 font-medium">{project.name}</h3>
-            {project.repos.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
-                <span className="break-all">{item.name}</span>
-                {item.known ? (
-                  <BaseBranch repoId={item.id} name={item.name} read={read} write={write} />
-                ) : (
-                  <span className="text-muted-foreground">Not connected</span>
-                )}
-              </div>
-            ))}
-            {project.repos.some((item) => item.known) && (
-              <FieldDescription className="mt-2">
-                The base branch is what work merges into and what failures are compared with. It is kept on this machine only.
-              </FieldDescription>
-            )}
+      {/* A new section starts at its top. */}
+      <div key={section} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-2">
+        <TabsContent value="general" className="divide-y">
+          <Field orientation="horizontal" className="py-4">
+            <FieldLabel htmlFor="appearance">Dark mode</FieldLabel>
+            <Switch id="appearance" checked={dark} onCheckedChange={onDark} />
+          </Field>
+          <TextSize />
+          {project && (
+            <div className="py-4">
+              <h3 className="mb-2 font-medium">{project.name}</h3>
+              {project.repos.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
+                  <span className="break-all">{item.name}</span>
+                  {item.known ? (
+                    <BaseBranch repoId={item.id} name={item.name} read={read} write={write} />
+                  ) : (
+                    <span className="text-muted-foreground">Not connected</span>
+                  )}
+                </div>
+              ))}
+              {project.repos.some((item) => item.known) && (
+                <FieldDescription className="mt-2">
+                  The base branch is what work merges into and what failures are compared with. It is kept on this machine only.
+                </FieldDescription>
+              )}
+            </div>
+          )}
+          {write && onConnected && <ConnectRepository embedded write={write} onConnected={onConnected} />}
+        </TabsContent>
+        <TabsContent value="machine" className="py-3">
+          {section === "machine" && <MachineSettings read={read} write={write} />}
+        </TabsContent>
+        <TabsContent value="agents" className="py-3">
+          {section === "agents" && <AgentSettings read={read} write={write} projectId={project?.id} />}
+        </TabsContent>
+        {(section === "tests" || section === "environment") && repo && (
+          <div className="flex flex-wrap items-center gap-3 pt-3">
+            <Select value={repo.id} onValueChange={pick}>
+              <SelectTrigger aria-label="Repository">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {repos.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
+              Refresh
+            </Button>
           </div>
         )}
-        {write && onConnected && <ConnectRepository embedded write={write} onConnected={onConnected} />}
-      </TabsContent>
-      <TabsContent value="machine" className="py-3">
-        {section === "machine" && <MachineSettings read={read} write={write} />}
-      </TabsContent>
-      <TabsContent value="agents" className="py-3">
-        {section === "agents" && <AgentSettings read={read} write={write} projectId={project?.id} />}
-      </TabsContent>
-      {(section === "tests" || section === "environment") && repo && (
-        <div className="flex flex-wrap items-center gap-3 pt-3">
-          <Select value={repo.id} onValueChange={pick}>
-            <SelectTrigger aria-label="Repository">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {repos.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
-            Refresh
-          </Button>
-        </div>
-      )}
-      {prefix && listing.loading && <Spinner aria-label="Loading settings" />}
-      {prefix && listing.failed && <InlineAlert>Couldn’t load repository settings.</InlineAlert>}
-      <TabsContent value="tests">
-        {config && (
-          <>
-            {config.found && !config.valid && <InlineAlert>Invalid settings</InlineAlert>}
-            <TestCommands tests={config.tests ?? []} />
-            {write && checkoutTrees.length > 0 && (
-              <SetupEditor key={repo?.id} trees={checkoutTrees} read={read} write={write} onApplied={() => refresh((n) => n + 1)} />
-            )}
-          </>
-        )}
-      </TabsContent>
-      <TabsContent value="environment" className="flex flex-col gap-3 py-3">
-        {config && (
-          <>
-            <h3 className="font-medium">Workspace</h3>
-            <code className="text-xs break-all">{config.workspace?.image ?? "This machine"}</code>
-          </>
-        )}
-        <h3 className="font-medium">Local value names</h3>
-        {local.loading ? (
-          <Spinner aria-label="Loading names" />
-        ) : local.failed ? (
-          <InlineAlert>Couldn’t load names.</InlineAlert>
-        ) : names?.length ? (
-          <ul className="flex flex-col gap-1">
-            {names.map((name) => (
-              <li key={name} className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs break-all">{name}</span>
-                {write && repo && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={"Remove " + name}
-                    onClick={() =>
-                      void changeValue(write, repo.id, name).then(
-                        (next) => setChangedNames({ repo: repo.id, names: next }),
-                        () => toast.error("Couldn’t remove " + name),
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">No local values</p>
-        )}
-        {write && repo && (
-          <LocalValueForm
-            key={repo.id}
-            write={write}
-            repoId={repo.id}
-            onNames={(next) => setChangedNames({ repo: repo.id, names: next })}
-          />
-        )}
-      </TabsContent>
+        {prefix && listing.loading && <Spinner aria-label="Loading settings" />}
+        {prefix && listing.failed && <InlineAlert>Couldn’t load repository settings.</InlineAlert>}
+        <TabsContent value="tests">
+          {config && (
+            <>
+              {config.found && !config.valid && <InlineAlert>Invalid settings</InlineAlert>}
+              <TestCommands tests={config.tests ?? []} />
+              {write && checkoutTrees.length > 0 && (
+                <SetupEditor key={repo?.id} trees={checkoutTrees} read={read} write={write} onApplied={() => refresh((n) => n + 1)} />
+              )}
+            </>
+          )}
+        </TabsContent>
+        <TabsContent value="environment" className="flex flex-col gap-3 py-3">
+          {config && (
+            <>
+              <h3 className="font-medium">Workspace</h3>
+              <code className="text-xs break-all">{config.workspace?.image ?? "This machine"}</code>
+            </>
+          )}
+          <h3 className="font-medium">Local value names</h3>
+          {local.loading ? (
+            <Spinner aria-label="Loading names" />
+          ) : local.failed ? (
+            <InlineAlert>Couldn’t load names.</InlineAlert>
+          ) : names?.length ? (
+            <ul className="flex flex-col gap-1">
+              {names.map((name) => (
+                <li key={name} className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs break-all">{name}</span>
+                  {write && repo && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={"Remove " + name}
+                      onClick={() =>
+                        void changeValue(write, repo.id, name).then(
+                          (next) => setChangedNames({ repo: repo.id, names: next }),
+                          () => toast.error("Couldn’t remove " + name),
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No local values</p>
+          )}
+          {write && repo && (
+            <LocalValueForm
+              key={repo.id}
+              write={write}
+              repoId={repo.id}
+              onNames={(next) => setChangedNames({ repo: repo.id, names: next })}
+            />
+          )}
+        </TabsContent>
+      </div>
     </Tabs>
   );
 }
