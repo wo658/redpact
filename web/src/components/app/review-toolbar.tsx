@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { useShortcuts } from "@/hooks/use-shortcuts";
+import { shortcutLabel, useHeld, useShortcuts } from "@/hooks/use-shortcuts";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { PageToolbar } from "./page-toolbar";
 import { ChevronDown, ExternalLink, GitMerge, GitPullRequest, MousePointer2 } from "lucide-react";
@@ -7,6 +7,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { PROption } from "@/api/generated/api";
 import { Button } from "@/components/ui/button";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
+export const reviewTabs = ["Overview", "Diff", "Tests"];
+
 export function ReviewToolbar({
   base,
   disabled,
@@ -35,11 +37,12 @@ export function ReviewToolbar({
   // url is the open pull request, which replaces the merge button.
   url?: string;
 }) {
+  const held = useHeld("alt");
   const actions = useRef<HTMLDivElement>(null);
-  // M only moves to the merge control, or to the reason it is blocked: asking
+  // The shortcut only moves to the merge control, or to the reason it is blocked: asking
   // to merge is the decision, so it takes a second, deliberate key.
   useShortcuts({
-    m: () => {
+    "mod+Enter": () => {
       const control = actions.current?.firstElementChild;
       const target = "a, button:enabled, [tabindex]";
       const found = control?.matches(target) ? control : control?.querySelector(target);
@@ -51,11 +54,19 @@ export function ReviewToolbar({
   return (
     <PageToolbar>
       <TabsList aria-label="Review">
-        {["Overview", "Diff", "Tests"].map((name) => (
-          <TabsTrigger key={name} value={name} title={name + " (" + name[0] + ")"} aria-keyshortcuts={name[0]}>
-            {name}
-          </TabsTrigger>
-        ))}
+        {reviewTabs.map((name, i) => {
+          const shortcut = shortcutLabel("alt+" + (i + 1));
+          return (
+            <TabsTrigger key={name} value={name} title={name + " (" + shortcut + ")"} aria-keyshortcuts={"Alt+" + (i + 1)}>
+              {name}
+              {held && (
+                <kbd className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-1 font-sans text-[0.65rem] leading-4 text-background">
+                  {shortcut}
+                </kbd>
+              )}
+            </TabsTrigger>
+          );
+        })}
       </TabsList>
       <div ref={actions} role="group" aria-label="Worktree actions" className="ml-auto flex items-center gap-2">
         {url ? (
@@ -126,7 +137,7 @@ export function MergeButton({
       size="sm"
       className={pr ? "rounded-l-full rounded-r-none pr-2" : "rounded-full"}
       aria-description={reason || undefined}
-      title={hint && !reason ? hint + " (M)" : undefined}
+      title={hint && !reason ? hint + " (" + shortcutLabel("mod+Enter") + ")" : undefined}
       disabled={disabled || merging}
       onClick={() => onMerge(how)}
     >

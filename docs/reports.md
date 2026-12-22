@@ -47,18 +47,21 @@ Select one to see:
 
 ### Keyboard shortcuts
 
-| Key | What it does |
-| --- | --- |
-| `J` / `K` | Open the next or previous item in the sidebar |
-| `O` / `D` / `T` | Open Overview, Diff or Tests |
-| `M` | Move to **Merge**; press `Enter` to ask for the merge |
-| `⌘K` / `Ctrl+K` | Search pages and worktrees |
-| `⌘B` / `Ctrl+B` | Show or hide the sidebar |
+| Mac | Windows and Linux | What it does |
+| --- | --- | --- |
+| `⌘1`–`⌘9` | `Ctrl+1`–`Ctrl+9` | Open that worktree in the sidebar |
+| `⌥1` / `⌥2` / `⌥3` | `Alt+1` / `Alt+2` / `Alt+3` | Open Overview, Diff or Tests |
+| `⌘⏎` | `Ctrl+Enter` | Move to **Merge**; press `Enter` to ask for the merge |
+| `⌘K` | `Ctrl+K` | Search pages and worktrees |
+| `⌘B` | `Ctrl+B` | Show or hide the sidebar |
 
-The single-letter keys are off while you type, while a dialog or menu is
-open, and while the focus is inside an HTML report: click outside the report
-to use them again. They follow the physical key when a non-Latin input source
-is on.
+Hold `⌘` or `Ctrl` to see the number of each worktree, and `⌥` or `Alt` to
+see the number of each tab. Worktrees are numbered from the top as the
+sidebar shows them; folded groups are skipped. A number with no worktree
+still switches browser tabs.
+
+The shortcuts are off while a dialog or menu is open and while the focus is
+inside an HTML report: click outside the report to use them again.
 
 ### Ask questions and request changes
 

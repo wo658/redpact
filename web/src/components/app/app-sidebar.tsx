@@ -17,19 +17,9 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 import { ProjectSettings } from "./project-tools";
 import { useResource, type Read, type Write } from "./resource";
-import { useShortcuts } from "@/hooks/use-shortcuts";
+import { shortcutLabel } from "@/hooks/use-shortcuts";
 import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar";
 import { label, pages, pageNames, type Navigation, type Workspace, type Tree } from "./navigation";
-
-// step opens the sidebar item next to the current one. It reads the rows on
-// screen, so folded groups and filtered worktrees are skipped.
-function step(by: 1 | -1) {
-  const items = [...document.querySelectorAll<HTMLElement>("[data-sidebar-item]")];
-  const current = items.findIndex((item) => item.hasAttribute("aria-current"));
-  const next = current < 0 ? items.find((item) => item.dataset.sidebarItem === "worktree") : items[current + by];
-  next?.click();
-  next?.scrollIntoView({ block: "nearest" });
-}
 
 const previewRead: Read = async () => ({ tests: [] });
 
@@ -81,7 +71,6 @@ export function AppSidebar({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [search]);
-  useShortcuts({ j: () => step(1), k: () => step(-1) });
   const { setOpenMobile } = useSidebar();
   function select(next: Navigation["page"], selected?: Tree) {
     navigate(next, selected);
@@ -145,7 +134,14 @@ export function AppSidebar({
           >
             <SlidersHorizontal />
           </Button>
-          <Button size="icon-sm" aria-label="Search" title="Search (⌘K)" variant="outline" className="rounded-full" onClick={search}>
+          <Button
+            size="icon-sm"
+            aria-label="Search"
+            title={"Search (" + shortcutLabel("mod+K") + ")"}
+            variant="outline"
+            className="rounded-full"
+            onClick={search}
+          >
             <Search />
           </Button>
         </div>
@@ -157,7 +153,6 @@ export function AppSidebar({
                 return (
                   <Button
                     key={name}
-                    data-sidebar-item="page"
                     variant="ghost"
                     size="sm"
                     className="w-full justify-start gap-2 px-2 aria-current:bg-foreground/8"
@@ -171,9 +166,7 @@ export function AppSidebar({
               })}
             </nav>
           )}
-          <h2 title="Next (J), previous (K)" className="px-2 text-xs font-medium text-muted-foreground">
-            Worktrees
-          </h2>
+          <h2 className="px-2 text-xs font-medium text-muted-foreground">Worktrees</h2>
           {!project && !loading ? null : loading && !trees.length ? (
             <p>Loading worktrees…</p>
           ) : (

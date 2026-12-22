@@ -3,7 +3,7 @@ import { InlineAlert } from "@/components/ui/alert";
 // Reviews split view adapted from github.com/ln-dev7/circle (MIT, licenses/circle.txt).
 import { useState, useEffect, useRef } from "react";
 import { WorktreeHeader } from "./worktree-header";
-import { ReviewToolbar, type DeliverHow } from "./review-toolbar";
+import { ReviewToolbar, reviewTabs, type DeliverHow } from "./review-toolbar";
 import type { DeliveryOptions, StatusAnswer } from "@/api/generated/api";
 import { ReviewOverview } from "./review-overview";
 import { ReviewDiff } from "./review-diff";
@@ -180,7 +180,7 @@ export function ReviewDetail({
     setHistory(false);
     setFile("");
   }
-  useShortcuts({ o: () => pick("Overview"), d: () => pick("Diff"), t: () => pick("Tests") });
+  useShortcuts(Object.fromEntries(reviewTabs.map((name, i) => ["alt+" + (i + 1), () => pick(name)])));
   function open(name: "Tests" | "Diff", filePath = "") {
     if (name === "Diff") {
       setFile(filePath);
