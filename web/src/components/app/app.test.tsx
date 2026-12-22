@@ -56,6 +56,16 @@ it("keeps theme settings accessible", async () => {
   expect(document.documentElement.classList.contains("dark")).toBe(true);
 });
 
+it("lists the settings sections beside their content", async () => {
+  render(<Dashboard />);
+  await screen.findByRole("button", { name: "fix/duplicate-signup" });
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Settings" }));
+  expect(dialog.getByRole("tablist", { name: "Settings" }).getAttribute("aria-orientation")).toBe("vertical");
+  fireEvent.mouseDown(dialog.getByRole("tab", { name: "Machine" }));
+  expect(dialog.getByRole("tabpanel", { name: "Machine" })).toBeDefined();
+});
+
 it("distinguishes an empty project list from a failed request", async () => {
   const { unmount } = render(<NoProjects />);
   expect(await screen.findByText("No projects yet")).toBeDefined();
