@@ -55,8 +55,14 @@ const (
 	KeepRun Keep = "run"
 )
 
-// DefaultIdle is how long a session waits without a run before it stops.
-const DefaultIdle = 30 * time.Minute
+// DefaultIdle is how long a session waits without a run before it stops:
+// long enough to open a report, short enough that the databases of several
+// worktrees do not pile up in memory.
+const DefaultIdle = 10 * time.Minute
+
+// MinIdle is the shortest idle a session may ask for. The runtime looks for
+// idle sessions this often, so a shorter one would not be kept.
+const MinIdle = 5 * time.Minute
 
 // DefaultReadyTimeout is how long an app may take to accept connections.
 const DefaultReadyTimeout = 60 * time.Second
@@ -390,8 +396,8 @@ func parseWorkspace(f fileWorkspace) (*Workspace, error) {
 	idle := DefaultIdle
 	if f.Idle != "" {
 		d, err := time.ParseDuration(f.Idle)
-		if err != nil || d <= 0 {
-			add("idle: %q must be a positive duration such as 30m", f.Idle)
+		if err != nil || d < MinIdle {
+			add("idle: %q must be a duration of at least %.0fm", f.Idle, MinIdle.Minutes())
 		}
 		idle = d
 	}

@@ -3,6 +3,7 @@
   "workspace": {
     "image": "redpact-dev:go1.26.5-node24",
     "keep": "session",
+    "idle": "5m",
     "cache": ["/go/pkg/mod", "/root/.cache/go-build", "/root/.npm"]
   },
   "tests": {

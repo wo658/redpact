@@ -162,7 +162,7 @@ all required tools when the checks need more.
 - `keep`: `session` (default) keeps the workspace and its container services
   for this worktree. Set `run` for disposable containers.
 - `idle`: how long an unused session runs before its containers stop
-  (default `30m`). A later run restarts them with their data.
+  (default `10m`, at least `5m`). A later run restarts them with their data.
 - `cache`: absolute paths outside `/workspace` where the build tool keeps
   downloads (`/root/.gradle`, `/root/.m2`, `/root/.npm`), kept between runs.
 - `include`: files Git ignores that the tests need. Keep secrets in local
@@ -360,7 +360,7 @@ Schema, every key with its type and default, for this version.
   every test in a container instead of on this
   machine: `{"image": "eclipse-temurin:21-jdk", "cache": ["/root/.gradle"]}`.
   By default (`keep: "session"`) the workspace and its container services
-  stay up for review. They stop after `idle` (default `30m`) and restart on
+  stay up for review. They stop after `idle` (default `10m`) and restart on
   use. `keep: "run"` uses disposable containers. Worktree files sync by diff
   into a volume at `/workspace` that keeps build output between runs, and
   `redpact test --full` recreates the workspace and its container services. `cache` paths are kept in

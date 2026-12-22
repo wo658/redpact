@@ -466,8 +466,9 @@ func (s *Sweeper) Release(ctx context.Context, dir string) (Released, error) {
 	return out, nil
 }
 
-// SweepEvery is how often the runtime sweeps.
-const SweepEvery = 10 * time.Minute
+// SweepEvery is how often the runtime sweeps: as often as the shortest idle
+// a session may ask for.
+const SweepEvery = config.MinIdle
 
 // SweepLoop sweeps once now and then on every tick until ctx ends. A
 // failure that repeats, such as Docker not running, is logged once.

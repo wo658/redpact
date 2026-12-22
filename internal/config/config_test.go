@@ -216,12 +216,16 @@ func TestParseWorkspace(t *testing.T) {
 		!slices.Equal(w.Include, []string{"local.properties"}) || !w.Docker {
 		t.Fatalf("workspace = %+v", w)
 	}
-	if w.Keep != KeepSession || w.Idle != DefaultIdle {
-		t.Fatalf("keep = %q, idle = %v; want a session that stops after %v by default", w.Keep, w.Idle, DefaultIdle)
+	if w.Keep != KeepSession || w.Idle != 10*time.Minute {
+		t.Fatalf("keep = %q, idle = %v; want a session that stops after 10m by default", w.Keep, w.Idle)
 	}
 	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}, "workspace": {"image": "x", "keep": "run", "idle": "2h"}}`))
 	if err != nil || s.Workspace.Keep != KeepRun || s.Workspace.Idle != 2*time.Hour {
 		t.Fatalf("workspace = %+v, %v", s.Workspace, err)
+	}
+	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}, "workspace": {"image": "x", "idle": "5m"}}`))
+	if err != nil || s.Workspace.Idle != MinIdle {
+		t.Fatalf("the shortest idle: %+v, %v", s.Workspace, err)
 	}
 	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}}`))
 	if err != nil || s.Workspace != nil {
@@ -239,6 +243,7 @@ func TestParseRejectsWorkspace(t *testing.T) {
 		{"unknown keep", `{"image": "x", "keep": "forever"}`, "workspace.keep"},
 		{"bad idle", `{"image": "x", "idle": "soon"}`, "workspace.idle"},
 		{"zero idle", `{"image": "x", "idle": "0s"}`, "workspace.idle"},
+		{"idle below the shortest", `{"image": "x", "idle": "4m59s"}`, "at least 5m"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
