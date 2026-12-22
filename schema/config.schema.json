@@ -60,6 +60,11 @@
           "enum": ["merge", "pr"],
           "default": "merge",
           "description": "Which way the web UI offers first: merge locally, or push and open a pull request."
+        },
+        "conflicts": {
+          "enum": ["merge", "review"],
+          "default": "merge",
+          "description": "What happens when Redpact's merge agent wrote code to merge the work, to resolve conflicts or to fix tests the merge broke. merge: it lands once its tests pass. review: Redpact commits the merge to the work's own branch and lands or pushes nothing until a person has read it and asks again; a pull request whose branch lacks origin's target gets it merged in the same way."
         }
       }
     },

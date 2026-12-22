@@ -18,6 +18,7 @@ func TestBuildClaude(t *testing.T) {
 	readOnlyTools := []string{
 		"Read", "Grep", "Glob", "Edit", "Write",
 		"Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git show:*)",
+		"Skill(redpact-merge:resolve-conflicts)", "Skill(redpact-merge:repair-tests)",
 	}
 	tests := []struct {
 		name         string

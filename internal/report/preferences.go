@@ -30,6 +30,12 @@ func (p Preferences) DeliveryHow(ctx context.Context, dir string) string {
 	return string(p.repo(ctx, dir).Delivery.Over(p.machine().Delivery).How)
 }
 
+// ReviewConflicts reports whether a worktree's settings want a person to
+// read what a merge agent wrote before it lands.
+func (p Preferences) ReviewConflicts(ctx context.Context, dir string) bool {
+	return p.repo(ctx, dir).Delivery.Over(p.machine().Delivery).Conflicts == config.ConflictsReview
+}
+
 func (p Preferences) repo(ctx context.Context, dir string) config.Settings {
 	loaded, err := p.Settings(ctx, dir)
 	if err != nil {

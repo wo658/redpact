@@ -68,6 +68,10 @@ export interface Report {
    */
   submittedAt?: string;
   updatedAt?: string;
+  /**
+   * Resolutions are the merges a merge agent wrote code for, oldest first.
+   */
+  resolutions?: Resolution[];
 }
 /**
  * Summary is the agent's account of its work and the code it was written
@@ -106,6 +110,35 @@ export interface ChangeRequest {
    * it is open, when the merge closed it, or when it is not known.
    */
   answeredBy: number | null;
+}
+
+//////////
+// source: resolution.go
+
+/**
+ * Resolution is a merge of the target into the work's own branch that a
+ * merge agent wrote code for, for a person to read before the work lands.
+ */
+export interface Resolution {
+  /**
+   * Version is the report's version the person had asked to deliver.
+   */
+  version: number /* int */;
+  /**
+   * Into is the branch that was merged in: a local one, or origin's as
+   * origin/<name>.
+   */
+  into: string;
+  /**
+   * Commit is the merge commit, whose first parent is the work.
+   */
+  commit: string;
+  /**
+   * Conflicts are the paths that conflicted; none when only tests the
+   * merge broke were fixed.
+   */
+  conflicts: string[];
+  at: string;
 }
 
 //////////
@@ -164,6 +197,11 @@ export interface View {
    * Versions are the versions whose code is on record, oldest first.
    */
   versions: VersionView[];
+  /**
+   * Resolutions are the merges into the branch that a merge agent wrote
+   * code for since the current version, oldest first.
+   */
+  resolutions: Resolution[];
   /**
    * Delivery is the delivery that still stands for the code and version;
    * its state is none when there is no such delivery.

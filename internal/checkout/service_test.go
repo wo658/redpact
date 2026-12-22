@@ -90,10 +90,11 @@ func TestCommitRequests(t *testing.T) {
 	s, _ := newService()
 	ctx := context.Background()
 	calls := map[string]func(repo, sha string) error{
-		"changes": func(repo, sha string) error { _, err := s.CommitChanges(ctx, repo, sha); return err },
-		"tree":    func(repo, sha string) error { _, err := s.Tree(ctx, repo, sha); return err },
-		"file":    func(repo, sha string) error { _, err := s.File(ctx, repo, sha, "a.txt"); return err },
-		"image":   func(repo, blob string) error { _, err := s.Image(ctx, repo, blob); return err },
+		"changes":    func(repo, sha string) error { _, err := s.CommitChanges(ctx, repo, sha); return err },
+		"resolution": func(repo, sha string) error { _, err := s.ResolutionChanges(ctx, repo, sha); return err },
+		"tree":       func(repo, sha string) error { _, err := s.Tree(ctx, repo, sha); return err },
+		"file":       func(repo, sha string) error { _, err := s.File(ctx, repo, sha, "a.txt"); return err },
+		"image":      func(repo, blob string) error { _, err := s.Image(ctx, repo, blob); return err },
 	}
 	tests := []struct {
 		name string
@@ -344,6 +345,10 @@ func (g *fakeBoardGit) HasCommit(_ context.Context, repo, s string) (bool, error
 }
 
 func (g *fakeBoardGit) CommitChanges(_ context.Context, repo, s string, limit int) (git.Changes, error) {
+	return git.Changes{Files: []git.FileChange{}}, nil
+}
+
+func (g *fakeBoardGit) ResolutionChanges(_ context.Context, repo, s string, limit int) (git.Changes, error) {
 	return git.Changes{Files: []git.FileChange{}}, nil
 }
 

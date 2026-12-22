@@ -15,7 +15,7 @@ func TestLimitsOf(t *testing.T) {
 		role evidence.Role
 		want Limits
 	}{
-		{evidence.RoleMerge, Limits{Role: evidence.RoleMerge, Writes: WritesWorktree, Tools: fileTools, Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
+		{evidence.RoleMerge, Limits{Role: evidence.RoleMerge, Writes: WritesWorktree, Tools: append(slices.Clone(fileTools), "Skill(redpact-merge:resolve-conflicts)", "Skill(redpact-merge:repair-tests)"), Denied: []string{"WebFetch", "WebSearch"}, Network: NetworkNone}},
 		{evidence.RoleAsk, Limits{Role: evidence.RoleAsk, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, gitTools...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
 		{evidence.RoleSetup, Limits{Role: evidence.RoleSetup, Writes: WritesNothing, Tools: append([]string{"Read", "Grep", "Glob"}, append(slices.Clone(gitTools), "Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)")...), Denied: []string{"WebFetch", "WebSearch", "Edit", "Write", "NotebookEdit"}, Network: NetworkNone}},
 	}

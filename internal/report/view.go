@@ -19,6 +19,9 @@ type View struct {
 	ChangeRequests []ChangeRequest      `json:"changeRequests"`
 	// Versions are the versions whose code is on record, oldest first.
 	Versions []VersionView `json:"versions"`
+	// Resolutions are the merges into the branch that a merge agent wrote
+	// code for since the current version, oldest first.
+	Resolutions []Resolution `json:"resolutions"`
 	// Delivery is the delivery that still stands for the code and version;
 	// its state is none when there is no such delivery.
 	Delivery    evidence.Delivery `json:"delivery"`
@@ -83,6 +86,7 @@ func NewView(id string, r Report, now evidence.SourceState, facts Facts) View {
 		Facts:          facts,
 		ChangeRequests: append([]ChangeRequest{}, r.ChangeRequests...),
 		Versions:       versions(r),
+		Resolutions:    resolutions(r),
 		Delivery:       Standing(r, now),
 	}
 	if r.Summary != nil {

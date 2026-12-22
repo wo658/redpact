@@ -202,11 +202,17 @@ export const DeliveryStatePROpen = "pr_open";
  */
 export const DeliveryStateMerged = "merged";
 /**
+ * DeliveryStateResolved: a merge agent wrote code to merge the work, which
+ * is now on the work's own branch for a person to read. Nothing was
+ * landed.
+ */
+export const DeliveryStateResolved = "resolved";
+/**
  * DeliveryStateConflict and DeliveryFailed: nothing was landed.
  */
 export const DeliveryStateConflict = "conflict";
 export const DeliveryStateFailed = "failed";
-export type DeliveryState = typeof DeliveryStateNone | typeof DeliveryStateQueued | typeof DeliveryStateMerging | typeof DeliveryStateResolving | typeof DeliveryStatePushing | typeof DeliveryStatePROpen | typeof DeliveryStateMerged | typeof DeliveryStateConflict | typeof DeliveryStateFailed;
+export type DeliveryState = typeof DeliveryStateNone | typeof DeliveryStateQueued | typeof DeliveryStateMerging | typeof DeliveryStateResolving | typeof DeliveryStatePushing | typeof DeliveryStatePROpen | typeof DeliveryStateMerged | typeof DeliveryStateResolved | typeof DeliveryStateConflict | typeof DeliveryStateFailed;
 /**
  * DeliveryReason says why nothing was landed.
  */
@@ -303,7 +309,8 @@ export interface Delivery {
   into: string;
   /**
    * Head is the branch head that was delivered; Commit the merge commit,
-   * empty when Into already had the work.
+   * empty when Into already had the work. Once Into was merged into the
+   * branch, Head is that merge.
    */
   head: string;
   commit: string;

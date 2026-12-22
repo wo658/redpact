@@ -17,6 +17,7 @@ type Repos interface {
 	List(ctx context.Context) ([]checkout.Repo, error)
 	Graph(ctx context.Context, id string) (git.Graph, error)
 	CommitChanges(ctx context.Context, id, sha string) (git.Changes, error)
+	ResolutionChanges(ctx context.Context, id, sha string) (git.Changes, error)
 	Tree(ctx context.Context, id, sha string) (git.Tree, error)
 	File(ctx context.Context, id, sha, path string) (git.File, error)
 	Image(ctx context.Context, id, blob string) ([]byte, error)
@@ -72,6 +73,12 @@ func (h *handler) repoGraph(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) commitChanges(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Repos.CommitChanges(r.Context(), r.PathValue("repo"), r.PathValue("sha"))
+	writeGit(w, v, err)
+}
+
+// commitResolution is what a merge commit wrote over what Git merges alone.
+func (h *handler) commitResolution(w http.ResponseWriter, r *http.Request) {
+	v, err := h.Repos.ResolutionChanges(r.Context(), r.PathValue("repo"), r.PathValue("sha"))
 	writeGit(w, v, err)
 }
 

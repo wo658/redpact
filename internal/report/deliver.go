@@ -2,6 +2,7 @@ package report
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -21,6 +22,7 @@ func (s *Merger) deliver(j job) {
 	// What is stored outlives a canceled delivery.
 	keep := context.WithoutCancel(s.ctx)
 	id, repo := j.checkout.ID, j.checkout.Repo
+	j.review = s.deps.ReviewConflicts != nil && s.deps.ReviewConflicts(keep, j.checkout.Path)
 
 	working := evidence.DeliveryStateMerging
 	if j.how == evidence.HowPR {
@@ -47,7 +49,7 @@ func (s *Merger) deliver(j job) {
 	} else {
 		end = run.steps(s.ctx)
 	}
-	landed := end.State == evidence.DeliveryStateMerged || end.State == evidence.DeliveryStatePROpen
+	landed := end.State == evidence.DeliveryStateMerged || end.State == evidence.DeliveryStatePROpen || end.State == evidence.DeliveryStateResolved
 	if s.ctx.Err() != nil && !landed {
 		if j.how == evidence.HowMerge {
 			return // Recovery checks the target before retrying this attempt.
@@ -63,12 +65,15 @@ func (s *Merger) deliver(j job) {
 		switch end.State {
 		case evidence.DeliveryStateMerged, evidence.DeliveryStatePROpen:
 			return Landed(r, end, at), nil
+		case evidence.DeliveryStateResolved:
+			// Stored with the move of the branch.
+			return r, nil
 		case evidence.DeliveryStateConflict:
 			return Conflicted(r, end, conflictRequest(j.into, end.Conflicts), at), nil
 		}
 		switch end.Reason {
 		case evidence.DeliveryReasonTestsFailed:
-			return Conflicted(r, end, testsRequest(j.into, run.broken), at), nil
+			return Conflicted(r, end, testsRequest(j.target(), run.broken), at), nil
 		case evidence.DeliveryReasonBaseNotMerged:
 			return Conflicted(r, end, baseRequest(j.into, run.base), at), nil
 		}
@@ -107,6 +112,8 @@ type delivery struct {
 	// notes what a merged delivery's detail says about that run.
 	broken []string
 	notes  []string
+	// repaired is true once a merge agent changed code to fix them.
+	repaired bool
 }
 
 // failed is the delivery ended without landing anything.
@@ -177,44 +184,12 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 		done.State, done.Commit = evidence.DeliveryStateMerged, ""
 		return done, false
 	}
-	r.prepared = true
-	if err := git.MergeWorktree(ctx, repo, r.path, tip); err != nil {
-		return r.internal(err), false
+	written, refused := r.combine(ctx, tip)
+	if refused != nil {
+		return *refused, false
 	}
-	conflicts, err := git.Merge(ctx, repo, r.path, head)
-	if err != nil {
-		return r.internal(err), false
-	}
-
-	// 3. The conflict policy.
-	if len(conflicts) > 0 {
-		r.d.Conflicts = conflicts
-		if !r.job.autoResolve {
-			stopped := r.d
-			stopped.State, stopped.Reason = evidence.DeliveryStateConflict, evidence.DeliveryReasonConflict
-			return stopped, false
-		}
-		if refused := r.resolve(ctx, conflicts); refused != nil {
-			return *refused, false
-		}
-	}
-
-	// 4. Test the merged code unless it is the code the person read: the
-	// target moved since the branch left it, or a merge agent wrote code.
-	r.notes = nil
-	same, err := git.IsAncestor(ctx, repo, tip, head)
-	if err != nil {
-		return r.internal(err), false
-	}
-	if !same || len(conflicts) > 0 {
-		if refused := r.test(ctx, tip); refused != nil {
-			return *refused, false
-		}
-		// 5. The tests took time; what lands must still be what was
-		// asked for.
-		if refused := r.holds(ctx); refused != nil {
-			return *refused, false
-		}
+	if written && r.job.review {
+		return r.bringIn(ctx, tip, true), false
 	}
 
 	// 5. Commit the merge and move the target, if it is where step 2 read
@@ -252,6 +227,142 @@ func (r *delivery) attempt(ctx context.Context) (end evidence.Delivery, moved bo
 	return done, false
 }
 
+// combine merges the branch head into tip in the merge worktree and leaves
+// it staged and tested there. written is true when a merge agent wrote code
+// for it.
+func (r *delivery) combine(ctx context.Context, tip string) (written bool, refused *evidence.Delivery) {
+	git, repo, head := r.deps.Git, r.job.checkout.Repo, r.d.Head
+	fail := func(err error) (bool, *evidence.Delivery) {
+		failed := r.internal(err)
+		return false, &failed
+	}
+	r.prepared = true
+	if err := git.MergeWorktree(ctx, repo, r.path, tip); err != nil {
+		return fail(err)
+	}
+	conflicts, err := git.Merge(ctx, repo, r.path, head)
+	if err != nil {
+		return fail(err)
+	}
+
+	// 3. The conflict policy.
+	r.d.Conflicts = append([]string{}, conflicts...)
+	if len(conflicts) > 0 {
+		if !r.job.autoResolve {
+			stopped := r.d
+			stopped.State, stopped.Reason = evidence.DeliveryStateConflict, evidence.DeliveryReasonConflict
+			return false, &stopped
+		}
+		if r.job.review {
+			// Asked before the agent works for nothing.
+			if refused := r.branchDirty(ctx); refused != nil {
+				return false, refused
+			}
+		}
+		if refused := r.resolve(ctx, conflicts); refused != nil {
+			return false, refused
+		}
+	}
+
+	// 4. Test the merged code unless it is the code the person read: the
+	// target moved since the branch left it, or a merge agent wrote code.
+	r.notes, r.repaired = nil, false
+	same, err := git.IsAncestor(ctx, repo, tip, head)
+	if err != nil {
+		return fail(err)
+	}
+	if !same || len(conflicts) > 0 {
+		if refused := r.test(ctx, tip); refused != nil {
+			return false, refused
+		}
+		// 5. The tests took time; what lands must still be what was
+		// asked for.
+		if refused := r.holds(ctx); refused != nil {
+			return false, refused
+		}
+	}
+	return len(conflicts) > 0 || r.repaired, nil
+}
+
+// bringIn commits the merge combine left as one of tip into the checkout's
+// branch and moves the branch, with its worktree, to it. The tree is the one
+// that was tested; only the parents' order differs from landing it. With
+// written it ends the delivery: a person reads the merge first. Otherwise
+// the returned delivery goes on with the merge as its head.
+func (r *delivery) bringIn(ctx context.Context, tip string, written bool) evidence.Delivery {
+	git, repo, branch, head := r.deps.Git, r.job.checkout.Repo, r.job.checkout.Branch, r.d.Head
+	if refused := r.branchDirty(ctx); refused != nil {
+		return *refused
+	}
+	commit, err := git.CommitOnto(ctx, repo, r.path, head, tip, fmt.Sprintf("Merge branch '%s' into %s", r.job.target(), branch))
+	if err != nil {
+		return r.internal(err)
+	}
+	worktree, err := git.BranchWorktree(ctx, repo, branch)
+	if err != nil {
+		return r.internal(err)
+	}
+	if worktree == "" {
+		err = git.UpdateRef(ctx, repo, branch, commit, head)
+	} else {
+		err = git.FastForward(ctx, worktree, commit)
+	}
+	if err != nil {
+		if now, _ := git.LocalBranch(ctx, repo, branch); now != head {
+			return r.failed(evidence.DeliveryReasonStale, "%s moved while %s was merged into it; read the report and ask again", branch, r.job.target())
+		}
+		return r.failed(evidence.DeliveryReasonUncommitted, "%s could not be moved to the merge with %s: %v", branch, r.job.target(), err)
+	}
+
+	next := r.d
+	next.Head = commit
+	if written {
+		next.State, next.Commit, next.Detail = evidence.DeliveryStateResolved, commit, strings.Join(r.notes, " ")
+	}
+	// In one step, so a runtime that stops here never lands what nobody read.
+	stored, err := r.store(context.WithoutCancel(ctx), r.job.checkout.ID, func(rep Report, now evidence.SourceState, at time.Time) (Report, error) {
+		if now.Commit == commit {
+			rep = BroughtIn(rep, head, now)
+		}
+		if written {
+			return Resolved(rep, next, r.job.target(), at), nil
+		}
+		return SetDelivery(rep, next, at), nil
+	})
+	if err != nil {
+		return r.internal(err)
+	}
+	r.d = stored
+	return stored
+}
+
+// branchDirty refuses to move the checkout's branch while its worktree has
+// changes that are not committed: whoever works there still does.
+func (r *delivery) branchDirty(ctx context.Context) *evidence.Delivery {
+	branch := r.job.checkout.Branch
+	worktree, dirty, err := r.dirtyWorktree(ctx, branch)
+	if err != nil {
+		refused := r.internal(err)
+		return &refused
+	}
+	if dirty {
+		refused := r.failed(evidence.DeliveryReasonUncommitted, "%s has uncommitted changes at %s, so %s cannot be merged into it", branch, worktree, r.job.target())
+		return &refused
+	}
+	return nil
+}
+
+// dirtyWorktree returns the worktree that has branch checked out, "" when
+// none has, and whether it has uncommitted changes.
+func (r *delivery) dirtyWorktree(ctx context.Context, branch string) (string, bool, error) {
+	worktree, err := r.deps.Git.BranchWorktree(ctx, r.job.checkout.Repo, branch)
+	if err != nil || worktree == "" {
+		return "", false, err
+	}
+	dirty, err := r.deps.Git.Dirty(ctx, worktree)
+	return worktree, dirty, err
+}
+
 // test runs the default tests on the merged code and, when the merge broke
 // some, lets the merge agent fix them once. It returns the
 // failed delivery, or nil when the merge may land.
@@ -274,6 +385,7 @@ func (r *delivery) test(ctx context.Context, tip string) *evidence.Delivery {
 		return r.testsFailed()
 	}
 	if len(changed) > 0 {
+		r.repaired = true
 		r.notes = append([]string{fmt.Sprintf("The merge agent changed %s so that the merged code passes its tests.", strings.Join(changed, ", "))}, r.notes...)
 	}
 	return nil
@@ -298,7 +410,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 	}
 	r.d.RunID = queued.ID
 	r.progress()
-	tested, err := r.deps.Recorder.ExecuteOn(ctx, queued, r.deps.Env, &runner.Ref{Repo: repo, Branch: r.job.into, Commit: tip, Tree: tree})
+	tested, err := r.deps.Recorder.ExecuteOn(ctx, queued, r.deps.Env, &runner.Ref{Repo: repo, Branch: r.job.target(), Commit: tip, Tree: tree})
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -315,7 +427,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 
 // testsFailed ends the delivery on the tests the merge broke.
 func (r *delivery) testsFailed() *evidence.Delivery {
-	refused := r.failed(evidence.DeliveryReasonTestsFailed, "the merged code fails tests that pass on %s: %s", r.job.into, strings.Join(r.broken, ", "))
+	refused := r.failed(evidence.DeliveryReasonTestsFailed, "the merged code fails tests that pass on %s: %s", r.job.target(), strings.Join(r.broken, ", "))
 	return &refused
 }
 
@@ -332,7 +444,9 @@ func (r *delivery) repair(ctx context.Context, tested evidence.Run) ([]string, *
 	if err != nil {
 		return fail(evidence.DeliveryReasonInternal, "%v", err)
 	}
-	req.Prompt = testsPrompt(r.job.checkout.Branch, r.job.into, tested.Tests, r.broken)
+	// Merging or pushing, which the delivery goes back to afterwards.
+	working := r.d.State
+	req.Prompt = testsPrompt(r.job.checkout.Branch, r.job.target(), tested.Tests, r.broken)
 	if refused := r.runAgent(ctx, req); refused != nil {
 		return nil, refused
 	}
@@ -350,7 +464,7 @@ func (r *delivery) repair(ctx context.Context, tested evidence.Run) ([]string, *
 	if err := git.Stage(ctx, repo, r.path, changed); err != nil {
 		return fail(evidence.DeliveryReasonAgentFailed, "the changed files cannot be staged: %v", err)
 	}
-	r.d.State = evidence.DeliveryStateMerging
+	r.d.State = working
 	r.progress()
 	return changed, nil
 }
@@ -374,16 +488,8 @@ func (r *delivery) holds(ctx context.Context) *evidence.Delivery {
 // targetDirty refuses a target that is checked out in a worktree with
 // uncommitted changes: fast-forwarding it could lose them.
 func (r *delivery) targetDirty(ctx context.Context) *evidence.Delivery {
-	git, repo, into := r.deps.Git, r.job.checkout.Repo, r.job.into
-	worktree, err := git.BranchWorktree(ctx, repo, into)
-	if err != nil {
-		refused := r.internal(err)
-		return &refused
-	}
-	if worktree == "" {
-		return nil
-	}
-	dirty, err := git.Dirty(ctx, worktree)
+	into := r.job.into
+	worktree, dirty, err := r.dirtyWorktree(ctx, into)
 	if err != nil {
 		refused := r.internal(err)
 		return &refused
@@ -470,45 +576,42 @@ func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.De
 // agentRequest describes the merge agent for a delivery: it works in the
 // merge worktree and may only read the repository's Git folder.
 func (s *Merger) agentRequest(ctx context.Context, j job, conflicts []string) (agent.Request, error) {
+	if s.deps.Plugin == "" {
+		// Its limits are in the skill.
+		return agent.Request{}, errors.New("the merge agent's skills could not be unpacked, so it was not started")
+	}
 	gitDir, err := s.deps.Git.CommonDir(ctx, j.checkout.Repo)
 	if err != nil {
 		return agent.Request{}, err
 	}
 	return agent.Request{
 		Checkout: j.checkout.ID,
-		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir},
-		Prompt:   agentPrompt(j.checkout.Branch, j.into, conflicts),
+		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir, Plugin: s.deps.Plugin},
+		Prompt:   agentPrompt(j.checkout.Branch, j.target(), conflicts),
 	}, nil
 }
 
-// agentPrompt tells the merge agent its job and its limits. Redpact checks
-// both afterwards, so the prompt only saves the agent from wasted work.
+// The prompts hold only what this merge is; how to work on it and the
+// limits are in the skill of the situation, which the agent loads. Redpact
+// checks the limits afterwards.
+
+// agentPrompt tells the merge agent which merge stopped on which conflicts.
 // incoming is merged into target, which is checked out.
 func agentPrompt(incoming, target string, conflicts []string) string {
 	var b strings.Builder
+	loadSkill(&b, agent.SkillResolveConflicts)
 	fmt.Fprintf(&b, "You are in a Git worktree where %q is being merged into %q. The merge stopped on conflicts in these files:\n\n", incoming, target)
 	for _, p := range conflicts {
 		fmt.Fprintf(&b, "- %s\n", p)
 	}
-	b.WriteString(`
-Resolve every conflict by editing those files so that both sides' intent is kept.
-
-Rules:
-- Change only the files listed above. A change to any other file makes the whole merge be refused.
-- Leave no conflict marker (<<<<<<<, =======, >>>>>>>) behind.
-- You can read both sides with "git show :2:<path>" (what is merged into) and "git show :3:<path>" (what is being merged), and the common ancestor with "git show :1:<path>".
-- Do not run "git add", "git commit", "git merge" or "git checkout": you cannot write to the repository. The files are staged and committed for you after you exit.
-- When a file was deleted on one side and changed on the other, keep the file with the change unless the deletion is clearly what both sides need.
-
-When every listed file is resolved, stop.
-`)
 	return b.String()
 }
 
-// testsPrompt tells the merge agent which tests the merge broke and how to
-// run them. Redpact tests the merged code again after it exits.
+// testsPrompt tells the merge agent which tests the merge broke and how they
+// failed.
 func testsPrompt(branch, into string, tests []evidence.Test, broken []string) string {
 	var b strings.Builder
+	loadSkill(&b, agent.SkillRepairTests)
 	fmt.Fprintf(&b, "You are in a Git worktree where branch %q was merged into %q. Each passed its tests alone, but the merged code fails these tests, which pass on %q:\n\n", branch, into, into)
 	for _, t := range tests {
 		if !slices.Contains(broken, t.Name) {
@@ -519,14 +622,9 @@ func testsPrompt(branch, into string, tests []evidence.Test, broken []string) st
 			fmt.Fprintf(&b, "  - %s: %s\n", strings.TrimPrefix(c.Suite+" "+c.Name, " "), c.Message)
 		}
 	}
-	b.WriteString(`
-Run those commands to see the failures, and change the code so that both sides' intent is kept and the tests pass.
-
-Rules:
-- Fix what the merge broke, such as a call written against what the other side changed. Do not delete or skip tests, and do not change what a test expects unless the other side changed that behaviour on purpose.
-- Do not run "git add", "git commit", "git merge" or "git checkout": you cannot write to the repository. Your changes are staged and committed for you after you exit, and the tests then run again to decide whether the merge lands.
-
-When the listed tests pass, stop.
-`)
 	return b.String()
+}
+
+func loadSkill(b *strings.Builder, name string) {
+	fmt.Fprintf(b, "Load the %s skill first and follow it.\n\n", name)
 }

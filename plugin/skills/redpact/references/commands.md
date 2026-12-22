@@ -96,8 +96,9 @@ a worktree of its own and moves the target branch, or pushes the branch and
 opens the pull request on GitHub. When the target moved since your branch
 left it, a local merge runs the default tests on the merged code first and
 is refused if it broke a test that passes on the target; otherwise your full
-run is the evidence. Redpact merges nothing for a pull request: it pushes
-only a branch that already holds `origin/<target>`. When the work may go
+run is the evidence. For a pull request Redpact pushes only a branch that
+already holds `origin/<target>`; it merges that in itself only where
+`delivery.conflicts` is `review`. When the work may go
 out as a pull request, fetch origin and merge `origin/<target>` into your
 branch, resolve any conflicts and commit before `redpact test --full`, so
 the code people review on GitHub is the code your run tested. Never
@@ -110,6 +111,12 @@ What each delivery means:
 - `merged`: the work is on `delivery.into`.
 - `pr_open`: a pull request is open at `delivery.url`; people review and
   merge it on GitHub.
+- `resolved` (the report is back in `review`): Redpact's merge agent wrote
+  code to merge the target, and that merge is now your branch's head
+  (`delivery.commit`; `resolutions` lists them). Nothing was delivered: a
+  person reads it and asks again. The summary still covers the work, so
+  submit nothing unless they ask for changes; then work on from that head
+  and never drop the merge.
 - `merge_failed`: nothing was merged; `delivery.reason` and
   `delivery.detail` say why, and a change request (`"by": "redpact"`)
   names what the branch must change when the code is the cause

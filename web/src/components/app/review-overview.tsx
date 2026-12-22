@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ReportMarkdown } from "./report-markdown";
 import { ReportDocument } from "./report-document";
+import { ConflictResolution } from "./conflict-resolution";
 import type { Stack } from "@/api/generated/checkout";
 import { errorCode, useResource, type Read } from "./resource";
 import type { View } from "@/api/generated/report";
@@ -48,7 +49,7 @@ const statusIcons: Record<string, typeof CircleCheck> = {
 type Session = Pick<StatusAnswer, "services" | "stoppedServices" | "warning">;
 
 type ReportView = Pick<View, "summary" | "version"> &
-  Partial<Pick<View, "state" | "versions" | "changeRequests">> & { facts: Pick<View["facts"], "files" | "commits"> };
+  Partial<Pick<View, "state" | "versions" | "changeRequests" | "resolutions">> & { facts: Pick<View["facts"], "files" | "commits"> };
 
 export function ReviewOverview({
   projectId,
@@ -168,6 +169,13 @@ export function ReviewOverview({
           </div>
         </div>
         {older && <p className="mt-3 text-xs text-muted-foreground">Earlier summary · Status and files reflect the current worktree.</p>}
+        {read && !older && !!view?.resolutions?.length && (
+          <div className="mt-6 flex flex-col gap-6">
+            {view.resolutions.map((one) => (
+              <ConflictResolution key={one.commit} resolution={one} repoId={tree.repoId} read={read} open={view.state === "review"} />
+            ))}
+          </div>
+        )}
         <div className="mt-6">
           <div className="text-[15px] leading-6">
             {older ? (

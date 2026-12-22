@@ -72,6 +72,7 @@ func TestResultOf(t *testing.T) {
 		},
 		"changeRequests": [{"id": 1, "body": "rename it", "at": "2026-12-01T10:00:00Z", "open": false, "version": 0, "answeredBy": null}],
 		"versions": [],
+		"resolutions": [],
 		"delivery": {"state": "none", "how": "", "into": "", "head": "", "commit": "", "runId": "", "reason": "", "detail": "", "conflicts": [], "agentId": "", "url": ""},
 		"submittedAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z",
 		"link": "http://127.0.0.1:1/#/reports/816fc349d3fa"

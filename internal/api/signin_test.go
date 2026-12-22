@@ -195,7 +195,7 @@ func TestAgentLimits(t *testing.T) {
 	s := newServer(t, nil)
 	body := readBody(t, s.do(t, "GET", "/api/v1/agentLimits", "", nil))
 	want := `{"harness":"claude","timeoutMinutes":30,"unreadable":["~/.ssh","~/.aws","~/.config/gh","~/.gnupg","~/.docker"],"dataFolderUnreadable":true,"roles":[` +
-		`{"role":"merge","writes":"worktree","tools":["Read","Grep","Glob","Edit","Write","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)"],"denied":["WebFetch","WebSearch"],"network":"none"},` +
+		`{"role":"merge","writes":"worktree","tools":["Read","Grep","Glob","Edit","Write","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)","Skill(redpact-merge:resolve-conflicts)","Skill(redpact-merge:repair-tests)"],"denied":["WebFetch","WebSearch"],"network":"none"},` +
 		`{"role":"ask","writes":"nothing","tools":["Read","Grep","Glob","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)"],"denied":["WebFetch","WebSearch","Edit","Write","NotebookEdit"],"network":"none"},` +
 		`{"role":"setup","writes":"nothing","tools":["Read","Grep","Glob","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)","Skill(redpact:redpact)","Bash(redpact context:*)","Bash(redpact setup scan:*)"],"denied":["WebFetch","WebSearch","Edit","Write","NotebookEdit"],"network":"none"}]}`
 	if body != want+"\n" {

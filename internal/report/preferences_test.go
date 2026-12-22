@@ -82,3 +82,25 @@ func TestPreferencesDeliveryHow(t *testing.T) {
 		})
 	}
 }
+
+func TestPreferencesReviewConflicts(t *testing.T) {
+	review := config.Settings{Delivery: config.Delivery{Conflicts: config.ConflictsReview}}
+	tests := []struct {
+		name string
+		repo config.Settings
+		err  error
+		want bool
+	}{
+		{name: "not set"},
+		{name: "the repository asks", repo: review, want: true},
+		{name: "settings that cannot be read", repo: review, err: errors.New("broken")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := Preferences{Settings: settingsOf(tt.repo, tt.err)}
+			if got := p.ReviewConflicts(context.Background(), "/repo"); got != tt.want {
+				t.Fatalf("ReviewConflicts = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

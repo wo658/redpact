@@ -88,7 +88,8 @@ func (s *Merger) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (e
 	if base == "" {
 		return evidence.Delivery{}, refuse(MergeInvalid, "origin has no branch %q", ask.Into)
 	}
-	// The merge agent has no part in a pull request.
+	// Whether a merge agent takes part is the settings' call, read when the
+	// delivery is worked on.
 	j := job{checkout: c, how: evidence.HowPR, into: ask.Into}
 	version := ask.Version
 	return s.accept(ctx, j, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
@@ -105,9 +106,11 @@ func baseRequest(into, base string) string {
 
 // pullRequest runs the pull request steps: check the request holds and
 // that the head already holds origin's branch, push it and open or update
-// the pull request. Redpact merges nothing here: the branch's own agent
-// merges origin's branch in where its tests run, so the pushed head is the
-// code the work report stands for.
+// the pull request. A head that lacks origin's branch goes back to the
+// branch's own agent, which merges it in where its tests run. When the
+// settings want conflicts reviewed, Redpact merges and tests it instead:
+// what a merge agent wrote waits for a person, and only a merge nobody had
+// to write code for is pushed at once.
 func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	git, c, into := r.deps.Git, r.job.checkout, r.job.into
 
@@ -116,6 +119,20 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 		return *refused
 	}
 	head := r.d.Head
+
+	// A remote branch with commits the head lacks is for a person to sort
+	// out, before anything is merged.
+	remote, err := git.Fetch(ctx, c.Repo, c.Branch)
+	if err != nil {
+		return r.failed(evidence.DeliveryReasonPushFailed, "git fetch origin %s: %v", c.Branch, err)
+	}
+	if remote != "" {
+		if has, err := git.IsAncestor(ctx, c.Repo, remote, head); err != nil {
+			return r.internal(err)
+		} else if !has {
+			return r.failed(evidence.DeliveryReasonRemoteDiverged, "origin/%s has commits that %s lacks", c.Branch, shortSHA(head))
+		}
+	}
 
 	// 2. The head must hold origin's branch as it is now.
 	base, err := git.Fetch(ctx, c.Repo, into)
@@ -129,22 +146,22 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 	if has, err := git.IsAncestor(ctx, c.Repo, base, head); err != nil {
 		return r.internal(err)
 	} else if !has {
-		return r.failed(evidence.DeliveryReasonBaseNotMerged, "%s does not hold origin/%s at %s", shortSHA(head), into, shortSHA(base))
+		if !r.job.review {
+			return r.failed(evidence.DeliveryReasonBaseNotMerged, "%s does not hold origin/%s at %s", shortSHA(head), into, shortSHA(base))
+		}
+		r.job.autoResolve = true
+		written, refused := r.combine(ctx, base)
+		if refused != nil {
+			return *refused
+		}
+		next := r.bringIn(ctx, base, written)
+		if next.State != evidence.DeliveryStatePushing {
+			return next
+		}
+		head = next.Head
 	}
 
-	// 3. Push, never forced: a remote branch with commits the head lacks
-	// is for a person to sort out.
-	remote, err := git.Fetch(ctx, c.Repo, c.Branch)
-	if err != nil {
-		return r.failed(evidence.DeliveryReasonPushFailed, "git fetch origin %s: %v", c.Branch, err)
-	}
-	if remote != "" {
-		if has, err := git.IsAncestor(ctx, c.Repo, remote, head); err != nil {
-			return r.internal(err)
-		} else if !has {
-			return r.failed(evidence.DeliveryReasonRemoteDiverged, "origin/%s has commits that %s lacks", c.Branch, shortSHA(head))
-		}
-	}
+	// 3. Push, never forced.
 	if err := git.Push(ctx, c.Repo, head, c.Branch); err != nil {
 		return r.failed(evidence.DeliveryReasonPushFailed, "%v", err)
 	}

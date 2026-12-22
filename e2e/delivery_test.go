@@ -173,6 +173,8 @@ type deliveredReport struct {
 	State          string
 	Version        int
 	Delivery       deliveryView
+	Summary        struct{ Stale bool }
+	Resolutions    []struct{ Commit string }
 	ChangeRequests []struct {
 		Body, By string
 		Open     bool
@@ -387,6 +389,72 @@ func TestRuntimeDelivery(t *testing.T) {
 		}
 		if prompt := claude.last(t).prompt; !strings.Contains(prompt, "sh check.sh") {
 			t.Fatalf("agent prompt = %q, want the broken test's command", prompt)
+		}
+	})
+
+	t.Run("a resolution is read before it lands", func(t *testing.T) {
+		repo, feat := conflictingRepo(t)
+		// Only the branch asks for the review, as a project adopting it would.
+		writeFile(t, feat, ".redpact/settings.json", `{"tests": {"check": {"mode": "in-process", "command": "sh check.sh"}}, "delivery": {"conflicts": "review"}}`)
+		gitIn(t, feat, "commit", "-q", "-am", "review conflicts")
+		redpact(t, feat, env, "test")
+		if r := redpact(t, feat, env, "result", "--summary", "<p>what and why</p>"); r.code != 0 {
+			t.Fatalf("result exited %d\n%s", r.code, r.stderr)
+		}
+		id, repoID := evidence.CheckoutID(feat), evidence.RepoID(repo)
+		main, work := gitIn(t, repo, "rev-parse", "main"), gitIn(t, feat, "rev-parse", "HEAD")
+		deliver := func() deliveredReport {
+			t.Helper()
+			if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 1, "how": "merge", "into": "main"}`, nil); code != 202 {
+				t.Fatalf("delivery = %d, want 202", code)
+			}
+			return delivered(t, info, id)
+		}
+
+		claude.plan(t, resolve)
+		r := deliver()
+		merge := gitIn(t, feat, "rev-parse", "HEAD")
+		if r.State != "review" || r.Delivery.State != "resolved" || r.Delivery.Commit != merge || r.Summary.Stale {
+			t.Fatalf("report = %+v, want it in review, still covered by its summary, with the merge at %s", r, merge)
+		}
+		if got := gitIn(t, feat, "log", "-1", "--format=%P|%s"); got != work+" "+main+"|Merge branch 'main' into feat" {
+			t.Fatalf("feat's head = %s, want main merged into the work", got)
+		}
+		if data, _ := os.ReadFile(filepath.Join(feat, "a.txt")); string(data) != "one\nTWO and 2\n" || gitIn(t, feat, "status", "--porcelain") != "" {
+			t.Fatalf("a.txt in the worktree = %q, want the resolution, committed", data)
+		}
+		if got := gitIn(t, repo, "rev-parse", "main"); got != main {
+			t.Fatalf("main moved to %s before anyone read the resolution", got)
+		}
+		if start := claude.last(t); !strings.Contains(start.prompt, "redpact-merge:resolve-conflicts") {
+			t.Fatalf("prompt = %q, want the skill named", start.prompt)
+		} else if i := slices.Index(start.args, "--plugin-dir"); i < 0 {
+			t.Fatalf("args = %q, want the merge skills loaded", start.args)
+		} else if _, err := os.Stat(filepath.Join(start.args[i+1], "skills", "resolve-conflicts", "SKILL.md")); err != nil {
+			t.Fatalf("the agent's plugin lacks the skill: %v", err)
+		}
+
+		var changes struct {
+			Files []struct {
+				Path     string
+				Old, New []string
+			}
+		}
+		if len(r.Resolutions) != 1 || r.Resolutions[0].Commit != merge {
+			t.Fatalf("resolutions = %+v, want the merge", r.Resolutions)
+		}
+		get(t, info, "/api/v1/repos/"+repoID+"/commits/"+merge+"/resolution", &changes)
+		if len(changes.Files) != 1 || changes.Files[0].Path != "a.txt" || len(changes.Files[0].Old) < 5 || len(changes.Files[0].New) != 2 {
+			t.Fatalf("resolution = %+v, want a.txt from the conflict to its two lines", changes)
+		}
+
+		// Asking again lands what was read, without another agent.
+		claude.plan(t, "echo again > a.txt\n")
+		if r := deliver(); r.State != "merged" || r.Delivery.Head != merge {
+			t.Fatalf("report = %+v, want the read merge landed", r)
+		}
+		if data, _ := os.ReadFile(filepath.Join(repo, "a.txt")); string(data) != "one\nTWO and 2\n" {
+			t.Fatalf("a.txt on main = %q, want what was read", data)
 		}
 	})
 

@@ -87,9 +87,10 @@ export function ReviewDetail({
   const retry = mode === "retry";
   const settled = mode === "settled";
   const pr = options.data?.pr;
-  // A retry or a delivery under way keeps the way it was asked for; otherwise
+  // A retry, a merge to read first or a delivery under way keeps the way it was asked for; otherwise
   // the settings pick, unless a pull request cannot be opened.
-  const how: DeliverHow = (retry || merging) && delivery?.how ? delivery.how : options.data?.how === "pr" && pr?.available ? "pr" : "merge";
+  const how: DeliverHow =
+    (retry || merging || mode === "review") && delivery?.how ? delivery.how : options.data?.how === "pr" && pr?.available ? "pr" : "merge";
   const prUrl = delivery?.state === "pr_open" || (!delivery?.state && view?.state === "pr_open") ? delivery?.url : undefined;
   const waiting = checkout.loading || report.loading || latest.loading || past.loading;
   const failed = report.failed || checkout.failed || latest.failed;
@@ -221,7 +222,7 @@ export function ReviewDetail({
         <InlineAlert className="mx-3 mt-2 w-auto">
           {delivery?.detail || delivery?.reason?.replaceAll("_", " ") || "Couldn’t merge this branch."}
           {!!delivery?.conflicts?.length && " · " + delivery.conflicts.join(", ")}
-          {!!delivery?.conflicts?.length && (
+          {!!delivery?.conflicts?.length && delivery.how !== "pr" && (
             <Button
               size="sm"
               variant="outline"

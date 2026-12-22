@@ -2,9 +2,11 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -394,4 +396,57 @@ func TestWorkMerged(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(wt, "", "", true)
+}
+
+// A resolved merge can be put on the branch itself, and what the
+// resolution wrote is told apart from what either side brought.
+func TestResolutionOnTheBranch(t *testing.T) {
+	repo, _, clash, merge := deliveryRepo(t)
+	ctx := t.Context()
+	write(t, repo, "main-only.txt", "main\n")
+	gitRun(t, repo, "add", "-A")
+	gitRun(t, repo, "commit", "-q", "-m", "third")
+	main, branch := head(t, repo), head(t, clash)
+	if err := (CLI{}).MergeWorktree(ctx, repo, merge, main); err != nil {
+		t.Fatal(err)
+	}
+	conflicts, err := CLI{}.Merge(ctx, repo, merge, branch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, merge, "a.txt", "one\nTWO and 2\n")
+	write(t, merge, "b.txt", "wasp and bumblebee\n")
+	if err := (CLI{}).Stage(ctx, repo, merge, conflicts); err != nil {
+		t.Fatal(err)
+	}
+	commit, err := CLI{}.CommitOnto(ctx, repo, merge, branch, main, "Merge branch 'main' into clash")
+	if err != nil {
+		t.Fatalf("CommitOnto: %v", err)
+	}
+	if got, want := strings.TrimSpace(gitOut(t, repo, "log", "-1", "--format=%an|%P|%s", commit)), "Pat Person|"+branch+" "+main+"|Merge branch 'main' into clash"; got != want {
+		t.Fatalf("commit = %s, want %s", got, want)
+	}
+	if err := (CLI{}).FastForward(ctx, clash, commit); err != nil {
+		t.Fatalf("the branch does not move forward to it: %v", err)
+	}
+
+	objects := gitOut(t, repo, "count-objects")
+	got, err := CLI{}.ResolutionChanges(ctx, repo, commit, 10)
+	if err != nil {
+		t.Fatalf("ResolutionChanges: %v", err)
+	}
+	// main-only.txt came in without a conflict, so nobody resolved it.
+	if len(got.Files) != 2 || got.Files[0].Path != "a.txt" || got.Files[1].Path != "b.txt" {
+		t.Fatalf("files = %+v, want a.txt and b.txt alone", got.Files)
+	}
+	a := got.Files[0]
+	if !slices.ContainsFunc(a.Old, func(l string) bool { return strings.HasPrefix(l, "<<<<<<<") }) || !reflect.DeepEqual(a.New, []string{"one", "TWO and 2"}) {
+		t.Fatalf("a.txt = %q -> %q, want the conflict and its resolution", a.Old, a.New)
+	}
+	if after := gitOut(t, repo, "count-objects"); after != objects {
+		t.Fatalf("reading it left objects in the repository: %s, then %s", objects, after)
+	}
+	if _, err := (CLI{}).ResolutionChanges(ctx, repo, main, 10); !errors.Is(err, ErrNotMerge) {
+		t.Fatalf("ResolutionChanges of a plain commit = %v, want ErrNotMerge", err)
+	}
 }

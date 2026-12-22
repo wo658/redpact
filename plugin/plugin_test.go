@@ -157,6 +157,33 @@ func TestPluginPackagesTheSkill(t *testing.T) {
 	}
 }
 
+// The merge agent's skills are a plugin of their own inside the folder, so
+// people's agents do not load them. Their names are what the agent is
+// allowed to load.
+func TestMergePluginHoldsASkillPerSituation(t *testing.T) {
+	var manifest struct {
+		Name string `json:"name"`
+	}
+	decode(t, []byte(read(t, Merge+"/.claude-plugin/plugin.json")), &manifest)
+	if manifest.Name != "redpact-merge" {
+		t.Fatalf("name = %q, want redpact-merge", manifest.Name)
+	}
+	skills, err := fs.ReadDir(Files, Merge+"/skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range skills {
+		names = append(names, s.Name())
+		if data := read(t, Merge+"/skills/"+s.Name()+"/SKILL.md"); !strings.HasPrefix(data, "---\nname: "+s.Name()+"\ndescription: ") {
+			t.Errorf("%s/SKILL.md does not open with its name and description", s.Name())
+		}
+	}
+	if want := []string{"repair-tests", "resolve-conflicts"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("skills = %q, want %q", names, want)
+	}
+}
+
 // Anthropic's plugin directory and Claude Code look for the manifest in
 // .claude-plugin/, while the Agent Plugins 1.0 manifest sits at the root.
 // Both describe the same plugin, so they differ only in the schema line.

@@ -237,6 +237,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("PATCH /api/v1/repos/{repo}/localValues/{name}", h.setLocalValue)
 	api.HandleFunc("DELETE /api/v1/repos/{repo}/localValues/{name}", h.unsetLocalValue)
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/changes", h.commitChanges)
+	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/resolution", h.commitResolution)
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/tree", h.commitTree)
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/files/{path...}", h.commitFile)
 	api.HandleFunc("GET /api/v1/repos/{repo}/images/{blob}", h.repoImage)

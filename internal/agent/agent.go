@@ -48,8 +48,8 @@ type Spec struct {
 	// DataDir is Redpact's data folder, which holds local values;
 	// the agent may not read it. Empty skips the rule.
 	DataDir string
-	// Plugin is the folder of the entry plugin this binary embeds, which a
-	// Claude agent loads for the session; empty loads none.
+	// Plugin is the folder of the plugin this binary embeds for the role,
+	// which a Claude agent loads for the session; empty loads none.
 	Plugin string
 	// Model is passed to the CLI when set.
 	Model string
@@ -79,6 +79,15 @@ var gitReads = []string{"Bash(git diff:*)", "Bash(git status:*)", "Bash(git log:
 // and the commands that print facts and guess test commands, which write
 // nothing.
 var setupReads = []string{"Skill(redpact:redpact)", "Bash(redpact context:*)", "Bash(redpact setup scan:*)"}
+
+// Skills of the merge agent, one per situation it is started in.
+const (
+	SkillResolveConflicts = "redpact-merge:resolve-conflicts"
+	SkillRepairTests      = "redpact-merge:repair-tests"
+)
+
+// mergeSkills let a merge agent load the skill of its situation.
+var mergeSkills = []string{"Skill(" + SkillResolveConflicts + ")", "Skill(" + SkillRepairTests + ")"}
 
 // Build returns the command that starts the agent s describes.
 func Build(s Spec) (Command, error) {

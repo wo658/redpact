@@ -77,9 +77,10 @@ type ReportListed struct {
 	Style    string `json:"style,omitempty"`
 }
 
-// DeliveryListed is the way of delivering offered first.
+// DeliveryListed is how work is delivered; empty fields are not set.
 type DeliveryListed struct {
-	How How `json:"how"`
+	How       How       `json:"how,omitempty"`
+	Conflicts Conflicts `json:"conflicts,omitempty"`
 }
 
 // MachineListing is the machine's config.json as the runtime API shows it.
@@ -176,8 +177,8 @@ func listReport(r Report) *ReportListed {
 }
 
 func listDelivery(d Delivery) *DeliveryListed {
-	if d.How == "" {
+	if d == (Delivery{}) {
 		return nil
 	}
-	return &DeliveryListed{How: d.How}
+	return &DeliveryListed{How: d.How, Conflicts: d.Conflicts}
 }

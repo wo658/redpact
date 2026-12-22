@@ -7,6 +7,7 @@ const phases = {
   merging: { label: "Merging…", mode: "pending" },
   resolving: { label: "Resolving conflicts…", mode: "pending" },
   pushing: { label: "Pushing…", mode: "pending" },
+  resolved: { label: "Review resolution", mode: "review" },
   conflict: { label: "Merge conflict", mode: "retry" },
   failed: { label: "Merge failed", mode: "retry" },
   merged: { label: "Merged", mode: "settled" },

@@ -6,7 +6,13 @@ package plugin
 
 import "embed"
 
-// Files is the plugin folder: both manifests and skills/.
+// Merge is the folder in Files of the plugin Redpact's merge agent loads:
+// one skill per situation, so the agent reads only the one it is in. People's
+// agents never see it, since their plugin is the folder above.
+const Merge = "merge"
+
+// Files is the plugin folder: both manifests, skills/ and the merge agent's
+// own plugin.
 //
-//go:embed plugin.json .claude-plugin skills
+//go:embed plugin.json .claude-plugin skills all:merge
 var Files embed.FS

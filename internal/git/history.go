@@ -134,9 +134,9 @@ func (CLI) CommitChanges(ctx context.Context, repo, sha string, limit int) (Chan
 		return Changes{}, err
 	}
 	if ids := strings.Fields(parents); len(ids) > 1 {
-		return treeChanges(ctx, repo, limit, ids[1], sha)
+		return treeChanges(ctx, repo, nil, limit, ids[1], sha)
 	}
-	return treeChanges(ctx, repo, limit, "--root", sha)
+	return treeChanges(ctx, repo, nil, limit, "--root", sha)
 }
 
 // BranchChanges returns up to limit files the branch in dir changed since it
@@ -151,14 +151,15 @@ func (c CLI) BranchChanges(ctx context.Context, dir, base string, limit int) (Ch
 	if err != nil {
 		return Changes{}, err
 	}
-	return treeChanges(ctx, root, limit, strings.TrimSpace(fork), "HEAD")
+	return treeChanges(ctx, root, nil, limit, strings.TrimSpace(fork), "HEAD")
 }
 
 // treeChanges reads what git diff-tree reports between two trees, with each
-// file's lines before and after; trees are diff-tree's tree arguments.
-func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (Changes, error) {
+// file's lines before and after; trees are diff-tree's tree arguments
+// and env is added to Git's environment.
+func treeChanges(ctx context.Context, repo string, env []string, limit int, trees ...string) (Changes, error) {
 	args := []string{"diff-tree", "-r", "-z", "--raw", "--numstat", "--no-ext-diff", "--no-textconv", "--no-abbrev", "--no-renames", "--no-commit-id"}
-	out, err := output(ctx, repo, append(append(args, trees...), "--")...)
+	out, err := outputEnv(ctx, repo, env, append(append(args, trees...), "--")...)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -194,7 +195,7 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	for _, e := range entries {
 		oids = append(oids, e.oldOID, e.newOID)
 	}
-	blobs, err := readBlobs(ctx, repo, oids, MaxFileBytes)
+	blobs, err := readBlobs(ctx, repo, env, oids, MaxFileBytes)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -243,7 +244,7 @@ func blobLines(blobs map[string]blob, oid, mode string) []string {
 // readBlobs reads blobs with one `git cat-file --batch`. A blob larger than
 // limit is kept as limit+1 bytes, so Lines refuses one over MaxFileBytes;
 // missing objects and non-blobs are left out.
-func readBlobs(ctx context.Context, repo string, oids []string, limit int64) (map[string]blob, error) {
+func readBlobs(ctx context.Context, repo string, env, oids []string, limit int64) (map[string]blob, error) {
 	blobs := map[string]blob{}
 	var want []string
 	for _, oid := range oids {
@@ -256,7 +257,7 @@ func readBlobs(ctx context.Context, repo string, oids []string, limit int64) (ma
 	}
 	cmd := exec.CommandContext(ctx, "git", "cat-file", "--batch")
 	cmd.Dir = repo
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0"), env...)
 	cmd.Stdin = strings.NewReader(strings.Join(want, "\n") + "\n")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -344,7 +345,7 @@ func (CLI) File(ctx context.Context, repo, sha, path string) ([]string, bool, er
 		if !ok || name != path || len(f) != 3 || f[1] != "blob" {
 			continue
 		}
-		blobs, err := readBlobs(ctx, repo, []string{f[2]}, MaxFileBytes)
+		blobs, err := readBlobs(ctx, repo, nil, []string{f[2]}, MaxFileBytes)
 		if err != nil {
 			return nil, false, err
 		}
@@ -480,7 +481,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 	for _, e := range entries {
 		oids = append(oids, e.oldOID)
 	}
-	blobs, err := readBlobs(ctx, root, oids, MaxFileBytes)
+	blobs, err := readBlobs(ctx, root, nil, oids, MaxFileBytes)
 	if err != nil {
 		return Changes{}, err
 	}

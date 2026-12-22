@@ -81,7 +81,7 @@ packages:
     output_path: web/src/api/generated/report.ts
     enum_style: union
     fallback_type: unknown
-    include_files: [format.go, report.go, version.go, view.go]
+    include_files: [format.go, report.go, resolution.go, version.go, view.go]
     frontmatter: |
       import type * as evidence from "./evidence";
       import type * as git from "./git";
