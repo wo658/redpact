@@ -308,7 +308,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 					t.Fatalf("delivery = %+v, want the resolved paths and the agent", d)
 				}
 				starts := h.agents.starts()
-				wantSpec := agent.Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact"}
+				wantSpec := agent.Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: mergePath, GitDir: "/repo/.git", Home: "/Users/me", DataDir: "/Users/me/.redpact", Plugin: "/cache/plugin/merge"}
 				if len(starts) != 1 || starts[0].Checkout != mergeID || starts[0].Spec != wantSpec {
 					t.Fatalf("agent starts = %+v, want one merge agent in the merge worktree", starts)
 				}

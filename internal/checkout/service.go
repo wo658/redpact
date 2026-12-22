@@ -26,6 +26,9 @@ type BoardGit interface {
 	Graph(ctx context.Context, repo string, limit int) ([]git.Commit, []git.Branch, bool, error)
 	HasCommit(ctx context.Context, repo, sha string) (bool, error)
 	CommitChanges(ctx context.Context, repo, sha string, limit int) (git.Changes, error)
+	// ResolutionChanges returns what a merge commit changed over what Git
+	// merges by itself; git.ErrNotMerge for any other commit.
+	ResolutionChanges(ctx context.Context, repo, sha string, limit int) (git.Changes, error)
 	Tree(ctx context.Context, repo, sha string, limit int) (git.Tree, error)
 	File(ctx context.Context, repo, sha, path string) ([]string, bool, error)
 	Image(ctx context.Context, repo, blob string) ([]byte, bool, error)
@@ -219,6 +222,20 @@ func (s *Service) CommitChanges(ctx context.Context, id, sha string) (git.Change
 		return git.Changes{}, err
 	}
 	return s.git.CommitChanges(ctx, repo, sha, git.MaxFiles)
+}
+
+// ResolutionChanges returns what a merge commit changed over what Git merges
+// by itself: how its conflicts were resolved.
+func (s *Service) ResolutionChanges(ctx context.Context, id, sha string) (git.Changes, error) {
+	repo, err := s.commit(ctx, id, sha)
+	if err != nil {
+		return git.Changes{}, err
+	}
+	changes, err := s.git.ResolutionChanges(ctx, repo, sha, git.MaxFiles)
+	if errors.Is(err, git.ErrNotMerge) {
+		return git.Changes{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return changes, err
 }
 
 // Tree returns the file paths at a commit.

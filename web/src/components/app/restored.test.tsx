@@ -241,6 +241,34 @@ it("asks Redpact to resolve merge conflicts", async () => {
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:fix", {});
 });
 
+it("shows a resolution to read and opens the pull request it was asked for", async () => {
+  const write = vi.fn(async () => ({ state: "queued", how: "pr" }));
+  const read = Dashboard.args.read!;
+  const commit = "4f1c2ab98d0e7c6b5a4938271605f4e3d2c1b0a9";
+  const delivery = { state: "resolved", how: "pr", into: "main", commit, conflicts: ["Waitlist.kt"] };
+  const resolutions = [{ version: 2, into: "origin/main", commit, conflicts: ["Waitlist.kt"], at: "2026-12-22T10:00:00Z" }];
+  const file = { path: "Waitlist.kt", status: "modified", old: ["<<<<<<< ours", "a", "=======", "b", ">>>>>>> theirs"], new: ["both"] };
+  render(
+    <Dashboard
+      write={write}
+      read={async (path, signal) => {
+        if (path === "repos/0/commits/" + commit + "/resolution") {
+          return { files: [file], truncated: false };
+        }
+        const value = await read(path, signal);
+        return path === "reports/vacancy" ? { ...(value as object), state: "review", delivery, resolutions } : value;
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
+  const section = await screen.findByRole("region", { name: "Conflicts resolved with origin/main" });
+  await waitFor(() => expect(section.textContent).toContain("both"));
+  expect(section.textContent).toContain("<<<<<<< ours");
+  expect(screen.getByRole("status").textContent).toContain("Review resolution");
+  fireEvent.click(screen.getByRole("button", { name: "Open pull request" }));
+  expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", expect.objectContaining({ version: 2, how: "pr", into: "main" }));
+});
+
 it("shows an available update in the sidebar and opens it in Settings", async () => {
   const read = Dashboard.args.read!;
   render(

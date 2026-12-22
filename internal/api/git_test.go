@@ -34,6 +34,8 @@ func TestGitEndpoints(t *testing.T) {
 		{"/api/v1/repos/nope/work", 404, `"not_found"`},
 		{"/api/v1/repos/r1/graph", 200, `{"repoId":"r1","repo":"/r1","base":"main","commits":[],"branches":[],"truncated":false}`},
 		{"/api/v1/repos/r1/commits/" + sha + "/changes", 200, `{"files":[{"path":"bin","status":"added","old":null,"new":null}],"truncated":false}`},
+		{"/api/v1/repos/r1/commits/" + sha + "/resolution", 200, `{"files":[{"path":"a.txt","status":"modified","old":["<<<<<<<"],"new":["x"]}],"truncated":false}`},
+		{"/api/v1/repos/r1/commits/abc/resolution", 400, `"invalid_request"`},
 		{"/api/v1/repos/r1/commits/abc/changes", 400, `"invalid_request"`},
 		{"/api/v1/repos/r1/commits/" + sha + "/tree", 200, `{"paths":["a.txt"],"truncated":false}`},
 		{"/api/v1/repos/r1/commits/" + sha + "/files/a.txt", 200, `{"path":"a.txt","lines":["x"]}`},
@@ -175,6 +177,13 @@ func (fakeRepos) CommitChanges(_ context.Context, id, sha string) (git.Changes, 
 		return git.Changes{}, err
 	}
 	return git.Changes{Files: []git.FileChange{{Path: "bin", Status: git.StatusAdded}}}, nil
+}
+
+func (fakeRepos) ResolutionChanges(_ context.Context, id, sha string) (git.Changes, error) {
+	if err := checkSHA(sha); err != nil {
+		return git.Changes{}, err
+	}
+	return git.Changes{Files: []git.FileChange{{Path: "a.txt", Status: git.StatusModified, Old: []string{"<<<<<<<"}, New: []string{"x"}}}}, nil
 }
 
 func (fakeRepos) Tree(_ context.Context, id, sha string) (git.Tree, error) {

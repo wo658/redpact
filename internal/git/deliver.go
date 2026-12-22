@@ -196,6 +196,18 @@ func (CLI) CommitMerge(ctx context.Context, repo, path, message string) (string,
 	return strings.TrimSpace(out), err
 }
 
+// CommitOnto commits the merge staged in the merge worktree with first and
+// second as its parents, whichever of them is checked out there, and
+// returns the commit. No branch moves, and the worktree keeps the merge.
+func (CLI) CommitOnto(ctx context.Context, repo, path, first, second, message string) (string, error) {
+	tree, err := inMerge(ctx, repo, path, "write-tree")
+	if err != nil {
+		return "", err
+	}
+	out, err := inMerge(ctx, repo, path, "commit-tree", "-p", first, "-p", second, "-m", message, strings.TrimSpace(tree))
+	return strings.TrimSpace(out), err
+}
+
 // UpdateRef moves the local branch to commit, only if it still points at
 // old.
 func (CLI) UpdateRef(ctx context.Context, repo, branch, commit, old string) error {

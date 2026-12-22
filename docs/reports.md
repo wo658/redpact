@@ -73,18 +73,44 @@ work:
   with your Git credentials and opens a pull request with your signed-in
   `gh` CLI. It asks you once per repository and remote before the first
   push. It pushes only a branch that already holds `origin/<base>`, so the
-  code people review on GitHub is the code the run tested.
+  code people review on GitHub is the code the run tested. With
+  `delivery.conflicts` set to `review`, Redpact merges `origin/<base>` in and
+  tests it for you.
 
 Which way the button offers first comes from the `delivery.how` setting.
 
-With **Resolve merge conflicts automatically** checked, a merge that
-conflicts is handed to Redpact's merge agent, which resolves the conflicts
-in Redpact's merge worktree. If it cannot, or changes files that did not
-conflict, nothing is merged.
+A local merge that conflicts is handed to Redpact's merge agent, which
+resolves the conflicts in Redpact's merge worktree. If it cannot, or changes
+files that did not conflict, nothing is merged.
 
 The merge is bound to the commit and the report version you read. If the
 agent commits again, or a new summary comes in while the merge waits,
 nothing is merged and the report says so.
+
+### Review how conflicts were resolved
+
+By default a resolved merge lands as soon as its tests pass. In a project
+where people want to read the resolution first, commit this to
+`.redpact/settings.json`:
+
+```json
+{ "delivery": { "conflicts": "review" } }
+```
+
+When the merge agent then writes code, to resolve conflicts or to fix tests
+the merge broke, Redpact tests the result and commits it to the work's own
+branch as a merge of the base branch. Nothing lands and nothing is pushed.
+The report returns to review, and Overview shows each file from the conflict
+to its resolution. Press **Merge** or **Open pull request** again to deliver
+it, or ask for changes. A pull request's description names the merge commit
+and the files that conflicted.
+
+A merge that needed no new code is not held back: it lands, or the pull
+request opens, once its tests pass. Redpact moves the branch only while its
+worktree has no uncommitted changes and no newer commit. It reads the
+setting from the worktree being delivered, so a branch made before you added
+it needs the setting merged in first. Conflicts that appear after a pull
+request is open are left to GitHub.
 
 ### When a merge fails
 

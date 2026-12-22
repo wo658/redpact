@@ -180,6 +180,10 @@ Two more sections shape the review:
 - `delivery.how` says which way the dashboard offers first: `merge` (the
   default) merges locally, `pr` pushes the branch and opens a pull request
   on GitHub with the signed-in `gh` CLI.
+- `delivery.conflicts` says what happens once Redpact's merge agent wrote
+  code to merge the work: `merge` (the default) lands it when its tests
+  pass, `review` puts the merge on the work's own branch and waits until you
+  have read it. See [Review how conflicts were resolved](reports.md#review-how-conflicts-were-resolved).
 
 Both can also be set for every repository on this machine in
 `~/.redpact/config.json` ([`schema/config.schema.json`](../schema/config.schema.json),

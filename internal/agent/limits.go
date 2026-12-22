@@ -46,6 +46,8 @@ func LimitsOf(role evidence.Role) Limits {
 		Network: NetworkNone,
 	}
 	switch role {
+	case evidence.RoleMerge:
+		l.Tools = append(l.Tools, mergeSkills...)
 	case evidence.RoleAsk, evidence.RoleSetup:
 		l.Writes = WritesNothing
 		l.Tools = append([]string{"Read", "Grep", "Glob"}, gitReads...)

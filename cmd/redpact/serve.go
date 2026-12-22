@@ -158,17 +158,22 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	// Deliveries end with a signal like runs do, and a shutdown request
 	// waits for them. Their merge worktrees are a cache beside the data
 	// folder: they can be made again.
+	prefs := report.Preferences{Home: home, Settings: testRunner("", nil).Settings}
+	entryPlugin := unpackPlugin(stderr)
+	mergePlugin := ""
+	if entryPlugin != "" {
+		mergePlugin = filepath.Join(entryPlugin, plugin.Merge)
+	}
 	deliveries := report.NewMerger(runCtx, report.MergeDeps{
-		Git:      git.CLI{},
-		OnMerged: cleanup.AfterMerge,
-		GitHub:   report.CLI{},
-		DeliveryHow: report.Preferences{
-			Home:     home,
-			Settings: testRunner("", nil).Settings,
-		}.DeliveryHow,
-		Reports:   reports,
-		Checkouts: checkouts,
-		Agents:    agents,
+		Git:             git.CLI{},
+		OnMerged:        cleanup.AfterMerge,
+		GitHub:          report.CLI{},
+		DeliveryHow:     prefs.DeliveryHow,
+		ReviewConflicts: prefs.ReviewConflicts,
+		Plugin:          mergePlugin,
+		Reports:         reports,
+		Checkouts:       checkouts,
+		Agents:          agents,
 		// Tests merged code when the target moved.
 		Recorder: rec,
 		Env:      os.Environ(),
@@ -196,7 +201,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 		Random:    rand.Reader,
 		Home:      p.userHome,
 		DataDir:   p.dataDir,
-		Plugin:    unpackPlugin(stderr),
+		Plugin:    entryPlugin,
 	})
 	// Close abandoned agent records before a recovered delivery starts an agent.
 	asks.Recover()
@@ -297,7 +302,8 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 
 // unpackPlugin writes the embedded entry plugin into the user's cache for
 // the agents Redpact starts, outside the data folder they may not read. A
-// setup agent without it still starts, so a failure is only said.
+// setup agent without it still starts and a merge agent is refused, so a
+// failure is only said.
 func unpackPlugin(stderr io.Writer) string {
 	cache, err := os.UserCacheDir()
 	if err == nil {
@@ -306,6 +312,6 @@ func unpackPlugin(stderr io.Writer) string {
 			return dir
 		}
 	}
-	fmt.Fprintf(stderr, "redpact: setup agents start without the entry skill: %v\n", err)
+	fmt.Fprintf(stderr, "redpact: agents have no skills to load: %v\n", err)
 	return ""
 }

@@ -32,7 +32,7 @@ func (CLI) Image(ctx context.Context, repo, oid string) ([]byte, bool, error) {
 	if !ValidSHA(oid) {
 		return nil, false, fmt.Errorf("not a full object ID: %q", oid)
 	}
-	blobs, err := readBlobs(ctx, repo, []string{oid}, MaxImageBytes)
+	blobs, err := readBlobs(ctx, repo, nil, []string{oid}, MaxImageBytes)
 	if err != nil {
 		return nil, false, err
 	}

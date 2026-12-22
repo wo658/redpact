@@ -17,6 +17,8 @@ Rules not to undo (change the line here in the same commit if you must):
 - A test passes or fails by its exit code alone. Never judge it by parsing its
   log; result files only describe failed cases.
 - There is no separate approval step: asking Redpact to merge is the decision.
+  With `delivery.conflicts` set to `review`, code a merge agent wrote was not
+  part of that decision, so it waits on the branch until a person asks again.
 - Only a full run can make the verdict `ready`.
 - Redpact never gives the agents it starts a sandbox bypass flag, and only
   Redpact writes to Git on their behalf.
@@ -35,7 +37,9 @@ Rules not to undo (change the line here in the same commit if you must):
   Redpact, the workflow, every limit and what each error code means, said
   once. The CLI answers with resources and error codes only, never a next
   step, a rule, a reason or advice; answers people read carry no advice
-  either. Role prompts in `internal/report` and `internal/agent` hold only
+  either. The merge agent's instructions are a plugin of their own in
+  `plugin/merge`, one skill per situation, which it loads by the name its
+  prompt gives. Role prompts in `internal/report` and `internal/agent` hold only
   what their role adds. `api.Contract` numbers the answers' shape and the
   skill names the one it was written for; change both together when a
   command, field or error code an agent relies on changes.

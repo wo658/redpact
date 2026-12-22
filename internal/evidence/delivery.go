@@ -20,6 +20,10 @@ const (
 	DeliveryStatePROpen DeliveryState = "pr_open"
 	// DeliveryStateMerged: the target branch holds the work.
 	DeliveryStateMerged DeliveryState = "merged"
+	// DeliveryStateResolved: a merge agent wrote code to merge the work, which
+	// is now on the work's own branch for a person to read. Nothing was
+	// landed.
+	DeliveryStateResolved DeliveryState = "resolved"
 	// DeliveryStateConflict and DeliveryFailed: nothing was landed.
 	DeliveryStateConflict DeliveryState = "conflict"
 	DeliveryStateFailed   DeliveryState = "failed"
@@ -88,7 +92,8 @@ type Delivery struct {
 	// the branch on origin it targets.
 	Into string `json:"into"`
 	// Head is the branch head that was delivered; Commit the merge commit,
-	// empty when Into already had the work.
+	// empty when Into already had the work. Once Into was merged into the
+	// branch, Head is that merge.
 	Head   string `json:"head"`
 	Commit string `json:"commit"`
 	// RunID is the run that tested the merged code.

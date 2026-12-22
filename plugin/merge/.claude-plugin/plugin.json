@@ -1,0 +1,4 @@
+{
+  "name": "redpact-merge",
+  "description": "What the merge agent Redpact starts follows, one skill per situation. Redpact loads it for that agent alone; it is not listed for people to install."
+}

@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,19 +12,60 @@ import (
 	"strings"
 )
 
+// ErrNotMerge: the commit does not have two parents.
+var ErrNotMerge = errors.New("not a merge of two commits")
+
 // Conflicts returns the paths that conflict when head is merged into base
 // in the repository that contains dir, in path order; none when the merge
-// is clean. Nothing is checked out, and the merged tree's
-// objects go to a temporary folder, so the repository is left untouched.
-// It needs Git 2.38 or newer.
+// is clean.
 func (CLI) Conflicts(ctx context.Context, dir, base, head string) ([]string, error) {
-	objects, err := output(ctx, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	paths := []string{}
+	err := previewMerge(ctx, dir, base, head, func(_ []string, _ string, conflicts []string) error {
+		paths = conflicts
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
+	return paths, nil
+}
+
+// ResolutionChanges returns what the merge commit sha changed over what Git
+// merges by itself, up to limit files: a file that conflicted has the
+// conflict, markers included, as its old side.
+func (CLI) ResolutionChanges(ctx context.Context, repo, sha string, limit int) (Changes, error) {
+	if !ValidSHA(sha) {
+		return Changes{}, fmt.Errorf("not a full commit ID: %q", sha)
+	}
+	out, err := output(ctx, repo, "rev-list", "--parents", "-n", "1", sha, "--")
+	if err != nil {
+		return Changes{}, err
+	}
+	ids := strings.Fields(out)
+	if len(ids) != 3 {
+		return Changes{}, fmt.Errorf("%w: %s", ErrNotMerge, sha)
+	}
+	var changes Changes
+	err = previewMerge(ctx, repo, ids[1], ids[2], func(env []string, tree string, _ []string) error {
+		changes, err = treeChanges(ctx, repo, env, limit, tree, sha)
+		return err
+	})
+	return changes, err
+}
+
+// previewMerge merges head into base without checking anything out and
+// hands use the merged tree and the paths that conflict. The tree's objects
+// go to a temporary folder that only Git calls with env see and that is gone
+// afterwards, so the repository is left untouched. It needs Git 2.38 or
+// newer.
+func previewMerge(ctx context.Context, dir, base, head string, use func(env []string, tree string, conflicts []string) error) error {
+	objects, err := output(ctx, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "redpact-merge-")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer os.RemoveAll(tmp)
 	env := []string{
@@ -31,7 +73,7 @@ func (CLI) Conflicts(ctx context.Context, dir, base, head string) ([]string, err
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + strings.TrimSpace(objects),
 	}
 	if err := os.Mkdir(filepath.Join(tmp, "objects"), 0o700); err != nil {
-		return nil, err
+		return err
 	}
 	out, err := outputIn(ctx, dir, env, "", "merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", "--end-of-options", base, head)
 	// "<tree>" then one conflicted path per NUL-terminated field.
@@ -39,7 +81,7 @@ func (CLI) Conflicts(ctx context.Context, dir, base, head string) ([]string, err
 	// Exit 1 with a tree means the merge has conflicts. Git also exits 1,
 	// printing no tree, for a commit it cannot find.
 	if err != nil && (!exitedWith(err, 1) || fields[0] == "") {
-		return nil, err
+		return err
 	}
 	paths := []string{}
 	for _, p := range fields[1:] {
@@ -47,7 +89,7 @@ func (CLI) Conflicts(ctx context.Context, dir, base, head string) ([]string, err
 			paths = append(paths, p)
 		}
 	}
-	return paths, nil
+	return use(env, fields[0], paths)
 }
 
 // Trees returns the tree of each commit in shas, by commit ID.

@@ -173,6 +173,11 @@ Automatic을 고르면 다시 자동으로 정합니다. 고른 값은 저장소
 - `delivery.how`는 대시보드가 먼저 내미는 방법을 정합니다. `merge`(기본값)는
   로컬에서 머지하고, `pr`은 브랜치를 푸시한 뒤 로그인한 `gh` CLI로 GitHub에
   pull request를 엽니다.
+- `delivery.conflicts`는 머지하려고 Redpact의 머지 에이전트가 코드를 쓴 뒤에
+  어떻게 할지 정합니다. `merge`(기본값)는 테스트를 통과하면 바로 머지하고,
+  `review`는 그 머지를 작업 브랜치에 올려 두고 사람이 읽을 때까지 기다립니다.
+  [충돌을 어떻게 해결했는지 검토하기](reports.ko.md#충돌을-어떻게-해결했는지-검토하기)를
+  참고하세요.
 
 둘 다 `~/.redpact/config.json`에 적어 이 컴퓨터의 모든 저장소에 적용할 수도
 있습니다([`schema/config.schema.json`](../schema/config.schema.json),

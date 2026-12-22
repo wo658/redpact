@@ -83,6 +83,7 @@ func newMergeHarness(t *testing.T) *mergeHarness {
 	h.Merger = NewMerger(ctx, MergeDeps{
 		Git: h.git, GitHub: h.github, Reports: h.reports, Checkouts: h.checkouts,
 		DeliveryHow: func(context.Context, string) string { return "pr" },
+		Plugin:      "/cache/plugin/merge",
 		Agents:      h.agents, Recorder: h.recorder, Env: []string{"PATH=/bin"}, Events: h.events, Clock: fakeMergeClock{},
 		Dir: stateDir, Harness: evidence.HarnessClaude, Home: "/Users/me", DataDir: "/Users/me/.redpact",
 	})
@@ -373,6 +374,13 @@ func (g *fakeMergeGit) CommitMerge(_ context.Context, _, _, message string) (str
 		hook(n)
 	}
 	return fmt.Sprintf("m%d", n), err
+}
+
+func (g *fakeMergeGit) CommitOnto(_ context.Context, _, _, first, second, message string) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.note("onto %s with %s: %s", first, second, message)
+	return "b1", g.commitErr
 }
 
 func (g *fakeMergeGit) UpdateRef(_ context.Context, _, branch, commit, old string) error {

@@ -16,6 +16,8 @@ func TestDeliverySettings(t *testing.T) {
 		{name: "unset", data: `{` + tests + `}`, want: Delivery{}},
 		{name: "pull request", data: `{` + tests + `, "delivery": {"how": "pr"}}`, want: Delivery{How: "pr"}},
 		{name: "merge", data: `{` + tests + `, "delivery": {"how": "merge"}}`, want: Delivery{How: "merge"}},
+		{name: "conflicts are reviewed", data: `{` + tests + `, "delivery": {"conflicts": "review"}}`, want: Delivery{Conflicts: "review"}},
+		{name: "unknown conflict policy", data: `{` + tests + `, "delivery": {"conflicts": "ask"}}`, wantErr: `delivery.conflicts must be merge or review`},
 		{name: "unknown way", data: `{` + tests + `, "delivery": {"how": "email"}}`, wantErr: `delivery.how must be merge or pr`},
 	}
 	for _, tt := range cases {
@@ -61,6 +63,26 @@ func TestDeliveryOver(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.repo.Over(tt.machine).How; got != tt.want {
 				t.Fatalf("How = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDeliveryConflictsOver(t *testing.T) {
+	tests := []struct {
+		name          string
+		repo, machine Delivery
+		want          Conflicts
+	}{
+		{name: "neither", want: ConflictsMerge},
+		{name: "machine", machine: Delivery{Conflicts: ConflictsReview}, want: ConflictsReview},
+		{name: "repository wins", repo: Delivery{Conflicts: ConflictsMerge}, machine: Delivery{Conflicts: ConflictsReview}, want: ConflictsMerge},
+		{name: "the way is set apart", repo: Delivery{How: HowPR}, machine: Delivery{Conflicts: ConflictsReview}, want: ConflictsReview},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.repo.Over(tt.machine).Conflicts; got != tt.want {
+				t.Fatalf("Conflicts = %q, want %q", got, tt.want)
 			}
 		})
 	}

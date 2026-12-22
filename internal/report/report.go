@@ -54,6 +54,8 @@ type Report struct {
 	// SubmittedAt is when the current version's summary came in.
 	SubmittedAt time.Time `json:"submittedAt,omitzero"`
 	UpdatedAt   time.Time `json:"updatedAt,omitzero"`
+	// Resolutions are the merges a merge agent wrote code for, oldest first.
+	Resolutions []Resolution `json:"resolutions,omitempty"`
 }
 
 // Summary is the agent's account of its work and the code it was written

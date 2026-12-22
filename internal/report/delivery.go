@@ -38,8 +38,8 @@ func Holds(r Report, d evidence.Delivery, now evidence.SourceState) bool {
 // Standing returns the delivery that still decides the report's state, or
 // none. A delivery in progress always stands. A merged one, or an open
 // pull request, stands for the version it delivered, so a new summary
-// starts a new round. A conflict or a failure stands only while it holds:
-// a person can then ask again.
+// starts a new round. A conflict, a failure or a merge waiting to be read
+// stands only while it holds: a person can then ask again.
 func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 	if r.Delivery == nil {
 		return evidence.NoDelivery()
@@ -50,7 +50,7 @@ func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 		return d
 	case (d.State == evidence.DeliveryStateMerged || d.State == evidence.DeliveryStatePROpen) && d.Version == r.Version:
 		return d
-	case (d.State == evidence.DeliveryStateConflict || d.State == evidence.DeliveryStateFailed) && Holds(r, d, now):
+	case (d.State == evidence.DeliveryStateConflict || d.State == evidence.DeliveryStateFailed || d.State == evidence.DeliveryStateResolved) && Holds(r, d, now):
 		return d
 	}
 	return evidence.NoDelivery()
@@ -113,8 +113,8 @@ func Conflicted(r Report, d evidence.Delivery, body string, at time.Time) Report
 	return r
 }
 
-// Landed stores a merged delivery and closes the change requests the merge
-// manager added: the merge answered them.
+// Landed stores a delivery that merged the work and closes the change
+// requests the merge manager added: the merge answered them.
 func Landed(r Report, d evidence.Delivery, at time.Time) Report {
 	r = SetDelivery(r, d, at)
 	r.ChangeRequests = slices.Clone(r.ChangeRequests)

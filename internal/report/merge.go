@@ -90,6 +90,9 @@ type MergeGit interface {
 	Unmerged(ctx context.Context, repo, path string) ([]string, error)
 	// CommitMerge commits the staged merge with the user's identity.
 	CommitMerge(ctx context.Context, repo, path, message string) (string, error)
+	// CommitOnto commits the staged merge with first and second as its
+	// parents, leaving every branch where it is.
+	CommitOnto(ctx context.Context, repo, path, first, second, message string) (string, error)
 	// UpdateRef moves a local branch only if it still points at old.
 	UpdateRef(ctx context.Context, repo, branch, commit, old string) error
 	// BranchWorktree returns the worktree that has the branch checked out,
@@ -173,7 +176,7 @@ type Recorder interface {
 }
 
 // MergeDeps are what the merge manager works with. Every field is required but
-// Events, GitHub and DeliveryHow.
+// Events, GitHub, DeliveryHow and ReviewConflicts.
 type MergeDeps struct {
 	Git MergeGit
 	// OnMerged releases a landed checkout's workspace session.
@@ -183,9 +186,15 @@ type MergeDeps struct {
 	// DeliveryHow is the way of delivering a worktree's settings offer
 	// first; nil means merge.
 	DeliveryHow func(ctx context.Context, dir string) string
-	Reports     MergeReports
-	Checkouts   MergeCheckouts
-	Agents      MergeAgents
+	// ReviewConflicts says whether a worktree's settings want a person to
+	// read what a merge agent wrote before it lands; nil means no.
+	ReviewConflicts func(ctx context.Context, dir string) bool
+	// Plugin is the folder of the merge agent's skills. No merge agent
+	// starts without it.
+	Plugin    string
+	Reports   MergeReports
+	Checkouts MergeCheckouts
+	Agents    MergeAgents
 	// Recorder tests the merged code when the target moved, and Env is the
 	// environment of that run, filtered per test by
 	// the runner.
@@ -228,6 +237,18 @@ type job struct {
 	into        string
 	autoResolve bool
 	recovered   bool
+	// review puts what a merge agent wrote on the checkout's branch for a
+	// person to read instead of landing it.
+	review bool
+}
+
+// target names what the branch is merged with: a local branch, or origin's
+// for a pull request.
+func (j job) target() string {
+	if j.how == evidence.HowPR {
+		return "origin/" + j.into
+	}
+	return j.into
 }
 
 // Ask is a person's request to deliver a checkout's work: their decision

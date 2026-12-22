@@ -10,11 +10,26 @@ export const HowMerge = "merge";
 export const HowPR = "pr";
 export type How = typeof HowMerge | typeof HowPR;
 /**
+ * Conflicts is what happens to a merge once a merge agent wrote code for it.
+ */
+/**
+ * ConflictsMerge lands the merge when its tests pass.
+ */
+export const ConflictsMerge = "merge";
+/**
+ * ConflictsReview puts the merge on the work's own branch and lands
+ * nothing until a person has read it.
+ */
+export const ConflictsReview = "review";
+export type Conflicts = typeof ConflictsMerge | typeof ConflictsReview;
+/**
  * Delivery is the delivery key of settings.json and of config.json: which
- * way the web UI offers first. An empty field is not set.
+ * way the web UI offers first, and whether a person reads how conflicts were
+ * resolved. An empty field is not set.
  */
 export interface Delivery {
   How: How;
+  Conflicts: Conflicts;
 }
 
 //////////
@@ -128,10 +143,11 @@ export interface ReportListed {
   style?: string;
 }
 /**
- * DeliveryListed is the way of delivering offered first.
+ * DeliveryListed is how work is delivered; empty fields are not set.
  */
 export interface DeliveryListed {
-  how: How;
+  how?: How;
+  conflicts?: Conflicts;
 }
 /**
  * MachineListing is the machine's config.json as the runtime API shows it.

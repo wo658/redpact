@@ -75,17 +75,42 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   브랜치를 푸시하고, 로그인한 `gh` CLI로 pull request를 엽니다. 저장소와
   원격마다 처음 푸시하기 전에 한 번 묻습니다. 이미 `origin/<base>`를 담고 있는
   브랜치만 푸시하므로, GitHub에서 검토하는 코드가 곧 테스트한 코드입니다.
+  `delivery.conflicts`를 `review`로 두면 Redpact가 `origin/<base>`를 직접 머지해
+  들여오고 테스트합니다.
 
 버튼이 어느 방법을 먼저 내밀지는 `delivery.how` 설정이 정합니다.
 
-**Resolve merge conflicts automatically**를 켜 두면 충돌한 머지를 Redpact의
-머지 에이전트에게 넘기고, 이 에이전트가 Redpact의 머지 worktree에서 충돌을
-해결합니다. 해결하지 못하거나 충돌하지 않은 파일까지 바꾸면 아무것도 머지하지
+로컬 머지가 충돌하면 Redpact의 머지 에이전트가 Redpact의 머지 worktree에서
+충돌을 해결합니다. 해결하지 못하거나 충돌하지 않은 파일까지 바꾸면 아무것도 머지하지
 않습니다.
 
 머지는 사람이 읽은 커밋과 보고서 버전에 묶입니다. 머지를 기다리는 동안
 에이전트가 다시 커밋하거나 새 요약이 들어오면 아무것도 머지하지 않고 보고서에
 그 사실을 표시합니다.
+
+### 충돌을 어떻게 해결했는지 검토하기
+
+기본값에서는 충돌을 해결한 머지가 테스트를 통과하면 바로 들어갑니다. 해결한
+내용을 먼저 읽어야 하는 프로젝트라면 `.redpact/settings.json`에 다음을
+커밋합니다.
+
+```json
+{ "delivery": { "conflicts": "review" } }
+```
+
+그러면 머지 에이전트가 충돌을 해결하거나 머지로 깨진 테스트를 고치느라 코드를
+썼을 때, Redpact는 결과를 테스트한 뒤 기준 브랜치를 머지한 커밋으로 작업
+브랜치에 올립니다. 기준 브랜치에 머지하거나 푸시하지는 않습니다. 보고서는 다시
+검토 대기 상태가 되고, Overview에서 파일마다 충돌한 내용과 해결한 내용을
+비교해 볼 수 있습니다. **Merge**나 **Open pull request**를 다시 누르면 그대로
+전달하고, 마음에 들지 않으면 변경을 요청합니다. pull request 설명에는 머지
+커밋과 충돌한 파일이 적힙니다.
+
+새 코드가 필요 없던 머지는 멈추지 않습니다. 테스트를 통과하면 바로 머지하거나
+pull request를 엽니다. Redpact는 worktree에 커밋하지 않은 변경이나 새 커밋이
+없을 때만 작업 브랜치를 옮깁니다. 설정은 전달하는 worktree에서 읽으므로, 설정을
+추가하기 전에 만든 브랜치에는 먼저 그 설정을 머지해 들여와야 합니다. pull
+request를 연 뒤에 생긴 충돌은 GitHub에서 처리합니다.
 
 ### 머지가 실패하면
 

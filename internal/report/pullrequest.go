@@ -23,6 +23,13 @@ func PullRequestBody(r Report) string {
 		b.WriteString(strings.TrimSpace(text))
 		b.WriteString("\n\n---\n\n")
 	}
+	for _, one := range resolutions(r) {
+		fmt.Fprintf(&b, "Redpact's merge agent wrote code to merge %s in %s", one.Into, shortSHA(one.Commit))
+		if len(one.Conflicts) > 0 {
+			fmt.Fprintf(&b, ", resolving conflicts in: %s", strings.Join(one.Conflicts, ", "))
+		}
+		b.WriteString(".\n\n")
+	}
 	fmt.Fprintf(&b, "Report version %d. Delivered by Redpact at a person's request.\n", r.Version)
 	return b.String()
 }
