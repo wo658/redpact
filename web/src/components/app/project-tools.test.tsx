@@ -6,7 +6,10 @@ import { SetupEditor } from "./setup-editor";
 import { rows } from "./review-examples";
 import { ConnectRepository, ProjectSettings, Infrastructure } from "./project-tools";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const project = { id: "a/b", name: "Redpact", repos: [{ id: "r/1", name: "web", known: true }] };
 
 it("preserves a failed path and only advances after the repository is connected", async () => {
@@ -121,6 +124,7 @@ const appStack = {
 };
 
 it("starts, opens and stops an app's base branch app", async () => {
+  vi.stubGlobal("location", { hostname: "127.0.0.1" });
   let app: object = { repoId: "r/1", repo: "/src/web", state: "stopped" };
   const read = vi.fn(async (path: string) => (path.endsWith("/stack") ? appStack : { ok: true, app }));
   const write = vi.fn(async (path: string) => {
@@ -134,6 +138,8 @@ it("starts, opens and stops an app's base branch app", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Start base app" }));
   const link = await screen.findByRole("link", { name: "http://127.0.0.1:50001" });
   expect(link.getAttribute("target")).toBe("_blank");
+  // Redpact's own host would hand the app Redpact's token.
+  expect(link.getAttribute("href")).toBe("http://localhost:50001");
   expect(write).toHaveBeenCalledWith("repos/r%2F1/baseApp:start", {});
   expect(screen.getByText("main at abcdef1")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Stop base app" }));

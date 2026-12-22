@@ -3,6 +3,7 @@ import { InlineAlert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { localUrl } from "@/lib/local-url";
 import { Spinner } from "@/components/ui/spinner";
 import {
   DropdownMenu,
@@ -236,16 +237,9 @@ const startErrors: Record<string, string> = {
 // them, such as a database client. Any other port is taken for a web server.
 const schemes: Record<number, string> = { 3306: "mysql", 5432: "postgresql", 6379: "redis", 27017: "mongodb" };
 
-// serviceUrl is where clicking a published address leads. Browsers send a
-// host's cookies to every port on it, so a web service on Redpact's own host
-// is opened by the loopback's other name: it must not get Redpact's token.
+// serviceUrl is where clicking a published address leads.
 function serviceUrl(port: number, address: string) {
-  if (schemes[port]) {
-    return schemes[port] + "://" + address;
-  }
-  const own = window.location.hostname;
-  const other = own === "127.0.0.1" ? "localhost" : own === "localhost" ? "127.0.0.1" : own;
-  return "http://" + (address.startsWith(own + ":") ? other + address.slice(own.length) : address);
+  return schemes[port] ? schemes[port] + "://" + address : localUrl("http://" + address);
 }
 
 function ServiceAddress({ port, address }: { port: number; address: string }) {
