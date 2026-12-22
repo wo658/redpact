@@ -403,3 +403,18 @@ func (g *fakeBoardGit) WorkingFile(_ context.Context, dir, path string) ([]strin
 	}
 	return []string{"now"}, true, nil
 }
+
+func TestMergedWorkSurvivesMissingWorktree(t *testing.T) {
+	s, fg := newService()
+	c := &s.checkouts.(fakeCheckouts)[0]
+	c.Report = &evidence.ReportRef{ID: c.ID, State: evidence.ReportStateMerged}
+	c.Delivery = &evidence.Delivery{State: evidence.DeliveryStateMerged}
+	fg.failLog = c.Path
+	for _, repo := range []string{"/r1", ""} {
+		c.Repo = repo
+		b, err := s.Work(t.Context(), "r1")
+		if err != nil || len(b.Items) != 1 || b.Items[0].Report != c.Report {
+			t.Fatalf("missing merged report: %+v, %v", b, err)
+		}
+	}
+}

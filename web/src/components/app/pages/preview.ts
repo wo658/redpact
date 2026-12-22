@@ -13,6 +13,23 @@ export type Context = Parameters<NonNullable<Story["play"]>>[0];
 const bases: Record<string, unknown> = {
   "repos/0/base": { repoId: "0", base: "main", chosen: false, branches: ["develop", "main", "origin/main"] },
   "repos/1/base": { repoId: "1", base: "main", chosen: false, branches: ["main"] },
+  // A Redpact app running for the first worktree, so its page shows the address.
+  "projects/0/stack": {
+    projectId: "0",
+    services: [
+      {
+        name: "waitlist-api",
+        kind: "app",
+        state: "ready",
+        uses: ["mysql", "redis", "kafka"],
+        instances: [{ state: "running", checkoutId: "vacancy", host: "127.0.0.1", ports: { 0: 4312 } }],
+        variants: [],
+      },
+      { name: "mysql", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
+      { name: "redis", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
+      { name: "kafka", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
+    ],
+  },
 };
 export const demo: Story = {
   args: {

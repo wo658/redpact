@@ -430,3 +430,33 @@ func TestChatAcceptsFollowUpFeedback(t *testing.T) {
 		t.Fatalf("requests = %v, %v", v.ChangeRequests, err)
 	}
 }
+
+func TestMergedReportKeepsSubmittedContext(t *testing.T) {
+	h := newHarness()
+	h.git.commits = []git.Commit{{SHA: "c1", Message: "original change"}}
+	v, err := h.Submit(t.Context(), root, "<p>Why this matters</p>", FormatHTML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.Change(t.Context(), id, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
+		return Landed(r, evidence.Delivery{State: evidence.DeliveryStateMerged, Version: r.Version, Head: now.Commit, Into: "main"}, at), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.git.commits = nil
+	h.git.source = headB
+	got, err := New(h.deps).Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != evidence.ReportStateMerged || got.Summary == nil || got.Summary.Stale || !reflect.DeepEqual(got.Facts, v.Facts) {
+		t.Fatalf("lost submitted context: %+v", got)
+	}
+
+	delete(h.checkouts, id)
+	archived, err := New(h.deps).Get(t.Context(), id)
+	if err != nil || !reflect.DeepEqual(archived, got) {
+		t.Fatalf("archive unavailable: %+v %v", archived, err)
+	}
+}

@@ -90,15 +90,23 @@ func New(deps Deps) *Service {
 // Get returns a known checkout's report; one nobody reported on yet is a
 // draft at version 0.
 func (s *Service) Get(ctx context.Context, id string) (View, error) {
-	c, err := s.checkout(id)
-	if err != nil {
-		return View{}, err
-	}
+	c, known := s.deps.Checkouts.Get(id)
 	s.mu.Lock()
 	r, err := s.load(id)
 	s.mu.Unlock()
 	if err != nil {
 		return View{}, err
+	}
+	if !known {
+		// A saved link can outlive both the checkout and its run records.
+		if r.Summary == nil || StateOf(r, evidence.SourceState{}) != evidence.ReportStateMerged {
+			return View{}, ErrNotFound
+		}
+		var facts Facts
+		if r.Snapshot != nil {
+			facts = *r.Snapshot
+		}
+		return NewView(id, r, r.Summary.Source, facts), nil
 	}
 	// A worktree that is gone reads as zero: its report is still shown.
 	now, _ := s.deps.Git.Source(ctx, c.Path)
@@ -119,8 +127,16 @@ func (s *Service) Submit(ctx context.Context, dir, text string, format Format) (
 		return View{}, fmt.Errorf("%w: %s", ErrNotTested, root)
 	}
 	base := s.baseTip(ctx, c)
+	snapshot := s.facts(ctx, c, evidence.SourceState{})
 	return s.change(ctx, c, true, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-		return Submit(r, text, format, now, base, at)
+		next, err := Submit(r, text, format, now, base, at)
+		if err != nil {
+			return r, err
+		}
+		snapshot.Head = now.Commit
+		next.Snapshot = &snapshot
+		next.RepoID, next.ProjectID = c.RepoID, c.ProjectID
+		return next, nil
 	})
 }
 
@@ -170,7 +186,11 @@ func (s *Service) Ref(id string, now func() evidence.SourceState) (*evidence.Rep
 		return nil, evidence.NoDelivery()
 	}
 	code := now()
-	return Ref(id, r, code), Standing(r, code)
+	ref := Ref(id, r, code)
+	if ref.State == evidence.ReportStateMerged && r.Snapshot != nil {
+		ref.ArchivedRepoID, ref.ArchivedProjectID, ref.ArchivedBranch = r.RepoID, r.ProjectID, r.Snapshot.Branch
+	}
+	return ref, Standing(r, code)
 }
 
 // Change applies one transition to a known checkout's report, saves it and
@@ -249,6 +269,7 @@ func (s *Service) change(ctx context.Context, c evidence.Checkout, needsSource b
 
 	s.mu.Lock()
 	r, err := s.load(c.ID)
+	previousVersion := r.Version
 	if err == nil {
 		r, err = apply(r, now, at)
 	}
@@ -267,6 +288,9 @@ func (s *Service) change(ctx context.Context, c evidence.Checkout, needsSource b
 	}
 	if s.deps.Events != nil {
 		s.deps.Events.Publish(evidence.Event{Type: evidence.ReportUpdated, At: at, ReportID: c.ID, CheckoutID: c.ID})
+	}
+	if r.Version != previousVersion && r.Snapshot != nil {
+		return NewView(c.ID, r, now, *r.Snapshot), nil
 	}
 	return s.view(ctx, c, r, now), nil
 }
@@ -291,6 +315,13 @@ func (s *Service) load(id string) (Report, error) {
 // view joins a stored report with the facts as they are now. What Git
 // cannot tell, such as about a worktree that is gone, stays empty.
 func (s *Service) view(ctx context.Context, c evidence.Checkout, r Report, now evidence.SourceState) View {
+	if r.Snapshot != nil && r.Summary != nil && StateOf(r, now) == evidence.ReportStateMerged {
+		return NewView(c.ID, r, r.Summary.Source, *r.Snapshot)
+	}
+	return NewView(c.ID, r, now, s.facts(ctx, c, now))
+}
+
+func (s *Service) facts(ctx context.Context, c evidence.Checkout, now evidence.SourceState) Facts {
 	facts := Facts{
 		Branch:      c.Branch,
 		Head:        now.Commit,
@@ -332,7 +363,7 @@ func (s *Service) view(ctx context.Context, c evidence.Checkout, r Report, now e
 			facts.Files = files
 		}
 	}
-	return NewView(c.ID, r, now, facts)
+	return facts
 }
 
 // baseTip is the commit c's base branch is at now, "" when it has none or

@@ -42,6 +42,12 @@ export const MaxCommits = 50;
  */
 export interface Report {
   /**
+   * Snapshot preserves the submitted comparison once the base includes the branch.
+   */
+  snapshot?: Facts;
+  repoId?: string;
+  projectId?: string;
+  /**
    * Version counts the submitted summaries.
    */
   version: number /* int */;

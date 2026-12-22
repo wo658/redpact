@@ -2,6 +2,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { InlineAlert } from "@/components/ui/alert";
 import { pointerFocus } from "@/lib/pointer-focus";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { ArchivedReport } from "./review-overview";
+import type { View } from "@/api/generated/report";
 import type { Graph } from "@/api/generated/git";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -58,7 +60,7 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const runId = link.startsWith("runs/") ? link.slice(5) : "";
-  const linked = useResource<{ checkoutId: string }>(read, link, revision);
+  const linked = useResource<View | { checkoutId: string }>(read, link, revision);
   const owner = useResource<Checkout>(read, linked.data?.checkoutId ? "checkouts/" + escapeId(linked.data.checkoutId) : "", revision);
   const [projectId, setProjectId] = useState("");
   const [repoId, setRepoId] = useState("");
@@ -140,6 +142,9 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
     if (projects.loading && !projects.data) {
       return <Spinner />;
     }
+    if (!runId && !loading && linked.data && "state" in linked.data && linked.data.state === "merged" && linked.data.summary) {
+      return <ArchivedReport view={linked.data} />;
+    }
     if (link) {
       return loading ? (
         <Spinner />
@@ -215,6 +220,10 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
               chatStore={chatStore}
               initialRunId={runId || undefined}
               onRefresh={refresh}
+              onMergeAccepted={() => {
+                setCheckout(tree.checkoutId);
+                setFilter("All");
+              }}
               tree={tree}
               read={read}
               write={write}
