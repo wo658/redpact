@@ -122,6 +122,8 @@ type Config struct {
 	Releaser Releaser
 	// BaseApps keeps repositories' apps running at their base branch.
 	BaseApps BaseApps
+	// WorktreeApps runs worktrees' apps from their own files.
+	WorktreeApps WorktreeApps
 	// Lists drafts, checks, keeps and saves projects' service lists.
 	Lists Lists
 	// LocalValues lists, sets and removes repositories' local values for
@@ -215,6 +217,9 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("POST /api/v1/checkouts/{id}/runs", h.createRun)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/status", h.status)
 	api.HandleFunc("POST /api/v1/checkouts/{id}/services:start", h.startServices)
+	api.HandleFunc("GET /api/v1/checkouts/{id}/app", h.worktreeApp(WorktreeApps.Get))
+	api.HandleFunc("POST /api/v1/checkouts/{id}/app:start", h.worktreeApp(WorktreeApps.Start))
+	api.HandleFunc("POST /api/v1/checkouts/{id}/app:stop", h.worktreeApp(WorktreeApps.Stop))
 	api.HandleFunc("GET /api/v1/checkouts/{id}/changes", h.checkoutChanges)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/tree", h.checkoutTree)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/files/{path...}", h.checkoutFile)

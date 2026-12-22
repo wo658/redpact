@@ -50,16 +50,17 @@ type server struct {
 	revealErr error
 	adder     *fakeAdder
 	// machine is config.json; machineErr makes reading it fail.
-	machine    config.Local
-	machineErr error
-	updates    *fakeUpdates
-	releaser   *fakeReleaser
-	lists      *fakeLists
-	vault      *fakeVault
-	explorer   *fakeExplorer
-	services   *fakeSessionServices
-	worktrees  *fakeWorktrees
-	baseApps   *fakeBaseApps
+	machine      config.Local
+	machineErr   error
+	updates      *fakeUpdates
+	releaser     *fakeReleaser
+	lists        *fakeLists
+	vault        *fakeVault
+	explorer     *fakeExplorer
+	services     *fakeSessionServices
+	worktrees    *fakeWorktrees
+	baseApps     *fakeBaseApps
+	worktreeApps *fakeWorktreeApps
 }
 
 // fakeSettings reads the server's machine settings.
@@ -69,7 +70,7 @@ func (f fakeSettings) Local() (config.Local, error) { return f.s.machine, f.s.ma
 
 func newServer(t *testing.T, web fstest.MapFS) *server {
 	t.Helper()
-	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, worktrees: &fakeWorktrees{}, baseApps: &fakeBaseApps{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
+	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, worktrees: &fakeWorktrees{}, baseApps: &fakeBaseApps{}, worktreeApps: &fakeWorktreeApps{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
 		Version: "1.2.3",
@@ -103,15 +104,16 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 			s.revealed = dir
 			return s.revealErr
 		},
-		Settings:    fakeSettings{s},
-		Updates:     s.updates,
-		Releaser:    s.releaser,
-		Lists:       s.lists,
-		LocalValues: s.vault,
-		Explorer:    s.explorer,
-		Services:    s.services,
-		Worktrees:   s.worktrees,
-		BaseApps:    s.baseApps,
+		Settings:     fakeSettings{s},
+		Updates:      s.updates,
+		Releaser:     s.releaser,
+		Lists:        s.lists,
+		LocalValues:  s.vault,
+		Explorer:     s.explorer,
+		Services:     s.services,
+		Worktrees:    s.worktrees,
+		BaseApps:     s.baseApps,
+		WorktreeApps: s.worktreeApps,
 	}
 	s.Server = httptest.NewUnstartedServer(nil)
 	s.Config.Handler = New(cfg, func() int {
@@ -393,7 +395,7 @@ func TestCheckoutRuns(t *testing.T) {
 func TestUnknownCheckout(t *testing.T) {
 	const at, agent = "/api/v1/checkouts/bbbbbbbbbbbb", "/api/v1/agent/checkouts/bbbbbbbbbbbb"
 	routes := []struct{ method, path string }{
-		{"GET", at}, {"GET", at + "/status"}, {"POST", at + "/services:start"}, {"POST", at + "/runs"}, {"POST", at + ":retest"},
+		{"GET", at}, {"GET", at + "/status"}, {"POST", at + "/services:start"}, {"GET", at + "/app"}, {"POST", at + "/app:start"}, {"POST", at + "/app:stop"}, {"POST", at + "/runs"}, {"POST", at + ":retest"},
 		{"POST", at + ":planTests"}, {"POST", at + ":reveal"}, {"POST", at + ":release"},
 		{"POST", at + ":checkSettings"}, {"POST", at + ":applySettings"},
 		{"POST", agent + ":submitReport"}, {"POST", agent + ":uploadDiagram"},

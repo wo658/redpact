@@ -168,7 +168,8 @@ func (d *fakeBaseDeps) Start(_ context.Context, req ServiceRequest) (Started, fu
 	d.requests = append(d.requests, req)
 	d.engine.mu.Lock()
 	id := fmt.Sprintf("db%d", len(d.requests))
-	labels := maps.Clone(req.Labels)
+	labels := map[string]string{}
+	maps.Copy(labels, req.Labels)
 	labels[docker.LabelHome] = "h1"
 	d.engine.containers[id] = docker.Container{ID: id, Labels: labels, State: "running"}
 	d.engine.mu.Unlock()

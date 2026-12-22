@@ -38,6 +38,7 @@ const (
 	KindSnapshotBuilder = "snapshot-builder"
 	KindNetwork         = "network"
 	KindBaseApp         = "base-app"
+	KindApp             = "app"
 )
 
 // Network is the network every container of a data folder joins; home is
@@ -63,6 +64,11 @@ func BaseAppContainer(home, repo, commit string) string {
 		commit = commit[:12]
 	}
 	return "redpact-" + home + "-" + repo + "-base-" + commit
+}
+
+// AppContainer runs a repository's app from one worktree's files.
+func AppContainer(home, checkout string) string {
+	return "redpact-" + home + "-" + checkout + "-app"
 }
 
 // CacheVolume holds one dependency cache path that a repository's

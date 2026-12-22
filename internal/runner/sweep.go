@@ -19,6 +19,11 @@ import (
 // MaxIdle is how long a workspace volume no run used is kept.
 const MaxIdle = 7 * 24 * time.Hour
 
+// AppIdle is how long a worktree's app stays up after it was started, or
+// after the worktree's last run: a person tries it for longer than its
+// containers wait for the next run.
+const AppIdle = time.Hour
+
 // missingSweeps is how many sweeps in a row a worktree must be missing
 // before its volume goes, so a worktree being moved or recreated is not
 // caught in between.
@@ -253,8 +258,11 @@ func (s *Sweeper) sweepWorkspace(ctx context.Context, v docker.Volume, session [
 		}
 	}
 	if !end {
-		if known && age >= idleTimeout(session) {
+		if idle := idleTimeout(session); known && age >= idle {
 			for _, c := range session {
+				if c.Labels[docker.LabelKind] == docker.KindApp && age < AppIdle {
+					continue
+				}
 				if c.State == "running" {
 					if err := s.Engine.StopContainer(ctx, c.ID); err != nil {
 						s.logf("cannot stop session container %s: %v", c.ID, err)

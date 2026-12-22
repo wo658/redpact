@@ -534,6 +534,34 @@ func TestKeptSessionLifecycle(t *testing.T) {
 	}
 }
 
+// A person looks at an app for longer than tests sit idle.
+func TestSweepKeepsAnAppLongerThanItsSession(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		last time.Duration
+		want []string
+	}{
+		{name: "past the session's idle time", last: 30 * time.Minute, want: []string{"stop:ws"}},
+		{name: "past the app's own", last: AppIdle, want: []string{"stop:ws", "stop:app"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := &fakeEngine{}
+			for _, kind := range []string{docker.KindWorkspace, docker.KindApp} {
+				id := map[string]string{docker.KindWorkspace: "ws", docker.KindApp: "app"}[kind]
+				e.containers = append(e.containers, docker.Container{ID: id, State: "running", CreatedAt: now.Add(-tt.last), Labels: map[string]string{
+					docker.LabelHome: home, docker.LabelKind: kind, docker.LabelCheckout: "0123456789ab", docker.LabelKeep: "session"}})
+			}
+			s := &Sweeper{Home: home, Engine: e, Runs: live(), Uses: &fakeUses{}, Now: func() time.Time { return now }}
+			if _, err := s.Sweep(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(e.removed, tt.want) {
+				t.Errorf("did %v, want %v", e.removed, tt.want)
+			}
+		})
+	}
+}
+
 func TestSweepSnapshotBuilder(t *testing.T) {
 	for _, locked := range []bool{true, false} {
 		b := runContainer("seed", "", docker.KindSnapshotBuilder, "c1", "running")

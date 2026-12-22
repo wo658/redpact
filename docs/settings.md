@@ -122,6 +122,17 @@ A repository whose app another test needs describes how to build and start
 it under `app` in its settings. A container service can start from seeded
 data with a `snapshot`. The redpact skill explains both.
 
+### The worktree app
+
+A repository with both `app` and `workspace` in its settings can also run
+its app from a worktree's own files, to try a change before it is merged.
+Press **Start** under **App** on the worktree's Overview. Redpact copies the
+files as they are, committed or not, into a container of the `workspace`
+image, builds and starts the app there and links to it. **Restart** takes the
+files as they are by then. The app shares the services the worktree's tests
+keep, with their data. It stops an hour after it was started or the
+worktree last ran its tests, and goes with the worktree's other containers.
+
 ### The base branch app
 
 A repository with both `app` and `workspace` in its settings can keep its
