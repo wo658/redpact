@@ -190,14 +190,11 @@ for (const row of rows) {
     lastRunId: ran ? "run-" + row.checkoutId : null,
     lastFullRunId: ran ? "run-" + row.checkoutId : null,
   };
-  // The session services a kept workspace leaves running beside the worktree.
-  data["checkouts/" + row.checkoutId + "/status"] = {
-    ok: true,
-    services: {
-      mysql: { 3306: "127.0.0.1:" + (ran ? 55101 : 55201) },
-      redis: { 6379: "127.0.0.1:" + (ran ? 55102 : 55202) },
-    },
-  };
+  // The session services a kept workspace leaves beside the worktree: up
+  // after a recent run, stopped once idle.
+  data["checkouts/" + row.checkoutId + "/status"] = ran
+    ? { ok: true, services: { mysql: { 3306: "127.0.0.1:55101" }, redis: { 6379: "127.0.0.1:55102" } } }
+    : { ok: true, stoppedServices: ["mysql", "redis"] };
 }
 
 export const sampleRead: Read = async (path, signal) => {
@@ -215,6 +212,11 @@ export const sampleRead: Read = async (path, signal) => {
 };
 
 export const sampleWrite: Write = async (path) => {
+  if (path.endsWith("/services:start")) {
+    const services = { mysql: { 3306: "127.0.0.1:55201" }, redis: { 6379: "127.0.0.1:55202" } };
+    data[path.replace("/services:start", "/status")] = { ok: true, services };
+    return { services };
+  }
   if (path.endsWith("/questions")) {
     return { id: crypto.randomUUID(), state: "exited", session: "demo" };
   }

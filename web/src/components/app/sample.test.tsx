@@ -24,6 +24,16 @@ it("runs the demo on sample data without the runtime API", async () => {
   expect(EventSource).not.toHaveBeenCalled();
 });
 
+it("starts the demo's stopped services", async () => {
+  const { read, write } = await appProps("mock");
+  const signal = new AbortController().signal;
+  const status = () => read!("checkouts/search/status", signal) as Promise<{ services?: object; stoppedServices?: string[] }>;
+  expect((await status()).stoppedServices).toEqual(["mysql", "redis"]);
+  await write!("checkouts/search/services:start", {});
+  expect(await status()).toMatchObject({ services: { mysql: { 3306: expect.any(String) }, redis: { 6379: expect.any(String) } } });
+  expect((await status()).stoppedServices).toBeUndefined();
+});
+
 it("uses the runtime API outside the demo build", async () => {
   expect(await appProps(undefined)).toEqual({});
 });

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ready } from "@/components/work/examples";
 import { ReviewOverview } from "../review-overview";
@@ -11,9 +11,30 @@ import { TestsPreview } from "./tests-preview";
 const title = "Keep the selected test run after refresh";
 const body =
   "The selected run now stays open when you refresh the page. Each worktree remembers its own selection.\n\nIf a saved run is no longer available, the latest run opens instead.";
+const running = { mysql: { 3306: "127.0.0.1:55101" }, redis: { 6379: "127.0.0.1:55102" } };
+type Services = "running" | "stopped" | "starting" | "failed";
 type Scenario = "requested" | "markdown" | "ready" | "blocked" | "stale" | "html" | "empty" | "loading" | "error";
 
-function ReportPreview({ state = "ready" }: { state?: Scenario }) {
+// "stopped" starts them after a moment; "starting" never
+// ends and "failed" always fails, once Start is pressed.
+function useServices(services: Services) {
+  const [started, setStarted] = useState(services === "running");
+  const session = useMemo(() => (started ? { services: running } : { stoppedServices: Object.keys(running) }), [started]);
+  async function start() {
+    if (services === "starting") {
+      await new Promise(() => {});
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (services === "failed") {
+      throw new Error("not ready");
+    }
+    setStarted(true);
+  }
+  return { session, start };
+}
+
+function ReportPreview({ state = "ready", services = "running" }: { state?: Scenario; services?: Services }) {
+  const { session, start } = useServices(services);
   const request = state === "requested" ? "Cover the missing branch." : "";
   const [target, setTarget] = useState<{ name: "Diff" | "Tests"; file?: string }>();
   const empty = state === "empty" || state === "loading" || state === "error";
@@ -69,6 +90,8 @@ function ReportPreview({ state = "ready" }: { state?: Scenario }) {
           open={(name, file) => setTarget({ name, file })}
           loading={state === "loading"}
           failed={state === "error"}
+          session={session}
+          onStartServices={start}
         />
       </div>
     </div>
@@ -78,7 +101,7 @@ const meta = {
   title: "Redpact/Worktree/Overview",
   component: ReportPreview,
   parameters: { layout: "fullscreen" },
-  render: (args) => <ReportPreview key={args.state} {...args} />,
+  render: (args) => <ReportPreview key={args.state + "-" + args.services} {...args} />,
 } satisfies Meta<typeof ReportPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -93,3 +116,11 @@ export const LoadError: Story = { args: { state: "error" } };
 export const Markdown: Story = { args: { state: "markdown" } };
 
 export const ChangesRequested: Story = { args: { state: "requested" } };
+
+const pressStart: Story["play"] = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "Start" }));
+};
+
+export const ServicesStopped: Story = { args: { services: "stopped" } };
+export const ServicesStarting: Story = { args: { services: "starting" }, play: pressStart };
+export const ServicesFailed: Story = { args: { services: "failed" }, play: pressStart };

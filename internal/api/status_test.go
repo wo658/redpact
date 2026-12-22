@@ -17,13 +17,54 @@ import (
 
 type fakeSessionServices struct {
 	got      []string
-	services map[string]map[int]string
+	started  []string
+	services runner.KeptServices
 	err      error
 }
 
-func (f *fakeSessionServices) List(_ context.Context, root string) (map[string]map[int]string, error) {
+func (f *fakeSessionServices) List(_ context.Context, root string) (runner.KeptServices, error) {
 	f.got = append(f.got, root)
 	return f.services, f.err
+}
+
+func (f *fakeSessionServices) Start(_ context.Context, root string) (runner.KeptServices, error) {
+	f.started = append(f.started, root)
+	return f.services, f.err
+}
+
+func TestStartServices(t *testing.T) {
+	refused := func(code runner.SessionCode) error { return &runner.SessionError{Code: code, Err: errors.New("why")} }
+	tests := []struct {
+		name       string
+		services   fakeSessionServices
+		wantStatus int
+		want       string
+	}{
+		{
+			name:       "answers the addresses read after the start",
+			services:   fakeSessionServices{services: runner.KeptServices{Running: map[string]map[int]string{"db": {5432: "127.0.0.1:49200"}}}},
+			wantStatus: http.StatusOK, want: `{"services":{"db":{"5432":"127.0.0.1:49200"}}}`,
+		},
+		{name: "a run holds the session", services: fakeSessionServices{err: refused(runner.SessionBusy)}, wantStatus: http.StatusConflict, want: `{"error":{"code":"busy","message":"why"}}`},
+		{name: "docker is not running", services: fakeSessionServices{err: refused(runner.SessionEngineFailed)}, wantStatus: http.StatusServiceUnavailable, want: `{"error":{"code":"docker_unavailable","message":"why"}}`},
+		{name: "a service does not get ready", services: fakeSessionServices{err: refused(runner.SessionNotReady)}, wantStatus: http.StatusInternalServerError, want: `{"error":{"code":"not_ready","message":"why"}}`},
+		{name: "anything else", services: fakeSessionServices{err: errors.New("why")}, wantStatus: http.StatusInternalServerError, want: `{"error":{"code":"internal","message":"why"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			*s.services = tt.services
+			resp := s.do(t, http.MethodPost, "/api/v1/checkouts/aaaaaaaaaaaa/services:start", "", nil)
+			body := readBody(t, resp)
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
+			}
+			sameJSON(t, json.RawMessage(body), tt.want)
+			if !slices.Equal(s.services.started, []string{"/wt/a"}) {
+				t.Fatalf("started for %v, want the checkout's path", s.services.started)
+			}
+		})
+	}
 }
 
 // The runtime reads the worktree's settings, its stored report and its
@@ -98,8 +139,8 @@ func TestStatusRoute(t *testing.T) {
 		{
 			name:     "a workspace kept for the session",
 			loaded:   runner.Loaded{Root: root, Settings: config.Settings{Tests: tests2, Workspace: &config.Workspace{Keep: config.KeepSession}}},
-			services: fakeSessionServices{services: map[string]map[int]string{"db": {5432: "127.0.0.1:49153"}}},
-			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"services":{"db":{"5432":"127.0.0.1:49153"}}}`,
+			services: fakeSessionServices{services: runner.KeptServices{Running: map[string]map[int]string{"db": {5432: "127.0.0.1:49153"}}, Stopped: []string{"redis"}}},
+			want:     `{"ok":true,"worktree":"/repo",` + settings + `,"services":{"db":{"5432":"127.0.0.1:49153"}},"stoppedServices":["redis"]}`,
 			wantList: []string{root},
 		},
 		{

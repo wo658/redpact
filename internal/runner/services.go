@@ -343,12 +343,7 @@ func (s *Services) start(ctx context.Context, list config.ServiceList, self stri
 	case svc.Kind == config.ServiceKindInline && svc.Provider == "process":
 		return s.startProcess(ctx, svc, req, out)
 	}
-	// A test of the Compose file's own repository uses its worktree's
-	// file, so a branch that changes it is tested with the change.
-	root := list.Repos[svc.Repo]
-	if svc.Repo == self {
-		root = req.Root
-	}
+	root := serviceRoot(list, self, svc, req.Root)
 	spec, ready, err := s.containerSpec(ctx, root, svc)
 	if err != nil {
 		return running{}, err
@@ -501,12 +496,9 @@ func (s *Services) startContainer(ctx context.Context, list config.ServiceList, 
 	id := c.ID
 	stop := func() { _ = s.Containers.Remove(context.WithoutCancel(ctx), id) }
 	fail := func(err error) (running, error) {
-		logs := s.Containers.Logs(context.WithoutCancel(ctx), id, 20)
+		err = s.withLogs(ctx, id, err)
 		if !c.Reused {
 			stop()
-		}
-		if logs != "" {
-			return running{}, fmt.Errorf("%w; its last log lines:\n%s", err, logs)
 		}
 		return running{}, err
 	}
@@ -532,6 +524,54 @@ func (s *Services) startContainer(ctx context.Context, list config.ServiceList, 
 		stop = func() {}
 	}
 	return running{name: svc.Name, exports: exports, stop: stop, ep: ep}, nil
+}
+
+// withLogs adds a container's last log lines to why it failed.
+func (s *Services) withLogs(ctx context.Context, id string, err error) error {
+	logs := s.Containers.Logs(context.WithoutCancel(ctx), id, 20)
+	if logs == "" {
+		return err
+	}
+	return fmt.Errorf("%w; its last log lines:\n%s", err, logs)
+}
+
+// readyChecks finds the readiness command a run in the worktree at root
+// would check each named service with. One without a command, or that the
+// project no longer runs in a container, is left to its ports.
+func (s *Services) readyChecks(ctx context.Context, root string, names []string) (map[string][]string, error) {
+	checks := map[string][]string{}
+	if len(names) == 0 {
+		return checks, nil
+	}
+	list, self, err := s.project(ctx, root)
+	if errors.Is(err, errNoProject) {
+		return checks, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		svc, ok := list.Services[name]
+		if !ok || svc.Kind == config.ServiceKindExternal || onHost(config.Resolved{Service: svc}) {
+			continue
+		}
+		_, ready, err := s.containerSpec(ctx, serviceRoot(list, self, svc, root), svc)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		checks[name] = ready
+	}
+	return checks, nil
+}
+
+// serviceRoot is the folder a service's Compose file is read in. A test of
+// the file's own repository uses its worktree's, so a branch that changes
+// it is tested with the change.
+func serviceRoot(list config.ServiceList, self string, svc config.Service, root string) string {
+	if svc.Repo == self {
+		return root
+	}
+	return list.Repos[svc.Repo]
 }
 
 func (s *Services) waitContainer(ctx context.Context, id string, ready []string, ep config.Endpoint) error {

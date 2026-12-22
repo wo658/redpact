@@ -215,10 +215,17 @@ func dockerEnv() docker.Host {
 	return docker.Host{Addr: os.Getenv("DOCKER_HOST")}
 }
 
-// sessionServices lists the services worktrees' sessions keep running.
-func sessionServices(home string) runner.SessionServices {
+// sessionServices lists and starts the services worktrees' sessions keep.
+func sessionServices(home string, services *runner.Services) runner.SessionServices {
 	host, _ := dockerEnv().Published()
-	return runner.SessionServices{Engine: docker.Docker{}, Home: evidence.RepoID(home), PortHost: host}
+	return runner.SessionServices{
+		Engine:   docker.Docker{},
+		Home:     evidence.RepoID(home),
+		PortHost: host,
+		Services: services,
+		Uses:     store.New(home).Uses(),
+		TryLock:  store.New(home).TryLockSession,
+	}
 }
 
 // newServices starts the services tests name with uses.

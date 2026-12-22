@@ -129,8 +129,8 @@ type Config struct {
 	LocalValues LocalValues
 	// Explorer keeps `redpact explore` sessions.
 	Explorer Explorer
-	// Services lists worktrees' running session services for
-	// `redpact status`.
+	// Services lists worktrees' session services for `redpact status` and
+	// starts stopped ones for the web UI.
 	Services SessionServices
 	// Worktrees reads worktrees' settings and roots for `redpact status`,
 	// `redpact result`, `redpact test` and `redpact project diagram`.
@@ -214,6 +214,7 @@ func New(cfg Config, port int) http.Handler {
 	})
 	api.HandleFunc("POST /api/v1/checkouts/{id}/runs", h.createRun)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/status", h.status)
+	api.HandleFunc("POST /api/v1/checkouts/{id}/services:start", h.startServices)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/changes", h.checkoutChanges)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/tree", h.checkoutTree)
 	api.HandleFunc("GET /api/v1/checkouts/{id}/files/{path...}", h.checkoutFile)

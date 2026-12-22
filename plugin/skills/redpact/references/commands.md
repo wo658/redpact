@@ -14,7 +14,9 @@ stderr. An answer is a resource, or `"ok": false` with `error.code` and
 `settings.found` is false when `.redpact/settings.json` is missing;
 `settings.valid` is false when it cannot be used. When `ok` is false, `error`
 says why. Status never runs tests. For a workspace session, `services` lists running
-services by name and maps each container TCP port to its host address.
+services by name and maps each container TCP port to its host address, and
+`stoppedServices` names those stopped with their data for being idle; the
+next run that uses them starts them again.
 
 Once the worktree has a work report, status adds `report`: `state`,
 `version` and `changeRequests`, the changes asked for that you have not
