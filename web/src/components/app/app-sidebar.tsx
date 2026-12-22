@@ -1,7 +1,7 @@
 import { Reviews } from "./reviews";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpCircle, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUpCircle, ChevronDown, Keyboard, Search, SlidersHorizontal } from "lucide-react";
 import type { View } from "@/api/generated/setup";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -17,11 +17,19 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 import { ProjectSettings } from "./project-tools";
 import { useResource, type Read, type Write } from "./resource";
-import { shortcutLabel } from "@/hooks/use-shortcuts";
+import { shortcutLabel, useShortcuts } from "@/hooks/use-shortcuts";
+import { ShortcutHelp } from "./shortcut-help";
 import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar";
 import { label, pages, pageNames, type Navigation, type Workspace, type Tree } from "./navigation";
 
 const previewRead: Read = async () => ({ tests: [] });
+
+// What each dialog of the sidebar is for, read out by screen readers.
+const panels = {
+  Search: "Pages and worktrees",
+  Settings: "Appearance, repositories and tests",
+  "Keyboard shortcuts": "Keys and what they do",
+};
 
 type Props = Navigation & {
   read?: Read;
@@ -52,7 +60,7 @@ export function AppSidebar({
   dark,
   onDark,
 }: Props) {
-  const [panel, setPanel] = useState<"Search" | "Settings" | null>(null);
+  const [panel, setPanel] = useState<keyof typeof panels | null>(null);
   const [section, setSection] = useState("general");
   // The runtime looks for a new release once a day; this only reads what it found.
   const update = useResource<View>(read ?? previewRead, "runtime/update", 0).data;
@@ -71,6 +79,7 @@ export function AppSidebar({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [search]);
+  useShortcuts({ "?": () => setPanel("Keyboard shortcuts") });
   const { setOpenMobile } = useSidebar();
   function select(next: Navigation["page"], selected?: Tree) {
     navigate(next, selected);
@@ -166,7 +175,19 @@ export function AppSidebar({
               })}
             </nav>
           )}
-          <h2 className="px-2 text-xs font-medium text-muted-foreground">Worktrees</h2>
+          <div className="flex items-center justify-between pl-2">
+            <h2 className="text-xs font-medium text-muted-foreground">Worktrees</h2>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="text-muted-foreground"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              onClick={() => setPanel("Keyboard shortcuts")}
+            >
+              <Keyboard />
+            </Button>
+          </div>
           {!project && !loading ? null : loading && !trees.length ? (
             <p>Loading worktrees…</p>
           ) : (
@@ -202,11 +223,10 @@ export function AppSidebar({
         <DialogContent className={panel === "Settings" ? "max-h-[85dvh] overflow-auto sm:max-w-[38rem]" : undefined}>
           <DialogHeader>
             <DialogTitle>{panel}</DialogTitle>
-            <DialogDescription className="sr-only">
-              {panel === "Search" ? "Pages and worktrees" : "Appearance, repositories and tests"}
-            </DialogDescription>
+            <DialogDescription className="sr-only">{panel && panels[panel]}</DialogDescription>
           </DialogHeader>
-          {panel === "Settings" ? (
+          {panel === "Keyboard shortcuts" && <ShortcutHelp />}
+          {panel === "Settings" && (
             <ProjectSettings
               key={project?.id}
               initialSection={section}
@@ -226,21 +246,20 @@ export function AppSidebar({
                   : undefined
               }
             />
-          ) : (
+          )}
+          {panel === "Search" && (
             <>
-              {panel === "Search" && (
-                <Input
-                  aria-label="Search pages and worktrees"
-                  placeholder="Search pages and worktrees"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing && options[0]) {
-                      choose(options[0].go);
-                    }
-                  }}
-                />
-              )}
+              <Input
+                aria-label="Search pages and worktrees"
+                placeholder="Search pages and worktrees"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && options[0]) {
+                    choose(options[0].go);
+                  }
+                }}
+              />
               <div className="flex max-h-[50dvh] flex-col gap-1 overflow-auto">
                 {options.map((o) => (
                   <Button key={o.id} variant="ghost" className="w-full justify-between" onClick={() => choose(o.go)}>
