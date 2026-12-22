@@ -137,8 +137,8 @@ redpact test --full
   report. Do not merge its branch into yours; each branch goes through its
   own report.
 - `scripts/check.sh` runs the same checks without Redpact. The pre-commit
-  hook in `.githooks/` runs it. Enable it once per clone with
-  `git config core.hooksPath .githooks`.
+  hook in `.githooks/` runs them without the tests. Enable it once per clone
+  with `git config core.hooksPath .githooks`.
 - Ignore an error only on purpose and say so: `_ = f()` for best-effort calls,
   or `//nolint:<linter> // reason` when the linters disagree.
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs every check a commit must pass. The pre-commit hook calls it, and
-# people and agents run it by hand before finishing a change.
+# Runs every check a change must pass. CI calls it, and people and agents run
+# it by hand before finishing a change.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
