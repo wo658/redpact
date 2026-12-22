@@ -369,6 +369,33 @@ it("shows the complete project sidebar as a standalone story", async () => {
   expect(screen.queryByRole("tablist")).toBeNull();
 });
 
+it("draws 50 worktrees of a group at a time", async () => {
+  const { ManyWorktrees } = composeStories(await import("./reviews.stories"));
+  render(<ManyWorktrees />);
+  const idle = () => screen.getAllByRole("button", { name: /^feat\/idle-/ }).length;
+  expect(idle()).toBe(50);
+  expect(screen.getByRole("button", { name: /^Idle ?120$/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: "fix/blocked" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Show 50 more in Idle" }));
+  expect(idle()).toBe(100);
+  fireEvent.click(screen.getByRole("button", { name: "Show 20 more in Idle" }));
+  expect(idle()).toBe(120);
+  expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+});
+
+it("keeps the selected worktree and filter matches visible past a group's first 50", async () => {
+  const { ManyWorktrees } = composeStories(await import("./reviews.stories"));
+  render(<ManyWorktrees />);
+  expect(screen.queryByRole("button", { name: "feat/idle-110" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filter worktrees" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "idle-110" } });
+  fireEvent.click(screen.getByRole("button", { name: "feat/idle-110" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "feat/idle-110" }).getAttribute("aria-current")).toBe("true");
+  expect(screen.getAllByRole("button", { name: /^feat\/idle-/ }).length).toBe(51);
+  expect(screen.getByRole("button", { name: "Show 50 more in Idle" })).toBeDefined();
+});
+
 it("keeps report evidence, file navigation and test actions in their respective views", async () => {
   render(<Dashboard />);
   expect(await screen.findByRole("region", { name: "Work report" })).toBeDefined();
