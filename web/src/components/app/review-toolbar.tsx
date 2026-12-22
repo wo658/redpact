@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useShortcuts } from "@/hooks/use-shortcuts";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { PageToolbar } from "./page-toolbar";
 import { ChevronDown, ExternalLink, GitMerge, GitPullRequest, MousePointer2 } from "lucide-react";
@@ -33,16 +35,29 @@ export function ReviewToolbar({
   // url is the open pull request, which replaces the merge button.
   url?: string;
 }) {
+  const actions = useRef<HTMLDivElement>(null);
+  // M only moves to the merge control, or to the reason it is blocked: asking
+  // to merge is the decision, so it takes a second, deliberate key.
+  useShortcuts({
+    m: () => {
+      const control = actions.current?.firstElementChild;
+      const target = "a, button:enabled, [tabindex]";
+      const found = control?.matches(target) ? control : control?.querySelector(target);
+      if (found instanceof HTMLElement) {
+        found.focus();
+      }
+    },
+  });
   return (
     <PageToolbar>
       <TabsList aria-label="Review">
         {["Overview", "Diff", "Tests"].map((name) => (
-          <TabsTrigger key={name} value={name}>
+          <TabsTrigger key={name} value={name} title={name + " (" + name[0] + ")"} aria-keyshortcuts={name[0]}>
             {name}
           </TabsTrigger>
         ))}
       </TabsList>
-      <div role="group" aria-label="Worktree actions" className="ml-auto flex items-center gap-2">
+      <div ref={actions} role="group" aria-label="Worktree actions" className="ml-auto flex items-center gap-2">
         {url ? (
           <Button size="sm" variant="outline" className="rounded-full" asChild>
             <a href={url} target="_blank" rel="noreferrer">
@@ -105,12 +120,13 @@ export function MergeButton({
 }) {
   const name = how === "pr" ? "pull request" : "merge";
   const idle = how === "pr" ? "Open pull request" : "Merge";
+  const hint = how === "pr" ? pr?.remote && "Push to " + pr.remote : base ? "Merge into " + base : "Merge";
   const button = (
     <Button
       size="sm"
       className={pr ? "rounded-l-full rounded-r-none pr-2" : "rounded-full"}
       aria-description={reason || undefined}
-      title={reason ? undefined : how === "pr" ? (pr?.remote ? "Push to " + pr.remote : undefined) : base ? "Merge into " + base : "Merge"}
+      title={hint && !reason ? hint + " (M)" : undefined}
       disabled={disabled || merging}
       onClick={() => onMerge(how)}
     >

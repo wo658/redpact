@@ -19,6 +19,7 @@ import { deliveryStatus, mergeBlocker } from "./delivery-status";
 import { ChatPanel, type createChatStore } from "./chat-panel";
 import { ChangeRequest } from "./change-request";
 import { Button } from "@/components/ui/button";
+import { useShortcuts } from "@/hooks/use-shortcuts";
 import { imageUrl, useResource, type Read, type Write } from "./resource";
 
 export function ReviewDetail({
@@ -174,6 +175,12 @@ export function ReviewDetail({
       }
     }, "Full test run requested.");
   }
+  function pick(name: string) {
+    setTab(name);
+    setHistory(false);
+    setFile("");
+  }
+  useShortcuts({ o: () => pick("Overview"), d: () => pick("Diff"), t: () => pick("Tests") });
   function open(name: "Tests" | "Diff", filePath = "") {
     if (name === "Diff") {
       setFile(filePath);
@@ -234,15 +241,7 @@ export function ReviewDetail({
           )}
         </InlineAlert>
       )}
-      <Tabs
-        value={tab}
-        onValueChange={(name) => {
-          setTab(name);
-          setHistory(false);
-          setFile("");
-        }}
-        className="min-h-0 flex-1 gap-0"
-      >
+      <Tabs value={tab} onValueChange={pick} className="min-h-0 flex-1 gap-0">
         <ReviewToolbar
           base={base}
           disabled={!ready || busy}

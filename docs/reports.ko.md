@@ -45,6 +45,20 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   있습니다.
 - **Tests:** 실행 기록과 로그, 기준 브랜치와의 비교
 
+### 키보드 단축키
+
+| 키 | 동작 |
+| --- | --- |
+| `J` / `K` | 사이드바의 다음 / 이전 항목 열기 |
+| `O` / `D` / `T` | Overview, Diff, Tests 열기 |
+| `M` | **Merge**로 이동. `Enter`를 누르면 머지를 요청합니다 |
+| `⌘K` / `Ctrl+K` | 페이지와 worktree 검색 |
+| `⌘B` / `Ctrl+B` | 사이드바 보이기 / 숨기기 |
+
+한 글자 단축키는 글을 입력하는 동안, 대화상자나 메뉴가 열려 있는 동안, HTML
+보고서 안에 포커스가 있는 동안에는 동작하지 않습니다. 보고서 바깥을 클릭하면
+다시 쓸 수 있습니다. 한글 입력 상태에서도 같은 자리의 키로 동작합니다.
+
 ### 작업에 대해 묻기
 
 "Ask about this report"를 누르면 보고서 옆에 채팅이 열립니다. Redpact가

@@ -69,6 +69,7 @@ function ReviewRow({
   const date = review.updatedAt || review.report?.submittedAt;
   return (
     <button
+      data-sidebar-item="worktree"
       aria-label={name}
       title={name}
       aria-current={selected || undefined}

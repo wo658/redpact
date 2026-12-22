@@ -45,6 +45,21 @@ Select one to see:
   can also swipe between them or fade one into the other.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
+### Keyboard shortcuts
+
+| Key | What it does |
+| --- | --- |
+| `J` / `K` | Open the next or previous item in the sidebar |
+| `O` / `D` / `T` | Open Overview, Diff or Tests |
+| `M` | Move to **Merge**; press `Enter` to ask for the merge |
+| `⌘K` / `Ctrl+K` | Search pages and worktrees |
+| `⌘B` / `Ctrl+B` | Show or hide the sidebar |
+
+The single-letter keys are off while you type, while a dialog or menu is
+open, and while the focus is inside an HTML report: click outside the report
+to use them again. They follow the physical key when a non-Latin input source
+is on.
+
 ### Ask questions and request changes
 
 Open **Agent** beside **Merge**. The signed-in Claude Code CLI reads the
