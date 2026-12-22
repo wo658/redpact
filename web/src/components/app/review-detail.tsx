@@ -3,7 +3,7 @@ import { InlineAlert } from "@/components/ui/alert";
 // Reviews split view adapted from github.com/ln-dev7/circle (MIT, licenses/circle.txt).
 import { useState, useEffect, useRef } from "react";
 import { WorktreeHeader } from "./worktree-header";
-import { ReviewToolbar, type DeliverHow } from "./review-toolbar";
+import { ReviewToolbar, reviewTabs, type DeliverHow } from "./review-toolbar";
 import type { DeliveryOptions, StatusAnswer } from "@/api/generated/api";
 import { ReviewOverview } from "./review-overview";
 import { ReviewDiff } from "./review-diff";
@@ -19,6 +19,7 @@ import { deliveryStatus, mergeBlocker } from "./delivery-status";
 import { ChatPanel, type createChatStore } from "./chat-panel";
 import { ChangeRequest } from "./change-request";
 import { Button } from "@/components/ui/button";
+import { useShortcuts } from "@/hooks/use-shortcuts";
 import { imageUrl, useResource, type Read, type Write } from "./resource";
 
 export function ReviewDetail({
@@ -174,6 +175,12 @@ export function ReviewDetail({
       }
     }, "Full test run requested.");
   }
+  function pick(name: string) {
+    setTab(name);
+    setHistory(false);
+    setFile("");
+  }
+  useShortcuts(Object.fromEntries(reviewTabs.map((name, i) => ["alt+" + (i + 1), () => pick(name)])));
   function open(name: "Tests" | "Diff", filePath = "") {
     if (name === "Diff") {
       setFile(filePath);
@@ -234,15 +241,7 @@ export function ReviewDetail({
           )}
         </InlineAlert>
       )}
-      <Tabs
-        value={tab}
-        onValueChange={(name) => {
-          setTab(name);
-          setHistory(false);
-          setFile("");
-        }}
-        className="min-h-0 flex-1 gap-0"
-      >
+      <Tabs value={tab} onValueChange={pick} className="min-h-0 flex-1 gap-0">
         <ReviewToolbar
           base={base}
           disabled={!ready || busy}

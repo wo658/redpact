@@ -17,6 +17,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 import { ProjectSettings } from "./project-tools";
 import { useResource, type Read, type Write } from "./resource";
+import { shortcutLabel } from "@/hooks/use-shortcuts";
 import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar";
 import { label, pages, pageNames, type Navigation, type Workspace, type Tree } from "./navigation";
 
@@ -133,7 +134,14 @@ export function AppSidebar({
           >
             <SlidersHorizontal />
           </Button>
-          <Button size="icon-sm" aria-label="Search" title="Search (⌘K)" variant="outline" className="rounded-full" onClick={search}>
+          <Button
+            size="icon-sm"
+            aria-label="Search"
+            title={"Search (" + shortcutLabel("mod+K") + ")"}
+            variant="outline"
+            className="rounded-full"
+            onClick={search}
+          >
             <Search />
           </Button>
         </div>

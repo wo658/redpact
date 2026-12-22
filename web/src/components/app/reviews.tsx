@@ -1,6 +1,7 @@
 // Adapted from ln-dev7/circle, components/common/reviews (MIT, licenses/circle.txt).
 import { useState, type ReactNode } from "react";
 import { ChevronDown, GitPullRequest, GitMerge, ListFilter, GitPullRequestClosed, GitPullRequestDraft } from "lucide-react";
+import { shortcutLabel, useHeld, useShortcuts } from "@/hooks/use-shortcuts";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { label as branchLabel, type Tree, type Scope, isMerged } from "./navigation";
@@ -36,13 +37,24 @@ export function ReviewIcon({ tree }: { tree: Tree }) {
   return <GitPullRequestDraft aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />;
 }
 
-function ReviewGroup({ label, count, children }: { label: string; count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
+function ReviewGroup({
+  label,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className="mt-3">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={onToggle}
         aria-expanded={open}
         className="flex w-full items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
@@ -58,9 +70,12 @@ function ReviewRow({
   review,
   selected,
   multiple,
+  hint,
   select,
 }: {
   review: Tree;
+  // hint is the shortcut that opens the row, shown in place of its date.
+  hint?: string;
   selected: boolean;
   multiple: boolean;
   select: (t: Tree) => void;
@@ -83,7 +98,8 @@ function ReviewRow({
           <span className="block truncate text-xs text-muted-foreground group-aria-current/row:text-foreground">{review.repo}</span>
         )}
       </span>
-      {date && (
+      {hint && <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{hint}</kbd>}
+      {date && !hint && (
         <time className="hidden shrink-0 text-xs text-muted-foreground group-aria-current/row:text-foreground lg:inline" dateTime={date}>
           {new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
         </time>
@@ -106,9 +122,18 @@ export function Reviews({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
+  const [folded, setFolded] = useState<string[]>([]);
+  const held = useHeld("mod");
 
   const multiple = new Set(trees.map((t) => t.repoId)).size > 1;
   const items = trees.filter((t) => [t.repo, t.title, branchLabel(t), t.base].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const sections = Object.entries(groups).map(([key, title]) => ({ key, title, rows: items.filter((t) => sidebarGroup(t) === key) }));
+  const numbered = sections.flatMap(({ key, rows }) => (folded.includes(key) ? [] : rows)).slice(0, 9);
+  useShortcuts(Object.fromEntries(numbered.map((t, i) => ["mod+" + (i + 1), () => select(t)])));
+  function hint(tree: Tree) {
+    const index = held ? numbered.indexOf(tree) : -1;
+    return index < 0 ? undefined : shortcutLabel("mod+" + (index + 1));
+  }
   return (
     <section aria-label="Worktree list">
       <div className="flex items-center gap-1.5">
@@ -149,22 +174,28 @@ export function Reviews({
         />
       )}
       {!items.length && (trees.length > 0 || query) && <p className="p-2 text-sm text-muted-foreground">No matching worktrees</p>}
-      {Object.entries(groups).map(([key, title]) => {
-        const rows = items.filter((t) => sidebarGroup(t) === key);
-        return rows.length ? (
-          <ReviewGroup key={key} label={title} count={rows.length}>
+      {sections.map(({ key, title, rows }) =>
+        rows.length ? (
+          <ReviewGroup
+            key={key}
+            label={title}
+            count={rows.length}
+            open={!folded.includes(key)}
+            onToggle={() => setFolded((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]))}
+          >
             {rows.map((t) => (
               <ReviewRow
                 key={t.checkoutId}
                 review={t}
                 selected={selected?.checkoutId === t.checkoutId}
                 multiple={multiple}
+                hint={hint(t)}
                 select={select}
               />
             ))}
           </ReviewGroup>
-        ) : null;
-      })}
+        ) : null,
+      )}
     </section>
   );
 }

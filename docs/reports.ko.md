@@ -45,6 +45,23 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   있습니다.
 - **Tests:** 실행 기록과 로그, 기준 브랜치와의 비교
 
+### 키보드 단축키
+
+| Mac | Windows · Linux | 동작 |
+| --- | --- | --- |
+| `⌘1`–`⌘9` | `Ctrl+1`–`Ctrl+9` | 사이드바에서 그 번호의 worktree 열기 |
+| `⌥1` / `⌥2` / `⌥3` | `Alt+1` / `Alt+2` / `Alt+3` | Overview, Diff, Tests 열기 |
+| `⌘⏎` | `Ctrl+Enter` | **Merge**로 이동. `Enter`를 누르면 머지를 요청합니다 |
+| `⌘K` | `Ctrl+K` | 페이지와 worktree 검색 |
+| `⌘B` | `Ctrl+B` | 사이드바 보이기 / 숨기기 |
+
+`⌘`나 `Ctrl`을 누르고 있으면 worktree마다 번호가, `⌥`나 `Alt`를 누르고 있으면
+탭마다 번호가 보입니다. 번호는 사이드바에 보이는 순서대로 위에서부터 붙고,
+접힌 그룹은 건너뜁니다. worktree가 없는 번호는 원래대로 브라우저 탭을 바꿉니다.
+
+대화상자나 메뉴가 열려 있는 동안, HTML 보고서 안에 포커스가 있는 동안에는
+동작하지 않습니다. 보고서 바깥을 클릭하면 다시 쓸 수 있습니다.
+
 ### 작업에 대해 묻기
 
 "Ask about this report"를 누르면 보고서 옆에 채팅이 열립니다. Redpact가

@@ -45,6 +45,24 @@ Select one to see:
   can also swipe between them or fade one into the other.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
+### Keyboard shortcuts
+
+| Mac | Windows and Linux | What it does |
+| --- | --- | --- |
+| `⌘1`–`⌘9` | `Ctrl+1`–`Ctrl+9` | Open that worktree in the sidebar |
+| `⌥1` / `⌥2` / `⌥3` | `Alt+1` / `Alt+2` / `Alt+3` | Open Overview, Diff or Tests |
+| `⌘⏎` | `Ctrl+Enter` | Move to **Merge**; press `Enter` to ask for the merge |
+| `⌘K` | `Ctrl+K` | Search pages and worktrees |
+| `⌘B` | `Ctrl+B` | Show or hide the sidebar |
+
+Hold `⌘` or `Ctrl` to see the number of each worktree, and `⌥` or `Alt` to
+see the number of each tab. Worktrees are numbered from the top as the
+sidebar shows them; folded groups are skipped. A number with no worktree
+still switches browser tabs.
+
+The shortcuts are off while a dialog or menu is open and while the focus is
+inside an HTML report: click outside the report to use them again.
+
 ### Ask questions and request changes
 
 Open **Agent** beside **Merge**. The signed-in Claude Code CLI reads the
