@@ -55,8 +55,10 @@ const (
 	KeepRun Keep = "run"
 )
 
-// DefaultIdle is how long a session waits without a run before it stops.
-const DefaultIdle = 30 * time.Minute
+// DefaultIdle is how long a session waits without a run before it stops:
+// long enough to open a report, short enough that the databases of several
+// worktrees do not pile up in memory.
+const DefaultIdle = 10 * time.Minute
 
 // MinIdle is the shortest idle a session may ask for. The runtime looks for
 // idle sessions this often, so a shorter one would not be kept.

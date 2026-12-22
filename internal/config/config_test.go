@@ -216,8 +216,8 @@ func TestParseWorkspace(t *testing.T) {
 		!slices.Equal(w.Include, []string{"local.properties"}) || !w.Docker {
 		t.Fatalf("workspace = %+v", w)
 	}
-	if w.Keep != KeepSession || w.Idle != DefaultIdle {
-		t.Fatalf("keep = %q, idle = %v; want a session that stops after %v by default", w.Keep, w.Idle, DefaultIdle)
+	if w.Keep != KeepSession || w.Idle != 10*time.Minute {
+		t.Fatalf("keep = %q, idle = %v; want a session that stops after 10m by default", w.Keep, w.Idle)
 	}
 	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}, "workspace": {"image": "x", "keep": "run", "idle": "2h"}}`))
 	if err != nil || s.Workspace.Keep != KeepRun || s.Workspace.Idle != 2*time.Hour {
