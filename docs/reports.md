@@ -49,19 +49,21 @@ Select one to see:
 
 | Mac | Windows and Linux | What it does |
 | --- | --- | --- |
-| `⌘1`–`⌘9` | `Ctrl+1`–`Ctrl+9` | Open that worktree in the sidebar |
+| `J` / `K` | `J` / `K` | Open the next or previous worktree in the sidebar |
 | `⌥1` / `⌥2` / `⌥3` | `Alt+1` / `Alt+2` / `Alt+3` | Open Overview, Diff or Tests |
 | `⌘⏎` | `Ctrl+Enter` | Move to **Merge**; press `Enter` to ask for the merge |
 | `⌘K` | `Ctrl+K` | Search pages and worktrees |
 | `⌘B` | `Ctrl+B` | Show or hide the sidebar |
+| `?` | `?` | List the shortcuts |
 
-Hold `⌘` or `Ctrl` to see the number of each worktree, and `⌥` or `Alt` to
-see the number of each tab. Worktrees are numbered from the top as the
-sidebar shows them; folded groups are skipped. A number with no worktree
-still switches browser tabs.
+`J` and `K` follow the order of the sidebar and skip folded groups. Hold `⌥`
+or `Alt` to see the number of each tab. The keyboard button beside
+**Worktrees** opens the same list as `?`. Turn off **Single-key shortcuts**
+there if `J`, `K` and `?` get in your way; this browser remembers it.
 
-The shortcuts are off while a dialog or menu is open and while the focus is
-inside an HTML report: click outside the report to use them again.
+The shortcuts are off while you type, while a dialog or menu is open and
+while the focus is inside an HTML report: click outside the report to use
+them again. `⌘K` and `⌘B` also work while you type.
 
 ### Ask questions and request changes
 

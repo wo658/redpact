@@ -1,7 +1,7 @@
 // Adapted from ln-dev7/circle, components/common/reviews (MIT, licenses/circle.txt).
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, GitPullRequest, GitMerge, ListFilter, GitPullRequestClosed, GitPullRequestDraft } from "lucide-react";
-import { shortcutLabel, useHeld, useShortcuts } from "@/hooks/use-shortcuts";
+import { useShortcuts } from "@/hooks/use-shortcuts";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { label as branchLabel, type Tree, type Scope, isMerged } from "./navigation";
@@ -70,12 +70,9 @@ function ReviewRow({
   review,
   selected,
   multiple,
-  hint,
   select,
 }: {
   review: Tree;
-  // hint is the shortcut that opens the row, shown in place of its date.
-  hint?: string;
   selected: boolean;
   multiple: boolean;
   select: (t: Tree) => void;
@@ -87,6 +84,7 @@ function ReviewRow({
       aria-label={name}
       title={name}
       aria-current={selected || undefined}
+      data-checkout={review.checkoutId}
       type="button"
       onClick={() => select(review)}
       className="group/row flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-foreground/5 aria-current:bg-foreground/8"
@@ -98,8 +96,7 @@ function ReviewRow({
           <span className="block truncate text-xs text-muted-foreground group-aria-current/row:text-foreground">{review.repo}</span>
         )}
       </span>
-      {hint && <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{hint}</kbd>}
-      {date && !hint && (
+      {date && (
         <time className="hidden shrink-0 text-xs text-muted-foreground group-aria-current/row:text-foreground lg:inline" dateTime={date}>
           {new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
         </time>
@@ -123,19 +120,23 @@ export function Reviews({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
   const [folded, setFolded] = useState<string[]>([]);
-  const held = useHeld("mod");
+  const list = useRef<HTMLElement>(null);
 
   const multiple = new Set(trees.map((t) => t.repoId)).size > 1;
   const items = trees.filter((t) => [t.repo, t.title, branchLabel(t), t.base].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const sections = Object.entries(groups).map(([key, title]) => ({ key, title, rows: items.filter((t) => sidebarGroup(t) === key) }));
-  const numbered = sections.flatMap(({ key, rows }) => (folded.includes(key) ? [] : rows)).slice(0, 9);
-  useShortcuts(Object.fromEntries(numbered.map((t, i) => ["mod+" + (i + 1), () => select(t)])));
-  function hint(tree: Tree) {
-    const index = held ? numbered.indexOf(tree) : -1;
-    return index < 0 ? undefined : shortcutLabel("mod+" + (index + 1));
+  const shown = sections.flatMap(({ key, rows }) => (folded.includes(key) ? [] : rows));
+  function step(by: 1 | -1) {
+    const next = shown[shown.findIndex((t) => t.checkoutId === selected?.checkoutId) + by];
+    if (!next) {
+      return;
+    }
+    select(next);
+    list.current?.querySelector('[data-checkout="' + CSS.escape(next.checkoutId) + '"]')?.scrollIntoView({ block: "nearest" });
   }
+  useShortcuts({ j: () => step(1), k: () => step(-1) });
   return (
-    <section aria-label="Worktree list">
+    <section ref={list} aria-label="Worktree list">
       <div className="flex items-center gap-1.5">
         {(["Unmerged", "All"] as const).map((name) => (
           <Button
@@ -189,7 +190,6 @@ export function Reviews({
                 review={t}
                 selected={selected?.checkoutId === t.checkoutId}
                 multiple={multiple}
-                hint={hint(t)}
                 select={select}
               />
             ))}

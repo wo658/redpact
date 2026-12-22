@@ -14,6 +14,8 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  Element.prototype.scrollIntoView = vi.fn();
+  localStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -21,9 +23,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const codes: Record<string, string> = { Enter: "Enter", "¡": "Digit1" };
+const codes: Record<string, string> = { Enter: "Enter", "¡": "Digit1", "?": "Slash", ㅓ: "KeyJ" };
 function press(key: string, init: KeyboardEventInit = {}, target: Element = document.body) {
-  return fireEvent.keyDown(target, { key, code: codes[key] ?? "Digit" + key, ...init });
+  const code = codes[key] ?? (/^\d$/.test(key) ? "Digit" + key : "Key" + key.toUpperCase());
+  return fireEvent.keyDown(target, { key, code, ...init });
 }
 function onMac() {
   vi.spyOn(window.navigator, "platform", "get").mockReturnValue("MacIntel");
@@ -43,34 +46,71 @@ async function open(props: Partial<React.ComponentProps<typeof Dashboard>> = {})
   await screen.findByRole("tab", { name: "Overview" });
 }
 
-it.each([
-  ["Control", { ctrlKey: true }, { metaKey: true }, () => {}],
-  ["Command on a Mac", { metaKey: true }, { ctrlKey: true }, onMac],
-])("opens the numbered worktree with %s", async (_, modifier, other, platform) => {
-  platform();
+it("steps through the worktrees with J and K", async () => {
   await open();
   expect(current()).toBe(0);
-  press("2", other);
-  press("2");
+  press("k");
   expect(current()).toBe(0);
-  expect(press("2", modifier)).toBe(false);
+  press("j");
   expect(current()).toBe(1);
-  press("1", modifier);
-  expect(current()).toBe(0);
+  // A Korean input source reports its own letter for the J key.
+  press("ㅓ");
+  expect(current()).toBe(2);
+  press("k");
+  expect(current()).toBe(1);
+  for (const _ of rows()) {
+    press("j");
+  }
+  expect(current()).toBe(rows().length - 1);
 });
 
-it("numbers only the worktrees on screen", async () => {
+it("skips the worktrees of a folded group", async () => {
   await open();
   const third = rows()[2].getAttribute("title");
   fireEvent.click(screen.getByRole("button", { name: /^Blocked/ }));
-  press("2", { ctrlKey: true });
+  press("j");
   expect(rows()[current()].getAttribute("title")).toBe(third);
 });
 
-it("leaves a number without a worktree to the browser", async () => {
+it.each([
+  ["Control", { ctrlKey: true }, () => {}],
+  ["Command on a Mac", { metaKey: true }, onMac],
+])("leaves %s with a number or a letter to the browser", async (_, modifier, platform) => {
+  platform();
   await open();
-  expect(rows().length).toBeLessThan(9);
-  expect(press("9", { ctrlKey: true })).toBe(true);
+  expect(press("2", modifier)).toBe(true);
+  expect(press("j", modifier)).toBe(true);
+  expect(current()).toBe(0);
+});
+
+it("lists the shortcuts with ? and from the sidebar", async () => {
+  await open();
+  press("?", { shiftKey: true });
+  expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" }).textContent).toContain("Next or previous worktree");
+  press("j", {}, screen.getByRole("dialog"));
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(current()).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+  expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+});
+
+it("turns off the single keys and keeps the others", async () => {
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Single-key shortcuts" }));
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  press("j");
+  press("?", { shiftKey: true });
+  expect(current()).toBe(0);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  press("2", { altKey: true });
+  expect(selectedTab()).toBe("Alt+2");
+  cleanup();
+  await open();
+  press("j");
+  expect(current()).toBe(0);
 });
 
 it("opens the review tabs with Alt and a number", async () => {
@@ -107,7 +147,7 @@ it("shows why a blocked worktree cannot merge", async () => {
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Waiting for an updated report.");
 });
 
-it("switches worktrees while typing but leaves Alt and Enter to the text", async () => {
+it("leaves every key to the text while typing", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Agent" }));
   const message = screen.getByRole("textbox", { name: "Message" });
@@ -116,8 +156,10 @@ it("switches worktrees while typing but leaves Alt and Enter to the text", async
   message.focus();
   press("Enter", { ctrlKey: true }, message);
   expect(document.activeElement).toBe(message);
-  press("2", { ctrlKey: true }, message);
-  expect(current()).toBe(1);
+  press("j", {}, message);
+  press("?", { shiftKey: true }, message);
+  expect(current()).toBe(0);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("does nothing behind an open dialog", async () => {
@@ -127,13 +169,9 @@ it("does nothing behind an open dialog", async () => {
   expect(selectedTab()).toBe("Alt+1");
 });
 
-it("shows the numbers while the modifier is held", async () => {
+it("shows the tab numbers while Alt is held", async () => {
   await open();
   const hints = () => [...document.querySelectorAll("kbd")].map((hint) => hint.textContent);
-  expect(hints()).toEqual([]);
-  fireEvent.keyDown(document.body, { key: "Control", code: "ControlLeft", ctrlKey: true });
-  await waitFor(() => expect(hints().slice(0, 2)).toEqual(["Ctrl+1", "Ctrl+2"]));
-  fireEvent.keyUp(document.body, { key: "Control", code: "ControlLeft" });
   expect(hints()).toEqual([]);
   fireEvent.keyDown(document.body, { key: "Alt", code: "AltLeft", altKey: true });
   await waitFor(() => expect(hints()).toEqual(["Alt+1", "Alt+2", "Alt+3"]));
@@ -145,8 +183,8 @@ it("does not flash the numbers for other shortcuts", async () => {
   await open();
   vi.useFakeTimers();
   try {
-    fireEvent.keyDown(document.body, { key: "Control", code: "ControlLeft", ctrlKey: true });
-    fireEvent.keyDown(document.body, { key: "c", code: "KeyC", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Alt", code: "AltLeft", altKey: true });
+    fireEvent.keyDown(document.body, { key: "c", code: "KeyC", altKey: true });
     act(() => vi.advanceTimersByTime(2000));
     expect(document.querySelector("kbd")).toBeNull();
   } finally {

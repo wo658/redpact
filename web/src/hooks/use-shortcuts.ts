@@ -1,12 +1,36 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-// A shortcut is a modifier and a key, "mod+1" or "alt+1". mod is Command on a
-// Mac and Control elsewhere.
+// A shortcut is a single key, "j" or "?", or a modifier and a key, "alt+1".
+// mod is Command on a Mac and Control elsewhere. Command or Control with a
+// number is not used: browsers switch tabs with it.
 type Modifier = "mod" | "alt";
 
 const typing = "input, textarea, select, [contenteditable]";
 const overlay = '[role="dialog"], [role="menu"], [role="listbox"]';
 const holdMs = 300;
+const singleKeysKey = "redpact.singleKeys";
+
+// Speech input can set off single keys by accident, so people can turn them
+// off (WCAG 2.1.4). Each key press reads the choice, so it applies at once.
+export function singleKeysOn() {
+  try {
+    return localStorage.getItem(singleKeysKey) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setSingleKeys(on: boolean) {
+  try {
+    if (on) {
+      localStorage.removeItem(singleKeysKey);
+    } else {
+      localStorage.setItem(singleKeysKey, "off");
+    }
+  } catch {
+    // Without storage the keys stay on.
+  }
+}
 
 function isMac() {
   return /Mac|iPhone|iPad/.test(navigator.platform);
@@ -25,6 +49,30 @@ function modifierOf(event: KeyboardEvent): Modifier | undefined {
   return (isMac() ? event.metaKey : event.ctrlKey) ? "mod" : undefined;
 }
 
+// The single key an event types. A Korean or other non-Latin input source
+// reports its own letter in key, so the physical key stands in for it.
+function singleKeyOf(event: KeyboardEvent) {
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    return undefined;
+  }
+  if (event.key === "?") {
+    return "?";
+  }
+  if (event.shiftKey) {
+    return undefined;
+  }
+  return /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : event.code.replace(/^Key/, "").toLowerCase();
+}
+
+function shortcutOf(event: KeyboardEvent) {
+  const modifier = modifierOf(event);
+  if (modifier) {
+    // code, not key: Option+1 types ¡ on a Mac.
+    return modifier + "+" + event.code.replace(/^Digit/, "");
+  }
+  return singleKeysOn() ? singleKeyOf(event) : undefined;
+}
+
 export function shortcutLabel(shortcut: string) {
   const [modifier, key] = shortcut.split("+");
   if (isMac()) {
@@ -33,22 +81,18 @@ export function shortcutLabel(shortcut: string) {
   return (modifier === "mod" ? "Ctrl" : "Alt") + "+" + key;
 }
 
-// useShortcuts runs the action of a shortcut, unless a dialog or menu is open.
-// While the person types, only mod with a number still works: the others mean
-// something to the text field.
+// useShortcuts runs the action of a shortcut, unless the person is typing or
+// has a dialog or menu open.
 export function useShortcuts(actions: Record<string, () => void>) {
   const press = useEffectEvent((event: KeyboardEvent) => {
-    const modifier = modifierOf(event);
-    if (!modifier || event.defaultPrevented || event.isComposing || document.querySelector(overlay)) {
+    if (event.defaultPrevented || event.isComposing) {
       return;
     }
-    // code, not key: Option+1 types ¡ on a Mac.
-    const key = event.code.replace(/^Digit/, "");
-    const shortcut = modifier + "+" + key;
-    if (!Object.hasOwn(actions, shortcut)) {
+    if ((event.target instanceof Element && event.target.closest(typing)) || document.querySelector(overlay)) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest(typing) && (modifier === "alt" || key === "Enter")) {
+    const shortcut = shortcutOf(event);
+    if (!shortcut || !Object.hasOwn(actions, shortcut)) {
       return;
     }
     event.preventDefault();
