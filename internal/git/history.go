@@ -194,7 +194,7 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	for _, e := range entries {
 		oids = append(oids, e.oldOID, e.newOID)
 	}
-	blobs, err := readBlobs(ctx, repo, oids)
+	blobs, err := readBlobs(ctx, repo, oids, MaxFileBytes)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -202,10 +202,10 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	for _, e := range entries {
 		c := e.change
 		if c.Status != StatusAdded {
-			c.Old = blobLines(blobs, e.oldOID, e.oldMode)
+			c.Old, c.OldImage = blobSide(blobs, e.oldOID, e.oldMode)
 		}
 		if c.Status != StatusDeleted {
-			c.New = blobLines(blobs, e.newOID, e.newMode)
+			c.New, c.NewImage = blobSide(blobs, e.newOID, e.newMode)
 		}
 		files = append(files, c)
 	}
@@ -213,23 +213,38 @@ func treeChanges(ctx context.Context, repo string, limit int, trees ...string) (
 	return Changes{Files: files, Truncated: truncated, Stats: stats, Total: &total}, nil
 }
 
+// blob is an object's first bytes and its whole size.
+type blob struct {
+	data []byte
+	size int64
+}
+
+// blobSide returns one side of a change: its lines, or the picture it is.
+func blobSide(blobs map[string]blob, oid, mode string) ([]string, *Image) {
+	b, ok := blobs[oid]
+	if ok && b.size <= MaxImageBytes && ImageType(b.data) != "" {
+		return nil, &Image{Blob: oid, Size: b.size}
+	}
+	return blobLines(blobs, oid, mode), nil
+}
+
 // blobLines returns a blob's lines; submodule commits have none.
-func blobLines(blobs map[string][]byte, oid, mode string) []string {
+func blobLines(blobs map[string]blob, oid, mode string) []string {
 	if mode == "160000" || oid == zeroOID {
 		return nil
 	}
-	data, ok := blobs[oid]
+	b, ok := blobs[oid]
 	if !ok {
 		return nil
 	}
-	return Lines(data)
+	return Lines(b.data)
 }
 
 // readBlobs reads blobs with one `git cat-file --batch`. A blob larger than
-// MaxFileBytes is kept as MaxFileBytes+1 bytes so Lines refuses it; missing
-// objects and non-blobs are left out.
-func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]byte, error) {
-	blobs := map[string][]byte{}
+// limit is kept as limit+1 bytes, so Lines refuses one over MaxFileBytes;
+// missing objects and non-blobs are left out.
+func readBlobs(ctx context.Context, repo string, oids []string, limit int64) (map[string]blob, error) {
+	blobs := map[string]blob{}
 	var want []string
 	for _, oid := range oids {
 		if ValidSHA(oid) && oid != zeroOID && !slices.Contains(want, oid) {
@@ -268,7 +283,7 @@ func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]by
 			if err != nil {
 				return err
 			}
-			keep := min(size, MaxFileBytes+1)
+			keep := min(size, limit+1)
 			data := make([]byte, keep)
 			if _, err := io.ReadFull(r, data); err != nil {
 				return err
@@ -277,7 +292,7 @@ func readBlobs(ctx context.Context, repo string, oids []string) (map[string][]by
 				return err
 			}
 			if f[1] == "blob" {
-				blobs[f[0]] = data
+				blobs[f[0]] = blob{data: data, size: size}
 			}
 		}
 		return nil
@@ -329,7 +344,7 @@ func (CLI) File(ctx context.Context, repo, sha, path string) ([]string, bool, er
 		if !ok || name != path || len(f) != 3 || f[1] != "blob" {
 			continue
 		}
-		blobs, err := readBlobs(ctx, repo, []string{f[2]})
+		blobs, err := readBlobs(ctx, repo, []string{f[2]}, MaxFileBytes)
 		if err != nil {
 			return nil, false, err
 		}
@@ -465,7 +480,7 @@ func (c CLI) WorkingChanges(ctx context.Context, dir string, limit int) (Changes
 	for _, e := range entries {
 		oids = append(oids, e.oldOID)
 	}
-	blobs, err := readBlobs(ctx, root, oids)
+	blobs, err := readBlobs(ctx, root, oids, MaxFileBytes)
 	if err != nil {
 		return Changes{}, err
 	}

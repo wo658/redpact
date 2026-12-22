@@ -238,6 +238,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/changes", h.commitChanges)
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/tree", h.commitTree)
 	api.HandleFunc("GET /api/v1/repos/{repo}/commits/{sha}/files/{path...}", h.commitFile)
+	api.HandleFunc("GET /api/v1/repos/{repo}/images/{blob}", h.repoImage)
 
 	api.HandleFunc("GET /api/v1/runs/{id}", h.getRun)
 	api.HandleFunc("GET /api/v1/runs/{id}/testOutput", h.runAnswer)

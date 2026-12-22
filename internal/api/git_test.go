@@ -65,6 +65,37 @@ func TestGitEndpoints(t *testing.T) {
 	}
 }
 
+// A picture comes from the repository, so its address must never act as a
+// page of this origin, and its bytes never change under one blob ID.
+func TestImageEndpoint(t *testing.T) {
+	s := newServer(t, nil)
+	blob := strings.Repeat("a", 40)
+	resp := s.do(t, "GET", "/api/v1/repos/r1/images/"+blob, "", nil)
+	if body := readBody(t, resp); resp.StatusCode != 200 || body != "\x89PNG\r\n\x1a\n" {
+		t.Fatalf("image = %d %q, want 200 and its bytes", resp.StatusCode, body)
+	}
+	for name, want := range map[string]string{
+		"Content-Type":                 "image/png",
+		"X-Content-Type-Options":       "nosniff",
+		"Content-Security-Policy":      "sandbox; default-src 'none'",
+		"Cross-Origin-Resource-Policy": "same-origin",
+		"Cache-Control":                "private, max-age=31536000, immutable",
+	} {
+		if got := resp.Header.Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	for path, want := range map[string]int{
+		"/api/v1/repos/r1/images/HEAD":      400,
+		"/api/v1/repos/nope/images/" + blob: 404,
+	} {
+		resp := s.do(t, "GET", path, "", nil)
+		if body := readBody(t, resp); resp.StatusCode != want {
+			t.Errorf("GET %s = %d %s, want %d", path, resp.StatusCode, body, want)
+		}
+	}
+}
+
 // Revealing opens the known checkout's own folder, never a path a request
 // names.
 func TestReveal(t *testing.T) {
@@ -155,6 +186,13 @@ func (fakeRepos) File(_ context.Context, id, sha, path string) (git.File, error)
 		return git.File{}, checkout.ErrInvalid
 	}
 	return git.File{Path: path, Lines: []string{"x"}}, checkSHA(sha)
+}
+
+func (fakeRepos) Image(_ context.Context, id, blob string) ([]byte, error) {
+	if id != "r1" {
+		return nil, checkout.ErrNotFound
+	}
+	return []byte("\x89PNG\r\n\x1a\n"), checkSHA(blob)
 }
 
 func (fakeRepos) CheckoutChanges(_ context.Context, id string) (git.Changes, error) {

@@ -93,6 +93,7 @@ func TestCommitRequests(t *testing.T) {
 		"changes": func(repo, sha string) error { _, err := s.CommitChanges(ctx, repo, sha); return err },
 		"tree":    func(repo, sha string) error { _, err := s.Tree(ctx, repo, sha); return err },
 		"file":    func(repo, sha string) error { _, err := s.File(ctx, repo, sha, "a.txt"); return err },
+		"image":   func(repo, blob string) error { _, err := s.Image(ctx, repo, blob); return err },
 	}
 	tests := []struct {
 		name string
@@ -355,6 +356,10 @@ func (g *fakeBoardGit) File(_ context.Context, repo, s, path string) ([]string, 
 		return nil, false, nil
 	}
 	return []string{"x"}, true, nil
+}
+
+func (g *fakeBoardGit) Image(_ context.Context, repo, blob string) ([]byte, bool, error) {
+	return []byte("png"), blob == sha, nil
 }
 
 func (g *fakeBoardGit) Log(_ context.Context, dir, base string, limit int) ([]git.Commit, error) {

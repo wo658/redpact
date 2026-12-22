@@ -28,6 +28,7 @@ type BoardGit interface {
 	CommitChanges(ctx context.Context, repo, sha string, limit int) (git.Changes, error)
 	Tree(ctx context.Context, repo, sha string, limit int) (git.Tree, error)
 	File(ctx context.Context, repo, sha, path string) ([]string, bool, error)
+	Image(ctx context.Context, repo, blob string) ([]byte, bool, error)
 	Log(ctx context.Context, dir, base string, limit int) ([]git.Commit, error)
 	WorkingChanges(ctx context.Context, dir string, limit int) (git.Changes, error)
 	// BranchChanges returns what the branch in dir committed since it left
@@ -246,6 +247,26 @@ func (s *Service) File(ctx context.Context, id, sha, path string) (git.File, err
 		return git.File{}, fmt.Errorf("%w: no such file at that commit", ErrNotFound)
 	}
 	return git.File{Path: path, Lines: lines}, nil
+}
+
+// Image returns the bytes of a picture stored in a repository, named by its
+// Git blob as Changes lists it.
+func (s *Service) Image(ctx context.Context, id, blob string) ([]byte, error) {
+	if !git.ValidSHA(blob) {
+		return nil, fmt.Errorf("%w: an image must be a full 40-character lowercase ID", ErrInvalid)
+	}
+	c, err := s.anyCheckout(id)
+	if err != nil {
+		return nil, err
+	}
+	data, found, err := s.git.Image(ctx, c.Repo, blob)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, fmt.Errorf("%w: no such image", ErrNotFound)
+	}
+	return data, nil
 }
 
 func (s *Service) checkout(id string) (evidence.Checkout, error) {

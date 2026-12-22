@@ -19,6 +19,7 @@ type Repos interface {
 	CommitChanges(ctx context.Context, id, sha string) (git.Changes, error)
 	Tree(ctx context.Context, id, sha string) (git.Tree, error)
 	File(ctx context.Context, id, sha, path string) (git.File, error)
+	Image(ctx context.Context, id, blob string) ([]byte, error)
 	CheckoutChanges(ctx context.Context, id string) (git.Changes, error)
 	CheckoutTree(ctx context.Context, id string) (git.Tree, error)
 	CheckoutFile(ctx context.Context, id, path string) (git.File, error)
@@ -82,6 +83,25 @@ func (h *handler) commitTree(w http.ResponseWriter, r *http.Request) {
 func (h *handler) commitFile(w http.ResponseWriter, r *http.Request) {
 	v, err := h.Repos.File(r.Context(), r.PathValue("repo"), r.PathValue("sha"), r.PathValue("path"))
 	writeGit(w, v, err)
+}
+
+// repoImage serves a picture a branch may have brought in, which Redpact did
+// not write: the CSP and nosniff keep its address from acting as a page.
+func (h *handler) repoImage(w http.ResponseWriter, r *http.Request) {
+	data, err := h.Repos.Image(r.Context(), r.PathValue("repo"), r.PathValue("blob"))
+	if err != nil {
+		writeGit(w, nil, err)
+		return
+	}
+	head := w.Header()
+	head.Set("Content-Type", git.ImageType(data))
+	head.Set("X-Content-Type-Options", "nosniff")
+	head.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	head.Set("Cross-Origin-Resource-Policy", "same-origin")
+	// A blob ID names its bytes, so they never change.
+	head.Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 func (h *handler) checkoutChanges(w http.ResponseWriter, r *http.Request) {

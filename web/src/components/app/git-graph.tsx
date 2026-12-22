@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { CommitFiles } from "./commit-files";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { FileDiff } from "./file-diff";
-import { readApi, useResource, type Read } from "./resource";
+import { imageUrl, readApi, useResource, type Read } from "./resource";
 import type { Graph, Commit, Tree, File, Changes } from "@/api/generated/git";
 
 const colors = Array.from({ length: 8 }, (_, i) => "var(--git-lane-" + (i + 1) + ")");
@@ -245,7 +245,7 @@ export function CommitDetail({
         )}
       </TabsList>
       <TabsContent value="Changes" className="min-h-0 overflow-hidden">
-        <CommitChanges key={path} changes={changes} />
+        <CommitChanges key={path} changes={changes} imageSource={(blob) => imageUrl(repoId, blob)} />
       </TabsContent>
       <TabsContent value="files" className="min-h-0 overflow-hidden">
         <FileViewer key={path} path={path} read={read} />
@@ -273,7 +273,13 @@ export function CommitDetail({
   );
 }
 
-function CommitChanges({ changes }: { changes: ReturnType<typeof useResource<Changes>> }) {
+function CommitChanges({
+  changes,
+  imageSource,
+}: {
+  changes: ReturnType<typeof useResource<Changes>>;
+  imageSource: (blob: string) => string;
+}) {
   const [picked, pick] = useState("");
   const counts = useMemo(() => new Map(changes.data?.stats?.map((stat) => [stat.path, stat])), [changes.data]);
   if (changes.loading) {
@@ -289,7 +295,7 @@ function CommitChanges({ changes }: { changes: ReturnType<typeof useResource<Cha
   const file = files.find((item) => item.path === picked) ?? files[0];
   return (
     <CommitFiles counts={counts} entries={files} selected={file.path} onSelect={pick} truncated={changes.data.truncated}>
-      <FileDiff key={file.path} stat={counts.get(file.path)} file={file} initial wrap />
+      <FileDiff key={file.path} stat={counts.get(file.path)} file={file} initial wrap imageSource={imageSource} />
     </CommitFiles>
   );
 }
