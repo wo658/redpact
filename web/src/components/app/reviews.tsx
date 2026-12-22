@@ -1,5 +1,5 @@
 // Adapted from ln-dev7/circle, components/common/reviews (MIT, licenses/circle.txt).
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ChevronDown, GitPullRequest, GitMerge, ListFilter, GitPullRequestClosed, GitPullRequestDraft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -36,8 +36,28 @@ export function ReviewIcon({ tree }: { tree: Tree }) {
   return <GitPullRequestDraft aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />;
 }
 
-function ReviewGroup({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+// A group draws this many rows at a time, so thousands of worktrees do not slow the sidebar.
+const pageSize = 50;
+
+function ReviewGroup({
+  label,
+  rows,
+  selected,
+  multiple,
+  select,
+}: {
+  label: string;
+  rows: Tree[];
+  selected?: Tree;
+  multiple: boolean;
+  select: (t: Tree) => void;
+}) {
   const [open, setOpen] = useState(true);
+  const [limit, setLimit] = useState(pageSize);
+  const isSelected = (t: Tree) => t.checkoutId === selected?.checkoutId;
+  // The selected worktree stays in the list even when it is past the limit.
+  const shown = rows.filter((t, i) => i < limit || isSelected(t));
+  const next = rows.slice(limit, limit + pageSize).filter((t) => !isSelected(t)).length;
   return (
     <div className="mt-3">
       <button
@@ -47,10 +67,21 @@ function ReviewGroup({ label, count, children }: { label: string; count: number;
         className="flex w-full items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         {label}
-        <span className="font-normal opacity-70">{count}</span>
+        <span className="font-normal opacity-70">{rows.length}</span>
         <ChevronDown className={open ? "size-3" : "size-3 -rotate-90"} />
       </button>
-      {open && children}
+      {open && shown.map((t) => <ReviewRow key={t.checkoutId} review={t} selected={isSelected(t)} multiple={multiple} select={select} />)}
+      {open && next > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start px-2 text-[13px] font-normal text-muted-foreground"
+          aria-label={"Show " + next + " more in " + label}
+          onClick={() => setLimit(limit + pageSize)}
+        >
+          Show {next} more
+        </Button>
+      )}
     </div>
   );
 }
@@ -152,17 +183,7 @@ export function Reviews({
       {Object.entries(groups).map(([key, title]) => {
         const rows = items.filter((t) => sidebarGroup(t) === key);
         return rows.length ? (
-          <ReviewGroup key={key} label={title} count={rows.length}>
-            {rows.map((t) => (
-              <ReviewRow
-                key={t.checkoutId}
-                review={t}
-                selected={selected?.checkoutId === t.checkoutId}
-                multiple={multiple}
-                select={select}
-              />
-            ))}
-          </ReviewGroup>
+          <ReviewGroup key={key} label={title} rows={rows} selected={selected} multiple={multiple} select={select} />
         ) : null;
       })}
     </section>

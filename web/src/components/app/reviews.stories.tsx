@@ -16,3 +16,15 @@ export const MultipleRepositories: Story = {
   args: { trees: ["server", "web-console"].map((repo) => ({ ...rows[0], repo, repoId: repo, checkoutId: repo, title: rows[0].branch })) },
 };
 export const Empty: Story = { args: { trees: [] } };
+const idle = rows.find((row) => row.group === "idle") ?? rows[0];
+export const ManyWorktrees: Story = {
+  args: {
+    trees: [
+      ...Array.from({ length: 120 }, (_, i) => {
+        const branch = "feat/idle-" + (i + 1);
+        return { ...idle, group: "idle" as const, checkoutId: branch, branch, title: branch };
+      }),
+      { ...rows[0], group: "blocked" as const, checkoutId: "fix/blocked", branch: "fix/blocked", title: "fix/blocked" },
+    ],
+  },
+};
