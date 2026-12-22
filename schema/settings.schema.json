@@ -88,7 +88,7 @@
         "include": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Paths Git ignores that the tests still need, relative to the repository root, copied in every run. Keep secrets in local values instead." },
         "docker": { "type": "boolean", "default": false, "description": "Mounts the Docker engine's socket, for tests that start containers themselves." },
         "keep": { "enum": ["session", "run"], "default": "session", "description": "session: the worktree's workspace and service containers stay running between runs, for a person to review, until the work is merged into its base branch; a full run makes them anew. run: they are removed when each run ends." },
-        "idle": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$", "default": "30m", "description": "How long a session waits without a run before its containers stop; the next run starts them again. Only keep: session reads it." }
+        "idle": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$", "default": "30m", "description": "How long a session waits without a run before its containers stop, 5m at the shortest; the next run starts them again. Redpact looks every 5 minutes. Only keep: session reads it." }
       }
     },
     "default": {

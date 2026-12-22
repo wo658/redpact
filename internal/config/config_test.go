@@ -223,6 +223,10 @@ func TestParseWorkspace(t *testing.T) {
 	if err != nil || s.Workspace.Keep != KeepRun || s.Workspace.Idle != 2*time.Hour {
 		t.Fatalf("workspace = %+v, %v", s.Workspace, err)
 	}
+	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}, "workspace": {"image": "x", "idle": "5m"}}`))
+	if err != nil || s.Workspace.Idle != MinIdle {
+		t.Fatalf("the shortest idle: %+v, %v", s.Workspace, err)
+	}
 	s, _, err = Parse([]byte(`{"tests": {"u": {"mode": "in-process", "command": "x"}}}`))
 	if err != nil || s.Workspace != nil {
 		t.Fatalf("without workspace: %+v, %v; want nil: tests run on the host", s.Workspace, err)
@@ -239,6 +243,7 @@ func TestParseRejectsWorkspace(t *testing.T) {
 		{"unknown keep", `{"image": "x", "keep": "forever"}`, "workspace.keep"},
 		{"bad idle", `{"image": "x", "idle": "soon"}`, "workspace.idle"},
 		{"zero idle", `{"image": "x", "idle": "0s"}`, "workspace.idle"},
+		{"idle below the shortest", `{"image": "x", "idle": "4m59s"}`, "at least 5m"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

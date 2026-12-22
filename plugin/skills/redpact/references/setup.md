@@ -162,7 +162,7 @@ all required tools when the checks need more.
 - `keep`: `session` (default) keeps the workspace and its container services
   for this worktree. Set `run` for disposable containers.
 - `idle`: how long an unused session runs before its containers stop
-  (default `30m`). A later run restarts them with their data.
+  (default `30m`, at least `5m`). A later run restarts them with their data.
 - `cache`: absolute paths outside `/workspace` where the build tool keeps
   downloads (`/root/.gradle`, `/root/.m2`, `/root/.npm`), kept between runs.
 - `include`: files Git ignores that the tests need. Keep secrets in local

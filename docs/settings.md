@@ -86,7 +86,8 @@ Every command also gets `REDPACT_SCOPE` (`change`, `full` or `named`),
 New setup chooses an image from the build files and saves it when you leave
 `workspace` out. By default (`keep: "session"`) the workspace and its
 service containers stay up after a run so a reviewer can use them; they
-stop after `idle` (30 minutes by default) and start again on the next run.
+stop after `idle` (30 minutes by default, 5 at the shortest) and start again
+on the next run. Redpact looks for idle containers every 5 minutes.
 `keep: "run"` removes them when each run ends. `redpact release` removes a
 worktree's containers and volume early.
 
