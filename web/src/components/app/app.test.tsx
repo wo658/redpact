@@ -92,7 +92,7 @@ it("requests the reviewed version and target only on an explicit merge", async (
   fireEvent.click(screen.getByRole("button", { name: "Merge" }));
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "merge", into: "main" });
   const message = await screen.findByText("Merge requested.");
-  expect(screen.getByRole("button", { name: "All", pressed: true })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Unmerged", pressed: true })).toBeDefined();
   expect(message.closest("[data-sonner-toast]")).not.toBeNull();
 });
 const origin = "git@github.com:acme/waitlist.git";
