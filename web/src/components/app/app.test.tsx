@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { composeStories } from "@storybook/react-vite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as stories from "./pages/worktree.stories";
@@ -14,6 +14,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   document.documentElement.classList.remove("dark");
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
 it("keeps the conversation across tabs and isolates worktrees", async () => {
@@ -82,6 +84,76 @@ it("clears checkout selection when switching projects", async () => {
   fireEvent.click(await screen.findByRole("menuitemradio", { name: "Parent app" }));
   expect(await within(screen.getByRole("main")).findByText("No unmerged worktrees")).toBeDefined();
   expect(screen.queryByRole("button", { name: "fix/duplicate-signup" })).toBeNull();
+});
+
+// stubProjects serves two projects, whose order the test may change, and the
+// event stream that makes the app read them again.
+function stubProjects() {
+  const stream = Object.assign(new EventTarget(), { close: vi.fn() });
+  vi.stubGlobal("EventSource", function EventStream() {
+    return stream;
+  });
+  const alpha = { id: "a", name: "Alpha", repos: [] };
+  const beta = { id: "b", name: "Beta", repos: [] };
+  const served = { projects: [alpha, beta], reads: 0 };
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/projects")) {
+      served.reads++;
+      return Response.json(served.projects);
+    }
+    return Response.json(url.includes("/inbox") ? { rows: [] } : {});
+  });
+  async function reorder() {
+    served.projects = [beta, alpha];
+    const before = served.reads;
+    stream.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "merge.state" }) }));
+    await waitFor(() => expect(served.reads).toBeGreaterThan(before));
+    await act(async () => {});
+  }
+  return { reorder };
+}
+
+async function pickProject(name: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: /Switch project/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name }));
+}
+
+it("stays on the project shown first when a merge reorders the projects", async () => {
+  const { App } = await import("./app");
+  const { reorder } = stubProjects();
+  render(<App />);
+  await screen.findByRole("button", { name: /Switch project.*Alpha/ });
+  await reorder();
+  expect(screen.getByRole("button", { name: /Switch project.*Alpha/ })).toBeDefined();
+});
+
+it("opens the picked project again after a reload", async () => {
+  const { App } = await import("./app");
+  stubProjects();
+  const { unmount } = render(<App />);
+  await pickProject("Beta");
+  unmount();
+  render(<App />);
+  expect(await screen.findByRole("button", { name: /Switch project.*Beta/ })).toBeDefined();
+});
+
+it("reloads a tab on its own project when another tab picked a different one", async () => {
+  const { App } = await import("./app");
+  stubProjects();
+  const { unmount } = render(<App />);
+  await pickProject("Beta");
+  unmount();
+  localStorage.setItem("redpact.project", "a");
+  render(<App />);
+  expect(await screen.findByRole("button", { name: /Switch project.*Beta/ })).toBeDefined();
+});
+
+it("opens the first project when the saved one is gone", async () => {
+  const { App } = await import("./app");
+  stubProjects();
+  localStorage.setItem("redpact.project", "removed");
+  render(<App />);
+  expect(await screen.findByRole("button", { name: /Switch project.*Alpha/ })).toBeDefined();
 });
 
 it("closes the mobile drawer on selection", async () => {

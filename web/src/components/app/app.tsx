@@ -26,6 +26,28 @@ function linkedResource() {
   return /^#\/((?:runs|reports)\/[A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1] ?? "";
 }
 
+const projectKey = "redpact.project";
+
+// The tab's own project comes first, so a reload does not follow what another
+// tab opened; a new tab starts on the project opened last.
+function savedProject() {
+  try {
+    return sessionStorage.getItem(projectKey) ?? localStorage.getItem(projectKey) ?? "";
+  } catch {
+    // Browser storage can be unavailable in private sessions.
+    return "";
+  }
+}
+
+function saveProject(id: string) {
+  try {
+    sessionStorage.setItem(projectKey, id);
+    localStorage.setItem(projectKey, id);
+  } catch {
+    // Keep the project for this session even when storage is disabled.
+  }
+}
+
 function initialDark(runtime: boolean) {
   if (runtime) {
     try {
@@ -62,7 +84,12 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   const runId = link.startsWith("runs/") ? link.slice(5) : "";
   const linked = useResource<View | { checkoutId: string }>(read, link, revision);
   const owner = useResource<Checkout>(read, linked.data?.checkoutId ? "checkouts/" + escapeId(linked.data.checkoutId) : "", revision);
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(() => (read === readApi ? savedProject() : ""));
+  useEffect(() => {
+    if (read === readApi && projectId) {
+      saveProject(projectId);
+    }
+  }, [read, projectId]);
   const [repoId, setRepoId] = useState("");
   const [page, setPage] = useState<Navigation["page"]>(initialCheckout ? "Work" : "Inbox");
   const [checkout, setCheckout] = useState(initialCheckout);
@@ -79,6 +106,11 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   const project = link
     ? projects.data?.find((p) => p.id === owner.data?.projectId)
     : (projects.data?.find((p) => p.id === projectId) ?? projects.data?.[0]);
+  // Hold the project shown first as if it were picked, so a change in the
+  // list does not swap it for another.
+  if (!link && !projectId && project) {
+    setProjectId(project.id);
+  }
   const scope = link ? "All" : filter;
   // The whole inbox, not ?scope=unmerged: the worktree being looked at stays
   // in Unmerged after it is merged, so its row has to arrive with the rest.
