@@ -306,6 +306,32 @@ func TestProjectsIgnoreRelativeLocationsAndRepeatedNames(t *testing.T) {
 	}
 }
 
+// Checkouts come most recently updated first, so a merge moves its
+// repository up; the projects must not move with it.
+func TestProjectsKeepTheirOrderWhenACheckoutIsUpdated(t *testing.T) {
+	a := evidence.Checkout{ID: "c1", RepoID: "r1", Repo: "/src/alpha", Path: "/wt/c1"}
+	b := evidence.Checkout{ID: "c2", RepoID: "r2", Repo: "/src/beta", Path: "/wt/c2"}
+	other := evidence.Checkout{ID: "c3", RepoID: "r3", Repo: "/work/alpha", Path: "/wt/c3"}
+	for name, checkouts := range map[string]fakeCheckouts{
+		"alpha updated last": {a, b, other},
+		"beta updated last":  {b, other, a},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := NewService(&fakeBoardGit{}, fakeFiles{}, checkouts).Projects(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, p := range got {
+				ids = append(ids, p.ID)
+			}
+			if !slices.Equal(ids, []string{"r1", "r3", "r2"}) {
+				t.Fatalf("projects = %v, want them by name, then path", ids)
+			}
+		})
+	}
+}
+
 func TestProjectOf(t *testing.T) {
 	s := listedService()
 	if got := s.ProjectOf(context.Background(), "/r1"); got != "shop" {

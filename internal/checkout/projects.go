@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -123,7 +124,7 @@ func ownersOf(lists []listed) map[string]string {
 }
 
 // Projects returns the projects kept in lists, by name, then each known
-// repository in no list as a project of its own.
+// repository in no list as a project of its own, also by name.
 func (s *Service) Projects(ctx context.Context) ([]Project, error) {
 	return projectsOf(s.checkouts.List(), s.lists(ctx)), nil
 }
@@ -141,6 +142,11 @@ func projectsOf(all []evidence.Checkout, lists []listed) []Project {
 		known[c.Repo] = ProjectRepo{ID: c.RepoID, Name: filepath.Base(c.Repo), Path: c.Repo, Known: true}
 		order = append(order, c.Repo)
 	}
+	// Checkouts come most recently updated first; keeping that order would
+	// reshuffle the projects on every commit and merge.
+	slices.SortFunc(order, func(a, b string) int {
+		return cmp.Or(cmp.Compare(known[a].Name, known[b].Name), cmp.Compare(a, b))
+	})
 	owners := ownersOf(lists)
 	projects := []Project{}
 	for _, l := range lists {
