@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { diffArrays } from "diff";
@@ -102,6 +102,10 @@ function change(file: FileChange) {
   };
 }
 
+// heights remembers how tall each report was, so opening it again does not show
+// it clipped until the frame has measured itself.
+const heights = new Map<string, string>();
+
 async function noChanges() {
   return null;
 }
@@ -122,6 +126,7 @@ export function ReportDocument({
   read?: Read;
   open: (name: "Diff", path: string) => void;
 }) {
+  const id = tree.checkoutId + "@" + version;
   const frame = useRef<HTMLIFrameElement>(null);
   const result = useResource<Changes>(
     read ?? noChanges,
@@ -157,6 +162,7 @@ export function ReportDocument({
         if (Number.isFinite(height) && height > 0) {
           // Bound legacy reports whose content grows with the viewport.
           frame.current.style.height = Math.min(Math.ceil(height), 50000) + "px";
+          heights.set(id, frame.current.style.height);
         }
         return;
       }
@@ -170,16 +176,24 @@ export function ReportDocument({
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [files, open, tree.files]);
-  const changes = useMemo(() => files?.map(change), [files]);
-  if (result.loading) {
-    return <p>Loading report…</p>;
+  }, [id, files, open, tree.files]);
+  // A new document reloads the frame, which blanks the report and loses the
+  // reader's place. The state and facts move on while a merge runs, so a
+  // version keeps the document it was opened with.
+  const [shown, setShown] = useState<{ id: string; text: string; srcDoc: string }>();
+  let srcDoc = shown?.id === id && shown.text === text ? shown.srcDoc : undefined;
+  if (srcDoc === undefined) {
+    if (result.loading) {
+      return <p>Loading report…</p>;
+    }
+    const changes = files?.map(change);
+    const data = JSON.stringify({ version, state, facts, changes: changes && !changes.includes(null) ? changes : null }).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    srcDoc = `<!doctype html><html data-theme="${initialTheme.theme}"><meta http-equiv="Content-Security-Policy" content="${csp}"><style id="rp-theme">${initialTheme.css}</style><style>${styles}</style><script>window.redpact=${data};${bridge}</script>${text}`;
+    setShown({ id, text, srcDoc });
   }
-  const data = JSON.stringify({ version, state, facts, changes: changes && !changes.includes(null) ? changes : null }).replaceAll(
-    "<",
-    "\\u003c",
-  );
-  const srcDoc = `<!doctype html><html data-theme="${initialTheme.theme}"><meta http-equiv="Content-Security-Policy" content="${csp}"><style id="rp-theme">${initialTheme.css}</style><style>${styles}</style><script>window.redpact=${data};${bridge}</script>${text}`;
   const label = expanded ? "Restore report" : "Expand report";
   return (
     <section ref={section} className={expanded ? "overflow-y-auto bg-background px-8 pb-8" : "min-w-0"}>
@@ -203,6 +217,7 @@ export function ReportDocument({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         className="block w-full border-0"
+        style={{ height: heights.get(id) }}
         onLoad={syncTheme}
         srcDoc={srcDoc}
       />
