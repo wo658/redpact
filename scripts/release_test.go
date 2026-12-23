@@ -105,6 +105,43 @@ func TestNextVersion(t *testing.T) {
 	}
 }
 
+func TestEdgeVersion(t *testing.T) {
+	r := newRepo(t)
+	r.commit("feat: start")
+	steps := []struct {
+		name   string
+		commit string
+		tag    string
+		want   string // empty: nothing to publish
+	}{
+		{name: "before the first release", want: "v0.1.0-edge.1"},
+		{name: "nothing since the release", tag: "v0.1.0", want: ""},
+		{name: "only a chore", commit: "chore: bump tools", want: ""},
+		{name: "a fix", commit: "fix: a", want: "v0.1.1-edge.2"},
+		{name: "a chore still counts up", commit: "docs: b", want: "v0.1.1-edge.3"},
+		{name: "a feature raises the version", commit: "feat: c", want: "v0.2.0-edge.4"},
+		{name: "after the next release", tag: "v0.2.0", want: ""},
+		{name: "the count starts over", commit: "fix: d", want: "v0.2.1-edge.1"},
+	}
+	for _, s := range steps {
+		if s.commit != "" {
+			r.commit(s.commit)
+		}
+		if s.tag != "" {
+			r.git("tag", s.tag)
+		}
+		// The rolling tag is no release and must not change the number.
+		r.git("tag", "-f", "edge")
+		got, err := r.run("edge-version.sh")
+		if err != nil {
+			t.Fatalf("%s: edge-version.sh: %v\n%s", s.name, err, got)
+		}
+		if got != s.want {
+			t.Errorf("%s: edge version = %q, want %q", s.name, got, s.want)
+		}
+	}
+}
+
 func TestCheckCommits(t *testing.T) {
 	tests := []struct {
 		name    string

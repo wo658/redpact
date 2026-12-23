@@ -163,7 +163,9 @@ func (w *Watch) load() {
 		return
 	}
 	w.loaded = true
-	if latest, at, err := w.Memory.Load(); err == nil {
+	// A check from before the person changed channels says nothing about
+	// this one.
+	if latest, at, err := w.Memory.Load(); err == nil && isEdge(latest) == isEdge(w.Service.Current) {
 		w.latest, w.at = latest, at
 	}
 }

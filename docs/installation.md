@@ -34,7 +34,7 @@ Two environment variables change what it does:
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `REDPACT_INSTALL_DIR` | `~/.local/bin` | The folder to install into. |
-| `REDPACT_VERSION` | `latest` | The release tag to install, for example `v0.1.0`. |
+| `REDPACT_VERSION` | `latest` | The release tag to install, for example `v0.1.0`, or `edge` for the [newest build of `main`](#edge-builds). |
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_INSTALL_DIR=/usr/local/bin sh
@@ -72,9 +72,6 @@ Install Redpact and set it up for this repository.
 
 ## Updates
 
-Every change to `main` that adds a feature or fixes a bug is released as the
-next version.
-
 - **Dashboard:** Redpact looks for a new release once a day and shows
   "Update available" in the sidebar. Install it from Settings → Machine.
 - **Terminal:** `redpact update` installs the newest release.
@@ -84,6 +81,22 @@ A running runtime restarts on the new release once its runs end.
 
 Releases follow SemVer from `v0.1.0`. Before 1.0, a minor release may change
 commands or settings.
+
+### Edge builds
+
+Edge is the newest build of `main`. It is replaced every time a feature or a
+fix is merged, before that change is part of a release, so it may be less
+stable. Install it by setting `REDPACT_VERSION`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_VERSION=edge sh
+```
+
+An edge build has a version such as `v0.2.0-edge.4`. The dashboard and
+`redpact update` then offer the next edge build instead of the next release.
+To go back to releases, run the install script again without
+`REDPACT_VERSION`. That release may be older than the edge build you had, and
+may not read data the newer build wrote.
 
 ## Other ways to install
 

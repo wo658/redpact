@@ -33,7 +33,7 @@ redpact version
 | 변수 | 기본값 | 효과 |
 | --- | --- | --- |
 | `REDPACT_INSTALL_DIR` | `~/.local/bin` | 설치할 폴더 |
-| `REDPACT_VERSION` | `latest` | 설치할 릴리스 태그. 예: `v0.1.0` |
+| `REDPACT_VERSION` | `latest` | 설치할 릴리스 태그. 예: `v0.1.0`. `edge`로 두면 [`main`의 최신 빌드](#edge-빌드)를 설치 |
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_INSTALL_DIR=/usr/local/bin sh
@@ -70,8 +70,6 @@ Install Redpact and set it up for this repository.
 
 ## 업데이트
 
-`main`에 기능을 더하거나 버그를 고친 변경은 모두 다음 버전으로 릴리스됩니다.
-
 - **대시보드:** 하루에 한 번 새 릴리스를 확인하고, 있으면 사이드바에
   "Update available"을 표시합니다. Settings → Machine에서 설치합니다.
 - **터미널:** `redpact update`는 최신 릴리스를 설치하고,
@@ -81,6 +79,22 @@ Install Redpact and set it up for this repository.
 
 릴리스는 `v0.1.0`부터 SemVer를 따릅니다. 1.0 전에는 마이너 릴리스에서도 명령이나
 설정이 바뀔 수 있습니다.
+
+### edge 빌드
+
+edge는 `main`의 최신 빌드입니다. 기능이나 버그 수정이 합쳐질 때마다 릴리스에
+포함되기 전에 먼저 바뀌므로 릴리스보다 덜 안정적일 수 있습니다.
+`REDPACT_VERSION`을 지정해 설치합니다.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_VERSION=edge sh
+```
+
+edge 빌드의 버전은 `v0.2.0-edge.4`와 같은 형식입니다. 이때 대시보드와
+`redpact update`는 다음 릴리스 대신 다음 edge 빌드를 알려 줍니다. 릴리스로
+돌아가려면 `REDPACT_VERSION` 없이 설치 스크립트를 다시 실행합니다. 이 릴리스는
+쓰던 edge 빌드보다 오래된 버전일 수 있고, 새 빌드가 쓴 데이터를 읽지 못할 수도
+있습니다.
 
 ## 다른 설치 방법
 

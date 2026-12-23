@@ -53,6 +53,9 @@ func TestNewUpdateService(t *testing.T) {
 	}{
 		{name: "a release follows the latest one", release: "v1.2.0", wantURL: LatestURL},
 		{name: "a mirror replaces the latest one", release: "v1.2.0", mirror: "https://mirror.example/redpact", wantURL: "https://mirror.example/redpact"},
+		{name: "an edge build follows edge", release: "v1.3.0-edge.4", wantURL: EdgeURL},
+		{name: "a mirror replaces edge", release: "v1.3.0-edge.4", mirror: "https://mirror.example/redpact", wantURL: "https://mirror.example/redpact"},
+		{name: "another prerelease follows the latest one", release: "v1.3.0-rc.1", wantURL: LatestURL},
 		{name: "a build from source", release: DevVersion, wantURL: LatestURL, fromSource: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -12,10 +12,11 @@
 // (InstallCommand).
 // DoctorService checks the machine for what Redpact and the tests need and
 // says how to install what is missing. UpdateService replaces the running
-// binary with the newest release that Channel downloads, ordered by
-// Semantic Versioning (Newer): CI cuts a
-// vMAJOR.MINOR.PATCH release from every push to main that holds a feat, fix
-// or perf commit (scripts/next-version.sh). VaultService keeps a
+// binary with the newest build of its channel, ordered by Semantic
+// Versioning (Newer). A vMAJOR.MINOR.PATCH release follows the releases,
+// which a person starts; a vMAJOR.MINOR.PATCH-edge.N build follows edge,
+// which CI replaces on every push to main that holds a feat, fix or perf
+// commit (scripts/edge-version.sh). VaultService keeps a
 // repository's local values, stored on this machine and never in the
 // repository.
 package setup

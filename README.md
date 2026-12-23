@@ -103,10 +103,11 @@ The script downloads the newest
 [release](https://github.com/wo658/redpact/releases/latest) for your system,
 checks it against `checksums.txt` and installs it to `~/.local/bin`. Set
 `REDPACT_INSTALL_DIR` to install elsewhere and `REDPACT_VERSION` (for example
-`v0.1.0`) to pick a release.
+`v0.1.0`) to pick a release, or `REDPACT_VERSION=edge` for edge, the newest
+build of `main`. An edge build updates to the next edge build, a release to
+the next release.
 
-Every change to `main` that adds a feature or fixes a bug is released as the
-next version. The dashboard looks for a new release once a day, shows
+The dashboard looks for a new release once a day, shows
 "Update available" in the sidebar and installs it from Settings → App →
 Version. `redpact update` does the same from the terminal, and
 `redpact update --check` only says whether there is one. The runtime restarts

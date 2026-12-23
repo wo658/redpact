@@ -18,6 +18,10 @@ func TestNewer(t *testing.T) {
 		{"v0.2.0-rc.2", "v0.2.0-rc.1", true},
 		{"v0.2.0-rc.10", "v0.2.0-rc.9", true},
 		{"v0.2.0-rc.1", "v0.2.0", false},
+		// Edge builds count up, across a stable release too.
+		{"v0.2.0-edge.10", "v0.2.0-edge.9", true},
+		{"v0.2.1-edge.1", "v0.2.0-edge.9", true},
+		{"v0.2.0-edge.1", "v0.1.0", true},
 		// Build metadata does not order versions.
 		{"v0.2.0+abc", "v0.2.0", false},
 		// A build that is not a release, such as an old main-<commit> edge

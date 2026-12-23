@@ -51,76 +51,85 @@ jobs:
       - run: go build -tags webdist -o /dev/null ./cmd/redpact
 
   # Every push to main that holds a feat, fix, perf or breaking commit since
-  # the last release is released as the next vMAJOR.MINOR.PATCH, read from
-  # the commit messages by scripts/next-version.sh. install.sh installs the
-  # newest release, and `redpact update` and the dashboard follow it through
-  # its version.txt. Other pushes release nothing.
-  release:
+  # the last release replaces the rolling edge prerelease. Edge builds are
+  # named vMAJOR.MINOR.PATCH-edge.N by scripts/edge-version.sh, and an
+  # installed one follows edge through its version.txt. Releases are cut only
+  # by a person, in release.yml.
+  edge:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # One release at a time, in push order; release.yml shares the group.
+    # Publish one build at a time.
     concurrency:
-      group: release-from-main
+      group: edge
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Read the next version
+      - name: Read the edge version
         id: version
         run: |
-          if git tag --points-at HEAD | grep -Eq '^v[0-9]'; then
-            echo "This commit is already released." >> "$GITHUB_STEP_SUMMARY"
+          # The checks of an older push may end after those of a newer one,
+          # whose build must stay. The same commit may be published again.
+          git fetch --force origin 'refs/tags/*:refs/tags/*'
+          edge="$(git rev-parse -q --verify 'refs/tags/edge^{commit}' || true)"
+          if [ -n "$edge" ] && [ "$edge" != "$GITHUB_SHA" ] &&
+            git merge-base --is-ancestor "$GITHUB_SHA" "$edge"; then
+            echo "Edge already holds a newer commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          tag="$(scripts/next-version.sh)"
-          if [ -z "$tag" ]; then
-            echo "No feat, fix, perf or breaking commit since the last release; nothing to release." >> "$GITHUB_STEP_SUMMARY"
+          version="$(scripts/edge-version.sh)"
+          if [ -z "$version" ]; then
+            echo "No feat, fix, perf or breaking commit since the last release; edge stays as it is." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      # A tag pushed with this workflow's token starts no other workflow, so
-      # the release continues here.
-      - name: Create the tag
-        if: steps.version.outputs.tag != ''
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          git tag "$TAG"
-          git push origin "$TAG"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v5
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.version != ''
         with:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.version != ''
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: goreleaser/goreleaser-action@v6
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.version != ''
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --snapshot --clean
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Uploaded after the archives, so whoever reads the new version finds
-      # them. Until it is there, a check finds no version.txt and tries again
-      # within the hour.
-      - name: Publish version.txt
-        if: steps.version.outputs.tag != ''
+          REDPACT_EDGE_VERSION: ${{ steps.version.outputs.version }}
+      - name: Publish the edge prerelease
+        if: steps.version.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          printf '%s\n' "$TAG" > "$RUNNER_TEMP/version.txt"
-          gh release upload "$TAG" "$RUNNER_TEMP/version.txt" --clobber
-          echo "Released $TAG" >> "$GITHUB_STEP_SUMMARY"
+          # `redpact update` compares this name with version.txt.
+          tar -xzf dist/redpact_linux_amd64.tar.gz -C "$RUNNER_TEMP" redpact
+          built="$("$RUNNER_TEMP/redpact" version)"
+          if [ "$built" != "$VERSION" ]; then
+            echo "::error::The build reports $built, not $VERSION"
+            exit 1
+          fi
+          printf '%s\n' "$VERSION" > dist/version.txt
+          git tag -f edge "$GITHUB_SHA"
+          git push -f origin refs/tags/edge
+          if ! gh release view edge >/dev/null 2>&1; then
+            gh release create edge --prerelease --verify-tag --title edge --notes "Newest build of main."
+          fi
+          # version.txt goes last, so whoever reads the new version finds
+          # its archives.
+          gh release upload edge dist/*.tar.gz dist/checksums.txt install.sh --clobber
+          gh release upload edge dist/version.txt --clobber
+          gh release edit edge --prerelease --notes "Newest build of main: $VERSION, from $GITHUB_SHA."
+          echo "Published $VERSION as edge" >> "$GITHUB_STEP_SUMMARY"
 
   # redpact.dev renders docs/ from main when it builds, so a docs change asks
   # it to build again. Its demo, built from web/, only refreshes with the
