@@ -428,7 +428,7 @@ func (r *delivery) runTests(ctx context.Context, tip string) (evidence.Run, *evi
 	broken, unverified := Broken(tested.Tests)
 	r.broken, r.notes = broken, nil
 	if len(unverified) > 0 {
-		r.notes = []string{fmt.Sprintf("Not verified on the merged code, because it could not run in the merge worktree: %s.", strings.Join(unverified, ", "))}
+		r.notes = []string{fmt.Sprintf("Not verified on the merged code, because it could not run in the merge worktree or fails on %s too: %s.", r.job.target(), strings.Join(unverified, ", "))}
 	}
 	return tested, nil
 }

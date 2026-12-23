@@ -15,7 +15,8 @@ import { Spinner } from "@/components/ui/spinner";
 function Comparison({ test, base }: { test: Test; base: string }) {
   switch (test.state) {
     case "new_failure":
-      return <span>Passed on {base}</span>;
+      // A test that fails on both sides is new only in some of its cases.
+      return <span>{test.base?.result === "failed" ? "Fails in new ways compared with " + base : "Passed on " + base}</span>;
     case "broken_on_base":
       return <span>Also failed on {base}</span>;
     case "flaky":

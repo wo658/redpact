@@ -14,7 +14,7 @@ const states: Record<ReportState, string> = {
   pr_open: "Pull request open",
 };
 const reasons: Record<Reason, string> = {
-  new_failures: "Some checks failed here but passed on the base branch.",
+  new_failures: "Some checks have failures the base branch doesn’t.",
   conflict: "The branches have conflicting changes.",
   base_moved: "The base branch changed after this run.",
   source_changed: "The code changed after testing started.",
