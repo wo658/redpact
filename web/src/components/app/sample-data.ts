@@ -98,6 +98,21 @@ const report = (id: string, version: number, branch: string, shas: string[], fil
   summary: { format: "text", text },
 });
 
+const draftCommit = { sha: "a13f0d9", message: "Work in progress", author: "Mina Cho", at: "2026-12-15T11:20:00Z", verdict: null };
+// Work nobody submitted a report for still answers with its facts.
+function draft(id: string) {
+  const row = rows.find((r) => r.checkoutId === id);
+  const facts = {
+    base: "main",
+    branch: row?.branch ?? "",
+    ahead: 1,
+    commits: [draftCommit],
+    files: { changed: 1, insertions: 12, deletions: 3 },
+    verdict: row?.verdict ?? null,
+  };
+  return { id, checkoutId: id, state: "draft", version: 0, summary: null, versions: [], changeRequests: [], facts };
+}
+
 const data: Record<string, unknown> = {
   projects,
   "reports/vacancy": report(
@@ -240,6 +255,9 @@ export const sampleRead: Read = async (path, signal) => {
     return logs[decodeURIComponent(path.split("/logs/")[1])] ?? "BUILD SUCCESSFUL";
   }
   path = path.replace(/\?scope=unmerged$/, "");
+  if (/^reports\/[^/]+$/.test(path) && !data[path]) {
+    return draft(path.slice("reports/".length));
+  }
   return path.startsWith("agents/") ? data["agents/demo/output"] : (data[path] ?? []);
 };
 

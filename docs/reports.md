@@ -107,6 +107,14 @@ A local merge that conflicts is handed to Redpact's merge agent, which
 resolves the conflicts in Redpact's merge worktree. If it cannot, or changes
 files that did not conflict, nothing is merged.
 
+A branch without a report, such as one made without Redpact, can be merged or
+opened as a pull request too, once it has commits of its own. For a local
+merge Redpact always runs the default tests on the merged code, even when the
+base branch did not move. If one that passes on the base branch fails, nothing
+is merged and the merge agent does not try to fix it. For a pull request
+Redpact pushes the branch without testing it first, unless it has to merge
+`origin/<base>` in.
+
 The merge is bound to the commit and the report version you read. If the
 agent commits again, or a new summary comes in while the merge waits,
 nothing is merged and the report says so.

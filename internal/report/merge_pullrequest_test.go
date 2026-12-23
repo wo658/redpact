@@ -104,6 +104,22 @@ func TestPullRequestOpens(t *testing.T) {
 	}
 }
 
+func TestPullRequestOpensWithoutAReport(t *testing.T) {
+	h := newMergeHarness(t)
+	h.reports.reports[mergeID] = Report{}
+	h.git.held["om"] = true
+	if _, err := h.Request(context.Background(), mergeID, Ask{How: "pr", Into: "main", Remote: origin}); err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	h.Close()
+	if d := h.delivery(mergeID); d.State != evidence.DeliveryStatePROpen || d.Head != "h1" {
+		t.Fatalf("delivery = %+v, want pr_open for h1", d)
+	}
+	if len(h.github.created) != 1 || strings.Contains(h.github.created[0], "version") {
+		t.Fatalf("pull requests = %v, want one that names no report version", h.github.created)
+	}
+}
+
 func TestPullRequestCommentsOnAnOpenOne(t *testing.T) {
 	h := newMergeHarness(t)
 	h.github.open["feature"] = "https://github.com/acme/shop/pull/9"

@@ -24,6 +24,12 @@ func withRequest(r Report, by string) Report {
 	return r
 }
 
+// withoutReport is work nobody submitted a summary for, delivered from codeA's
+// commit in state.
+func withoutReport(state evidence.DeliveryState) Report {
+	return delivered(Report{}, state, "")
+}
+
 func TestStateOfWithADelivery(t *testing.T) {
 	newer := func(r Report) Report {
 		r.Version = 2
@@ -123,7 +129,15 @@ func TestRequestDelivery(t *testing.T) {
 		{name: "in review, edits not committed", r: reviewed(), version: 1, now: editedA},
 		{name: "in review, code committed after the summary", r: reviewed(), version: 1, now: codeB},
 		{name: "an older version than the person read", r: reviewed(), version: 0, now: codeA, wantErr: ErrVersionMismatch},
-		{name: "no summary", r: Report{}, version: 0, now: codeA, wantErr: ErrNotReviewable},
+		{name: "no summary", r: Report{}, version: 0, now: codeA},
+		{name: "no summary, but the person names a version", r: Report{}, version: 1, now: codeA, wantErr: ErrVersionMismatch},
+		{name: "no summary, the worktree cannot be read", r: Report{}, version: 0, now: evidence.SourceState{}, wantErr: ErrNotReviewable},
+		{name: "no summary, a person asked for changes", r: withRequest(Report{}, ""), version: 0, now: codeA, wantErr: ErrNotReviewable},
+		{name: "no summary, a conflict answered with new commits", r: withRequest(withoutReport(evidence.DeliveryStateConflict), ByRedpact), version: 0, now: codeB},
+		{name: "no summary, already merged", r: withoutReport(evidence.DeliveryStateMerged), version: 0, now: codeA, wantErr: ErrNotReviewable},
+		{name: "no summary, new commits after the merge", r: withoutReport(evidence.DeliveryStateMerged), version: 0, now: codeB},
+		{name: "no summary, pull request open", r: withoutReport(evidence.DeliveryStatePROpen), version: 0, now: codeA, wantErr: ErrNotReviewable},
+		{name: "no summary, new commits after the pull request", r: withoutReport(evidence.DeliveryStatePROpen), version: 0, now: codeB},
 		{name: "a person asked for changes", r: withRequest(reviewed(), ""), version: 1, now: codeA, wantErr: ErrNotReviewable},
 		{name: "queued", r: delivered(reviewed(), evidence.DeliveryStateQueued, ""), version: 1, now: codeA, wantErr: ErrDelivering},
 		{name: "resolving", r: delivered(reviewed(), evidence.DeliveryStateResolving, ""), version: 1, now: codeA, wantErr: ErrDelivering},
@@ -143,7 +157,7 @@ func TestRequestDelivery(t *testing.T) {
 			if tt.wantErr != nil {
 				return
 			}
-			want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main", Head: tt.now.Commit, Version: 1, At: t3}
+			want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main", Head: tt.now.Commit, Version: tt.version, At: t3}
 			if got.Delivery == nil || !reflect.DeepEqual(*got.Delivery, want) || got.UpdatedAt != t3 {
 				t.Fatalf("delivery = %+v, updated %v; want %+v at %v", got.Delivery, got.UpdatedAt, want, t3)
 			}
@@ -281,6 +295,27 @@ func TestStandingOfADeliveredVersionIgnoresTheCode(t *testing.T) {
 		for _, now := range codes {
 			if got := Standing(r, now); got.State != state {
 				t.Errorf("Standing(%s) on %+v = %s, want it to stand", state, now, got.State)
+			}
+		}
+	}
+}
+
+// No summary marks the next round of work without a report, so its landed
+// delivery stands for its commit only, or while the worktree cannot be read.
+func TestStandingOfDeliveredWorkWithoutAReport(t *testing.T) {
+	for _, state := range []evidence.DeliveryState{evidence.DeliveryStatePROpen, evidence.DeliveryStateMerged} {
+		for _, tt := range []struct {
+			name string
+			now  evidence.SourceState
+			want evidence.DeliveryState
+		}{
+			{"its commit", codeA, state},
+			{"edits not committed", editedA, state},
+			{"the worktree cannot be read", evidence.SourceState{}, state},
+			{"a new commit", codeB, evidence.DeliveryStateNone},
+		} {
+			if got := Standing(withoutReport(state), tt.now); got.State != tt.want {
+				t.Errorf("Standing(%s) on %s = %s, want %s", state, tt.name, got.State, tt.want)
 			}
 		}
 	}

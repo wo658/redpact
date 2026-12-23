@@ -176,16 +176,19 @@ func (s *Service) RequestFromChat(ctx context.Context, id string, version int, m
 
 // Ref is a checkout's report in short, for checkouts and work items: nil
 // until a summary was submitted. With it comes the delivery that still
-// stands. now is asked only when a report exists.
+// stands, which work without a report can have too. now is asked only when
+// there is a report or a delivery.
 func (s *Service) Ref(id string, now func() evidence.SourceState) (*evidence.ReportRef, evidence.Delivery) {
 	s.mu.Lock()
 	r, err := s.load(id)
 	s.mu.Unlock()
-	// Only a summary is reviewed, and only reviewed work is delivered.
-	if err != nil || r.Summary == nil {
+	if err != nil || (r.Summary == nil && r.Delivery == nil) {
 		return nil, evidence.NoDelivery()
 	}
 	code := now()
+	if r.Summary == nil {
+		return nil, Standing(r, code)
+	}
 	ref := Ref(id, r, code)
 	if ref.State == evidence.ReportStateMerged && r.Snapshot != nil {
 		ref.ArchivedRepoID, ref.ArchivedProjectID, ref.ArchivedBranch = r.RepoID, r.ProjectID, r.Snapshot.Branch

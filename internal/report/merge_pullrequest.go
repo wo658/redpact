@@ -190,7 +190,11 @@ func (r *delivery) openPR(ctx context.Context, base, head string) (string, error
 		return "", err
 	}
 	if url != "" {
-		return url, gh.Comment(ctx, c.Repo, url, fmt.Sprintf("Redpact pushed %s for version %d of the work report.\n\n%s", shortSHA(head), stored.Version, body))
+		pushed := "Redpact pushed " + shortSHA(head)
+		if stored.Version > 0 {
+			pushed += fmt.Sprintf(" for version %d of the work report", stored.Version)
+		}
+		return url, gh.Comment(ctx, c.Repo, url, pushed+".\n\n"+body)
 	}
 	title, err := r.deps.Git.FirstSubject(ctx, c.Repo, base, head)
 	if err != nil || title == "" {

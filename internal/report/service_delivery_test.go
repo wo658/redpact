@@ -96,6 +96,15 @@ func TestRefCarriesTheStandingDelivery(t *testing.T) {
 	}
 }
 
+func TestRefCarriesTheDeliveryOfWorkWithoutAReport(t *testing.T) {
+	h := newHarness()
+	h.store.reports[id] = Report{Delivery: &evidence.Delivery{State: evidence.DeliveryStateMerging, Into: "main", Head: headA.Commit}}
+	ref, d := h.Ref(id, func() evidence.SourceState { return headA })
+	if ref != nil || d.State != evidence.DeliveryStateMerging {
+		t.Fatalf("Ref = %+v, %+v; want no report and the merging delivery", ref, d)
+	}
+}
+
 // The merge manager's run carries the checkout's ID, but the facts are
 // about the checkout's own code.
 func TestFactsLeaveOutMergeRuns(t *testing.T) {

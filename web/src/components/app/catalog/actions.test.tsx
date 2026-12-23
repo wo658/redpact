@@ -46,6 +46,30 @@ it("shows a completed merge and prevents repeat delivery", async () => {
   expect(screen.getByRole("button", { name: "Merge" }).hasAttribute("disabled")).toBe(true);
 });
 
+it("merges a worktree without a report and follows its delivery", async () => {
+  let state = "none";
+  const write = vi.fn(async () => {
+    state = "merged";
+    return { state: "queued", how: "merge" };
+  });
+  render(
+    <Dashboard
+      read={async (path, signal) => {
+        const data = await stories.Overview.args!.read!(path, signal);
+        return path === "reports/docs" ? { ...(data as object), delivery: { state } } : data;
+      }}
+      write={write}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "docs/local-setup" }));
+  // The commits to judge the work by are shown without a report too.
+  expect(await screen.findByText("No report yet")).toBeDefined();
+  expect(await screen.findByText("Work in progress")).toBeDefined();
+  fireEvent.click(await findEnabledButton("Merge"));
+  expect(write).toHaveBeenCalledWith("checkouts/docs:deliver", { version: 0, how: "merge", into: "main" });
+  expect(await within(screen.getByRole("main")).findByText("Merged")).toBeDefined();
+});
+
 it("refreshes an accepted delivery and retries a conflict only on request", async () => {
   const write = vi.fn(async () => ({ state: "queued" }));
   render(

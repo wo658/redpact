@@ -33,9 +33,8 @@ const (
 	PRUnavailable MergeCode = "pr_unavailable"
 	// RemoteChanged: the request does not name origin's URL as it is now.
 	RemoteChanged MergeCode = "remote_changed"
-	// NotReviewable: the report is not waiting for review: it has no
-	// summary, a change request is open, or the work was merged or is in
-	// an open pull request.
+	// NotReviewable: the work is not waiting for a person: a change request
+	// is open, or it was merged or is in an open pull request.
 	NotReviewable MergeCode = "not_reviewable"
 	// VersionMismatch: a newer summary came in after the person read it.
 	VersionMismatch MergeCode = "version_mismatch"
@@ -255,7 +254,7 @@ func (j job) target() string {
 // on the report's version they read.
 type Ask struct {
 	// Version is the report's version the person read; it must still be
-	// the current one.
+	// the current one. It is 0 for work without a report.
 	Version int
 	// How is merge or pr.
 	How evidence.How

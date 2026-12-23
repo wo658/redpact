@@ -32,8 +32,9 @@ var (
 	// ErrVersionMismatch: a merge names another version than the current
 	// one: a newer summary came in after the person read it.
 	ErrVersionMismatch = errors.New("the report is at another version")
-	// ErrNotReviewable: only a report waiting for review is merged.
-	ErrNotReviewable = errors.New("the report is not waiting for review")
+	// ErrNotReviewable: only a report waiting for review, or work without
+	// one, is merged.
+	ErrNotReviewable = errors.New("the work is not waiting for review")
 	// ErrUncommitted: a summary is written on committed code only.
 	ErrUncommitted = errors.New("commit the changes first; a report covers committed work only")
 )
