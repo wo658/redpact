@@ -24,7 +24,7 @@ Exit codes are in [commands.md](commands.md).
 | `partial` | some of the worktree's containers and volumes were not removed; `failed` lists them |
 | `runtime_mismatch` | a runtime of another version is running and could not be replaced; the user stops it |
 | `interrupted` | the command stopped waiting for the runtime; a test run goes on there, and `link`, when present, opens it |
-| `internal` | a Redpact bug; tell the user `message` |
+| `internal` | Redpact itself failed; tell the user `message`, which may name a log (Reporting a bug, below) |
 
 ## Setup, projects and diagrams
 
@@ -57,3 +57,12 @@ A code not listed here means what the first table says.
 |---|---|
 | `no_worktree` | the folder is not inside a git repository |
 | `not_found` | the runtime does not know the repository yet; run `redpact status` in it once, then ask again |
+
+## Reporting a bug
+
+When Redpact itself fails, or answers against what this skill says, tell the
+user they can report it at https://github.com/wo658/redpact/issues and offer
+to draft it: the command, what you expected, what happened, and the version
+from `redpact context`. Leave out credentials, private repository names and
+personal paths. A user who wants to fix it finds how in the repository's
+`CONTRIBUTING.md`.

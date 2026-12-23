@@ -23,9 +23,14 @@ does the same. Use `--scope user` to install it for your user instead of one
 repository. Codex installs plugins for your user only; to give one
 repository the skill for Codex, run
 `npx skills add wo658/redpact --skill redpact -a codex` there, which writes
-`.agents/skills/redpact/` and needs Node.js. Without either, copy
-[`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)
-to `.claude/skills/redpact/` or `.agents/skills/redpact/` yourself.
+`.agents/skills/redpact/` and needs Node.js. Without either, copy the
+[`plugin/skills/redpact`](https://github.com/wo658/redpact/tree/main/plugin/skills/redpact)
+folder to `.claude/skills/redpact/` or `.agents/skills/redpact/` yourself.
+
+The skill is instructions only and works with the Redpact app. Where the app
+is not installed, for example on a teammate's computer that has only the
+committed skill, the agent offers to [install it](./installation.md) and does
+so only after a yes.
 
 The skill holds every instruction an agent follows with Redpact; the CLI
 answers with facts and error codes only. Each answer's shape has a contract
@@ -87,8 +92,8 @@ The dashboard shows every connected repository's worktrees on a Git graph,
 with their test runs and work reports. From now on, agents run
 `redpact test` in their worktrees and you review their work there.
 
-`redpact status`, run inside a worktree, prints whether it is set up and what
-to do next.
+`redpact status`, run inside a worktree, prints whether it is set up and the
+state of its work report.
 
 The dashboard trusts the local machine: anyone who can open a local report
 link in a browser on this machine, including other local users, can read it.

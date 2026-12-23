@@ -165,7 +165,10 @@ a volume on its own once its worktree is gone or no run used it for 7 days.
 Checks git, the programs the declared tests call, Docker and the agent CLIs,
 and prints how to install what is missing. `--json` prints `ok` and
 `checks[]` (`name`, `level` of `ok`, `error` or `warning`, `detail`,
-`install`). Run it when a test cannot start because a program is missing.
+`install`). `ok` is false only when a check is an `error`; Docker and the
+agent CLIs are at most a `warning`. `unchecked` says why the tests' programs
+were not checked, as in a repository without settings. Run it when a test
+cannot start because a program is missing.
 Show its `install` lines to the user; never run them yourself.
 
 ## Exploratory HTTP checks

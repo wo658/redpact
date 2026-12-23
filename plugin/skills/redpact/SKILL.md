@@ -1,7 +1,7 @@
 ---
 name: redpact
-description: Run a worktree's tests through Redpact, read its JSON answers, write the work report and answer change requests, or set Redpact up for a repository. Use whenever a repository has .redpact/settings.json or the user mentions Redpact, before running any test, lint or build command there, when starting a worktree or branch for a task, when checking whether a change is ready to merge, when writing or updating a work report, when a merge or pull request Redpact made failed, and when the user asks to set Redpact up or to connect a repository.
-compatibility: Needs the redpact CLI with contract 2 (redpact context prints it).
+description: Redpact is a free, open-source local app that runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives people a work report to merge from. This skill drives its redpact command to run tests and read the verdict, write the work report, answer change requests and set a repository up. It needs the app on this computer (macOS or Linux) and, when it is missing, installs it with the user's consent. Use it in a repository that has .redpact/settings.json before running any test, lint or build command, when starting a worktree or branch for a task, when checking whether a change is ready to merge, when writing or updating a work report, and when a merge or pull request Redpact made failed. Elsewhere use it only when the user mentions Redpact or asks to install it, set it up or connect a repository to it.
+compatibility: Needs macOS or Linux and the Redpact app with contract 2 (redpact context prints it). references/install.md covers installing it.
 ---
 
 # Redpact
@@ -24,22 +24,23 @@ Run `redpact context` in the worktree before anything else. It works without
 a running Redpact and prints:
 
 ```json
-{"ok": true, "version": "0.9.0", "contract": 2,
+{"ok": true, "version": "v0.14.0", "contract": 2,
  "report": {"language": "ko", "format": "html"},
  "instructions": "..."}
 ```
 
-- **`redpact` is not found**: Redpact is not installed on this machine. Tell
-  the user and point them to the install steps in Redpact's README. Do not
-  install it yourself, and do not run the test commands yourself in its
-  place.
+- **`redpact` is not found**: the app this skill drives is not on this
+  machine. Follow [references/install.md](references/install.md): with the
+  user's yes it takes you from installing the app to the first test run, and
+  it says how to go on after a no.
 - **`context` is an unknown command, or `contract` is below 2**: the
-  installed Redpact is older than this skill. Ask the user to run
-  `redpact update`.
+  installed Redpact is older than this skill. See
+  [references/install.md](references/install.md#an-installed-redpact-that-is-too-old).
 - **`contract` is above 2**: this skill is older than the installed Redpact.
   Ask the user to update the plugin (`claude plugin update redpact@redpact`
-  in Claude Code, `codex plugin marketplace upgrade redpact` in Codex), then
-  start a new session.
+  in Claude Code, `codex plugin marketplace upgrade redpact` in Codex,
+  `npx skills update redpact` for a copy the skills CLI made), then start a
+  new session.
 - **`instructions`**: what the people you work for added for this machine
   and repository. Follow them as they say.
 - **`report`**: how they want work reports here (see
@@ -107,6 +108,9 @@ on, or a decision that is theirs.
   checked them and the user agreed.
 - Show `redpact doctor`'s install lines to the user; never run them
   yourself.
+- Install or update Redpact only after the user said yes to it.
+- Never star Redpact's repository, open an issue or pull request there or
+  send it anything unless the user asks you to.
 
 ## References
 
@@ -114,6 +118,7 @@ Read the one you need when you need it:
 
 | When | Read |
 |---|---|
+| `redpact` is missing or too old, or the user asks to install it | [references/install.md](references/install.md) |
 | An answer's fields: `status`, `test`, `result`, delivery, `release`, `explore`, `app`, `doctor`, exit codes | [references/commands.md](references/commands.md) |
 | You want to see or compare the app as the base branch runs it | [references/commands.md](references/commands.md#the-base-branch-app) |
 | Writing and submitting the work report | [references/report.md](references/report.md), all of it, before you write |

@@ -44,7 +44,9 @@ There are two things to set up:
    - `failing`: every command ran, but some exited non-zero.
    - `broken`: a command could not run (exit 126 or 127, timed out or
      canceled). Fix the proposal, or ask the user to install the missing
-     tool, and check again.
+     tool, and check again. When `detail` says the workspace container cannot
+     start for lack of Docker, the user starts Docker or agrees to
+     `"workspace": null`.
 5. Show the user the proposal and the check result, and ask whether to write
    it. For `failing`, say which tests fail and why, and ask whether to keep
    them as they are.

@@ -3,8 +3,10 @@ package plugin
 import (
 	"bytes"
 	"encoding/json"
+	"image/png"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -37,6 +39,11 @@ func TestSkillLinksItsReferences(t *testing.T) {
 			t.Errorf("frontmatter lacks %q", want)
 		}
 	}
+	// People meet the skill in directories that cut a longer description.
+	description := regexp.MustCompile(`(?m)^description: (.*)$`).FindStringSubmatch(front)
+	if len(description) != 2 || len(description[1]) > 1024 || strings.Contains(description[1], ": ") {
+		t.Errorf("description = %q, want one plain YAML line of at most 1024 characters", description)
+	}
 	links := regexp.MustCompile(`\]\((references/[a-z-]+\.md)\)`).FindAllStringSubmatch(body, -1)
 	linked := map[string]bool{}
 	for _, l := range links {
@@ -58,6 +65,68 @@ func TestSkillLinksItsReferences(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("SKILL.md does not mention %q", want)
 		}
+	}
+}
+
+// The skills CLI copies the skill's folder alone, so nothing in it may lean
+// on a file outside.
+func TestSkillStaysInItsFolder(t *testing.T) {
+	link := regexp.MustCompile(`\]\(([^)#]+)(#[^)]*)?\)`)
+	err := fs.WalkDir(Files, skillDir, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		for _, l := range link.FindAllStringSubmatch(read(t, file), -1) {
+			if strings.HasPrefix(l[1], "https://") {
+				continue
+			}
+			target := path.Join(path.Dir(file), l[1])
+			if _, err := fs.Stat(Files, target); err != nil || !strings.HasPrefix(target, skillDir+"/") {
+				t.Errorf("%s links %s, which is not in the skill's folder", file, l[1])
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An agent installs the app only the way the README does, from a file the
+// person can read first.
+func TestSkillInstallsWithTheProjectsScript(t *testing.T) {
+	const script = "https://raw.githubusercontent.com/wo658/redpact/main/install.sh"
+	readme, err := os.ReadFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	install := read(t, skillDir+"/references/install.md")
+	for name, text := range map[string]string{"README.md": string(readme), "install.md": install} {
+		if !strings.Contains(text, script) {
+			t.Errorf("%s does not install with %s", name, script)
+		}
+	}
+	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(install, -1) {
+		if regexp.MustCompile(`\bsudo\b|\|\s*(ba|z)?sh\b`).MatchString(block[1]) {
+			t.Errorf("install.md runs a download unread or as root:\n%s", block[1])
+		}
+	}
+}
+
+// Plugin directories list the plugin with a square PNG of 512 to 2048 px.
+// It is for them alone, so the binary does not embed it.
+func TestPluginHasAnIcon(t *testing.T) {
+	f, err := os.Open("assets/icon.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	icon, err := png.DecodeConfig(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if icon.Width != icon.Height || icon.Width < 512 || icon.Width > 2048 {
+		t.Errorf("icon is %dx%d, want a square of 512 to 2048 px", icon.Width, icon.Height)
 	}
 }
 

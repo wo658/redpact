@@ -1,6 +1,6 @@
 {
   "name": "redpact",
-  "description": "Run a worktree's tests through Redpact, write the work report, and set Redpact up for a repository. The skill holds the whole workflow and checks with `redpact context` that it matches the installed Redpact.",
+  "description": "Runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives you a work report to merge from. The skill drives Redpact, a free local app for macOS and Linux, and offers to install it when it is missing.",
   "author": {
     "name": "wo658",
     "url": "https://github.com/wo658"
@@ -11,7 +11,10 @@
   "keywords": [
     "testing",
     "worktree",
-    "agents",
-    "code-review"
+    "git",
+    "coding-agents",
+    "code-review",
+    "merge",
+    "local-first"
   ]
 }
