@@ -18,9 +18,13 @@ import (
 )
 
 // LatestURL is the folder of the newest release; GitHub leaves prereleases
-// out of it. .github/workflows/ci.yml publishes each release with the file
+// out of it. .github/workflows/release.yml publishes each release with the file
 // names install.sh reads, version.txt among them.
 const LatestURL = "https://github.com/wo658/redpact/releases/latest/download"
+
+// EdgeURL is the folder of the rolling edge prerelease, the newest build of
+// main, which .github/workflows/ci.yml replaces on every push that needs one.
+const EdgeURL = "https://github.com/wo658/redpact/releases/download/edge"
 
 // maxDownload bounds what is read from the network; a build is about 30 MB.
 const maxDownload = 256 << 20

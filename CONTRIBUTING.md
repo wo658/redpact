@@ -59,18 +59,22 @@ commits of every pull request and push to `main` with
 
 ## Releases
 
-Every push to `main` that passes CI is released when it needs to be:
-`scripts/next-version.sh` reads the commits since the last release and picks
-the next version, and with no `feat`, `fix`, `perf` or breaking commit there is
-nothing to release. Run the script locally to see the number first. CI tags the
-commit, builds the binaries with GoReleaser (`.goreleaser.yaml`) and publishes
-them with `checksums.txt`, `install.sh` and `version.txt` to a GitHub Release.
-`install.sh` installs the newest release, and `redpact update` and the
-dashboard read its `version.txt` to offer the next one.
+Every push to `main` that passes CI and holds a `feat`, `fix`, `perf` or
+breaking commit since the last release replaces the `edge` prerelease, the
+newest build of `main`. `scripts/edge-version.sh` names it, for example
+`v0.2.0-edge.4`.
 
-If CI's release job fails, run the Release workflow from the Actions tab on
-`main`; it picks the version the same way. For a prerelease, push a `vMAJOR.MINOR.PATCH-rc.N` tag on a `main` commit by
+A maintainer cuts a release by running the Release workflow from the Actions
+tab on `main`. `scripts/next-version.sh` reads the commits since the last
+release and picks the next version; run it locally to see the number first.
+For a prerelease, push a `vMAJOR.MINOR.PATCH-rc.N` tag on a `main` commit by
 hand. The workflow refuses any tag that is not SemVer or not on `main`.
+
+Both build the binaries with GoReleaser (`.goreleaser.yaml`) and publish them
+with `checksums.txt`, `install.sh` and `version.txt`. `redpact update` and the
+dashboard read `version.txt` to offer the next build: an edge build follows
+`edge`, any other the newest release.
+
 Check the GoReleaser configuration locally with
 `goreleaser release --snapshot --clean`.
 

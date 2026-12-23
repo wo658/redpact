@@ -37,10 +37,15 @@ func (e Executable) Version(release string) string {
 // NewUpdateService follows the published builds for this system and
 // replaces the binary at exe. release is the version the binary was built
 // with, where DevVersion marks a build from source; current is the one it
-// reports. A mirror, such as REDPACT_DOWNLOAD_URL, replaces LatestURL.
+// reports. An edge build follows EdgeURL and every other build LatestURL, so
+// the build a person installed is their choice of channel. A mirror, such as
+// REDPACT_DOWNLOAD_URL, replaces both.
 func NewUpdateService(release, current, exe, mirror string) UpdateService {
 	if mirror == "" {
 		mirror = LatestURL
+		if isEdge(release) {
+			mirror = EdgeURL
+		}
 	}
 	return UpdateService{
 		Current:    current,

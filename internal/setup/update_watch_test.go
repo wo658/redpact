@@ -101,6 +101,40 @@ func TestWatchViewRemembersTheLastCheck(t *testing.T) {
 	}
 }
 
+func TestWatchForgetsTheOtherChannelsCheck(t *testing.T) {
+	now := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name, current, remembered string
+		wantAsked                 int
+	}{
+		{name: "stable after edge", current: "v0.2.0", remembered: "v0.3.0-edge.4", wantAsked: 1},
+		{name: "edge after stable", current: "v0.3.0-edge.4", remembered: "v0.2.0", wantAsked: 1},
+		{name: "the same channel", current: "v0.3.0-edge.4", remembered: "v0.3.0-edge.4", wantAsked: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			asked := 0
+			w := &Watch{
+				Service: UpdateService{
+					Current: tt.current,
+					Source:  countingSource{fakeSource: fakeSource{latest: tt.current}, asked: &asked},
+				},
+				Memory: &fakeMemory{latest: tt.remembered, at: now},
+				Now:    func() time.Time { return now },
+			}
+			if v := w.View(); v.Available {
+				t.Fatalf("view %+v offers the other channel's build", v)
+			}
+			if err := w.Tick(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if asked != tt.wantAsked {
+				t.Fatalf("asked %d times, want %d", asked, tt.wantAsked)
+			}
+		})
+	}
+}
+
 func TestWatchApply(t *testing.T) {
 	boom := errors.New("boom")
 	tests := []struct {

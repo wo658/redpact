@@ -12,8 +12,8 @@ type version struct {
 }
 
 // Newer tells whether latest is a release that comes after current. A
-// current build that is not a release, such as an edge build named after
-// its commit, is behind any release.
+// current build that is not a release, such as an old edge build named
+// after its commit, is behind any release.
 func Newer(latest, current string) bool {
 	l, ok := parse(latest)
 	if !ok {
@@ -24,6 +24,13 @@ func Newer(latest, current string) bool {
 		return true
 	}
 	return compare(l, c) > 0
+}
+
+// isEdge tells whether v is an edge build, named by
+// scripts/edge-version.sh.
+func isEdge(v string) bool {
+	p, ok := parse(v)
+	return ok && len(p.pre) > 0 && p.pre[0] == "edge"
 }
 
 func parse(s string) (version, bool) {
