@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { InlineAlert } from "@/components/ui/alert";
 import { pointerFocus } from "@/lib/pointer-focus";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArchivedReport } from "./review-overview";
 import type { View } from "@/api/generated/report";
 import type { Graph } from "@/api/generated/git";
@@ -19,6 +19,7 @@ import { GitGraph } from "./git-graph";
 import { isMerged, type Scope, type Workspace, type Tree, type Navigation } from "./navigation";
 
 import { ReviewDetail } from "./review-detail";
+import { reloadWhenIdle, takeResume, type Resume } from "./resume";
 import { applyTextSize, savedTextSize } from "./text-size";
 import { watchInbox, readApi, writeApi, useResource, type Read, type Write } from "./resource";
 const escapeId = encodeURIComponent;
@@ -42,15 +43,29 @@ function initialDark(runtime: boolean) {
 
 export function App({ read = readApi, write = writeApi, initialCheckout = "" }: { read?: Read; write?: Write; initialCheckout?: string }) {
   const [revision, setRevision] = useState(0);
-  const [chatStore] = useState(createChatStore);
+  const [resume, setResume] = useState(() => (read === readApi ? takeResume() : undefined));
+  const [chatStore] = useState(() => createChatStore(resume?.chats));
+  const place = useRef<Omit<Resume, "chats" | "tab" | "chat">>(undefined);
+  const view = useRef({ tab: "", chat: false });
+  const onView = useCallback((tab: string, chat: boolean) => {
+    view.current = { tab, chat };
+  }, []);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
     if (read !== readApi) {
       return;
     }
-    return watchInbox(refresh);
-  }, [read, refresh]);
-  const [filter, setFilter] = useState<Scope>("Unmerged");
+    let giveUp: (() => void) | undefined;
+    const stop = watchInbox(refresh, () => {
+      giveUp?.();
+      giveUp = reloadWhenIdle(() => ({ ...place.current!, ...view.current, chats: chatStore.snapshot() }));
+    });
+    return () => {
+      stop();
+      giveUp?.();
+    };
+  }, [read, refresh, chatStore]);
+  const [filter, setFilter] = useState<Scope>(resume?.filter ?? "Unmerged");
   const [link, setLink] = useState(linkedResource);
   useEffect(() => {
     function onHash() {
@@ -62,10 +77,13 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   const runId = link.startsWith("runs/") ? link.slice(5) : "";
   const linked = useResource<View | { checkoutId: string }>(read, link, revision);
   const owner = useResource<Checkout>(read, linked.data?.checkoutId ? "checkouts/" + escapeId(linked.data.checkoutId) : "", revision);
-  const [projectId, setProjectId] = useState("");
-  const [repoId, setRepoId] = useState("");
-  const [page, setPage] = useState<Navigation["page"]>(initialCheckout ? "Work" : "Inbox");
-  const [checkout, setCheckout] = useState(initialCheckout);
+  const [projectId, setProjectId] = useState(resume?.projectId ?? "");
+  const [repoId, setRepoId] = useState(resume?.repoId ?? "");
+  const [page, setPage] = useState<Navigation["page"]>(resume?.page ?? (initialCheckout ? "Work" : "Inbox"));
+  const [checkout, setCheckout] = useState(resume?.checkout ?? initialCheckout);
+  useEffect(() => {
+    place.current = { projectId, repoId, page, checkout, filter };
+  }, [projectId, repoId, page, checkout, filter]);
   const [dark, setDark] = useState(() => initialDark(read === readApi));
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -106,6 +124,7 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
       setFilter("All");
       setProjectId(project?.id ?? "");
     }
+    setResume(undefined);
     setPage(next);
     setCheckout(selected?.checkoutId ?? "");
     if (selected) {
@@ -124,7 +143,7 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   }
   const resources = [projects, inbox, graph, linked, owner];
   const loading = resources.some((r) => r.loading && !r.data);
-  const failed = resources.some((r) => r.failed);
+  const failed = resources.some((r) => r.failed && !r.data);
   function onScope(next: Scope) {
     if (next === scope) {
       return;
@@ -136,7 +155,7 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   }
   const navigation = { scope, onScope, page: activePage, tree, trees, navigate };
   function content() {
-    if (projects.failed) {
+    if (projects.failed && !projects.data) {
       return <InlineAlert>Couldn’t load projects from Redpact.</InlineAlert>;
     }
     if (projects.loading && !projects.data) {
@@ -218,6 +237,9 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
             <ReviewDetail
               key={tree.checkoutId + ":" + link}
               chatStore={chatStore}
+              initialTab={resume?.checkout === tree.checkoutId ? resume.tab : undefined}
+              initialChat={resume?.checkout === tree.checkoutId && resume.chat}
+              onView={onView}
               initialRunId={runId || undefined}
               onRefresh={refresh}
               tree={tree}

@@ -123,7 +123,7 @@ export function Infrastructure({ project, read, write, revision = 0 }: ProjectPr
         </TabsList>
       </PageToolbar>
       <TabsContent value="services" className="min-h-0 overflow-auto">
-        {stack.loading ? (
+        {stack.loading && !stack.data ? (
           <Spinner aria-label="Loading services" />
         ) : !stack.data?.services ? (
           <InlineAlert>Couldn’t load services. {refresh}</InlineAlert>
@@ -139,9 +139,9 @@ export function Infrastructure({ project, read, write, revision = 0 }: ProjectPr
         )}
       </TabsContent>
       <TabsContent value="diagram" className="min-h-0 overflow-auto">
-        {diagram.loading ? (
+        {diagram.loading && diagram.data === undefined ? (
           <Spinner aria-label="Loading diagram" />
-        ) : diagram.failed ? (
+        ) : diagram.failed && diagram.data === undefined ? (
           <InlineAlert>Couldn’t load diagram. {refresh}</InlineAlert>
         ) : (
           <Diagram url={diagram.data?.url} />
@@ -367,9 +367,9 @@ export function ProjectSettings({
             </>
           )}
           <h3 className="font-medium">Local value names</h3>
-          {local.loading ? (
+          {local.loading && !local.data ? (
             <Spinner aria-label="Loading names" />
-          ) : local.failed ? (
+          ) : local.failed && !local.data ? (
             <InlineAlert>Couldn’t load names.</InlineAlert>
           ) : names?.length ? (
             <ul className="flex flex-col gap-1">

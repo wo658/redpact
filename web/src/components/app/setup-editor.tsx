@@ -10,6 +10,7 @@ import { Select, SelectTrigger, SelectItem, SelectContent, SelectGroup, SelectVa
 import type { Tree } from "./navigation";
 import type { AgentRecord } from "@/api/generated/evidence";
 import type { Read, Write } from "./resource";
+import { useHold } from "./resume";
 import { Answer } from "./chat-panel";
 
 export function SetupEditor({ trees, read, write, onApplied }: { trees: Tree[]; read?: Read; write: Write; onApplied: () => void }) {
@@ -21,6 +22,7 @@ export function SetupEditor({ trees, read, write, onApplied }: { trees: Tree[]; 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const selected = trees.find((t) => t.checkoutId === id);
+  useHold(busy || !!settings.trim());
   function reset() {
     setChecked(undefined);
     setKeep(false);

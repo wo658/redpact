@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
+import { useHold } from "./resume";
+
 // ChangeRequest records changes a person asks for on the report under review;
 // the agent reads them in `redpact status`.
 export function ChangeRequest({
@@ -19,6 +21,7 @@ export function ChangeRequest({
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  useHold(!!body.trim());
   async function send() {
     const text = body.trim();
     if (!text || pending) {

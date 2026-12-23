@@ -466,6 +466,20 @@ func TestEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("browsers are told to come back soon", func(t *testing.T) {
+		resp := s.do(t, "GET", "/api/v1/events", "", nil)
+		r := bufio.NewReader(resp.Body)
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil || line == "\n" {
+				t.Fatal("the stream opened without a retry delay")
+			}
+			if line == "retry: 500\n" {
+				return
+			}
+		}
+	})
+
 	t.Run("streams end on shutdown", func(t *testing.T) {
 		resp := s.do(t, "GET", "/api/v1/events", "", nil)
 		close(s.done)

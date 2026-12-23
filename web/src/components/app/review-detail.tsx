@@ -20,9 +20,13 @@ import { ChatPanel, type createChatStore } from "./chat-panel";
 import { ChangeRequest } from "./change-request";
 import { Button } from "@/components/ui/button";
 import { useShortcuts } from "@/hooks/use-shortcuts";
+import { useHold } from "./resume";
 import { imageUrl, useResource, type Read, type Write } from "./resource";
 
 export function ReviewDetail({
+  initialTab,
+  initialChat = false,
+  onView,
   initialRunId,
   chatStore,
   onRefresh,
@@ -31,6 +35,10 @@ export function ReviewDetail({
   write,
   onRemoved,
 }: {
+  initialTab?: string;
+  initialChat?: boolean;
+  /** onView hears which tab is shown and whether the agent chat is open. */
+  onView?: (tab: string, chat: boolean) => void;
   initialRunId?: string;
   chatStore?: ReturnType<typeof createChatStore>;
   onRefresh?: () => void;
@@ -39,10 +47,11 @@ export function ReviewDetail({
   write: Write;
   onRemoved: () => void;
 }) {
-  const [tab, setTab] = useState(initialRunId ? "Tests" : "Overview");
+  const [tab, setTab] = useState(initialTab || (initialRunId ? "Tests" : "Overview"));
 
   const [file, setFile] = useState("");
-  const [chat, setChat] = useState(false);
+  const [chat, setChat] = useState(initialChat);
+  useEffect(() => onView?.(tab, chat), [onView, tab, chat]);
   const [started, setStarted] = useState<string[]>([]);
   const [history, setHistory] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -94,6 +103,8 @@ export function ReviewDetail({
   const prUrl = delivery?.state === "pr_open" || (!delivery?.state && view?.state === "pr_open") ? delivery?.url : undefined;
   const waiting = checkout.loading || report.loading || latest.loading || past.loading;
   const failed = report.failed || checkout.failed || latest.failed;
+  // Without any answer there is no status; one from before a restart still holds.
+  const unknown = [report, checkout, latest].some((r) => r.failed && !r.data);
   const wasActive = useRef(false);
   useEffect(() => {
     if (waiting) {
@@ -109,12 +120,15 @@ export function ReviewDetail({
       setRevision((n) => n + 1);
     }
     window.addEventListener("focus", refresh);
-    const timer = waiting ? undefined : window.setTimeout(refresh, running || merging || run.data?.status === "running" ? 2000 : 15000);
+    const timer = waiting
+      ? undefined
+      : window.setTimeout(refresh, failed || running || merging || run.data?.status === "running" ? 2000 : 15000);
     return () => {
       window.removeEventListener("focus", refresh);
       window.clearTimeout(timer);
     };
-  }, [waiting, running, merging, run.data?.status]);
+  }, [waiting, failed, running, merging, run.data?.status]);
+  useHold(busy);
   async function act(action: () => Promise<unknown>, success: string) {
     setBusy(true);
     try {
@@ -138,7 +152,7 @@ export function ReviewDetail({
         ? ""
         : mergeBlocker(view, base, tree.branch, running);
   const ready = !reason && !waiting && !settled && !merging && (view?.state === "review" || retry);
-  const statusLabel = failed
+  const statusLabel = unknown
     ? "Unavailable"
     : status ||
       (running
