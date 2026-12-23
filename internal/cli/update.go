@@ -46,8 +46,8 @@ func (u RuntimeUpdater) Apply(ctx context.Context) (setup.Status, error) {
 	return st, nil
 }
 
-// updateCommand replaces this binary with the newest build of main. It is
-// for people, so it prints sentences rather than JSON.
+// updateCommand replaces this binary with the newest build of its channel.
+// It is for people, so it prints sentences rather than JSON.
 func updateCommand(ctx context.Context, args []string, env Env) int {
 	checkOnly := false
 	for _, arg := range args {

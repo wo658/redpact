@@ -104,7 +104,8 @@ var usageOrder = []string{
 // `redpact help` joins them and `redpact <command> --help` prints one, so
 // the two cannot drift apart.
 var usageBlocks = map[string]string{
-	"connect": `  connect          connect this repository: install the agent skill in it`,
+	"connect": `  connect          say whether this repository has settings and the agent
+                   skill, and how to install the skill, as JSON`,
 	"setup": `  setup scan       guess test commands from the build files, as JSON
   setup check <file>
                    run every test of proposed settings once and report
@@ -123,7 +124,7 @@ var usageBlocks = map[string]string{
   project diagram <file.html>
                    keep a self-contained HTML page as the architecture
                    diagram of this repository's project`,
-	"status": `  status           print the worktree's setup, report and next step as JSON`,
+	"status": `  status           print the worktree's setup and work report as JSON`,
 	"doctor": `  doctor [--json]  check git, test tools, Docker and agent CLIs, and say
                    how to install what is missing`,
 	"test": `  test             run the tests the worktree's changes touch and print the
@@ -151,8 +152,9 @@ var usageBlocks = map[string]string{
                    list their names`,
 	"open":  `  open             open the web UI in a browser`,
 	"serve": `  serve            run the runtime (started for you by test and open)`,
-	"update": `  update [--check] install the newest build of main, or with --check only
-                   say whether there is one`,
+	"update": `  update [--check] install the newest release (the newest edge build when
+                   this is one), or with --check only say whether there
+                   is one`,
 	"version": `  version          print the version`,
 }
 
