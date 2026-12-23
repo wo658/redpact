@@ -7,6 +7,7 @@ import type { AgentRecord, AgentItem } from "@/api/generated/evidence";
 import { Button } from "@/components/ui/button";
 import { ResizablePane } from "@/components/ui/resizable";
 import { Textarea } from "@/components/ui/textarea";
+import { useHold } from "./resume";
 import { useResource, type Read, type Write } from "./resource";
 
 type Conversation = {
@@ -18,9 +19,12 @@ type Conversation = {
 
 const empty: Conversation = { draft: "", messages: [], busy: false, error: false };
 
+// Chats is what a new page needs of the conversations.
+export type Chats = Record<string, Pick<Conversation, "draft" | "messages">>;
+
 // Scope conversations to one mounted app. Replies may arrive while another checkout is open.
-export function createChatStore() {
-  const chats = new Map<string, Conversation>();
+export function createChatStore(saved: Chats = {}) {
+  const chats = new Map<string, Conversation>(Object.entries(saved).map(([path, chat]) => [path, { ...empty, ...chat }]));
   const listeners = new Set<() => void>();
   return {
     subscribe(listener: () => void) {
@@ -28,6 +32,9 @@ export function createChatStore() {
       return () => {
         listeners.delete(listener);
       };
+    },
+    snapshot(): Chats {
+      return Object.fromEntries([...chats].map(([path, { draft, messages }]) => [path, { draft, messages }]));
     },
     get(path: string) {
       return chats.get(path) ?? empty;
@@ -65,6 +72,7 @@ export function ChatPanel({
   const store = chatStore ?? local;
   const conversation = path + "@" + reportVersion;
   const { draft, messages, busy, error } = useSyncExternalStore(store.subscribe, () => store.get(conversation));
+  useHold(busy);
   function setDraft(value: string) {
     store.update(conversation, { draft: value, error: false });
   }

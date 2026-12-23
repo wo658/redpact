@@ -249,7 +249,7 @@ export function WorktreeTests({
       <div className="border-y py-2">
         {run.loading || (!run.data && commandsLoading) ? (
           "Loading tests…"
-        ) : run.failed ? (
+        ) : run.failed && !run.data ? (
           <InlineAlert>Couldn’t load results.</InlineAlert>
         ) : run.data ? (
           <TestResults key={current} tests={run.data.tests ?? []} base={run.data.base?.branch ?? base} read={read} runId={current} />

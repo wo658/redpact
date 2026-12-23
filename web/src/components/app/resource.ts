@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Health } from "@/api/generated/api";
 export type Read = (path: string, signal: AbortSignal) => Promise<unknown>;
 export async function readApi(path: string, signal: AbortSignal) {
   const response = await fetch("/api/v1/" + path, { signal });
@@ -13,6 +14,15 @@ export function imageUrl(repoId: string, blob: string) {
   return "/api/v1/repos/" + encodeURIComponent(repoId) + "/images/" + encodeURIComponent(blob);
 }
 
+// A runtime that is restarting refuses connections or answers 5xx; any other
+// refusal is about the resource itself.
+function unreachable(error: unknown) {
+  const status = (error as { status?: number } | undefined)?.status;
+  return status === undefined || status >= 500;
+}
+
+// useResource keeps the last answer beside failed while the runtime cannot be
+// reached, so a restart does not empty the screen.
 export function useResource<T>(read: Read, path: string, revision: number) {
   const [state, setState] = useState<{ path: string; revision: number; data?: T; failed?: boolean }>();
   useEffect(() => {
@@ -27,9 +37,9 @@ export function useResource<T>(read: Read, path: string, revision: number) {
           setState({ path, revision, data: data as T });
         }
       },
-      () => {
+      (error: unknown) => {
         if (!signal.aborted) {
-          setState({ path, revision, failed: true });
+          setState((last) => ({ path, revision, failed: true, data: last?.path === path && unreachable(error) ? last.data : undefined }));
         }
       },
     );
@@ -74,7 +84,27 @@ const inboxEvents = new Set([
   "diagram.updated",
 ]);
 
-export function watchInbox(refresh: () => void) {
+// watchInbox calls refresh when something changed or the runtime came back, and
+// onReplaced when the one that came back is another version.
+export function watchInbox(refresh: () => void, onReplaced: () => void) {
+  let version: string | undefined;
+  let connected = false;
+  let closed = false;
+  async function onOpen() {
+    if (connected) {
+      // Events sent while the stream was down are lost with the old runtime.
+      refresh();
+    }
+    connected = true;
+    const health = (await readApi("runtime", new AbortController().signal).catch(() => undefined)) as Health | undefined;
+    if (closed || !health?.version) {
+      return;
+    }
+    if (version && version !== health.version) {
+      onReplaced();
+    }
+    version = health.version;
+  }
   let timer: number | undefined;
   function schedule() {
     if (document.hidden || timer !== undefined) {
@@ -87,6 +117,7 @@ export function watchInbox(refresh: () => void) {
   }
   const stream = typeof EventSource === "undefined" ? null : new EventSource("/api/v1/events");
   if (stream) {
+    stream.addEventListener("open", () => void onOpen());
     stream.addEventListener("message", (event) => {
       if (inboxEvents.has(JSON.parse(event.data).type)) {
         schedule();
@@ -98,6 +129,7 @@ export function watchInbox(refresh: () => void) {
   window.addEventListener("focus", schedule);
   document.addEventListener("visibilitychange", schedule);
   return () => {
+    closed = true;
     stream?.close();
     clearInterval(fallback);
     clearTimeout(timer);

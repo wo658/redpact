@@ -133,7 +133,7 @@ export function ReportDocument({
     read ? "checkouts/" + encodeURIComponent(tree.checkoutId) + "/changes" : "",
     version,
   );
-  const files = result.data?.files;
+  const files = result.failed ? undefined : result.data?.files;
   const section = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [initialTheme] = useState(reportTheme);

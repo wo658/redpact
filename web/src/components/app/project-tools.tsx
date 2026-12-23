@@ -154,7 +154,7 @@ export function Infrastructure({ project, read, write, revision = 0 }: ProjectPr
       <TabsContent value="diagram" className="min-h-0 overflow-auto">
         {firstRead(diagram) ? (
           <Spinner aria-label="Loading diagram" />
-        ) : diagram.failed ? (
+        ) : diagram.failed && diagram.data === undefined ? (
           <InlineAlert>Couldn’t load diagram. {refresh}</InlineAlert>
         ) : (
           <Diagram url={diagram.data?.url} />
@@ -182,7 +182,8 @@ function BaseAppRow({
   useEffect(() => {
     latest.current = loaded.data;
   });
-  if (loaded.failed || !loaded.data) {
+  // The last answer stays while the runtime restarts.
+  if (!loaded.data) {
     return <AppRow {...row} note={loaded.failed ? "Couldn’t read the base app." : "Checking…"} />;
   }
   // An action's answer is newer than the read it replaces, until the next
@@ -405,9 +406,9 @@ export function ProjectSettings({
             </>
           )}
           <h3 className="font-medium">Local values</h3>
-          {local.loading ? (
+          {local.loading && !local.data ? (
             <Spinner aria-label="Loading local values" />
-          ) : local.failed ? (
+          ) : local.failed && !local.data ? (
             <InlineAlert>Couldn’t load local values.</InlineAlert>
           ) : repo && values?.names.length ? (
             // Another repository or a change starts the rows over, hidden.

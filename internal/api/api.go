@@ -555,7 +555,8 @@ func (h *handler) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
-	fmt.Fprint(w, ": connected\n\n")
+	// A replaced runtime is back within a second; browsers wait three by default.
+	fmt.Fprint(w, "retry: 500\n: connected\n\n")
 	for _, e := range backlog {
 		writeEvent(w, e)
 	}

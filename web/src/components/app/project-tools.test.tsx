@@ -251,10 +251,10 @@ const brokenUpdate = { ...live, update: { commit: "1234567890", state: "failed",
 
 // runtime answers like the API: every read is a new object.
 function runtime(app: object, services: object[] = [webApp, postgres]) {
-  const state = { app, services, stackFails: false, appFails: false };
+  const state = { app, services, stackFails: false, appFails: false, status: 404 as number | undefined };
   const read = vi.fn(async (path: string): Promise<unknown> => {
     if (path.endsWith("/stack") ? state.stackFails : path.endsWith("/baseApp") && state.appFails) {
-      throw new Error("Unavailable");
+      throw Object.assign(new Error("Unavailable"), { status: state.status });
     }
     if (path.endsWith("/diagram")) {
       return { url: "/diagram" };
@@ -292,6 +292,20 @@ it("says why a base branch app's update failed while the last one keeps running"
   expect(screen.getByText("Retries when main moves")).toBeDefined();
   expect(screen.getByRole("region", { name: "Why web failed" }).textContent).toBe("the build exited with code 2");
   expect(screen.getByText("Running")).toBeDefined();
+  expect(screen.getByRole("link", { name: "http://127.0.0.1:50001" })).toBeDefined();
+});
+
+it("keeps an app's row while the runtime is away", async () => {
+  const { state, read } = runtime(live);
+  const { rerender } = render(<Infrastructure project={project} read={read} write={vi.fn()} />);
+  await screen.findByRole("link", { name: "http://127.0.0.1:50001" });
+  // A runtime that is not there answers with no status at all.
+  state.status = undefined;
+  state.appFails = true;
+  const reads = read.mock.calls.length;
+  rerender(<Infrastructure project={project} read={read} write={vi.fn()} revision={1} />);
+  await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(screen.getByRole("link", { name: "http://127.0.0.1:50001" })).toBeDefined();
 });
 
