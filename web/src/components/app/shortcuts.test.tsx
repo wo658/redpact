@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { composeStories } from "@storybook/react-vite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as stories from "./pages/worktree.stories";
+import { findEnabledButton } from "./enabled-button";
 
 const { Overview: Dashboard } = composeStories(stories);
 beforeEach(() => {
@@ -127,7 +128,7 @@ it("opens the review tabs with Alt and a number", async () => {
 it("focuses Merge and leaves the request to the person", async () => {
   const write = vi.fn(async () => ({}));
   await open({ write });
-  await screen.findByText(/Work report · v2/);
+  await findEnabledButton("Merge");
   expect(press("Enter", { ctrlKey: true })).toBe(false);
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Merge" }));
   expect(press("Enter", { ctrlKey: true }, document.activeElement!)).toBe(false);
