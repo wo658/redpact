@@ -4,6 +4,7 @@ import { InlineAlert } from "@/components/ui/alert";
 import { useMemo, useState } from "react";
 import { Cloud, GitBranch } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { BranchTooltip } from "./branch-tooltip";
 import { CommitFiles } from "./commit-files";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { FileDiff } from "./file-diff";
@@ -127,24 +128,24 @@ export function GitGraph({ graph, read = readApi }: { graph: Graph; read?: Read 
                     </svg>
                     <span className="flex min-w-0 items-center gap-1.5 px-2">
                       {refs.slice(0, 2).map((ref) => (
-                        <Badge
-                          key={String(ref.remote) + ref.name}
-                          variant="outline"
-                          className="gap-1.5 rounded-md px-1.5 font-semibold"
-                          style={{
-                            maxWidth: refs.length === 1 ? "65%" : "38%",
-                            backgroundColor: "color-mix(in srgb, " + stroke + " 12%, var(--background))",
-                            borderColor: "color-mix(in srgb, " + stroke + " 32%, var(--background))",
-                          }}
-                          title={ref.name}
-                        >
-                          {ref.remote ? (
-                            <Cloud aria-hidden="true" style={{ color: stroke }} />
-                          ) : (
-                            <GitBranch aria-hidden="true" style={{ color: stroke }} />
-                          )}
-                          <span className="truncate">{ref.name}</span>
-                        </Badge>
+                        <BranchTooltip key={String(ref.remote) + ref.name} branch={ref.name}>
+                          <Badge
+                            variant="outline"
+                            className="gap-1.5 rounded-md px-1.5 font-semibold"
+                            style={{
+                              maxWidth: refs.length === 1 ? "65%" : "38%",
+                              backgroundColor: "color-mix(in srgb, " + stroke + " 12%, var(--background))",
+                              borderColor: "color-mix(in srgb, " + stroke + " 32%, var(--background))",
+                            }}
+                          >
+                            {ref.remote ? (
+                              <Cloud aria-hidden="true" style={{ color: stroke }} />
+                            ) : (
+                              <GitBranch aria-hidden="true" style={{ color: stroke }} />
+                            )}
+                            <span className="truncate">{ref.name}</span>
+                          </Badge>
+                        </BranchTooltip>
                       ))}
                       {refs.length > 2 && (
                         <span

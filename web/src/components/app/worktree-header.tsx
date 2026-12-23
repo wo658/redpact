@@ -14,6 +14,7 @@ import {
 import { VerdictBadge } from "@/components/work/worktree-list";
 import { Button } from "@/components/ui/button";
 import { MenuToggle } from "./app-sidebar";
+import { BranchTooltip } from "./branch-tooltip";
 import { ReviewIcon } from "./reviews";
 import { label, type Tree } from "./navigation";
 import {
@@ -63,9 +64,9 @@ export function WorktreeHeader({
       </span>
       <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
       <ReviewIcon tree={tree} />
-      <span className="truncate font-medium" title={label(tree)}>
-        {tree.title || label(tree)}
-      </span>
+      <BranchTooltip branch={label(tree)}>
+        <span className="truncate font-medium">{tree.title || label(tree)}</span>
+      </BranchTooltip>
       {files && (
         <span className="hidden shrink-0 gap-1.5 text-xs sm:flex">
           <span className="text-success">+{files.insertions}</span>
