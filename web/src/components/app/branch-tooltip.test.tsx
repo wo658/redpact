@@ -4,6 +4,7 @@ import type { Graph } from "@/api/generated/git";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { GitGraph } from "./git-graph";
 import type { Tree } from "./navigation";
+import { Reviews } from "./reviews";
 import { ReviewOverview } from "./review-overview";
 import { WorktreeHeader } from "./worktree-header";
 
@@ -56,6 +57,10 @@ it.each([
         />
       </SidebarProvider>
     ),
+  },
+  {
+    place: "worktree list",
+    view: <Reviews trees={[{ ...tree, group: "in_progress" }]} select={vi.fn()} scope="Unmerged" onScope={vi.fn()} />,
   },
   {
     place: "review overview",
