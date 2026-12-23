@@ -12,6 +12,7 @@ const projects: Workspace[] = [
   { id: "0", name: "Daycare waitlist", repos: [{ id: "0", known: true, name: "waitlist-api" }] },
   { id: "1", name: "Parent app", repos: [{ id: "1", known: true, name: "parent-app" }] },
 ];
+const sampleApp = { repoId: "0", repo: "/src/waitlist-api" };
 const graph = { ...exampleGraph, repoId: "0" };
 const commit = (sha: string) => graph.commits.find((c) => c.sha === sha)!;
 
@@ -129,20 +130,50 @@ const data: Record<string, unknown> = {
       {
         name: "waitlist-api",
         kind: "app",
+        repo: "waitlist-api",
+        repoId: "0",
         state: "ready",
         uses: ["mysql", "redis", "kafka"],
         instances: [{ state: "running" }],
         variants: [],
       },
-      { name: "mysql", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
-      { name: "redis", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
-      { name: "kafka", kind: "container", state: "ready", uses: [], instances: [{ state: "running" }], variants: [] },
+      {
+        name: "mysql",
+        kind: "inline",
+        provider: "container",
+        image: "mysql:8.4",
+        state: "ready",
+        uses: [],
+        instances: [{ state: "running" }],
+        variants: [],
+      },
+      {
+        name: "redis",
+        kind: "inline",
+        provider: "container",
+        image: "redis:7",
+        state: "ready",
+        uses: [],
+        instances: [{ state: "running" }],
+        variants: [],
+      },
+      {
+        name: "kafka",
+        kind: "inline",
+        provider: "container",
+        image: "apache/kafka:4.1.0",
+        state: "ready",
+        uses: [],
+        instances: [{ state: "running" }],
+        variants: [],
+      },
     ],
   },
   "projects/0/inbox": { rows },
   "projects/1/inbox": { rows: [] },
   "repos/0/graph": graph,
   "repos/1/graph": { ...graph, repo: "parent-app", commits: [], branches: [] },
+  "repos/0/baseApp": { ok: true, app: { ...sampleApp, state: "stopped" } },
   "repos/0/localValues": { names: ["LLM_API_KEY"] },
   "repos/0/base": { repoId: "0", base: "main", chosen: false, branches: ["main", "release"] },
   "repos/1/base": { repoId: "1", base: "main", chosen: false, branches: ["main"] },
@@ -216,6 +247,13 @@ export const sampleWrite: Write = async (path) => {
     const services = { mysql: { 3306: "127.0.0.1:55201" }, redis: { 6379: "127.0.0.1:55202" } };
     data[path.replace("/services:start", "/status")] = { ok: true, services };
     return { services };
+  }
+  if (path.startsWith("repos/0/baseApp:")) {
+    const app = path.endsWith(":start")
+      ? { ...sampleApp, state: "running", branch: "main", commit: "b7d03a8c41", url: "http://127.0.0.1:55300" }
+      : { ...sampleApp, state: "stopped" };
+    data["repos/0/baseApp"] = { ok: true, app };
+    return { ok: true, app };
   }
   if (path.endsWith("/questions")) {
     return { id: crypto.randomUUID(), state: "exited", session: "demo" };
