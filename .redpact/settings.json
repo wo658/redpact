@@ -1,16 +1,51 @@
 {
-  "report": {"style": ".redpact/report-style.md"},
+  "report": {
+    "style": ".redpact/report-style.md"
+  },
   "workspace": {
     "image": "redpact-dev:go1.26.5-node24",
     "keep": "session",
     "idle": "5m",
-    "cache": ["/go/pkg/mod", "/root/.cache/go-build", "/root/.npm"]
+    "cache": [
+      "/go/pkg/mod",
+      "/root/.cache/go-build",
+      "/root/.npm"
+    ]
   },
   "tests": {
-    "vet": {"mode": "in-process", "command": "go vet ./..."},
-    "unit": {"mode": "in-process", "command": "setpriv --bounding-set=-dac_override,-dac_read_search go test ./..."},
-    "lint": {"mode": "in-process", "command": "go tool -modfile=tools/go.mod golangci-lint run ./..."},
-    "web": {"mode": "in-process", "dir": "web", "command": "npm ci --no-audit --no-fund && npm run --silent check"}
+    "vet": {
+      "mode": "in-process",
+      "command": "go vet ./..."
+    },
+    "unit": {
+      "mode": "in-process",
+      "command": "setpriv --bounding-set=-dac_override,-dac_read_search go test ./..."
+    },
+    "lint": {
+      "mode": "in-process",
+      "command": "go tool -modfile=tools/go.mod golangci-lint run ./..."
+    },
+    "web": {
+      "mode": "in-process",
+      "dir": "web",
+      "command": "npm ci --no-audit --no-fund && npm run --silent check"
+    }
   },
-  "default": ["vet", "unit", "lint", "web"]
+  "default": [
+    "vet",
+    "unit",
+    "lint",
+    "web"
+  ],
+  "app": {
+    "build": "(cd web && npm ci --no-audit --no-fund && npm run build) && go build -buildvcs=false -tags webdist -o bin/redpact ./cmd/redpact",
+    "command": "node .redpact/app/serve.mjs",
+    "env": {
+      "HOST": "{host}"
+    },
+    "ready": {
+      "path": "/",
+      "timeout": "2m"
+    }
+  }
 }

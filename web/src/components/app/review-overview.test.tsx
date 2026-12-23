@@ -63,6 +63,47 @@ it.each(cases)("$name", ({ session, want }) => {
   }
 });
 
+it.each([
+  { state: "stopped", want: "Stopped", buttons: ["Start"] },
+  { state: "starting", want: "Starting", buttons: ["Stop"] },
+  { state: "running", url: "http://127.0.0.1:55009", want: "127.0.0.1:55009", buttons: ["Restart", "Stop"] },
+  { state: "failed", detail: "the build exited with code 2", want: "the build exited with code 2", buttons: ["Start"] },
+] as const)("shows the worktree's app when $state", async ({ want, buttons, ...app }) => {
+  const onApp = vi.fn(async () => {});
+  render(
+    <ReviewOverview
+      tree={tree}
+      title=""
+      base="main"
+      tests={0}
+      open={vi.fn()}
+      loading={false}
+      app={{ declared: true, ...app }}
+      onApp={onApp}
+    />,
+  );
+  const section = screen.getByRole("region", { name: "App" });
+  expect(section.textContent).toContain(want);
+  expect([...section.querySelectorAll("button")].map((b) => b.textContent)).toEqual(buttons);
+  fireEvent.click(screen.getByRole("button", { name: buttons[0] }));
+  await waitFor(() => expect(onApp).toHaveBeenCalledWith(buttons[0] === "Stop" ? "stop" : "start"));
+});
+
+it("shows no app section for a repository without an app", () => {
+  render(
+    <ReviewOverview
+      tree={tree}
+      title=""
+      base="main"
+      tests={0}
+      open={vi.fn()}
+      loading={false}
+      app={{ declared: false, state: "stopped" }}
+    />,
+  );
+  expect(screen.queryByRole("region", { name: "App" })).toBeNull();
+});
+
 it("shows no services section before the status is read", () => {
   expect(overview(undefined)).toBeNull();
 });

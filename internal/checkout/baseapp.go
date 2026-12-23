@@ -40,3 +40,16 @@ type BaseAppUpdate struct {
 	State  BaseAppState `json:"state"`
 	Detail string       `json:"detail,omitempty"`
 }
+
+// WorktreeApp is a repository's app running in a container from one
+// worktree's own files, for a person to try the change.
+type WorktreeApp struct {
+	// Declared: the worktree's settings say how to run an app in a
+	// container, so it can be started.
+	Declared  bool         `json:"declared"`
+	State     BaseAppState `json:"state"`
+	URL       string       `json:"url,omitempty"`
+	StartedAt *time.Time   `json:"startedAt,omitempty"`
+	// Detail says why the app failed.
+	Detail string `json:"detail,omitempty"`
+}

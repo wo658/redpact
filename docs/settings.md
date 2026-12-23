@@ -122,6 +122,18 @@ A repository whose app another test needs describes how to build and start
 it under `app` in its settings. A container service can start from seeded
 data with a `snapshot`. The redpact skill explains both.
 
+### The worktree app
+
+A repository with both `app` and `workspace` in its settings can also run
+its app from a worktree's own files, to try a change before it is merged.
+Press **Start** under **App** on the worktree's Overview. Redpact copies the
+files as they are, committed or not, into a container of the `workspace`
+image, builds and starts the app there and links to it. **Restart** takes the
+files as they are by then. The app shares the services the worktree's tests
+keep, with their data, so a full test run, which starts those services afresh,
+needs a **Restart** of the app after it. It stops an hour after it was started or the
+worktree last ran its tests, and goes with the worktree's other containers.
+
 ### The base branch app
 
 A repository with both `app` and `workspace` in its settings can keep its
@@ -157,8 +169,8 @@ four characters visible, until you choose **Show**; **Copy** copies it without
 showing it.
 
 Every test of the repository gets them, `env.set` wins over them, and their
-values show as `***` in logs. The [base branch app](#the-base-branch-app) gets
-them too, for its `build` and its `command`: what its services export,
+values show as `***` in logs. The [base branch app](#the-base-branch-app) and
+the [worktree app](#the-worktree-app) get them too, for `build` and `command`: what the services export,
 `app.env` and the project entry's `env` win over them. A running app keeps the
 values it started with, so stop it and start it again after changing one. Agents never set or read them: when a test
 fails because a variable is missing, the agent tells you its name and asks

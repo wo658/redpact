@@ -38,6 +38,7 @@ type_mappings:
   config.Skip: "config.Skip"
   config.State: "config.State"
   checkout.BaseApp: "checkout.BaseApp"
+  checkout.WorktreeApp: "checkout.WorktreeApp"
   diagram.Diagram: "diagram.Diagram"
   git.DiffStat: "git.DiffStat"
   git.FileStat: "git.FileStat"

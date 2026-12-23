@@ -61,7 +61,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["command"],
-      "description": "How Redpact builds and starts this repository's app, for a test that names it with uses.",
+      "description": "How Redpact builds and starts this repository's app, for a test that names it with uses and, in a container of the workspace image, for a person to open.",
       "properties": {
         "build": { "type": "string", "minLength": 1, "description": "Runs before command, in the same folder. For another repository's tests a commit is built once." },
         "command": { "type": "string", "minLength": 1, "description": "Starts the app. It must listen on the port Redpact gives it in PORT, or through env." },

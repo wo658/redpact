@@ -278,6 +278,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			Updates:      updates,
 			Releaser:     cleanup,
 			BaseApps:     apps,
+			WorktreeApps: &runner.WorktreeApps{Apps: apps, Lock: st.LockSession, Uses: st.Uses()},
 			Web:          web.FS(),
 			Docker:       findDocker,
 			Reveal:       proc.Reveal,

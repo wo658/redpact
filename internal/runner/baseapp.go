@@ -367,11 +367,7 @@ func (s *BaseApps) follow(ctx context.Context, repo string, retry bool) {
 	if app.next != nil && app.next.cancel != nil {
 		app.next.cancel()
 	}
-	parent := s.ctx
-	if parent == nil {
-		parent = context.WithoutCancel(ctx)
-	}
-	tctx, cancel := context.WithCancel(parent)
+	tctx, cancel := context.WithCancel(s.parent(ctx))
 	try := &baseTry{commit: ref.Commit, state: checkout.BaseAppStateStarting, cancel: cancel}
 	app.next = try
 	s.mu.Unlock()
@@ -383,6 +379,21 @@ func (s *BaseApps) follow(ctx context.Context, repo string, retry bool) {
 		return
 	}
 	go run()
+}
+
+// parent is what preparations asked for by ctx run under; s.mu is held.
+func (s *BaseApps) parent(ctx context.Context) context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.WithoutCancel(ctx)
+}
+
+// lifetime is parent for a caller without the lock.
+func (s *BaseApps) lifetime(ctx context.Context) context.Context {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.parent(ctx)
 }
 
 // run prepares try and, once its app answers, puts it in place of the
@@ -437,9 +448,8 @@ func (s *BaseApps) address(app *baseApp) error {
 	return nil
 }
 
-// prepare checks the commit out, starts its app's services and a
-// container from its workspace image, builds and starts the app there and
-// waits until it answers. On error nothing it started is left.
+// prepare checks the commit out and launches its app. On error nothing it
+// started is left.
 func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	id := evidence.RepoID(ref.Repo)
 	lock := s.lock(id)
@@ -450,55 +460,108 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	if err := s.Git.Detached(ctx, ref.Repo, dir, ref.Commit); err != nil {
 		return nil, fmt.Errorf("cannot check %s out: %w", short(ref.Commit), err)
 	}
+	marks := map[string]string{docker.LabelBaseApp: id, docker.LabelCommit: ref.Commit}
+	target, stop, err := s.launch(ctx, appLaunch{
+		dir: dir, source: ref.Repo, repo: id, at: " at " + short(ref.Commit),
+		name: docker.BaseAppContainer(s.Home, id, ref.Commit), kind: docker.KindBaseApp, marks: marks,
+		services: func(ctx context.Context, req ServiceRequest) (Started, func(), error) {
+			req.Labels = maps.Clone(marks)
+			return s.Deps.Start(ctx, req)
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &baseLive{commit: ref.Commit, target: target, started: s.Clock.Now(), stop: stop}, nil
+}
+
+// appLaunch is one app to run in a container of its own.
+type appLaunch struct {
+	// dir holds the files it runs from. source is its repository, whose
+	// local values it gets, and repo that repository's ID.
+	dir, source, repo string
+	// at says which settings an error is about, such as " at 1a2b3c4".
+	at string
+	// name and kind are the container's; marks tell everything it starts
+	// from other apps, and labels are more for the container alone.
+	name, kind    string
+	marks, labels map[string]string
+	// services starts what the app uses.
+	services func(ctx context.Context, req ServiceRequest) (Started, func(), error)
+}
+
+// readAppSettings reads the settings of the files in dir.
+func (s *BaseApps) readAppSettings(dir, at string) (config.Settings, error) {
 	data, err := s.Files.ReadFile(filepath.Join(dir, config.SettingsFile))
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the settings at %s: %w", short(ref.Commit), err)
+		return config.Settings{}, fmt.Errorf("cannot read the settings%s: %w", at, err)
 	}
 	settings, _, err := config.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("the settings at %s: %w", short(ref.Commit), err)
+		return config.Settings{}, fmt.Errorf("the settings%s: %w", at, err)
+	}
+	return settings, nil
+}
+
+// localsOf returns the local values of the repository repo.
+func (s *BaseApps) localsOf(ctx context.Context, repo string) (map[string]string, error) {
+	if s.Locals == nil {
+		return nil, nil
+	}
+	locals, err := s.Locals.Values(ctx, repo)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read this repository's local values: %w", err)
+	}
+	return locals, nil
+}
+
+// launch starts an app's services and a container from its workspace
+// image, builds and starts the app there and waits until it answers. It
+// returns the app's host and port and what stops it. On error nothing it started
+// is left.
+func (s *BaseApps) launch(ctx context.Context, l appLaunch) (string, func(), error) {
+	settings, err := s.readAppSettings(l.dir, l.at)
+	if err != nil {
+		return "", nil, err
 	}
 	app, ws := settings.App, settings.Workspace
 	switch {
 	case app == nil:
-		return nil, fmt.Errorf("the settings at %s have no app", short(ref.Commit))
+		return "", nil, fmt.Errorf("the settings%s have no app", l.at)
 	case ws == nil:
-		return nil, fmt.Errorf("the settings at %s have no workspace, so the app has no image to run in", short(ref.Commit))
+		return "", nil, fmt.Errorf("the settings%s have no workspace, so the app has no image to run in", l.at)
 	}
-	deps, err := s.Deps.AppDeps(ctx, dir)
+	deps, err := s.Deps.AppDeps(ctx, l.dir)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
-	var locals map[string]string
-	if s.Locals != nil {
-		if locals, err = s.Locals.Values(ctx, ref.Repo); err != nil {
-			return nil, fmt.Errorf("cannot read this repository's local values: %w", err)
-		}
+	locals, err := s.localsOf(ctx, l.source)
+	if err != nil {
+		return "", nil, err
 	}
 
-	marks := map[string]string{docker.LabelBaseApp: id, docker.LabelCommit: ref.Commit}
 	var stopDeps func()
 	stop := func() {
 		if stopDeps != nil {
 			stopDeps()
 		}
-		s.remove(context.WithoutCancel(ctx), marks)
+		s.remove(context.WithoutCancel(ctx), l.marks)
 	}
-	fail := func(err error) (*baseLive, error) {
+	fail := func(err error) (string, func(), error) {
 		stop()
-		return nil, err
+		return "", nil, err
 	}
 	network := docker.Network(s.Home)
 	if err := s.Engine.EnsureNetwork(ctx, network, map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindNetwork}); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	// As for a test, what the services export wins over local values, and
 	// the env of the settings and the project entry over both.
 	given := map[string]string{}
 	maps.Copy(given, locals)
 	if len(deps.Uses) > 0 {
-		started, stopped, err := s.Deps.Start(ctx, ServiceRequest{Root: dir, Uses: deps.Uses, Locals: locals, Network: network, Labels: maps.Clone(marks), Out: io.Discard})
+		started, stopped, err := l.services(ctx, ServiceRequest{Root: l.dir, Uses: deps.Uses, Locals: locals, Network: network, Out: io.Discard})
 		if err != nil {
 			return fail(fmt.Errorf("cannot start the services the app uses: %w", err))
 		}
@@ -506,19 +569,22 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 		maps.Copy(given, started.Env)
 	}
 
-	labels := map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindBaseApp}
-	maps.Copy(labels, marks)
-	spec := docker.IdleSpec{Name: docker.BaseAppContainer(s.Home, id, ref.Commit), Image: ws.Image, Network: network,
+	labels := map[string]string{docker.LabelHome: s.Home, docker.LabelKind: l.kind}
+	maps.Copy(labels, l.marks)
+	maps.Copy(labels, l.labels)
+	spec := docker.IdleSpec{Name: l.name, Image: ws.Image, Network: network,
 		Volumes: map[string]string{}, Labels: labels, Docker: ws.Docker, Ports: []int{BaseAppPort}}
 	for _, p := range ws.Cache {
-		name := docker.CacheVolume(s.Home, id, p)
-		if err := s.Engine.EnsureVolume(ctx, name, map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindCache, docker.LabelRepo: id}); err != nil {
+		name := docker.CacheVolume(s.Home, l.repo, p)
+		if err := s.Engine.EnsureVolume(ctx, name, map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindCache, docker.LabelRepo: l.repo}); err != nil {
 			return fail(err)
 		}
 		spec.Volumes[name] = p
 	}
 	// A container of this name is one an earlier try left.
-	s.remove(ctx, map[string]string{docker.LabelKind: docker.KindBaseApp, docker.LabelBaseApp: id, docker.LabelCommit: ref.Commit})
+	earlier := maps.Clone(l.marks)
+	earlier[docker.LabelKind] = l.kind
+	s.remove(ctx, earlier)
 	cid, err := s.Engine.StartIdle(ctx, spec)
 	if err != nil {
 		if cid != "" {
@@ -530,8 +596,8 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	if code, err := s.Engine.ExecShell(ctx, cid, "/", nil, "mkdir -p "+config.WorkspaceDir, io.Discard); err != nil || code != 0 {
 		return fail(fmt.Errorf("cannot make %s in the container (exit %d): %v", config.WorkspaceDir, code, err))
 	}
-	if err := s.Copy(ctx, cid, dir, ws.Include); err != nil {
-		return fail(fmt.Errorf("cannot copy %s into the container: %w", short(ref.Commit), err))
+	if err := s.Copy(ctx, cid, l.dir, ws.Include); err != nil {
+		return fail(fmt.Errorf("cannot copy the files%s into the container: %w", l.at, err))
 	}
 
 	workdir := path.Join(config.WorkspaceDir, app.Dir)
@@ -576,7 +642,7 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	if err := s.waitReady(ctx, cid, "http://"+target, app, locals); err != nil {
 		return fail(err)
 	}
-	return &baseLive{commit: ref.Commit, target: target, started: s.Clock.Now(), stop: stop}, nil
+	return target, stop, nil
 }
 
 // waitReady waits until the app answers on its ready path, or on any path
@@ -600,16 +666,12 @@ func (s *BaseApps) waitReady(ctx context.Context, cid, url string, app *config.A
 	}
 	deadline := time.Now().Add(timeout)
 	for {
-		code, err := s.Engine.ExecShell(ctx, cid, "/", nil, `kill -0 "$(cat `+baseAppPID+`)"`, io.Discard)
+		log, exited, err := s.exited(ctx, cid, locals)
 		if err != nil {
 			return err
 		}
-		if code != 0 {
-			// The whole log is read, since its last lines alone could start
-			// inside a value and show the rest.
-			log := newTail(locals)
-			_, _ = s.Engine.ExecShell(ctx, cid, "/", nil, "cat "+baseAppLog, log)
-			return fmt.Errorf("the app exited before it was ready:\n%s", strings.TrimSpace(log.String()))
+		if exited {
+			return fmt.Errorf("the app exited before it was ready:\n%s", log)
 		}
 		status, err := s.HTTP.Get(ctx, check)
 		if err == nil && (app.ReadyPath == "" || status < 400) {
@@ -624,6 +686,20 @@ func (s *BaseApps) waitReady(ctx context.Context, cid, url string, app *config.A
 		case <-time.After(poll):
 		}
 	}
+}
+
+// exited reports whether the app of the container cid ended, with its last
+// log lines, locals hidden in them, when it did.
+func (s *BaseApps) exited(ctx context.Context, cid string, locals map[string]string) (string, bool, error) {
+	code, err := s.Engine.ExecShell(ctx, cid, "/", nil, `kill -0 "$(cat `+baseAppPID+`)"`, io.Discard)
+	if err != nil || code == 0 {
+		return "", false, err
+	}
+	// The whole log is read, since its last lines alone could start inside
+	// a value and show the rest.
+	log := newTail(locals)
+	_, _ = s.Engine.ExecShell(ctx, cid, "/", nil, "cat "+baseAppLog, log)
+	return strings.TrimSpace(log.String()), true, nil
 }
 
 // launchInBackground is the shell line that starts command and returns,

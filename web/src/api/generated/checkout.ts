@@ -55,6 +55,24 @@ export interface BaseAppUpdate {
   state: BaseAppState;
   detail?: string;
 }
+/**
+ * WorktreeApp is a repository's app running in a container from one
+ * worktree's own files, for a person to try the change.
+ */
+export interface WorktreeApp {
+  /**
+   * Declared: the worktree's settings say how to run an app in a
+   * container, so it can be started.
+   */
+  declared: boolean;
+  state: BaseAppState;
+  url?: string;
+  startedAt?: string;
+  /**
+   * Detail says why the app failed.
+   */
+  detail?: string;
+}
 
 //////////
 // source: board.go

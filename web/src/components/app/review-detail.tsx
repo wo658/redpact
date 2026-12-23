@@ -4,7 +4,7 @@ import { InlineAlert } from "@/components/ui/alert";
 import { useState, useEffect, useRef } from "react";
 import { WorktreeHeader } from "./worktree-header";
 import { ReviewToolbar, reviewTabs, type DeliverHow } from "./review-toolbar";
-import type { DeliveryOptions, StatusAnswer } from "@/api/generated/api";
+import type { DeliveryOptions, StatusAnswer, WorktreeAppOutput } from "@/api/generated/api";
 import { ReviewOverview } from "./review-overview";
 import { ReviewDiff } from "./review-diff";
 import type { View } from "@/api/generated/report";
@@ -70,6 +70,7 @@ export function ReviewDetail({
   const commands = useResource<Listing>(read, "repos/" + encodeURIComponent(tree.repoId) + "/tests", 0);
   const options = useResource<DeliveryOptions>(read, path + "/deliveryOptions", 0);
   const session = useResource<StatusAnswer>(read, path + "/status", revision);
+  const app = useResource<WorktreeAppOutput>(read, path + "/app", revision);
   const changes = useResource<Changes>(read, tab === "Diff" ? path + "/changes" : "", view?.version ?? 0);
   const ids = [
     ...new Set(
@@ -117,6 +118,7 @@ export function ReviewDetail({
       onRefresh?.();
     }
   }, [waiting, failed, running, merging, onRefresh]);
+  const appStarting = app.data?.app?.state === "starting";
   useEffect(() => {
     function refresh() {
       setRevision((n) => n + 1);
@@ -124,12 +126,12 @@ export function ReviewDetail({
     window.addEventListener("focus", refresh);
     const timer = waiting
       ? undefined
-      : window.setTimeout(refresh, failed || running || merging || run.data?.status === "running" ? 2000 : 15000);
+      : window.setTimeout(refresh, failed || running || merging || run.data?.status === "running" || appStarting ? 2000 : 15000);
     return () => {
       window.removeEventListener("focus", refresh);
       window.clearTimeout(timer);
     };
-  }, [waiting, failed, running, merging, run.data?.status]);
+  }, [waiting, failed, running, merging, run.data?.status, appStarting]);
   useHold(busy);
   async function act(action: () => Promise<unknown>, success: string) {
     setBusy(true);
@@ -310,6 +312,14 @@ export function ReviewDetail({
               loading={report.loading}
               failed={report.failed}
               session={session.data?.ok ? session.data : undefined}
+              app={app.data?.app}
+              onApp={async (verb) => {
+                try {
+                  await write(path + "/app:" + verb, {});
+                } finally {
+                  setRevision((n) => n + 1);
+                }
+              }}
               onStartServices={async () => {
                 try {
                   await write(path + "/services:start", {});

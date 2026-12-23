@@ -33,6 +33,14 @@ type BaseAppOutput struct {
 	Error *Problem          `json:"error,omitempty"`
 }
 
+// WorktreeAppOutput is the answer to reading, starting or stopping the app
+// a worktree's own files run.
+type WorktreeAppOutput struct {
+	OK    bool                  `json:"ok"`
+	App   *checkout.WorktreeApp `json:"app,omitempty"`
+	Error *Problem              `json:"error,omitempty"`
+}
+
 // Health answers GET /api/v1/runtime.
 type Health struct {
 	Version string `json:"version"`

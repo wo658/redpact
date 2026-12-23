@@ -343,7 +343,7 @@ Schema, every key with its type and default, for this version.
 - Local values: the user keeps per-machine values such as database URLs and
   API keys with `redpact env set <name>`. Every test of the repository gets
   them, `env.set` wins over them, and their values show as `***` in logs.
-  The base branch app gets them too, below what its services export,
+  The base branch app and a worktree's app get them too, below what the services export,
   `app.env` and the project entry's `env`. They are not part of the settings file.
 - `uses`: optional services the test needs from the project's service list,
   such as `["mysql", "api", "llm=mock"]` (A project, above). `redpact test` starts them before the command, passes their

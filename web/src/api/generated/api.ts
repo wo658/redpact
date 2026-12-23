@@ -145,6 +145,15 @@ export interface BaseAppOutput {
   error?: Problem;
 }
 /**
+ * WorktreeAppOutput is the answer to reading, starting or stopping the app
+ * a worktree's own files run.
+ */
+export interface WorktreeAppOutput {
+  ok: boolean;
+  app?: checkout.WorktreeApp;
+  error?: Problem;
+}
+/**
  * Health answers GET /api/v1/runtime.
  */
 export interface Health {

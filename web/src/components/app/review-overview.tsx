@@ -17,7 +17,7 @@ import {
 import { ReportMarkdown } from "./report-markdown";
 import { ReportDocument } from "./report-document";
 import { ConflictResolution } from "./conflict-resolution";
-import type { Stack } from "@/api/generated/checkout";
+import type { Stack, WorktreeApp } from "@/api/generated/checkout";
 import { errorCode, useResource, type Read } from "./resource";
 import type { View } from "@/api/generated/report";
 import type { StatusAnswer } from "@/api/generated/api";
@@ -70,6 +70,8 @@ export function ReviewOverview({
   failed,
   session,
   onStartServices,
+  app,
+  onApp,
 }: {
   projectId?: string;
   revision?: number;
@@ -90,6 +92,10 @@ export function ReviewOverview({
   session?: Session;
   /** onStartServices starts the stopped services and has the status read again. */
   onStartServices?: () => Promise<unknown>;
+  /** app is the repository's app run from this worktree's files. */
+  app?: WorktreeApp;
+  /** onApp starts or stops the app and has it read again; starting a running one takes the files as they are now. */
+  onApp?: (verb: "start" | "stop") => Promise<unknown>;
 }) {
   const [version, setVersion] = useState(selectedVersion);
   const older = view?.versions?.find((item) => item.version === version && item.version < view.version);
@@ -241,7 +247,8 @@ export function ReviewOverview({
             {statusLabel ?? "No verdict"}
           </span>
         </section>
-        {read && projectId && <WorktreeApps read={read} projectId={projectId} checkoutId={tree.checkoutId} revision={revision ?? 0} />}
+        {app?.declared && <AppSection app={app} onApp={onApp} />}
+        {read && projectId && <TestApps read={read} projectId={projectId} checkoutId={tree.checkoutId} revision={revision ?? 0} />}
         <button onClick={() => open("Tests")} className="flex w-full items-center gap-2 rounded-md text-sm font-medium hover:text-primary">
           <FlaskConical className="size-4 text-muted-foreground" />
           View tests<span className="ml-auto tabular-nums text-muted-foreground">{tests}</span>
@@ -508,7 +515,73 @@ function Report({
   );
 }
 
-function WorktreeApps({ read, projectId, checkoutId, revision }: { read: Read; projectId: string; checkoutId: string; revision: number }) {
+const appStates = { starting: "Starting", running: "Running", failed: "Failed", stopped: "Stopped" };
+
+// AppSection starts the app from the worktree's files and links to it.
+function AppSection({ app, onApp }: { app: WorktreeApp; onApp?: (verb: "start" | "stop") => Promise<unknown> }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const on = app.state === "running" || app.state === "starting";
+  async function ask(verb: "start" | "stop") {
+    setPending(true);
+    setError(false);
+    try {
+      await onApp?.(verb);
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <section aria-label="App">
+      <div className="mb-2 flex h-6 items-center gap-1">
+        <h2 className="mr-auto font-medium text-muted-foreground">App</h2>
+        {onApp && app.state === "running" && (
+          <Button variant="ghost" size="xs" disabled={pending} onClick={() => void ask("start")}>
+            Restart
+          </Button>
+        )}
+        {onApp && (
+          <Button variant="outline" size="xs" disabled={pending} onClick={() => void ask(on ? "stop" : "start")}>
+            {on ? "Stop" : "Start"}
+          </Button>
+        )}
+      </div>
+      <p className="flex items-center gap-1.5 text-xs">
+        {app.state === "starting" ? (
+          <Spinner aria-hidden="true" className="size-3" />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={"size-1.5 rounded-full " + (app.state === "running" ? "bg-success" : "border border-current text-muted-foreground")}
+          />
+        )}
+        <span className={app.state === "running" ? "font-medium" : "text-muted-foreground"}>{appStates[app.state]}</span>
+      </p>
+      {app.url && (
+        <a
+          className="mt-1 inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
+          href={localUrl(app.url)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {app.url.replace("http://", "")}
+          <ArrowUpRight className="size-3.5" />
+        </a>
+      )}
+      {app.detail && <pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap text-destructive">{app.detail}</pre>}
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-destructive">
+          Couldn’t reach the runtime.
+        </p>
+      )}
+    </section>
+  );
+}
+
+// TestApps lists the apps a test run started for the worktree, while it runs.
+function TestApps({ read, projectId, checkoutId, revision }: { read: Read; projectId: string; checkoutId: string; revision: number }) {
   const stack = useResource<Stack>(read, "projects/" + encodeURIComponent(projectId) + "/stack", revision);
   const apps = stack.data?.services?.flatMap((service) =>
     service.kind === "app"
@@ -517,11 +590,13 @@ function WorktreeApps({ read, projectId, checkoutId, revision }: { read: Read; p
           .map((instance) => ({ ...instance, name: service.name }))
       : [],
   );
+  if (!apps?.length) {
+    return null;
+  }
   return (
     <section>
-      <h2 className="mb-2 font-medium text-muted-foreground">Redpact apps</h2>
-      {!apps?.length && <p className="text-muted-foreground">{apps ? "Not running" : stack.loading ? "Checking…" : "Unavailable"}</p>}
-      {apps?.map(({ name, state, host, ports, startedAt }) => {
+      <h2 className="mb-2 font-medium text-muted-foreground">Test apps</h2>
+      {apps.map(({ name, state, host, ports, startedAt }) => {
         const running = state === "running";
         const port = ports?.[0];
         const address =

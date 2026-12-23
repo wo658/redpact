@@ -238,6 +238,10 @@ for (const row of rows) {
     lastRunId: ran ? "run-" + row.checkoutId : null,
     lastFullRunId: ran ? "run-" + row.checkoutId : null,
   };
+  data["checkouts/" + row.checkoutId + "/app"] = {
+    ok: true,
+    app: ran ? { declared: true, state: "running", url: "http://127.0.0.1:55110" } : { declared: true, state: "stopped" },
+  };
   // The session services a kept workspace leaves beside the worktree: up
   // after a recent run, stopped once idle.
   data["checkouts/" + row.checkoutId + "/status"] = ran
@@ -263,6 +267,13 @@ export const sampleRead: Read = async (path, signal) => {
 };
 
 export const sampleWrite: Write = async (path) => {
+  if (/\/app:(start|stop)$/.test(path)) {
+    const app = path.endsWith("start")
+      ? { declared: true, state: "running", url: "http://127.0.0.1:55110" }
+      : { declared: true, state: "stopped" };
+    data[path.replace(/:(start|stop)$/, "")] = { ok: true, app };
+    return { ok: true, app };
+  }
   if (path.endsWith("/services:start")) {
     const services = { mysql: { 3306: "127.0.0.1:55201" }, redis: { 6379: "127.0.0.1:55202" } };
     data[path.replace("/services:start", "/status")] = { ok: true, services };
