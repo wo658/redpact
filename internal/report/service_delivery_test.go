@@ -25,7 +25,7 @@ func TestChangeStoresADelivery(t *testing.T) {
 	ctx := context.Background()
 	ask := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main"}
 	queue := func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-		return RequestDelivery(r, 1, now, ask, at)
+		return RequestDelivery(r, 1, "", now, ask, at)
 	}
 
 	v, err := h.Change(ctx, id, queue)

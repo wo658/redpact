@@ -66,7 +66,12 @@ it("merges a worktree without a report and follows its delivery", async () => {
   expect(await screen.findByText("No report yet")).toBeDefined();
   expect(await screen.findByText("Work in progress")).toBeDefined();
   fireEvent.click(await findEnabledButton("Merge"));
-  expect(write).toHaveBeenCalledWith("checkouts/docs:deliver", { version: 0, how: "merge", into: "main" });
+  expect(write).toHaveBeenCalledWith("checkouts/docs:deliver", {
+    version: 0,
+    how: "merge",
+    into: "main",
+    head: "4f1c2ab98d0e7c6b5a4938271605f4e3d2c1b0a9",
+  });
   expect(await within(screen.getByRole("main")).findByText("Merged")).toBeDefined();
 });
 

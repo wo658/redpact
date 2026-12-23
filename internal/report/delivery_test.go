@@ -122,6 +122,8 @@ func TestRequestDelivery(t *testing.T) {
 		name    string
 		r       Report
 		version int
+		// head is the commit the person saw; empty means the one there now.
+		head    string
 		now     evidence.SourceState
 		wantErr error
 	}{
@@ -138,6 +140,9 @@ func TestRequestDelivery(t *testing.T) {
 		{name: "no summary, new commits after the merge", r: withoutReport(evidence.DeliveryStateMerged), version: 0, now: codeB},
 		{name: "no summary, pull request open", r: withoutReport(evidence.DeliveryStatePROpen), version: 0, now: codeA, wantErr: ErrNotReviewable},
 		{name: "no summary, new commits after the pull request", r: withoutReport(evidence.DeliveryStatePROpen), version: 0, now: codeB},
+		{name: "no summary, new commits since the person looked", r: Report{}, version: 0, head: codeA.Commit, now: codeB, wantErr: ErrVersionMismatch},
+		{name: "no summary, the person names no commit", r: Report{}, version: 0, head: "none", now: codeA, wantErr: ErrVersionMismatch},
+		{name: "in review, on another commit than the one named", r: reviewed(), version: 1, head: codeA.Commit, now: codeB, wantErr: ErrVersionMismatch},
 		{name: "a person asked for changes", r: withRequest(reviewed(), ""), version: 1, now: codeA, wantErr: ErrNotReviewable},
 		{name: "queued", r: delivered(reviewed(), evidence.DeliveryStateQueued, ""), version: 1, now: codeA, wantErr: ErrDelivering},
 		{name: "resolving", r: delivered(reviewed(), evidence.DeliveryStateResolving, ""), version: 1, now: codeA, wantErr: ErrDelivering},
@@ -150,7 +155,14 @@ func TestRequestDelivery(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := RequestDelivery(tt.r, tt.version, tt.now, ask, t3)
+			head := tt.head
+			switch head {
+			case "":
+				head = tt.now.Commit
+			case "none":
+				head = ""
+			}
+			got, err := RequestDelivery(tt.r, tt.version, head, tt.now, ask, t3)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}
@@ -270,6 +282,7 @@ func TestBroken(t *testing.T) {
 		{name: "the merge broke it", tests: []evidence.Test{test("unit", "failed", evidence.TestStateNewFailure), test("lint", "passed", evidence.TestStateHealthy)}, wantBroken: []string{"unit"}},
 		{name: "the target has no result to compare with", tests: []evidence.Test{test("unit", "failed", evidence.TestStateNotCompared)}, wantBroken: []string{"unit"}},
 		{name: "the target fails it too", tests: []evidence.Test{test("unit", "failed", evidence.TestStateBrokenOnBase)}},
+		{name: "the target fails it too, but the failures cannot be told apart", tests: []evidence.Test{{Name: "unit", Result: "failed", State: evidence.TestStateNotCompared, Base: &evidence.BaseTest{Result: "failed"}}}, wantUnverified: []string{"unit"}},
 		{name: "flaky", tests: []evidence.Test{test("unit", "failed", evidence.TestStateFlaky)}},
 		{name: "a program is missing in the merge worktree", tests: []evidence.Test{test("web", "runner_failed", ""), test("unit", "passed", evidence.TestStateHealthy)}, wantUnverified: []string{"web"}},
 	}

@@ -823,7 +823,7 @@ func TestWorkWithoutAReportIsTestedAndLands(t *testing.T) {
 			h := newMergeHarness(t)
 			h.reports.reports[mergeID] = Report{}
 			h.recorder.results = tt.results
-			if _, err := h.Request(context.Background(), mergeID, Ask{How: "merge", Into: "main", AutoResolve: true}); err != nil {
+			if _, err := h.Request(context.Background(), mergeID, Ask{Head: "h1", How: "merge", Into: "main", AutoResolve: true}); err != nil {
 				t.Fatalf("Request: %v", err)
 			}
 			h.Close()

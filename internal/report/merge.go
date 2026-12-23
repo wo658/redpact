@@ -256,6 +256,9 @@ type Ask struct {
 	// Version is the report's version the person read; it must still be
 	// the current one. It is 0 for work without a report.
 	Version int
+	// Head is the commit the person saw. Work without a report must name
+	// it, since no version says which work they read.
+	Head string
 	// How is merge or pr.
 	How evidence.How
 	// Into is the local branch to merge into, or the branch on origin a
@@ -311,7 +314,7 @@ func (s *Merger) Request(ctx context.Context, checkoutID string, ask Ask) (evide
 	version := ask.Version
 	return s.accept(ctx, job{checkout: c, how: evidence.HowMerge, into: into, autoResolve: autoResolve}, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: into}
-		return RequestDelivery(r, version, now, want, at)
+		return RequestDelivery(r, version, ask.Head, now, want, at)
 	})
 }
 

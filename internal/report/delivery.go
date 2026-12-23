@@ -75,11 +75,11 @@ func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 }
 
 // RequestDelivery queues d for version of r on the commit the worktree
-// holds now. Asking is the person's decision on the work: it is accepted
+// holds now, which must be head when the person named one. Asking is the person's decision on the work: it is accepted
 // while the report waits for review at that version, for work without a
 // report at version 0, and after a delivery that landed nothing and still
 // holds, so they can try again.
-func RequestDelivery(r Report, version int, now evidence.SourceState, d evidence.Delivery, at time.Time) (Report, error) {
+func RequestDelivery(r Report, version int, head string, now evidence.SourceState, d evidence.Delivery, at time.Time) (Report, error) {
 	standing := Standing(r, now)
 	switch {
 	case standing.InProgress():
@@ -94,7 +94,13 @@ func RequestDelivery(r Report, version int, now evidence.SourceState, d evidence
 		return r, ErrVersionMismatch
 	}
 	// Only commits are merged: changes not committed stay in the worktree.
-	d.Version, d.Head = r.Version, Committed(now).Commit
+	commit := Committed(now).Commit
+	// Every round of work without a report is version 0, so the commit the
+	// person saw is all that says which one they decided on.
+	if head != commit && (head != "" || version == 0) {
+		return r, ErrVersionMismatch
+	}
+	d.Version, d.Head = r.Version, commit
 	return SetDelivery(r, d, at), nil
 }
 
@@ -172,7 +178,8 @@ func Overreach(changed, conflicted []string) []string {
 }
 
 // Broken splits the tests of a run on merged code: broken
-// are those the merge broke, unverified those that did not run to their end.
+// are those the merge broke, unverified those that did not run to their end
+// or fail on the target too without saying whether the merge added to it.
 // A failure the target branch has too, or a flaky one, was not caused by
 // the merge; a test that could not start says nothing about the code.
 func Broken(tests []evidence.Test) (broken, unverified []string) {
@@ -182,6 +189,8 @@ func Broken(tests []evidence.Test) (broken, unverified []string) {
 		case t.Result != string(evidence.ResultFailed):
 			unverified = append(unverified, t.Name)
 		case t.State == evidence.TestStateBrokenOnBase || t.State == evidence.TestStateFlaky:
+		case t.State == evidence.TestStateNotCompared && t.Base != nil && t.Base.Result == string(evidence.ResultFailed):
+			unverified = append(unverified, t.Name)
 		default:
 			broken = append(broken, t.Name)
 		}

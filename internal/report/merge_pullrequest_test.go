@@ -108,7 +108,7 @@ func TestPullRequestOpensWithoutAReport(t *testing.T) {
 	h := newMergeHarness(t)
 	h.reports.reports[mergeID] = Report{}
 	h.git.held["om"] = true
-	if _, err := h.Request(context.Background(), mergeID, Ask{How: "pr", Into: "main", Remote: origin}); err != nil {
+	if _, err := h.Request(context.Background(), mergeID, Ask{Head: "h1", How: "pr", Into: "main", Remote: origin}); err != nil {
 		t.Fatalf("Request: %v", err)
 	}
 	h.Close()

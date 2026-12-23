@@ -31,6 +31,9 @@ func (f *fakeDeliveries) answer(call, into string) (evidence.Delivery, error) {
 
 func (f *fakeDeliveries) Request(_ context.Context, id string, ask report.Ask) (evidence.Delivery, error) {
 	call := fmt.Sprintf("request %s %d %s %s %t", id, ask.Version, ask.How, ask.Into, ask.AutoResolve)
+	if ask.Head != "" {
+		call += " at " + ask.Head
+	}
 	if ask.Remote != "" {
 		call += " " + ask.Remote
 	}
@@ -67,6 +70,7 @@ func TestDeliveryRoutes(t *testing.T) {
 		{name: "deliver and stop on a conflict", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": false}`, want: 202, wantCall: "request " + id + " 2 merge main false"},
 		{name: "deliver and resolve conflicts", path: ":deliver", body: `{"version": 2, "how": "merge", "into": "main", "autoResolve": true}`, want: 202, wantCall: "request " + id + " 2 merge main true"},
 		{name: "deliver without JSON", path: ":deliver", body: `nope`, want: 400, wantCode: "invalid_request"},
+		{name: "deliver work without a report", path: ":deliver", body: `{"version": 0, "head": "abc", "how": "merge", "into": "main"}`, want: 202, wantCall: "request " + id + " 0 merge main true at abc"},
 		{name: "deliver into nothing", path: ":deliver", body: `{"version": 2, "how": "merge"}`, err: refused(report.MergeInvalid), want: 400, wantCode: "invalid_request", wantCall: "request " + id + " 2 merge  true"},
 		{name: "deliver as a pull request", path: ":deliver", body: `{"version": 2, "how": "pr", "into": "main", "remote": "git@github.com:acme/shop.git"}`, want: 202, wantCall: "request " + id + " 2 pr main true git@github.com:acme/shop.git"},
 		{name: "a pull request without gh", path: ":deliver", body: `{"version": 2, "how": "pr", "into": "main", "remote": "r"}`, err: refused(report.PRUnavailable), want: 409, wantCode: "pr_unavailable", wantCall: "request " + id + " 2 pr main true r"},

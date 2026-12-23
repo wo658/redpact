@@ -23,9 +23,11 @@ func (h *handler) requestDelivery(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		// Version is the report version the person read; a pointer tells
 		// a missing one from version 0.
-		Version *int         `json:"version"`
-		How     evidence.How `json:"how"`
-		Into    string       `json:"into"`
+		Version *int `json:"version"`
+		// Head is the commit the person saw; required at version 0.
+		Head string       `json:"head"`
+		How  evidence.How `json:"how"`
+		Into string       `json:"into"`
 		// Remote is origin's URL as the person was shown it; pr only.
 		Remote string `json:"remote"`
 		// AutoResolve is true when left out: a conflict goes to the merge
@@ -41,7 +43,7 @@ func (h *handler) requestDelivery(w http.ResponseWriter, r *http.Request) {
 	}
 	autoResolve := req.AutoResolve == nil || *req.AutoResolve
 	// Once accepted, a delivery goes on whether or not the client waits.
-	ask := report.Ask{Version: *req.Version, How: req.How, Into: req.Into, Remote: req.Remote, AutoResolve: autoResolve}
+	ask := report.Ask{Version: *req.Version, Head: req.Head, How: req.How, Into: req.Into, Remote: req.Remote, AutoResolve: autoResolve}
 	d, err := h.Deliveries.Request(context.WithoutCancel(r.Context()), r.PathValue("id"), ask)
 	writeDelivery(w, d, err)
 }

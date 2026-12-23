@@ -94,7 +94,7 @@ func (s *Merger) requestPR(ctx context.Context, c evidence.Checkout, ask Ask) (e
 	version := ask.Version
 	return s.accept(ctx, j, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowPR, Into: ask.Into}
-		return RequestDelivery(r, version, now, want, at)
+		return RequestDelivery(r, version, ask.Head, now, want, at)
 	})
 }
 

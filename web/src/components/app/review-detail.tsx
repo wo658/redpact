@@ -263,9 +263,12 @@ export function ReviewDetail({
                 asked === "pr"
                   ? { version: view.version, how: asked, into: base, remote: pr?.remote ?? "" }
                   : { version: view.version, how: asked, into: base };
+              // Work without a report has no version to tell it apart, so
+              // the request names the commit on screen.
+              const seen = view.summary ? body : { ...body, head: view.facts.head };
               void act(
                 async () => {
-                  const next = (await write(path + ":deliver", body)) as Delivery;
+                  const next = (await write(path + ":deliver", seen)) as Delivery;
                   wasActive.current = true;
                   setAccepted({ delivery: { ...next, how: next.how || asked }, previous: view });
                   setRevision((n) => n + 1);

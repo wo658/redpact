@@ -520,7 +520,7 @@ func TestMergeWithoutAReport(t *testing.T) {
 
 			id := evidence.CheckoutID(hand)
 			var queued deliveryView
-			if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 0, "how": "merge", "into": "main"}`, &queued); code != 202 || queued.State != "queued" {
+			if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 0, "head": "`+gitIn(t, hand, "rev-parse", "HEAD")+`", "how": "merge", "into": "main"}`, &queued); code != 202 || queued.State != "queued" {
 				t.Fatalf("delivery = %d %+v, want 202 and queued", code, queued)
 			}
 			delivered(t, info, id)

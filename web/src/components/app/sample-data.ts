@@ -105,6 +105,7 @@ function draft(id: string) {
   const facts = {
     base: "main",
     branch: row?.branch ?? "",
+    head: "4f1c2ab98d0e7c6b5a4938271605f4e3d2c1b0a9",
     ahead: 1,
     commits: [draftCommit],
     files: { changed: 1, insertions: 12, deletions: 3 },
