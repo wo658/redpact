@@ -36,7 +36,7 @@ function selectedTab() {
   return document.querySelector('[aria-keyshortcuts][aria-selected="true"]')?.getAttribute("aria-keyshortcuts");
 }
 function rows() {
-  return [...screen.getByRole("region", { name: "Worktree list" }).querySelectorAll("button[title]")];
+  return [...screen.getByRole("region", { name: "Worktree list" }).querySelectorAll("button[data-checkout]")];
 }
 function current() {
   return rows().findIndex((row) => row.hasAttribute("aria-current"));

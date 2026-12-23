@@ -1,3 +1,4 @@
+import { BranchTooltip } from "./branch-tooltip";
 import { FileIcon } from "./file-icon";
 import { InlineAlert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
@@ -163,9 +164,9 @@ export function ReviewOverview({
                 <ArrowLeft aria-hidden="true" className="size-3 shrink-0 opacity-60" />
               </>
             )}
-            <code className="truncate" title={label(tree)}>
-              {label(tree)}
-            </code>
+            <BranchTooltip branch={label(tree)}>
+              <code className="truncate">{label(tree)}</code>
+            </BranchTooltip>
           </div>
         </div>
         {older && <p className="mt-3 text-xs text-muted-foreground">Earlier summary · Status and files reflect the current worktree.</p>}
