@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { composeStories } from "@storybook/react-vite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as stories from "./pages/worktree.stories";
+import { findEnabledButton } from "./enabled-button";
 import { ProjectSettings } from "./project-tools";
 import { SetupEditor } from "./setup-editor";
 import { ChatPanel } from "./chat-panel";
@@ -265,7 +266,7 @@ it("shows a resolution to read and opens the pull request it was asked for", asy
   await waitFor(() => expect(section.textContent).toContain("both"));
   expect(section.textContent).toContain("<<<<<<< ours");
   expect(screen.getByRole("status").textContent).toContain("Review resolution");
-  fireEvent.click(screen.getByRole("button", { name: "Open pull request" }));
+  fireEvent.click(await findEnabledButton("Open pull request"));
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", expect.objectContaining({ version: 2, how: "pr", into: "main" }));
 });
 

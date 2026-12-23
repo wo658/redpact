@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { composeStories } from "@storybook/react-vite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as stories from "./pages/worktree.stories";
+import { findEnabledButton } from "./enabled-button";
 
 import * as onboarding from "./pages/onboarding.stories";
 const { NoProjects, Offline } = composeStories(onboarding);
@@ -99,7 +100,7 @@ it("requests the reviewed version and target only on an explicit merge", async (
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
   await screen.findByText(/Work report · v2/);
   expect(write).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+  fireEvent.click(await findEnabledButton("Merge"));
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "merge", into: "main" });
   const message = await screen.findByText("Merge requested.");
   expect(screen.getByRole("button", { name: "Unmerged", pressed: true })).toBeDefined();
@@ -124,7 +125,7 @@ it("opens a pull request on origin from the merge options", async () => {
   render(<Dashboard write={write} />);
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
   await screen.findByText(/Work report · v2/);
-  fireEvent.keyDown(screen.getByRole("button", { name: "Merge options" }), { key: "Enter" });
+  fireEvent.keyDown(await findEnabledButton("Merge options"), { key: "Enter" });
   const item = await screen.findByRole("menuitem", { name: /Open pull request/ });
   expect(item.textContent).toContain(origin);
   fireEvent.click(item);
@@ -137,7 +138,7 @@ it("offers a pull request first when the settings pick it", async () => {
   render(<Dashboard write={write} read={withOptions({ how: "pr", pr: { available: true, reason: "", remote: origin } })} />);
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
   await screen.findByText(/Work report · v2/);
-  fireEvent.click(await screen.findByRole("button", { name: "Open pull request" }));
+  fireEvent.click(await findEnabledButton("Open pull request"));
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "pr", into: "main", remote: origin });
 });
 
@@ -147,8 +148,8 @@ it("says why a pull request cannot be opened", async () => {
   render(<Dashboard write={write} read={withOptions({ how: "pr", pr: { available: false, reason, remote: origin } })} />);
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
   await screen.findByText(/Work report · v2/);
-  expect(screen.getByRole("button", { name: "Merge" }).hasAttribute("disabled")).toBe(false);
-  fireEvent.keyDown(screen.getByRole("button", { name: "Merge options" }), { key: "Enter" });
+  await findEnabledButton("Merge");
+  fireEvent.keyDown(await findEnabledButton("Merge options"), { key: "Enter" });
   const item = await screen.findByRole("menuitem", { name: /Open pull request/ });
   expect(item.getAttribute("aria-disabled")).toBe("true");
   expect(item.textContent).toContain(reason);
@@ -197,7 +198,7 @@ it("retries a failed pull request as a pull request", async () => {
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Retry pull request" }));
+  fireEvent.click(await findEnabledButton("Retry pull request"));
   expect(write).toHaveBeenCalledWith("checkouts/vacancy:deliver", { version: 2, how: "pr", into: "main", remote: origin });
 });
 
@@ -219,7 +220,7 @@ it("enables merge again after a fresh full run finishes ready", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: "Run all tests" }));
   expect((await screen.findAllByText("Passed")).length).toBeGreaterThan(0);
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("button", { name: "Merge" }).hasAttribute("disabled")).toBe(false);
+  await findEnabledButton("Merge");
 });
 
 it("keeps one sidebar toggle in the active header on desktop", async () => {
@@ -697,9 +698,8 @@ it("groups the overview title and branch metadata and keeps merge guidance out o
   expect(overview.getByLabelText("Branch comparison").textContent).toContain("main");
   // A stale verdict does not stop a merge: the merge manager tests the
   // merged code itself.
-  const merge = screen.getByRole("button", { name: "Merge" });
+  const merge = await findEnabledButton("Merge");
   expect(merge.getAttribute("aria-description")).toBeNull();
-  expect(merge.hasAttribute("disabled")).toBe(false);
 });
 
 it("keeps the long HTML example mounted when opening the Agent panel", async () => {

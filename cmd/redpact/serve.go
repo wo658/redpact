@@ -296,6 +296,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			followTicker.Stop()
 			updateTicker.Stop()
 			followBaseTicker.Stop()
+			apps.Close()
 		},
 	}, nil
 }
