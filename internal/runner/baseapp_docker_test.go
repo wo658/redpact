@@ -73,6 +73,7 @@ func TestBaseAppInDocker(t *testing.T) {
 		}),
 		Deps:     noDeps{},
 		Wants:    store.New(home).BaseApps(),
+		Ports:    store.New(home).BaseAppPorts(),
 		HTTP:     PortChecker{},
 		Clock:    fixedClock(time.Unix(0, 0)),
 		Home:     id,
@@ -99,7 +100,7 @@ func TestBaseAppInDocker(t *testing.T) {
 	gitRun("commit", "-q", "-am", "v2")
 	apps.Follow(ctx)
 	moved, _ := apps.Get(ctx, repo)
-	if moved.State != checkout.BaseAppStateRunning || moved.Commit == got.Commit || moved.URL == got.URL {
+	if moved.State != checkout.BaseAppStateRunning || moved.Commit == got.Commit || moved.URL != got.URL {
 		t.Fatalf("after the base moved: %+v", moved)
 	}
 	if body := fetch(t, moved.URL+"/index.html"); body != "base v2\n" {

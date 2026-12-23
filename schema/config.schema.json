@@ -68,6 +68,19 @@
         }
       }
     },
+    "baseApps": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The apps Redpact keeps running at the tip of repositories' base branches (`redpact app`).",
+      "properties": {
+        "ports": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "examples": [{ "/Users/me/src/shop": 4100 }],
+          "description": "Port on 127.0.0.1 an app is reached at, by the absolute path of the repository's main worktree (`repo` in `redpact app`). Read when the app starts. Without one Redpact picks a port from 23500 to 23999 once and keeps it for the repository; a port set here that is in use fails the app instead."
+        }
+      }
+    },
     "runtime": {
       "type": "object",
       "additionalProperties": false,

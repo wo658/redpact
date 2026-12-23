@@ -222,6 +222,7 @@ type baseFixture struct {
 	engine *fakeBaseEngine
 	deps   *fakeBaseDeps
 	wants  *fakeWants
+	ports  *fakePorts
 	http   *fakeBaseHTTP
 	copies *[]string
 	events *fakePublisher
@@ -238,12 +239,14 @@ func newBaseFixture() baseFixture {
 		engine: engine,
 		deps:   &fakeBaseDeps{engine: engine, deps: AppDeps{Project: "shop", Uses: []string{"db"}, Env: map[string]string{"MODE": "base"}}},
 		wants:  &fakeWants{},
+		ports:  &fakePorts{saved: map[string]int{evidence.RepoID("/src/app"): 23555}, busy: map[int]bool{}, open: map[int]bool{}},
 		http:   &fakeBaseHTTP{},
 		copies: &[]string{},
 		events: &fakePublisher{},
 	}
 	f.apps = &BaseApps{
 		Refs: f.refs, Git: f.git, Files: f.files, Engine: engine, Deps: f.deps, Wants: f.wants, HTTP: f.http,
+		Ports: f.ports, Listen: f.ports.listen,
 		Copy: func(_ context.Context, id, root string, include []string) error {
 			*f.copies = append(*f.copies, id+" from "+root)
 			return nil
@@ -264,7 +267,7 @@ func TestBaseAppStartsTheBaseBranchApp(t *testing.T) {
 	}
 	at := time.Unix(100, 0).UTC()
 	want := checkout.BaseApp{RepoID: evidence.RepoID("/src/app"), Repo: "/src/app", Branch: "main",
-		State: checkout.BaseAppStateRunning, Commit: "c1", URL: "http://localhost:50001", StartedAt: &at}
+		State: checkout.BaseAppStateRunning, Commit: "c1", URL: "http://127.0.0.1:23555", StartedAt: &at}
 	if !equalBaseApp(got, want) {
 		t.Fatalf("Start = %+v\nwant %+v", got, want)
 	}
@@ -365,7 +368,7 @@ func TestBaseAppFollowsTheBaseBranch(t *testing.T) {
 	f.refs.move("/src/app", "c2")
 	f.apps.Follow(ctx)
 	got, _ := f.apps.Get(ctx, "/wt/feature")
-	if got.State != checkout.BaseAppStateRunning || got.Commit != "c2" || got.URL != "http://localhost:50002" || got.Update != nil {
+	if got.State != checkout.BaseAppStateRunning || got.Commit != "c2" || got.URL != "http://127.0.0.1:23555" || got.Update != nil {
 		t.Fatalf("after the base moved: %+v", got)
 	}
 	if left := f.engine.running(); !slices.Equal(left, []string{"app2", "db2"}) {
@@ -437,7 +440,7 @@ func TestBaseAppResumeAdoptsTheRunningApp(t *testing.T) {
 	_ = f.wants.Want("/src/app")
 	f.apps.Resume(context.Background())
 	got, _ := f.apps.Get(context.Background(), "/wt/feature")
-	if got.State != checkout.BaseAppStateRunning || got.Commit != "c1" || got.URL != "http://localhost:50101" {
+	if got.State != checkout.BaseAppStateRunning || got.Commit != "c1" || got.URL != "http://127.0.0.1:23555" {
 		t.Fatalf("after resume: %+v", got)
 	}
 	if len(f.engine.specs) != 0 {

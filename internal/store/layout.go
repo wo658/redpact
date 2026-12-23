@@ -18,6 +18,12 @@ func (s Store) BaseDir() string { return filepath.Join(s.Dir, "state", "base") }
 // BaseApps keeps which repositories want their base branch app running.
 func (s Store) BaseApps() BaseApps { return BaseApps{Dir: filepath.Join(s.Dir, "state", "base-apps")} }
 
+// BaseAppPorts keeps the port each repository's base branch app is reached
+// at. It is apart from BaseApps because a stopped app keeps its port.
+func (s Store) BaseAppPorts() BaseAppPorts {
+	return BaseAppPorts{Dir: filepath.Join(s.Dir, "state", "base-app-ports"), Local: s.Local}
+}
+
 // SnapshotDir holds the dependency snapshots containers start from.
 func (s Store) SnapshotDir() string { return filepath.Join(s.Dir, "state", "snapshots") }
 

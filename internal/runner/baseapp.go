@@ -89,8 +89,8 @@ type BaseAppHTTP interface {
 // BaseApps keeps each wanted repository's app running in a container at
 // the tip of its base branch, for people and agents to look at. When the
 // base branch moves it prepares the new commit beside the running app and
-// swaps them once the new one answers, so the app stays reachable; a
-// commit that fails leaves the old app running.
+// swaps them once the new one answers, so the app stays reachable at the
+// same address; a commit that fails leaves the old app running.
 type BaseApps struct {
 	Refs   BaseAppRefs
 	Git    BaseAppGit
@@ -100,6 +100,7 @@ type BaseApps struct {
 	Copy   func(ctx context.Context, id, root string, include []string) error
 	Deps   BaseAppDeps
 	Wants  BaseAppWants
+	Ports  BaseAppPorts
 	HTTP   BaseAppHTTP
 	Clock  evidence.Clock
 	Events evidence.Publisher
@@ -116,28 +117,36 @@ type BaseApps struct {
 	Poll time.Duration
 	// Log receives what went wrong in the background; nil discards it.
 	Log io.Writer
+	// Listen opens a port of 127.0.0.1; nil opens a real one.
+	Listen func(port int) (net.Listener, error)
 	// Go runs a preparation; nil runs it in a goroutine.
 	Go func(func())
 
 	mu sync.Mutex
 	// ctx lives as long as the runtime; preparations run under it.
-	ctx  context.Context
-	apps map[string]*baseApp
-	busy map[string]*sync.Mutex
+	ctx context.Context
+	// closed: the runtime is stopping and opens no more addresses.
+	closed bool
+	apps   map[string]*baseApp
+	busy   map[string]*sync.Mutex
 }
 
 // baseApp is one wanted repository's app.
 type baseApp struct {
 	repo, branch, project string
-	live                  *baseLive
-	next                  *baseTry
+	// front is the app's address, open from its first preparation until
+	// it is stopped.
+	front *front
+	live  *baseLive
+	next  *baseTry
 }
 
-// baseLive is an app that answers.
+// baseLive is an app that answers at target, its container's published
+// host and port.
 type baseLive struct {
-	commit, url string
-	started     time.Time
-	stop        func()
+	commit, target string
+	started        time.Time
+	stop           func()
 }
 
 // baseTry is a commit being prepared, or the last one that failed.
@@ -185,6 +194,9 @@ func (s *BaseApps) Stop(ctx context.Context, root string) (checkout.BaseApp, err
 		}
 		if app.live != nil {
 			app.live.stop()
+		}
+		if app.front != nil {
+			app.front.close()
 		}
 	}
 	// What a crashed runtime or a canceled preparation left goes too.
@@ -259,19 +271,27 @@ func (s *BaseApps) Resume(ctx context.Context) {
 			if c.Labels[docker.LabelBaseApp] != id || c.Labels[docker.LabelCommit] != ref.Commit || c.State != "running" {
 				continue
 			}
-			url := s.url(c.Ports[BaseAppPort])
+			target := s.target(c.Ports[BaseAppPort])
 			if c.Ports[BaseAppPort] == 0 {
 				continue
 			}
-			if _, err := s.HTTP.Get(ctx, url); err != nil {
+			if _, err := s.HTTP.Get(ctx, "http://"+target); err != nil {
 				continue
 			}
 			deps, _ := s.Deps.AppDeps(ctx, repo)
 			commit := ref.Commit
 			s.mu.Lock()
+			address, err := s.openFront(repo, id)
+			if err != nil {
+				s.mu.Unlock()
+				// Preparing it again below says why it has no address.
+				break
+			}
+			address.point(target)
 			app := s.app(repo)
+			app.front = address
 			app.branch, app.project = ref.Branch, deps.Project
-			app.live = &baseLive{commit: commit, url: url, started: c.CreatedAt, stop: func() {
+			app.live = &baseLive{commit: commit, target: target, started: c.CreatedAt, stop: func() {
 				s.remove(context.Background(), map[string]string{docker.LabelBaseApp: id, docker.LabelCommit: commit})
 			}}
 			s.mu.Unlock()
@@ -367,10 +387,16 @@ func (s *BaseApps) follow(ctx context.Context, repo string, retry bool) {
 // running one.
 func (s *BaseApps) run(ctx context.Context, app *baseApp, try *baseTry, ref Ref) {
 	defer try.cancel()
-	live, err := s.prepare(ctx, ref)
+	// The address comes first, so a port that cannot be opened is known
+	// before a long build.
+	err := s.address(app)
+	var live *baseLive
+	if err == nil {
+		live, err = s.prepare(ctx, ref)
+	}
 	s.mu.Lock()
-	if s.apps[app.repo] != app || app.next != try {
-		// Stopped, or a newer tip took its place.
+	if s.closed || s.apps[app.repo] != app || app.next != try {
+		// Stopped, or a newer tip took its place, or the runtime ends.
 		s.mu.Unlock()
 		if live != nil {
 			live.stop()
@@ -386,11 +412,27 @@ func (s *BaseApps) run(ctx context.Context, app *baseApp, try *baseTry, ref Ref)
 	}
 	old := app.live
 	app.live, app.next = live, nil
+	app.front.point(live.target)
 	s.mu.Unlock()
 	if old != nil {
 		old.stop()
 	}
 	s.publish(app.project)
+}
+
+// address opens app's address unless it is open or app was stopped.
+func (s *BaseApps) address(app *baseApp) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if app.front != nil || s.apps[app.repo] != app {
+		return nil
+	}
+	opened, err := s.openFront(app.repo, evidence.RepoID(app.repo))
+	if err != nil {
+		return err
+	}
+	app.front = opened
+	return nil
 }
 
 // prepare checks the commit out, starts its app's services and a
@@ -517,11 +559,11 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	if port == 0 {
 		return fail(fmt.Errorf("docker published no port for %d", BaseAppPort))
 	}
-	url := s.url(port)
-	if err := s.waitReady(ctx, cid, url, app); err != nil {
+	target := s.target(port)
+	if err := s.waitReady(ctx, cid, "http://"+target, app); err != nil {
 		return fail(err)
 	}
-	return &baseLive{commit: ref.Commit, url: url, started: s.Clock.Now(), stop: stop}, nil
+	return &baseLive{commit: ref.Commit, target: target, started: s.Clock.Now(), stop: stop}, nil
 }
 
 // waitReady waits until the app answers on its ready path, or on any path
@@ -589,7 +631,10 @@ func (s *BaseApps) view(repo string) checkout.BaseApp {
 	switch {
 	case app.live != nil:
 		started := app.live.started
-		out.State, out.Commit, out.URL = checkout.BaseAppStateRunning, app.live.commit, app.live.url
+		out.State, out.Commit = checkout.BaseAppStateRunning, app.live.commit
+		if app.front != nil {
+			out.URL = baseAppURL(app.front.port)
+		}
 		if !started.IsZero() {
 			out.StartedAt = &started
 		}
@@ -657,12 +702,13 @@ func (s *BaseApps) remove(ctx context.Context, labels map[string]string) {
 	}
 }
 
-func (s *BaseApps) url(port int) string {
+// target is where a published port is reached.
+func (s *BaseApps) target(port int) string {
 	host := s.PortHost
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	return "http://" + net.JoinHostPort(host, strconv.Itoa(port))
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 func (s *BaseApps) publish(project string) {

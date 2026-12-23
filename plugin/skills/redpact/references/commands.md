@@ -202,7 +202,9 @@ beside the running app and swaps them once the new one answers.
 
 It prints `ok` and `app`: `repoId`, `repo`, `branch`, `state` (`starting`,
 `running`, `failed` or `stopped`), `commit`, `url`, `startedAt` and `detail`.
-`url` is where the app answers while it is `running`. `update` is a newer
+`url` is where the app answers while it is `running`; it stays the same
+when the base branch moves and when the app or Redpact restarts, and
+answers only while Redpact runs. `update` is a newer
 base commit being prepared (`starting`) or the last one that failed
 (`failed`, with `detail`) while the older app keeps running. When `state`
 is `failed`, `detail` says why, such as a missing `app` or `workspace` in the

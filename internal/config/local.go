@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -18,6 +19,9 @@ type Local struct {
 	Secrets map[string]string
 	// RuntimePort is runtime.port; zero when config.json does not set it.
 	RuntimePort int
+	// BaseAppPorts are the ports base branch apps are reached at, by the
+	// path of the repository's main worktree.
+	BaseAppPorts map[string]int
 	// Report is this person's choice of how work reports are written;
 	// a repository's settings win over it.
 	Report Report
@@ -31,12 +35,17 @@ type fileLocal struct {
 	Docker   fileDocker        `json:"docker"`
 	Secrets  map[string]string `json:"secrets"`
 	Runtime  fileRuntime       `json:"runtime"`
+	BaseApps fileBaseApps      `json:"baseApps"`
 	Report   *fileReport       `json:"report"`
 	Delivery *fileDelivery     `json:"delivery"`
 }
 
 type fileRuntime struct {
 	Port *int `json:"port"`
+}
+
+type fileBaseApps struct {
+	Ports map[string]int `json:"ports"`
 }
 
 type fileDocker struct {
@@ -87,6 +96,11 @@ func ParseLocal(data []byte) (Local, error) {
 		}
 		local.RuntimePort = *p
 	}
+	ports, err := parseBaseAppPorts(raw.BaseApps.Ports)
+	if err != nil {
+		return Local{}, err
+	}
+	local.BaseAppPorts = ports
 	if len(raw.Secrets) > 0 {
 		local.Secrets = raw.Secrets
 	}
@@ -101,6 +115,34 @@ func ParseLocal(data []byte) (Local, error) {
 	}
 	local.Delivery = delivery
 	return local, nil
+}
+
+// parseBaseAppPorts checks the ports of base apps and cleans their paths.
+// Two apps cannot share a port, so that is refused here rather than when
+// the second one starts.
+func parseBaseAppPorts(raw map[string]int) (map[string]int, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	ports := map[string]int{}
+	repos := map[int]string{}
+	for _, key := range sortedKeys(raw) {
+		if !filepath.IsAbs(key) {
+			return nil, fmt.Errorf("baseApps.ports: %q must be the absolute path of a repository", key)
+		}
+		repo, port := filepath.Clean(key), raw[key]
+		if port < 1 || port > 65535 {
+			return nil, fmt.Errorf("baseApps.ports: %s must be between 1 and 65535", repo)
+		}
+		if _, ok := ports[repo]; ok {
+			return nil, fmt.Errorf("baseApps.ports: %s is set twice", repo)
+		}
+		if other, ok := repos[port]; ok {
+			return nil, fmt.Errorf("baseApps.ports: %s and %s both use %d", other, repo, port)
+		}
+		ports[repo], repos[port] = port, repo
+	}
+	return ports, nil
 }
 
 // envName reports whether name is an environment-style name, so a secret
