@@ -54,7 +54,9 @@ export function ReviewDetail({
   const path = "checkouts/" + encodeURIComponent(tree.checkoutId);
   const checkout = useResource<Checkout>(read, path, revision);
   const ref = checkout.data?.report === undefined ? tree.report : checkout.data.report;
-  const report = useResource<View>(read, ref ? "reports/" + encodeURIComponent(ref.id) : "", revision);
+  // Every checkout answers one: without a submitted report it still holds the
+  // commits, files and delivery of the work.
+  const report = useResource<View>(read, "reports/" + encodeURIComponent(ref?.id ?? tree.checkoutId), revision);
   const view = report.data;
   const commands = useResource<Listing>(read, "repos/" + encodeURIComponent(tree.repoId) + "/tests", 0);
   const options = useResource<DeliveryOptions>(read, path + "/deliveryOptions", 0);
@@ -137,7 +139,7 @@ export function ReviewDetail({
       : settled || merging || (!view && report.loading)
         ? ""
         : mergeBlocker(view, base, tree.branch, running);
-  const ready = !reason && !waiting && !settled && !merging && (view?.state === "review" || retry);
+  const ready = !reason && !waiting && !settled && !merging && (!view?.summary || view.state === "review" || retry);
   const statusLabel = failed
     ? "Unavailable"
     : status ||
@@ -148,7 +150,7 @@ export function ReviewDetail({
           : verdict?.state
             ? verdict.state[0].toUpperCase() + verdict.state.slice(1)
             : undefined);
-  const agentDisabled = !view?.summary && !report.loading;
+  const agentDisabled = !view?.summary && !(ref && report.loading);
   const tests = commands.data?.tests ?? [];
   const title =
     view?.summary && view.summary.format !== "html"

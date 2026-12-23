@@ -105,6 +105,9 @@ the code people review on GitHub is the code your run tested. Never
 merge, push or otherwise deliver the work yourself, and never ask the
 runtime to.
 
+A person can also deliver a branch that has no report: its `delivery` then
+comes with `version` 0, and a local merge always tests the merged code first.
+
 What each delivery means:
 
 - `merging`: the merge is running on the commit the person asked for.

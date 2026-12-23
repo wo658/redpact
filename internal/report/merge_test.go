@@ -40,10 +40,6 @@ func TestRequestRefusals(t *testing.T) {
 			setup: func(h *mergeHarness) { h.checkouts[0].Branch = "" },
 		},
 		{
-			name: "no summary", checkout: mergeID, how: "merge", into: "main", want: NotReviewable,
-			setup: func(h *mergeHarness) { h.reports.reports[mergeID] = Report{} },
-		},
-		{
 			name: "a person asked for changes", checkout: mergeID, how: "merge", into: "main", want: NotReviewable,
 			setup: func(h *mergeHarness) {
 				r := mergeReviewed(mergeCodeA)
@@ -804,6 +800,45 @@ func TestMergedCodeIsTested(t *testing.T) {
 			}
 			if tt.check != nil {
 				tt.check(t, h, d)
+			}
+		})
+	}
+}
+
+// Work without a report was never shown to pass anything, so the merged code
+// is tested even when the target did not move.
+func TestWorkWithoutAReportIsTestedAndLands(t *testing.T) {
+	tests := []struct {
+		name       string
+		results    [][]evidence.Test
+		wantState  evidence.DeliveryState
+		wantReason evidence.DeliveryReason
+		wantMain   string
+	}{
+		{name: "the tests pass", wantState: evidence.DeliveryStateMerged, wantMain: "m1"},
+		{name: "a test breaks", results: [][]evidence.Test{broke}, wantState: evidence.DeliveryStateFailed, wantReason: evidence.DeliveryReasonTestsFailed, wantMain: "m0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newMergeHarness(t)
+			h.reports.reports[mergeID] = Report{}
+			h.recorder.results = tt.results
+			if _, err := h.Request(context.Background(), mergeID, Ask{How: "merge", Into: "main", AutoResolve: true}); err != nil {
+				t.Fatalf("Request: %v", err)
+			}
+			h.Close()
+			d := h.delivery(mergeID)
+			if d.State != tt.wantState || d.Reason != tt.wantReason || d.Head != "h1" || d.Version != 0 {
+				t.Fatalf("delivery = %+v, want %s %s of h1 at version 0", d, tt.wantState, tt.wantReason)
+			}
+			if got := len(h.agents.starts()); got != 0 {
+				t.Fatalf("agents started = %d; the work's own failures are not the merge agent's", got)
+			}
+			if got := len(h.recorder.runs()); got != 1 {
+				t.Fatalf("runs = %d, want 1", got)
+			}
+			if got := h.git.branch("main"); got != tt.wantMain {
+				t.Fatalf("main at %s, want %s", got, tt.wantMain)
 			}
 		})
 	}

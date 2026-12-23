@@ -266,12 +266,14 @@ func (r *delivery) combine(ctx context.Context, tip string) (written bool, refus
 
 	// 4. Test the merged code unless it is the code the person read: the
 	// target moved since the branch left it, or a merge agent wrote code.
+	// Work without a report comes with no run a person read, so it is
+	// always tested.
 	r.notes, r.repaired = nil, false
 	same, err := git.IsAncestor(ctx, repo, tip, head)
 	if err != nil {
 		return fail(err)
 	}
-	if !same || len(conflicts) > 0 {
+	if !same || len(conflicts) > 0 || !r.reported() {
 		if refused := r.test(ctx, tip); refused != nil {
 			return false, refused
 		}
@@ -363,15 +365,21 @@ func (r *delivery) dirtyWorktree(ctx context.Context, branch string) (string, bo
 	return worktree, dirty, err
 }
 
+// reported says whether the delivered work has a report: summaries count
+// from version 1.
+func (r *delivery) reported() bool { return r.d.Version > 0 }
+
 // test runs the default tests on the merged code and, when the merge broke
-// some, lets the merge agent fix them once. It returns the
-// failed delivery, or nil when the merge may land.
+// some, lets the merge agent fix them once. Tests that work without a report
+// fails may never have passed on it, so they are its author's to fix, not the
+// merge agent's. It returns the failed delivery, or nil when the merge may
+// land.
 func (r *delivery) test(ctx context.Context, tip string) *evidence.Delivery {
 	tested, refused := r.runTests(ctx, tip)
 	if refused != nil || len(r.broken) == 0 {
 		return refused
 	}
-	if !r.job.autoResolve {
+	if !r.job.autoResolve || !r.reported() {
 		return r.testsFailed()
 	}
 	changed, refused := r.repair(ctx, tested)

@@ -30,6 +30,10 @@ func PullRequestBody(r Report) string {
 		}
 		b.WriteString(".\n\n")
 	}
+	if r.Version == 0 {
+		b.WriteString("Delivered by Redpact at a person's request, without a work report.\n")
+		return b.String()
+	}
 	fmt.Fprintf(&b, "Report version %d. Delivered by Redpact at a person's request.\n", r.Version)
 	return b.String()
 }

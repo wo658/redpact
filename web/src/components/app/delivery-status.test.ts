@@ -11,7 +11,7 @@ it.each([
   { name: "a stale verdict", view: review, verdict: "stale", want: "" },
   { name: "a blocked verdict", view: review, verdict: "blocked", want: "" },
   { name: "no verdict", view: review, verdict: undefined, want: "" },
-  { name: "no report", view: undefined, verdict: "ready", want: "Merge and Agent need a work report." },
+  { name: "no report", view: { state: "draft" } as unknown as View, verdict: undefined, want: "" },
   {
     name: "an out-of-date report",
     view: { ...review, summary: { stale: true } } as unknown as View,
@@ -27,4 +27,10 @@ it.each([
 it("waits for a running test and needs a target", () => {
   expect(mergeBlocker(review, "main", "feat/x", true)).toBe("Waiting for test results.");
   expect(mergeBlocker(review, "main", "main", false)).toBe("No merge target available.");
+});
+
+it("needs commits to merge work without a report", () => {
+  const unreported = (ahead: number) => ({ state: "draft", facts: { ahead } }) as unknown as View;
+  expect(mergeBlocker(unreported(0), "main", "feat/x", false)).toBe("No commits to merge.");
+  expect(mergeBlocker(unreported(2), "main", "feat/x", false)).toBe("");
 });

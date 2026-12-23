@@ -474,3 +474,73 @@ func TestRuntimeDelivery(t *testing.T) {
 		}
 	})
 }
+
+// TestMergeWithoutAReport merges a worktree made by hand in a repository
+// Redpact knows: nothing ran in it and nobody submitted a report.
+func TestMergeWithoutAReport(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs a runtime and Git")
+	}
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := gitEnv("REDPACT_HOME="+home, "REDPACT_NO_RUNTIME=")
+	info := serve(t, home, env)
+
+	tests := []struct {
+		name, content string
+		wantState     string
+		wantReason    string
+	}{
+		{name: "its tests pass", content: "fine\n", wantState: "merged"},
+		{name: "its tests fail", content: "broken\n", wantState: "failed", wantReason: "tests_failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			repo, hand := filepath.Join(root, "repo"), filepath.Join(root, "hand")
+			gitIn(t, root, "init", "-q", "-b", "main", repo)
+			gitIn(t, repo, "config", "user.name", "Pat Person")
+			gitIn(t, repo, "config", "user.email", "pat@example.com")
+			writeFile(t, repo, "a.txt", "one\n")
+			writeFile(t, repo, ".redpact/settings.json", `{"tests": {"check": {"mode": "in-process", "command": "! grep -q broken a.txt"}}}`)
+			gitIn(t, repo, "add", "-A")
+			gitIn(t, repo, "commit", "-q", "-m", "first")
+			if r := redpact(t, repo, env, "test"); r.code != 0 {
+				t.Fatalf("test exited %d\n%s\n%s", r.code, r.stdout, r.stderr)
+			}
+			before := gitIn(t, repo, "rev-parse", "main")
+			gitIn(t, repo, "worktree", "add", "-q", "-b", "hand", hand)
+			writeFile(t, hand, "a.txt", tt.content)
+			gitIn(t, hand, "commit", "-q", "-am", "by hand")
+
+			id := evidence.CheckoutID(hand)
+			var queued deliveryView
+			if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", `{"version": 0, "how": "merge", "into": "main"}`, &queued); code != 202 || queued.State != "queued" {
+				t.Fatalf("delivery = %d %+v, want 202 and queued", code, queued)
+			}
+			delivered(t, info, id)
+
+			// The web reads it from the checkout, since there is no report.
+			var c struct {
+				Report   any
+				Delivery deliveryView
+			}
+			get(t, info, "/api/v1/checkouts/"+id, &c)
+			if c.Report != nil || c.Delivery.State != tt.wantState || c.Delivery.Reason != tt.wantReason || c.Delivery.RunID == "" {
+				t.Fatalf("checkout = %+v, want no report and a tested delivery that is %s %s", c, tt.wantState, tt.wantReason)
+			}
+			want := before
+			if tt.wantState == "merged" {
+				want = c.Delivery.Commit
+			}
+			if head := gitIn(t, repo, "rev-parse", "main"); head != want {
+				t.Fatalf("main is at %s, want %s", head, want)
+			}
+		})
+	}
+}

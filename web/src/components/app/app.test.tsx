@@ -440,6 +440,7 @@ it("opens a linked run on the exact checkout, including another project", async 
           tests: [{ name: "Linked test", status: "finished", result: "passed" }],
         },
         "checkouts/target": { id: "target", projectId: "second", repoId: "second" },
+        "reports/target": { state: "draft", version: 0, summary: null, facts: {} },
       } as Record<string, unknown>
     )[path] ?? [];
   window.history.replaceState(null, "", "#/runs/previous");
@@ -570,7 +571,7 @@ it("refreshes the sidebar on Git events and releases the stream on unmount", asy
         ? [{ id: "0", name: "Example", repos: [] }]
         : url.includes("/inbox")
           ? { rows: [{ checkoutId: id, branch: id, group: "idle" }] }
-          : {},
+          : { facts: { files: {}, commits: [] } },
     ),
   );
   const { unmount } = render(<App />);
@@ -604,7 +605,7 @@ it.each([
         ? [{ id: "0", name: "Example", repos: [] }]
         : url.includes("/inbox")
           ? { rows: rows().filter((t) => !url.includes("scope=unmerged") || t.group !== "done") }
-          : {},
+          : { facts: { files: {}, commits: [] } },
     ),
   );
   render(<App />);

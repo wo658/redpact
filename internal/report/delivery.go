@@ -27,19 +27,37 @@ func Holds(r Report, d evidence.Delivery, now evidence.SourceState) bool {
 	if d.Version != r.Version || d.Head == "" || d.Head != Committed(now).Commit {
 		return false
 	}
-	for _, c := range r.ChangeRequests {
-		if c.Open && c.By != ByRedpact {
-			return false
-		}
+	return !personAsked(r)
+}
+
+// personAsked reports whether a change request of a person's is open.
+func personAsked(r Report) bool {
+	return slices.ContainsFunc(r.ChangeRequests, func(c ChangeRequest) bool { return c.Open && c.By != ByRedpact })
+}
+
+// landedStill reports whether a merged delivery, or an open pull request,
+// still covers the work. A new summary starts a new round; work without a
+// report has none, so there a new commit does. A worktree that cannot be
+// read proves no new commit.
+func landedStill(r Report, d evidence.Delivery, now evidence.SourceState) bool {
+	if d.Version != r.Version {
+		return false
 	}
-	return true
+	return r.Summary != nil || r.Version > 0 || now.Commit == "" || d.Head == now.Commit
+}
+
+// unreported reports whether r is work nobody submitted a summary for, such
+// as a branch made without Redpact, that a person may still deliver: its
+// commit can be read and no change they asked for is open.
+func unreported(r Report, now evidence.SourceState) bool {
+	return r.Summary == nil && now.Commit != "" && !personAsked(r)
 }
 
 // Standing returns the delivery that still decides the report's state, or
 // none. A delivery in progress always stands. A merged one, or an open
-// pull request, stands for the version it delivered, so a new summary
-// starts a new round. A conflict, a failure or a merge waiting to be read
-// stands only while it holds: a person can then ask again.
+// pull request, stands until a new round starts (landedStill). A conflict, a
+// failure or a merge waiting to be read stands only while it holds: a person
+// can then ask again.
 func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 	if r.Delivery == nil {
 		return evidence.NoDelivery()
@@ -48,7 +66,7 @@ func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 	switch {
 	case d.InProgress():
 		return d
-	case (d.State == evidence.DeliveryStateMerged || d.State == evidence.DeliveryStatePROpen) && d.Version == r.Version:
+	case (d.State == evidence.DeliveryStateMerged || d.State == evidence.DeliveryStatePROpen) && landedStill(r, d, now):
 		return d
 	case (d.State == evidence.DeliveryStateConflict || d.State == evidence.DeliveryStateFailed || d.State == evidence.DeliveryStateResolved) && Holds(r, d, now):
 		return d
@@ -58,16 +76,18 @@ func Standing(r Report, now evidence.SourceState) evidence.Delivery {
 
 // RequestDelivery queues d for version of r on the commit the worktree
 // holds now. Asking is the person's decision on the work: it is accepted
-// while the report waits for review at that version, and after a delivery
-// that landed nothing and still holds, so they can try again.
+// while the report waits for review at that version, for work without a
+// report at version 0, and after a delivery that landed nothing and still
+// holds, so they can try again.
 func RequestDelivery(r Report, version int, now evidence.SourceState, d evidence.Delivery, at time.Time) (Report, error) {
 	standing := Standing(r, now)
 	switch {
 	case standing.InProgress():
 		return r, ErrDelivering
 	case standing.State == evidence.DeliveryStateConflict, standing.State == evidence.DeliveryStateFailed:
-	case StateOf(r, now) != evidence.ReportStateReview:
-		// A merged delivery or an open pull request is not waiting for review.
+	case standing.State == evidence.DeliveryStateMerged, standing.State == evidence.DeliveryStatePROpen:
+		return r, ErrNotReviewable
+	case StateOf(r, now) != evidence.ReportStateReview && !unreported(r, now):
 		return r, ErrNotReviewable
 	}
 	if version != r.Version {
