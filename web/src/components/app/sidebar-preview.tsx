@@ -22,7 +22,7 @@ export function SidebarPreview({ trees, collapsed = false, children }: { trees: 
     <TooltipProvider>
       <SidebarProvider
         defaultOpen={!collapsed}
-        className="h-dvh overflow-hidden md:max-lg:[--sidebar-width:12rem]! lg:[--sidebar-width:15rem]!"
+        className="h-dvh overflow-hidden md:max-lg:[--sidebar-width:12rem] lg:[--sidebar-width:15rem]"
       >
         <AppSidebar
           scope={scope}

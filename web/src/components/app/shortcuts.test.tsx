@@ -7,14 +7,6 @@ import { findEnabledButton } from "./enabled-button";
 const { Overview: Dashboard } = composeStories(stories);
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
 });

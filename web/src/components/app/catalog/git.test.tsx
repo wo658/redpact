@@ -89,3 +89,22 @@ it("links the file tree tab to one panel ID", async () => {
   expect(screen.getByRole("tabpanel").id).toBe(id);
   await screen.findByRole("navigation", { name: "Commit files" });
 });
+
+it("remembers the history height", async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  });
+  const { graph, read } = await import("./git-data");
+  const handle = () => screen.getByRole("separator", { name: "History height" });
+  render(<GitGraph graph={graph} read={read} />);
+  fireEvent.keyDown(handle(), { key: "ArrowDown" });
+  cleanup();
+  render(<GitGraph graph={graph} read={read} />);
+  expect(handle().getAttribute("aria-valuenow")).toBe("60");
+  fireEvent.doubleClick(handle());
+  expect(handle().getAttribute("aria-valuenow")).toBe("55");
+  vi.unstubAllGlobals();
+});

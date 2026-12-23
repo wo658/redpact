@@ -877,3 +877,19 @@ it("excludes dependency, base and foreign addresses and keeps failed apps unlink
   expect(await screen.findByText("Failed")).toBeDefined();
   expect(screen.queryByRole("link", { name: /4312/ })).toBeNull();
 });
+
+it("lets every side pane be resized", async () => {
+  render(<Dashboard />);
+  await screen.findByRole("button", { name: "feat/vacancy-alerts" });
+  const sidebar = screen.getByRole("separator", { name: "Sidebar width" });
+  fireEvent.keyDown(sidebar, { key: "End" });
+  expect(sidebar.closest<HTMLElement>("[data-slot=sidebar-wrapper]")?.style.getPropertyValue("--sidebar-width")).toBe("min(560px, 40vw)");
+  fireEvent.doubleClick(sidebar);
+  expect(sidebar.closest<HTMLElement>("[data-slot=sidebar-wrapper]")?.style.getPropertyValue("--sidebar-width")).toBe("");
+  expect(screen.getByRole("separator", { name: "Details width" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "feat/vacancy-alerts" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agent" }));
+  expect(screen.getByRole("separator", { name: "Agent chat width" })).toBeDefined();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Diff" }));
+  expect(await screen.findByRole("separator", { name: "File list width" })).toBeDefined();
+});

@@ -3,6 +3,7 @@ import { FileIcon } from "./file-icon";
 import { InlineAlert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ResizablePane } from "@/components/ui/resizable";
 import { Button } from "@/components/ui/button";
 import { localUrl } from "@/lib/local-url";
 import { Spinner } from "@/components/ui/spinner";
@@ -99,9 +100,9 @@ export function ReviewOverview({
   return (
     <section
       aria-label="Work report"
-      className="mx-auto grid max-w-6xl items-start gap-8 px-5 py-6 @min-[720px]:px-8 @min-[640px]:grid-cols-[minmax(0,1fr)_minmax(180px,25%)] @min-[840px]:gap-14 @min-[840px]:px-12 @min-[840px]:py-9"
+      className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-6 @min-[640px]:flex-row @min-[640px]:gap-0 @min-[720px]:px-8 @min-[840px]:px-12 @min-[840px]:py-9"
     >
-      <div className="min-w-0">
+      <div className="min-w-0 @min-[640px]:flex-1">
         <div className="flex items-start justify-between gap-3">
           <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">
             {prefix && <span className="text-muted-foreground">{prefix}</span>}
@@ -214,7 +215,16 @@ export function ReviewOverview({
           </section>
         </div>
       </div>
-      <aside className="flex min-w-0 flex-col gap-7 pt-1 text-[13px]">
+      <ResizablePane
+        as="aside"
+        name="overview-details"
+        label="Details width"
+        edge="left"
+        min={180}
+        max={560}
+        handleClassName="mx-3 hidden @min-[640px]:block @min-[840px]:mx-6"
+        className="flex min-w-0 flex-col gap-7 pt-1 text-[13px] @min-[640px]:w-[var(--pane-size,max(180px,25%))] @min-[640px]:max-w-[50%] @min-[640px]:shrink-0"
+      >
         <section>
           <h2 className="mb-3 font-medium text-muted-foreground">Status</h2>
 
@@ -250,7 +260,7 @@ export function ReviewOverview({
         ) : (
           <FilesPanel tree={tree} count={view?.facts.files.changed} open={open} />
         )}
-      </aside>
+      </ResizablePane>
     </section>
   );
 }

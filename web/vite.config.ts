@@ -8,5 +8,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { headers: { "Content-Security-Policy": "frame-src 'self'; frame-ancestors 'self'" } },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts" },
 });

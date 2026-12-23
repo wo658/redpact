@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { FileIcon, FolderIcon } from "./file-icon";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ResizablePane } from "@/components/ui/resizable";
 import { LineCounts } from "./line-counts";
 import type { FileStat, Status } from "@/api/generated/git";
 
@@ -41,12 +42,22 @@ export function CommitFiles({
   children: ReactNode;
 }) {
   return (
-    <div className="grid h-full min-w-0 grid-rows-[32%_minmax(0,1fr)] text-sm sm:grid-cols-[clamp(14rem,26%,23rem)_minmax(0,1fr)] sm:grid-rows-1">
-      <nav aria-label="Commit files" className="graph-scroll min-w-0 overflow-auto border-b bg-sidebar/50 py-1 sm:border-r sm:border-b-0">
+    <div className="flex h-full min-w-0 flex-col text-sm sm:flex-row">
+      <ResizablePane
+        as="nav"
+        name="commit-files"
+        label="File list width"
+        edge="right"
+        min={140}
+        max={720}
+        handleClassName="hidden sm:block"
+        aria-label="Commit files"
+        className="graph-scroll h-[32%] shrink-0 overflow-auto border-b bg-sidebar/50 py-1 sm:h-auto sm:w-[var(--pane-size,clamp(14rem,26%,23rem))] sm:max-w-[60%] sm:border-r sm:border-b-0"
+      >
         <FileTree counts={counts} entries={entries} selected={selected} onSelect={onSelect} />
         {truncated && <p className="p-2 text-xs text-muted-foreground">Some files aren’t shown.</p>}
-      </nav>
-      <div className="graph-scroll min-w-0 overflow-auto p-2" key={selected}>
+      </ResizablePane>
+      <div className="graph-scroll min-h-0 min-w-0 flex-1 overflow-auto p-2" key={selected}>
         {children}
       </div>
     </div>
