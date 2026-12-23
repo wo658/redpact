@@ -6,6 +6,7 @@ import { Cloud, GitBranch } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CommitFiles } from "./commit-files";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { usePaneSize } from "@/components/ui/resizable";
 import { FileDiff } from "./file-diff";
 import { imageUrl, readApi, useResource, type Read } from "./resource";
 import type { Graph, Commit, Tree, File, Changes } from "@/api/generated/git";
@@ -48,7 +49,8 @@ function x(lane: number) {
 
 export function GitGraph({ graph, read = readApi }: { graph: Graph; read?: Read }) {
   const [selection, select] = useState("");
-  const [height, resize] = useState(55);
+  const [chosen, resize] = usePaneSize("graph-history");
+  const height = Math.max(20, Math.min(80, chosen ?? 55));
   const commits = graph.commits ?? [];
   const current = commits.find((c) => c.sha === selection) ?? commits[0];
   const rows = useMemo(() => layout(graph.commits ?? []), [graph.commits]);
@@ -182,6 +184,8 @@ export function GitGraph({ graph, read = readApi }: { graph: Graph; read?: Read 
         role="separator"
         tabIndex={0}
         aria-label="History height"
+        title="Drag to resize, double-click to reset"
+        onDoubleClick={() => resize(null)}
         aria-orientation="horizontal"
         aria-valuemin={20}
         aria-valuemax={80}

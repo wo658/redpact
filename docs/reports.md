@@ -45,6 +45,10 @@ Select one to see:
   can also swipe between them or fade one into the other.
 - **Tests:** the runs, their logs and the comparison with the base branch.
 
+Drag the edge of the sidebar, the Agent chat, a file list, the details beside a
+report or a test log to resize it. Double-click the edge to go back to the
+default size. This browser remembers the sizes.
+
 ### Keyboard shortcuts
 
 | Mac | Windows and Linux | What it does |

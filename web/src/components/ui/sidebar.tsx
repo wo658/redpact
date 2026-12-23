@@ -7,12 +7,12 @@ import { Slot } from "radix-ui";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
+import { ResizeHandle, usePaneSize } from "@/components/ui/resizable";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PanelLeftIcon } from "lucide-react";
 
-const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
@@ -28,6 +28,9 @@ type SidebarContextProps = {
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
+
+// Apart from SidebarContext, so dragging does not draw everything that reads it.
+const SidebarResizeContext = React.createContext<(size: number | null) => void>(() => {});
 
 function useSidebar() {
   const context = React.useContext(SidebarContext);
@@ -53,6 +56,7 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const [width, setWidth] = usePaneSize("sidebar");
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -111,15 +115,16 @@ function SidebarProvider({
         data-slot="sidebar-wrapper"
         style={
           {
-            "--sidebar-width": SIDEBAR_WIDTH,
+            // Unset until a person picks a width, so the class below or the caller's decides.
+            "--sidebar-width": width === null ? undefined : `min(${width}px, 40vw)`,
             "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
             ...style,
           } as React.CSSProperties
         }
-        className={cn("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar", className)}
+        className={cn("group/sidebar-wrapper flex [--sidebar-width:16rem] min-h-svh w-full has-data-[variant=inset]:bg-sidebar", className)}
         {...props}
       >
-        {children}
+        <SidebarResizeContext.Provider value={setWidth}>{children}</SidebarResizeContext.Provider>
       </div>
     </SidebarContext.Provider>
   );
@@ -139,6 +144,8 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const setWidth = React.useContext(SidebarResizeContext);
+  const container = React.useRef<HTMLDivElement>(null);
 
   if (collapsible === "none") {
     return (
@@ -180,7 +187,8 @@ function Sidebar({
 
   return (
     <div
-      className="group peer hidden text-sidebar-foreground md:block"
+      // The width follows the handle at once; its transition is for collapsing.
+      className="group peer hidden text-sidebar-foreground md:block [&:has([role=separator]:focus)>*]:transition-none"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
@@ -200,6 +208,7 @@ function Sidebar({
         )}
       />
       <div
+        ref={container}
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
@@ -219,6 +228,17 @@ function Sidebar({
         >
           {children}
         </div>
+        {state === "expanded" && (
+          <ResizeHandle
+            label="Sidebar width"
+            edge={side === "left" ? "right" : "left"}
+            min={176}
+            max={560}
+            pane={container}
+            onResize={setWidth}
+            className={cn("absolute inset-y-0", side === "left" ? "left-full" : "right-full")}
+          />
+        )}
       </div>
     </div>
   );

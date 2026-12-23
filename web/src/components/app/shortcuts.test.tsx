@@ -6,14 +6,6 @@ import * as stories from "./pages/worktree.stories";
 const { Overview: Dashboard } = composeStories(stories);
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
 });

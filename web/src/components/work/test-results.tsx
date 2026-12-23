@@ -2,6 +2,7 @@ import { InlineAlert } from "@/components/ui/alert";
 import { useState } from "react";
 import { useResource, type Read } from "../app/resource";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResizablePane } from "@/components/ui/resizable";
 import { Button } from "@/components/ui/button";
 import type { Run } from "@/api/generated/evidence";
 import { CircleCheck, CircleX, Clock3, CircleHelp } from "lucide-react";
@@ -81,9 +82,20 @@ function TestLog({ read, runId, name }: { read: Read; runId: string; name: strin
         ) : log.failed || typeof log.data !== "string" ? (
           <InlineAlert>Couldn’t load log.</InlineAlert>
         ) : (
-          <pre tabIndex={0} className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
-            {log.data || "Empty log"}
-          </pre>
+          <div>
+            <ResizablePane
+              as="pre"
+              name="test-log"
+              label="Log height"
+              edge="bottom"
+              min={96}
+              max={1600}
+              tabIndex={0}
+              className="max-h-[var(--pane-size,24rem)] overflow-auto rounded-md bg-muted p-3 text-xs"
+            >
+              {log.data || "Empty log"}
+            </ResizablePane>
+          </div>
         ))}
     </>
   );

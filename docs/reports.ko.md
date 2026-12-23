@@ -45,6 +45,10 @@ redpact result --summary "Stop the login redirect loop for expired sessions."
   있습니다.
 - **Tests:** 실행 기록과 로그, 기준 브랜치와의 비교
 
+사이드바, Agent 채팅, 파일 목록, 보고서 옆 정보 열, 테스트 로그는 가장자리를
+끌어서 크기를 바꿀 수 있습니다. 가장자리를 더블클릭하면 기본 크기로
+돌아갑니다. 이 브라우저가 크기를 기억합니다.
+
 ### 키보드 단축키
 
 | Mac | Windows · Linux | 동작 |

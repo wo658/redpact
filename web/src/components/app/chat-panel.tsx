@@ -5,6 +5,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { ArrowUp, X, Plus, Maximize2, Minimize2, MousePointer2, Square } from "lucide-react";
 import type { AgentRecord, AgentItem } from "@/api/generated/evidence";
 import { Button } from "@/components/ui/button";
+import { ResizablePane } from "@/components/ui/resizable";
 import { Textarea } from "@/components/ui/textarea";
 import { useResource, type Read, type Write } from "./resource";
 
@@ -91,11 +92,18 @@ export function ChatPanel({
     }
   }, [messages]);
   return (
-    <aside
+    <ResizablePane
+      as="aside"
+      name="chat"
+      label="Agent chat width"
+      edge="left"
+      min={288}
+      max={960}
+      handleClassName={expanded ? "hidden" : "hidden md:block"}
       aria-label="Ask Agent"
       className={
         "absolute inset-2 z-10 flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs " +
-        (expanded ? "" : "md:static md:mr-3 md:mb-3 md:ml-2 md:w-[34%] md:min-w-72 md:max-w-[388px] md:shrink-0")
+        (expanded ? "" : "md:static md:mr-3 md:mb-3 md:w-[var(--pane-size,clamp(18rem,34%,388px))] md:max-w-[70%] md:shrink-0")
       }
     >
       <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
@@ -205,7 +213,7 @@ export function ChatPanel({
           <ArrowUp />
         </Button>
       </form>
-    </aside>
+    </ResizablePane>
   );
 }
 export function Answer({ read, write, record, onFinished }: { read: Read; write?: Write; record: AgentRecord; onFinished: () => void }) {

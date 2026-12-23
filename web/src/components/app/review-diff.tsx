@@ -1,6 +1,7 @@
 import { InlineAlert } from "@/components/ui/alert";
 // Adapted from ln-dev7/circle components/common/reviews/review-diff.tsx (MIT, licenses/circle.txt).
 import { Input } from "@/components/ui/input";
+import { ResizablePane } from "@/components/ui/resizable";
 import { Popover } from "radix-ui";
 import { FileTree } from "./commit-files";
 import { Check, GitCommitHorizontal, ListFilter, Search } from "lucide-react";
@@ -130,12 +131,19 @@ export function ReviewDiff({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden @min-[600px]:flex-row">
           {showFiles && (
-            <nav
+            <ResizablePane
+              as="nav"
+              name="diff-files"
+              label="File list width"
+              edge="right"
+              min={140}
+              max={720}
+              handleClassName="hidden @min-[600px]:block"
               aria-label="Changed files"
-              className="flex max-h-36 shrink-0 flex-col gap-0.5 overflow-y-auto border-b p-2 @min-[600px]:max-h-none @min-[600px]:w-[28%] @min-[600px]:max-w-64 @min-[600px]:border-r @min-[600px]:border-b-0"
+              className="flex max-h-36 shrink-0 flex-col gap-0.5 overflow-y-auto border-b p-2 @min-[600px]:max-h-none @min-[600px]:w-[var(--pane-size,min(28%,16rem))] @min-[600px]:max-w-[60%] @min-[600px]:border-r @min-[600px]:border-b-0"
             >
               <FileTree counts={counts} key={query} entries={files} selected={active?.path} onSelect={jump} labelPrefix="Show " />
-            </nav>
+            </ResizablePane>
           )}
           <div ref={list} className="min-w-0 flex-1 space-y-4 overflow-y-auto p-3 @min-[820px]:p-5">
             {files.map((file, i) => (

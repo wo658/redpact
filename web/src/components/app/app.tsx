@@ -190,7 +190,7 @@ export function App({ read = readApi, write = writeApi, initialCheckout = "" }: 
   return (
     <TooltipProvider>
       <Toaster theme={dark ? "dark" : "light"} />
-      <SidebarProvider {...pointerFocus} className="h-dvh overflow-hidden md:max-lg:[--sidebar-width:12rem]! lg:[--sidebar-width:15rem]!">
+      <SidebarProvider {...pointerFocus} className="h-dvh overflow-hidden md:max-lg:[--sidebar-width:12rem] lg:[--sidebar-width:15rem]">
         <AppSidebar
           {...navigation}
           loading={projects.loading || inbox.loading}
