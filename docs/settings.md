@@ -151,8 +151,10 @@ redpact env list                 # prints the names only
 redpact env unset DATABASE_URL
 ```
 
-The dashboard's Settings › Environment does the same: it lists the names
-and sets or removes a value, which it never shows again.
+The dashboard's Settings › Environment does the same: it lists the
+names and sets or removes a value. A value stays hidden, with at most its last
+four characters visible, until you choose **Show**; **Copy** copies it without
+showing it.
 
 Every test of the repository gets them, `env.set` wins over them, and their
 values show as `***` in logs. Agents never set or read them: when a test

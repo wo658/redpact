@@ -131,3 +131,21 @@ type StatusReport struct {
 	// Delivery is the delivery that still stands; nil when there is none.
 	Delivery *evidence.Delivery `json:"delivery,omitempty"`
 }
+
+// LocalValueList names a repository's local values, sorted, after a list
+// request or a change.
+type LocalValueList struct {
+	OK    bool     `json:"ok"`
+	Repo  string   `json:"repo"`
+	Names []string `json:"names"`
+	// Hints is the end of each value by its name, empty for a value too
+	// short to show any of.
+	Hints map[string]string `json:"hints"`
+}
+
+// LocalValue is one local value in full.
+type LocalValue struct {
+	OK    bool   `json:"ok"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}

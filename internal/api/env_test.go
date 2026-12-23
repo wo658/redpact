@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -24,7 +23,7 @@ type fakeVault struct {
 	// err fails every call; setErr fails only Set.
 	err      error
 	setErr   error
-	namesErr error
+	hintsErr error
 }
 
 func (v *fakeVault) Set(repoID, name, value string) error {
@@ -49,15 +48,31 @@ func (v *fakeVault) Unset(repoID, name string) (bool, error) {
 	return ok, nil
 }
 
-func (v *fakeVault) Names(repoID string) ([]string, error) {
+func (v *fakeVault) Hints(repoID string) (map[string]string, error) {
 	v.gotRepo = repoID
 	if v.err != nil {
 		return nil, v.err
 	}
-	if v.namesErr != nil {
-		return nil, v.namesErr
+	if v.hintsErr != nil {
+		return nil, v.hintsErr
 	}
-	return slices.Sorted(maps.Keys(v.values)), nil
+	hints := map[string]string{}
+	for name := range v.values {
+		hints[name] = "hint of " + name
+	}
+	return hints, nil
+}
+
+func (v *fakeVault) Value(repoID, name string) (string, error) {
+	v.gotRepo = repoID
+	if v.err != nil {
+		return "", v.err
+	}
+	value, ok := v.values[name]
+	if !ok {
+		return "", &setup.VaultError{Code: setup.NoValue, Err: errors.New("no value")}
+	}
+	return value, nil
 }
 
 // The test server knows repository r1 at /repo, through checkout
@@ -158,21 +173,97 @@ func TestLocalValues(t *testing.T) {
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status %d, want %d: %s", resp.StatusCode, tt.wantStatus, body)
 			}
-			var out EnvOutput
-			if err := json.Unmarshal([]byte(body), &out); err != nil {
-				t.Fatal(err)
-			}
 			if tt.wantErr == "" {
-				if !out.OK || out.Repo != "/repo" || out.Names == nil || !slices.Equal(*out.Names, tt.wantNames) {
-					t.Fatalf("answer = %s", body)
+				want := LocalValueList{OK: true, Repo: "/repo", Names: tt.wantNames, Hints: map[string]string{}}
+				for _, name := range tt.wantNames {
+					want.Hints[name] = "hint of " + name
+				}
+				var list LocalValueList
+				if err := json.Unmarshal([]byte(body), &list); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(list, want) {
+					t.Fatalf("answer = %s, want %+v", body, want)
 				}
 				if s.vault.gotRepo != "r1" {
 					t.Fatalf("asked the vault about %q, want r1", s.vault.gotRepo)
 				}
-			} else if out.OK || out.Error == nil || out.Error.Code != tt.wantErr {
+				return
+			}
+			var out EnvOutput
+			if err := json.Unmarshal([]byte(body), &out); err != nil {
+				t.Fatal(err)
+			}
+			if out.OK || out.Error == nil || out.Error.Code != tt.wantErr {
 				t.Fatalf("answer = %s, want error %s", body, tt.wantErr)
 			}
 		})
+	}
+}
+
+// Only a request for one value answers with it, and no answer about local
+// values is kept by the browser.
+func TestReadingOneLocalValue(t *testing.T) {
+	stored := map[string]string{"A": secretValue, "B": "another-value"}
+	tests := []struct {
+		name       string
+		vault      fakeVault
+		path       string
+		wantStatus int
+		want       string
+	}{
+		{"its value", fakeVault{values: stored}, "/api/v1/repos/r1/localValues/A", http.StatusOK, `{"ok":true,"name":"A","value":"` + secretValue + `"}`},
+		{"the list holds no value", fakeVault{values: stored}, "/api/v1/repos/r1/localValues", http.StatusOK, `{"ok":true,"repo":"/repo","names":["A","B"],"hints":{"A":"hint of A","B":"hint of B"}}`},
+		{"a name without a value", fakeVault{values: stored}, "/api/v1/repos/r1/localValues/C", http.StatusNotFound, `{"ok":false,"error":{"code":"not_found","message":"no value"}}`},
+		{"an unknown repository", fakeVault{values: stored}, "/api/v1/repos/r2/localValues/A", http.StatusNotFound, `{"ok":false,"error":{"code":"not_found","message":"no repository r2 is known to this runtime"}}`},
+		{"the store fails", fakeVault{err: errors.New("disk")}, "/api/v1/repos/r1/localValues/A", http.StatusInternalServerError, `{"ok":false,"error":{"code":"internal","message":"disk"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newServer(t, nil)
+			*s.vault = tt.vault
+			resp := s.do(t, http.MethodGet, tt.path, "", nil)
+			body := strings.TrimSpace(readBody(t, resp))
+			if resp.StatusCode != tt.wantStatus || body != tt.want {
+				t.Fatalf("answer = %d %s, want %d %s", resp.StatusCode, body, tt.wantStatus, tt.want)
+			}
+			if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
+		})
+	}
+}
+
+func TestReadingALocalValueLeavesNoEvent(t *testing.T) {
+	s := newServer(t, nil)
+	s.vault.values["A"] = secretValue
+	backlog, live, cancel := s.bus.Subscribe(0, true, "")
+	defer cancel()
+	readBody(t, s.do(t, http.MethodGet, "/api/v1/repos/r1/localValues/A", "", nil))
+	if len(backlog) != 0 || len(live) != 0 {
+		t.Fatal("reading a value published an event")
+	}
+}
+
+func TestReadingALocalValueFromAnotherSite(t *testing.T) {
+	s := newServer(t, nil)
+	s.vault.values["A"] = secretValue
+	resp := s.do(t, http.MethodGet, "/api/v1/repos/r1/localValues/A", "", map[string]string{"Origin": "https://evil.example"})
+	if body := readBody(t, resp); resp.StatusCode != http.StatusForbidden || strings.Contains(body, secretValue) {
+		t.Fatalf("answer = %d %s, want 403", resp.StatusCode, body)
+	}
+}
+
+// Agents read what `redpact env list` prints, so the client drops the hints
+// the web UI gets with the names.
+func TestClientListsNamesOnly(t *testing.T) {
+	rt := &commandRuntime{status: 200, body: `{"ok":true,"repo":"/repo","names":["A"],"hints":{"A":"wxyz"}}`}
+	out, err := rt.start(t).LocalValueNames(context.Background(), "/wt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := json.Marshal(out); string(data) != `{"ok":true,"repo":"/repo","names":["A"]}` {
+		t.Fatalf("output = %s, want names only", data)
 	}
 }
 
@@ -191,7 +282,7 @@ func TestSettingAValueNeverAnswersWithIt(t *testing.T) {
 		{name: "stored", vault: fakeVault{values: map[string]string{}}, path: path, body: body},
 		{name: "the store quotes it", vault: fakeVault{setErr: errors.New("cannot write " + secretValue)}, path: path, body: body},
 		{name: "a refusal quotes it", vault: fakeVault{setErr: &setup.VaultError{Code: setup.InvalidName, Err: errors.New("bad " + secretValue)}}, path: path, body: body},
-		{name: "names fail after the set and quote it", vault: fakeVault{values: map[string]string{}, namesErr: errors.New("cannot read " + secretValue)}, path: path, body: body},
+		{name: "hints fail after the set and quote it", vault: fakeVault{values: map[string]string{}, hintsErr: errors.New("cannot read " + secretValue)}, path: path, body: body},
 		{name: "a broken request", vault: fakeVault{values: map[string]string{}}, path: path, body: `{"value":"` + secretValue + `\x"}`},
 		{name: "a request of the wrong type", vault: fakeVault{values: map[string]string{}}, path: path, body: `{"value":["` + secretValue + `"]}`},
 		{name: "an unknown repository", vault: fakeVault{values: map[string]string{}}, path: "/api/v1/repos/r2/localValues/A", body: body},

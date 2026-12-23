@@ -4,7 +4,7 @@ import { PageToolbar } from "./page-toolbar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Checkout } from "@/api/generated/evidence";
 import type { BaseApp, BaseChoice, Stack } from "@/api/generated/checkout";
-import type { BaseAppOutput } from "@/api/generated/api";
+import type { BaseAppOutput, LocalValue, LocalValueList } from "@/api/generated/api";
 import type { Listing } from "@/api/generated/config";
 import type { DiagramView } from "@/api/generated/api";
 import { Button } from "@/components/ui/button";
@@ -297,10 +297,13 @@ export function ProjectSettings({
   const repo = repos.find((r) => r.id === selected) ?? repos[0];
   const prefix = repo && section !== "general" ? "repos/" + encodeURIComponent(repo.id) : "";
   const listing = useResource<Listing>(read, prefix && prefix + "/tests", revision);
-  const local = useResource<{ names?: string[] }>(read, prefix && section === "environment" ? prefix + "/localValues" : "", revision);
-  const [changedNames, setChangedNames] = useState<{ repo: string; names: string[] }>();
+  const local = useResource<LocalValueList>(read, prefix && section === "environment" ? prefix + "/localValues" : "", revision);
+  // A change answers with the new list, which stands until the next read.
+  const [changed, setChanged] = useState<{ list: LocalValueList; over?: LocalValueList; count: number }>();
   const config = listing.data;
-  const names = changedNames && changedNames.repo === repo?.id && !local.loading ? changedNames.names : local.data?.names;
+  const change = changed && changed.over === local.data ? changed : undefined;
+  const values = change?.list ?? local.data;
+  const onList = (list: LocalValueList) => setChanged((last) => ({ list, over: local.data, count: (last?.count ?? 0) + 1 }));
   const checkoutTrees = trees.filter((t) => t.repoId === repo?.id);
   return (
     <Tabs
@@ -401,60 +404,123 @@ export function ProjectSettings({
               <code className="text-xs break-all">{config.workspace?.image ?? "This machine"}</code>
             </>
           )}
-          <h3 className="font-medium">Local value names</h3>
+          <h3 className="font-medium">Local values</h3>
           {local.loading ? (
-            <Spinner aria-label="Loading names" />
+            <Spinner aria-label="Loading local values" />
           ) : local.failed ? (
-            <InlineAlert>Couldn’t load names.</InlineAlert>
-          ) : names?.length ? (
-            <ul className="flex flex-col gap-1">
-              {names.map((name) => (
-                <li key={name} className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs break-all">{name}</span>
-                  {write && repo && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={"Remove " + name}
-                      onClick={() =>
-                        void changeValue(write, repo.id, name).then(
-                          (next) => setChangedNames({ repo: repo.id, names: next }),
-                          () => toast.error("Couldn’t remove " + name),
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </li>
+            <InlineAlert>Couldn’t load local values.</InlineAlert>
+          ) : repo && values?.names.length ? (
+            // Another repository or a change starts the rows over, hidden.
+            <ul key={repo.id + "/" + (change?.count ?? 0)} className="flex flex-col gap-1">
+              {values.names.map((name) => (
+                <LocalValueRow
+                  key={name}
+                  repoId={repo.id}
+                  name={name}
+                  hint={values.hints[name]}
+                  read={read}
+                  write={write}
+                  onList={onList}
+                />
               ))}
             </ul>
           ) : (
             <p className="text-muted-foreground">No local values</p>
           )}
-          {write && repo && (
-            <LocalValueForm
-              key={repo.id}
-              write={write}
-              repoId={repo.id}
-              onNames={(next) => setChangedNames({ repo: repo.id, names: next })}
-            />
-          )}
+          {write && repo && <LocalValueForm key={repo.id} write={write} repoId={repo.id} onList={onList} />}
         </TabsContent>
       </div>
     </Tabs>
   );
 }
 
-// changeValue sets a local value, or removes it when value is undefined,
-// and answers the names after the change. The value never comes back.
-async function changeValue(write: Write, repoId: string, name: string, value?: string) {
-  const path = "repos/" + encodeURIComponent(repoId) + "/localValues/" + encodeURIComponent(name);
-  const answer = (await (value === undefined ? write(path) : write(path, { value }, "PATCH"))) as { names?: string[] };
-  return answer.names ?? [];
+function localValuePath(repoId: string, name: string) {
+  return "repos/" + encodeURIComponent(repoId) + "/localValues/" + encodeURIComponent(name);
 }
 
-function LocalValueForm({ write, repoId, onNames }: { write: Write; repoId: string; onNames: (names: string[]) => void }) {
+// LocalValueRow keeps its value hidden, and out of the page, until a person
+// asks to show it. Copying does not show it.
+function LocalValueRow({
+  repoId,
+  name,
+  hint = "",
+  read,
+  write,
+  onList,
+}: {
+  repoId: string;
+  name: string;
+  hint?: string;
+  read: Read;
+  write?: Write;
+  onList: (list: LocalValueList) => void;
+}) {
+  const [shown, setShown] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const path = localValuePath(repoId, name);
+  async function load() {
+    return ((await read(path, new AbortController().signal)) as LocalValue).value;
+  }
+  async function show() {
+    setPending(true);
+    try {
+      setShown(await load());
+    } catch {
+      toast.error("Couldn’t read " + name);
+    } finally {
+      setPending(false);
+    }
+  }
+  async function copy() {
+    try {
+      // The browser allows a copy only while it handles the click, so it
+      // gets the value as a promise rather than after the read.
+      const text = load().then((value) => new Blob([value], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+      toast.success(name + " copied");
+    } catch {
+      toast.error("Couldn’t copy " + name);
+    }
+  }
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
+      <span className="font-mono text-xs break-all max-sm:col-span-2">{name}</span>
+      <span className="font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">{shown ?? "••••••••" + hint}</span>
+      <span className="flex">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="w-14"
+          aria-label={(shown === undefined ? "Show " : "Hide ") + name}
+          disabled={pending}
+          onClick={() => (shown === undefined ? void show() : setShown(undefined))}
+        >
+          {shown === undefined ? "Show" : "Hide"}
+        </Button>
+        <Button size="sm" variant="ghost" aria-label={"Copy " + name} onClick={() => void copy()}>
+          Copy
+        </Button>
+        {write && (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={"Remove " + name}
+            onClick={() =>
+              void write(path).then(
+                (list) => onList(list as LocalValueList),
+                () => toast.error("Couldn’t remove " + name),
+              )
+            }
+          >
+            Remove
+          </Button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function LocalValueForm({ write, repoId, onList }: { write: Write; repoId: string; onList: (list: LocalValueList) => void }) {
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [pending, setPending] = useState(false);
@@ -470,12 +536,12 @@ function LocalValueForm({ write, repoId, onNames }: { write: Write; repoId: stri
         }
         setPending(true);
         setFailed(false);
-        changeValue(write, repoId, name.trim(), value).then(
-          (next) => {
+        write(localValuePath(repoId, name.trim()), { value }, "PATCH").then(
+          (list) => {
             setName("");
             setValue("");
             setPending(false);
-            onNames(next);
+            onList(list as LocalValueList);
           },
           () => {
             setFailed(true);
@@ -494,7 +560,7 @@ function LocalValueForm({ write, repoId, onNames }: { write: Write; repoId: stri
           <Input id="local-value" type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
       </div>
-      <FieldDescription>Values stay on this machine. Redpact shows only their names.</FieldDescription>
+      <FieldDescription>Values stay on this machine. They are hidden until you show them.</FieldDescription>
       {failed && <InlineAlert>Couldn’t set this value.</InlineAlert>}
       <Button size="sm" type="submit" className="self-start" disabled={pending || !name.trim() || !value}>
         Set value

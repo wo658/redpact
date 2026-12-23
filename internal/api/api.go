@@ -125,7 +125,8 @@ type Config struct {
 	// Lists drafts, checks, keeps and saves projects' service lists.
 	Lists Lists
 	// LocalValues lists, sets and removes repositories' local values for
-	// `redpact env` and the web UI, which see their names only.
+	// `redpact env` and the web UI. Only the web UI reads a value, one at
+	// a time.
 	LocalValues LocalValues
 	// Explorer keeps `redpact explore` sessions.
 	Explorer Explorer
@@ -233,6 +234,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/v1/repos/{repo}/baseApp", h.getBaseApp)
 	api.HandleFunc("POST /api/v1/repos/{repo}/baseApp:start", h.startBaseApp)
 	api.HandleFunc("POST /api/v1/repos/{repo}/baseApp:stop", h.stopBaseApp)
+	api.HandleFunc("GET /api/v1/repos/{repo}/localValues/{name}", h.getLocalValue)
 	// PATCH creates a value that is missing, so a name is set in one call.
 	api.HandleFunc("PATCH /api/v1/repos/{repo}/localValues/{name}", h.setLocalValue)
 	api.HandleFunc("DELETE /api/v1/repos/{repo}/localValues/{name}", h.unsetLocalValue)
