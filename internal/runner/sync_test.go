@@ -56,7 +56,7 @@ func (v *fakeVolume) Copy(_ context.Context, _ string, paths []string) error {
 
 func (v *fakeVolume) SetMarker(_ context.Context, tree string) error {
 	v.marker = tree
-	v.log = append(v.log, "marker")
+	v.log = append(v.log, "marker "+tree)
 	return nil
 }
 
@@ -73,22 +73,22 @@ func TestSync(t *testing.T) {
 		{
 			name: "a new volume gets every file", marker: "",
 			wantFull: true, wantCopied: []string{"a.kt", "b.kt", "local.properties"},
-			wantLog: []string{"copy", "marker"},
+			wantLog: []string{"marker syncing", "copy", "marker t2"},
 		},
 		{
 			name: "a known marker gets the diff", marker: "t1", known: true,
 			wantCopied: []string{"a.kt", "local.properties"}, wantDeleted: []string{"gone.kt"},
-			wantLog: []string{"delete", "copy", "marker"},
+			wantLog: []string{"marker syncing", "delete", "copy", "marker t2"},
 		},
 		{
 			name: "a marker git no longer has gets every file", marker: "lost",
 			wantFull: true, wantCopied: []string{"a.kt", "b.kt", "local.properties"},
-			wantLog: []string{"copy", "marker"},
+			wantLog: []string{"marker syncing", "copy", "marker t2"},
 		},
 		{
 			name: "an unchanged tree still copies what is included", marker: "t2", known: true,
 			wantCopied: []string{"local.properties"},
-			wantLog:    []string{"copy", "marker"},
+			wantLog:    []string{"marker syncing", "copy", "marker t2"},
 		},
 	}
 	for _, tt := range tests {
@@ -127,13 +127,13 @@ func TestSync(t *testing.T) {
 	}
 }
 
-func TestSyncKeepsMarkerWhenCopyFails(t *testing.T) {
+func TestSyncInvalidatesMarkerWhenCopyFails(t *testing.T) {
 	g := &fakeWorkspaceGit{tree: "t2", trees: map[string]bool{"t1": true}, changes: []evidence.TreeChange{{Status: evidence.ChangeModified, Path: "a.kt"}}}
 	v := &fakeVolume{marker: "t1", copyErr: errors.New("tar failed")}
 	if _, err := Sync(context.Background(), g, v, "/wt", "abc", nil); err == nil {
 		t.Fatal("Sync: want an error")
 	}
-	if v.marker != "t1" {
-		t.Fatalf("marker %q after a failed copy, want t1 so the next run copies again", v.marker)
+	if v.marker != syncInProgress {
+		t.Fatalf("marker %q after a failed copy, want an incomplete sync", v.marker)
 	}
 }

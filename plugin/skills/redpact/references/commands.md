@@ -32,8 +32,8 @@ ended (see Work report below).
   test) or `named`. A change run that cannot tell what is touched runs as
   `full` and says why in `escalated`. `skipped[]` lists the tests it left out.
 - `verdict.state`: `ready`, `blocked`, `stale` or `unverified`.
-  `verdict.reasons` explains anything but `ready`: `new_failures` (a test
-  fails here and passes on the base branch), `conflict` (the branch does not
+  `verdict.reasons` explains anything but `ready`: `new_failures` (a command or case
+  newly fails here), `conflict` (the branch does not
   merge into the base branch cleanly; `conflicts` lists the paths: merge the
   base branch into yours, resolve them, commit and run again), `not_run` (a
   test did not run to its end), `not_compared` (a failure could not be
@@ -46,15 +46,16 @@ ended (see Work report below).
   runs each failed command on the base branch too (its log is on stderr as
   `<name>@base`) and remembers earlier results on the same code:
   - `healthy`: passed.
-  - `new_failure`: fails here, passes on the base. This worktree broke it;
-    fix it.
-  - `broken_on_base`: fails on the base too. This worktree did not break it
-    and it does not count against the verdict. Tell the user; fix it only if
+  - `new_failure`: the base command passed or a failed case is new.
+    Fix the new failure.
+  - `broken_on_base`: the base accounts for the failures. They do not count
+    against the verdict. Tell the user; fix it only if
     that is your task.
   - `flaky`: both passed and failed on this same code. Run again; if it keeps
     changing, tell the user.
-  - `not_compared`: failed, and the base has no result, for example because
-    the base worktree lacks installed dependencies. Treat it as yours.
+  - `not_compared`: the base result is unavailable or the same command
+    failed on different source trees without enough case information to
+    compare the failures. Treat it as yours.
 - `tests[].base`: the command's result on the base branch. `tests[].runs`:
   how often it ran on this same code. `base`: the base branch and commit.
   `mergeBase`: the commit a change run counted the changes from.

@@ -692,7 +692,7 @@ export type State = typeof StateReady | typeof StateBlocked | typeof StateStale 
  * Reason explains a verdict that is not ready.
  */
 /**
- * ReasonNewFailures: a command fails here and passes on the base branch.
+ * ReasonNewFailures: a command or case fails only here.
  */
 export const ReasonNewFailures = "new_failures";
 /**
@@ -748,11 +748,11 @@ export interface Facts {
    */
   NotRun: boolean;
   /**
-   * NewFailures counts commands that fail here and pass on the base.
+   * NewFailures counts commands with a new failure.
    */
   NewFailures: number /* int */;
   /**
-   * Uncompared counts failures with no result on the base branch.
+   * Uncompared counts failures that could not be compared.
    */
   Uncompared: number /* int */;
   /**

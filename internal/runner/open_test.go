@@ -40,6 +40,7 @@ func (e *fakeWorkspaceEngine) EnsureVolume(_ context.Context, name string, label
 
 func (e *fakeWorkspaceEngine) RemoveVolume(_ context.Context, name string) error {
 	e.steps = append(e.steps, "rm volume "+name)
+	e.syncVol = &fakeVolume{}
 	return nil
 }
 
@@ -392,5 +393,42 @@ func TestFullRunClearsSessionServiceDataBeforeSync(t *testing.T) {
 		if i < 0 || i >= slices.Index(e.steps, "start x") {
 			t.Fatalf("service %s was not removed before workspace start: %v", id, e.steps)
 		}
+	}
+}
+
+func TestOpenAfterInterruptedCopyAndRevertedChanges(t *testing.T) {
+	e := &fakeWorkspaceEngine{syncVol: &fakeVolume{marker: "t1", copyErr: errors.New("tar interrupted")}}
+	o, _, _ := newOpener(e)
+	g := &fakeWorkspaceGit{tree: "t2", trees: map[string]bool{"t1": true},
+		changes: []evidence.TreeChange{{Status: evidence.ChangeAdded, Path: "residual"}}}
+	o.Git = g
+	ws := config.Workspace{Image: "x", Keep: config.KeepSession, Cache: []string{"/root/.gradle"}}
+	if _, err := o.Open(t.Context(), wt, ws, OpenOptions{}, io.Discard); err == nil {
+		t.Fatal("want a copy error")
+	}
+	if !slices.Equal(e.syncVol.copied, []string{"residual"}) {
+		t.Fatalf("copy = %q", e.syncVol.copied)
+	}
+
+	// The host deleted the added file again. A diff from t1 is now empty.
+	g.tree, g.changes, g.files = "t1", nil, []string{"a.kt"}
+	e.syncVol.copyErr = nil
+	e.services = []string{"db"}
+	e.steps = nil
+	e.found = map[string]docker.Found{e.spec.Name: {ID: "old", Running: true, Labels: e.spec.Labels, Spec: e.spec.Labels[docker.LabelSpec]}}
+	session, err := o.Open(t.Context(), wt, ws, OpenOptions{}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	vol := docker.WorkspaceVolume("h0me", evidence.CheckoutID(wt))
+	var removed []string
+	for _, step := range e.steps {
+		if strings.HasPrefix(step, "rm ") {
+			removed = append(removed, step)
+		}
+	}
+	if !slices.Equal(removed, []string{"rm old", "rm volume " + vol}) || !slices.Equal(e.syncVol.copied, g.files) {
+		t.Fatalf("steps %q, copied %q: want only the interrupted workspace replaced and fully copied", e.steps, e.syncVol.copied)
 	}
 }

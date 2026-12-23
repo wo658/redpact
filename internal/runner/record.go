@@ -359,27 +359,18 @@ func (s Recorder) compare(ctx context.Context, c *comparison, defs []config.Def,
 // judge gives a test that ran to its end its state, counts it in facts and
 // returns a warning when its state deserves one.
 func (c comparison) judge(t *evidence.Test, tr TestRun, durations map[string]int64, facts *evidence.Facts) string {
-	here := evidence.ResultPassed
 	passes, fails := evidence.Tally(c.history, c.tree, tr.Name, tr.Command)
 	if tr.Status == Failed {
-		here = evidence.ResultFailed
 		fails++
 	} else {
 		passes++
 	}
-	var base evidence.Result // empty: not known on the base branch
 	if b, ok := c.base[tr.Name]; ok {
 		t.Base = baseOf(b, durations)
-		switch b.Status {
-		case Passed:
-			base = evidence.ResultPassed
-		case Failed:
-			base = evidence.ResultFailed
-		}
 	}
-	t.State = evidence.Classify(here, base, passes, fails)
+	t.State = t.Classify(c.tree != "" && c.tree == c.ref.Tree, passes, fails)
 	t.Runs = passes + fails
-	if here == evidence.ResultPassed {
+	if tr.Status == Passed {
 		if t.State == evidence.TestStateFlaky {
 			return fmt.Sprintf("%s passed, but failed %d of %d times on this same code.", t.Name, fails, t.Runs)
 		}

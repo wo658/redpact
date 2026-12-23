@@ -14,7 +14,7 @@ const (
 type Reason string
 
 const (
-	// ReasonNewFailures: a command fails here and passes on the base branch.
+	// ReasonNewFailures: a command or case fails only here.
 	ReasonNewFailures Reason = "new_failures"
 	// ReasonConflict: the branch does not merge into the base branch cleanly.
 	ReasonConflict Reason = "conflict"
@@ -44,21 +44,33 @@ const (
 	TestStateNotCompared  TestState = "not_compared"
 )
 
-// Classify gives a command that ran to its end here its state. base is its
-// outcome on the base branch. passes and fails count its results on this
-// same code, this run included; both above zero mean it does not always
-// give the same answer. An empty Result is a command that did not run to
-// its end or was not run at all.
-func Classify(here, base Result, passes, fails int) TestState {
+// Classify compares a finished command with the base branch. passes and
+// fails include this run and all earlier results on this same code.
+func (t Test) Classify(sameTree bool, passes, fails int) TestState {
 	switch {
 	case passes > 0 && fails > 0:
 		return TestStateFlaky
-	case here == ResultPassed:
+	case Result(t.Result) == ResultPassed:
 		return TestStateHealthy
-	case base == ResultFailed:
-		return TestStateBrokenOnBase
-	case base == ResultPassed:
+	case t.Base == nil:
+		return TestStateNotCompared
+	case Result(t.Base.Result) == ResultPassed:
 		return TestStateNewFailure
+	case Result(t.Base.Result) != ResultFailed:
+		return TestStateNotCompared
+	}
+
+	// Two failing exits can hide different failures. On the base tree
+	// itself the comparison reuses this very run.
+	switch {
+	case sameTree:
+		return TestStateBrokenOnBase
+	case !t.CasesCompared:
+		return TestStateNotCompared
+	case t.NewFailures > 0:
+		return TestStateNewFailure
+	case t.BaseFailures > 0:
+		return TestStateBrokenOnBase
 	default:
 		return TestStateNotCompared
 	}
@@ -71,9 +83,9 @@ type Facts struct {
 	SourceChanged bool
 	// NotRun is true when a command did not run to its end.
 	NotRun bool
-	// NewFailures counts commands that fail here and pass on the base.
+	// NewFailures counts commands with a new failure.
 	NewFailures int
-	// Uncompared counts failures with no result on the base branch.
+	// Uncompared counts failures that could not be compared.
 	Uncompared int
 	// FlakyFailures counts failed commands that also passed on this code.
 	FlakyFailures int
@@ -86,8 +98,7 @@ type Facts struct {
 // Decide applies the verdict rules to the facts. Results of code that
 // changed under the run prove nothing. Otherwise a certain problem blocks,
 // and anything left unknown, a partial run included, makes the verdict
-// unverified. A command that
-// fails on the base branch too does not count against the worktree.
+// unverified. Confirmed base failures do not count against the worktree.
 func Decide(f Facts) Verdict {
 	if f.SourceChanged {
 		reasons := []Reason{ReasonSourceChanged}

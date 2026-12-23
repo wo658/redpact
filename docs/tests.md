@@ -41,10 +41,15 @@ Each test then gets a state:
 | State | Meaning |
 | --- | --- |
 | `healthy` | Passed. |
-| `new_failure` | Fails here, passes on the base branch: this branch broke it. |
-| `broken_on_base` | Fails on the base branch too. It does not count against the branch. |
+| `new_failure` | The base command passed or a failed case is new. |
+| `broken_on_base` | The failure is accounted for on the base branch and does not block the change. |
 | `flaky` | Has both passed and failed on this same code. |
-| `not_compared` | Failed, and the base branch has no result to compare with. |
+| `not_compared` | The failure could not be compared with the base branch. |
+
+When the same command fails on two different source trees, Redpact compares
+failed cases from their result files. A new failure blocks the change even
+if other failures are shared. Without enough case information, the comparison
+remains unresolved. The command still fails in all three situations.
 
 ## Verdicts
 

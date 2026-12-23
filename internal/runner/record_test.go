@@ -465,10 +465,9 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 			wantState:   evidence.TestStateNewFailure, wantBase: "passed", wantRuns: 1, wantCalls: 1,
 		},
 		{
-			name: "fails on the base too", ref: ref, tree: "t1", base: Failed,
-			wantVerdict: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}},
-			wantState:   evidence.TestStateBrokenOnBase, wantBase: "failed", wantRuns: 1, wantCalls: 1,
-			wantWarning: "unit fails on main too (b1b1b1b), so this worktree did not break it.",
+			name: "both fail without case results", ref: ref, tree: "t1", base: Failed,
+			wantVerdict: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonNotCompared}},
+			wantState:   evidence.TestStateNotCompared, wantBase: "failed", wantRuns: 1, wantCalls: 1,
 		},
 		{
 			name: "the base run did not finish", ref: ref, tree: "t1", base: RunnerFailed,
