@@ -2,11 +2,14 @@ import { InlineAlert } from "@/components/ui/alert";
 // Adapted from ln-dev7/circle, components/common/agent/agent-chat (MIT, licenses/circle.txt).
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { ArrowUp, X, Plus, Maximize2, Minimize2, MousePointer2, Square } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, X, Plus, Maximize2, Minimize2, MousePointer2, Square, SquarePen } from "lucide-react";
 import type { AgentRecord, AgentItem } from "@/api/generated/evidence";
 import { Button } from "@/components/ui/button";
 import { ResizablePane } from "@/components/ui/resizable";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { onAgent } from "./agent-events";
+import { AgentRichText } from "./agent-rich-text";
 import { useHold } from "./resume";
 import { useResource, type Read, type Write } from "./resource";
 
@@ -15,9 +18,12 @@ type Conversation = {
   messages: AgentRecord[];
   busy: boolean;
   error: boolean;
+  // settled is a conversation this page already read, sent to or cleared, so
+  // the recorded one is not brought back over it.
+  settled: boolean;
 };
 
-const empty: Conversation = { draft: "", messages: [], busy: false, error: false };
+const empty: Conversation = { draft: "", messages: [], busy: false, error: false, settled: false };
 
 // Chats is what a new page needs of the conversations.
 export type Chats = Record<string, Pick<Conversation, "draft" | "messages">>;
@@ -44,6 +50,15 @@ export function createChatStore(saved: Chats = {}) {
       listeners.forEach((notify) => notify());
     },
   };
+}
+
+// lastConversation picks the newest recorded conversation about a report
+// version, oldest question first.
+function lastConversation(records: AgentRecord[], version: number) {
+  const asked = records
+    .filter((r) => r.role === "ask" && r.reportVersion === version && r.session)
+    .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  return asked.filter((r) => r.session === asked.at(-1)?.session);
 }
 
 export function ChatPanel({
@@ -79,12 +94,29 @@ export function ChatPanel({
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const last = messages.at(-1);
+  useEffect(() => {
+    if (reportVersion === undefined || store.get(conversation).settled || store.get(conversation).messages.length) {
+      return;
+    }
+    const controller = new AbortController();
+    read("agents?checkout=" + path.slice("checkouts/".length), controller.signal).then(
+      (records) => {
+        const now = store.get(conversation);
+        if (!controller.signal.aborted && Array.isArray(records) && !now.settled && !now.busy) {
+          store.update(conversation, { messages: lastConversation(records as AgentRecord[], reportVersion), settled: true });
+        }
+      },
+      // Without the records the chat starts empty, as a new one does.
+      () => {},
+    );
+    return () => controller.abort();
+  }, [read, path, reportVersion, conversation, store]);
   async function send() {
     const message = draft.trim();
     if (!message || busy || disabled) {
       return;
     }
-    store.update(conversation, { busy: true, error: false });
+    store.update(conversation, { busy: true, error: false, settled: true });
     try {
       const record = (await write(path + "/questions", { message, session: last?.session ?? "" })) as AgentRecord;
       store.update(conversation, { messages: [...messages, { ...record, message }], draft: "", busy: false });
@@ -119,6 +151,21 @@ export function ChatPanel({
           <MousePointer2 className="size-4 fill-current" />
           {messages.length ? "Agent chat" : "New chat"}
         </h2>
+        {messages.length > 0 && (
+          <Button
+            className="text-muted-foreground"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="New chat"
+            disabled={busy}
+            onClick={() => {
+              store.update(conversation, { messages: [], error: false, settled: true });
+              input.current?.focus();
+            }}
+          >
+            <SquarePen />
+          </Button>
+        )}
         <Button
           className="hidden text-muted-foreground md:inline-flex"
           variant="ghost"
@@ -224,16 +271,95 @@ export function ChatPanel({
     </ResizablePane>
   );
 }
+
+// stepLabel says in a few words what a tool call did.
+function stepLabel({ tool = "", text = "" }: AgentItem) {
+  switch (tool) {
+    case "Read":
+      return "Read " + text.slice(text.lastIndexOf("/") + 1);
+    case "Grep":
+    case "Glob":
+      return "Searched " + text;
+    case "Bash":
+      return "Ran " + text;
+  }
+  return text ? tool + " " + text : tool;
+}
+
+function seconds(record: AgentRecord) {
+  return record.endedAt ? Math.max(1, Math.round((Date.parse(record.endedAt) - Date.parse(record.startedAt)) / 1000)) : 1;
+}
+
+// Steps shows what the agent does while it works, and folds that away under
+// the time it took once it has answered.
+function Steps({ items, record, running }: { items: AgentItem[]; record: AgentRecord; running: boolean }) {
+  const [open, setOpen] = useState(false);
+  const now = useRef<HTMLDivElement>(null);
+  const steps = items.filter((item) => item.kind === "tool");
+  const acting = items.at(-1)?.kind === "tool";
+  const shown = items.length;
+  useEffect(() => {
+    if (running && shown) {
+      now.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [running, shown]);
+  if (running) {
+    return (
+      <div ref={now} className="flex min-w-0 flex-col gap-1.5 whitespace-normal">
+        {steps.map((step, index) => (
+          <span
+            key={index}
+            title={step.text}
+            className={cn("truncate text-muted-foreground", acting && index === steps.length - 1 && "animate-pulse")}
+          >
+            {stepLabel(step)}
+          </span>
+        ))}
+        {!acting && <span className="animate-pulse text-muted-foreground">Thinking…</span>}
+      </div>
+    );
+  }
+  if (!steps.length) {
+    return null;
+  }
+  const took = seconds(record);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
+        {record.state === "exited" ? `Worked for ${took} ${took === 1 ? "second" : "seconds"}` : "Stopped"}
+        <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+      </button>
+      {open && (
+        <div className="flex min-w-0 flex-col gap-1 border-l pl-3 text-xs whitespace-normal text-muted-foreground">
+          {steps.map((step, index) => (
+            <span key={index} title={step.text} className="flex min-w-0 items-center gap-1.5">
+              <Check className="size-3 shrink-0" />
+              <span className="truncate">{stepLabel(step)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Answer({ read, write, record, onFinished }: { read: Read; write?: Write; record: AgentRecord; onFinished: () => void }) {
   const [revision, setRevision] = useState(0);
   const [stopping, setStopping] = useState(false);
-  const output = useResource<AgentItem[]>(read, "agents/" + encodeURIComponent(record.id) + "/output", revision);
+  const outputPath = "agents/" + encodeURIComponent(record.id) + "/output";
+  const output = useResource<AgentItem[]>(read, outputPath, revision);
   const status = useResource<AgentRecord[]>(
     read,
     record.state === "running" ? "agents?checkout=" + encodeURIComponent(record.checkoutId) : "",
     revision,
   );
-  const running = (status.data?.find((a) => a.id === record.id) ?? record).state === "running";
+  const current = status.data?.find((a) => a.id === record.id) ?? record;
+  const running = current.state === "running";
   const completed = useRef(false);
   useEffect(() => {
     if (record.state === "running" && !running && !completed.current) {
@@ -241,50 +367,53 @@ export function Answer({ read, write, record, onFinished }: { read: Read; write?
       onFinished();
     }
   }, [record.state, running, onFinished]);
+  // The output read beside the last status may predate the answer.
+  const final = useResource<AgentItem[]>(read, !running && record.state === "running" ? outputPath : "", revision);
+  const failed = output.failed || status.failed || final.failed;
   useEffect(() => {
-    if (!running || status.failed || output.failed) {
+    if (!running && !failed) {
       return;
     }
-    const timer = setInterval(() => setRevision((n) => n + 1), 1500);
-    return () => clearInterval(timer);
-  }, [running, status.failed, output.failed]);
-  const final = useResource<AgentItem[]>(
-    read,
-    !running && record.state === "running" ? "agents/" + encodeURIComponent(record.id) + "/output" : "",
-    0,
-  );
-  const text = (final.data ?? output.data ?? [])
+    const again = () => setRevision((n) => n + 1);
+    const stop = onAgent(record.id, again);
+    // Events can be missed, and a failed read has none to wait for.
+    const timer = setInterval(again, 2000);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, [running, failed, record.id]);
+  const items = final.data ?? output.data ?? [];
+  const text = items
     .filter((item) => item.kind === "text" || item.kind === "error")
     .map((item) => item.text)
     .join("\n");
   return (
-    <div>
-      {text}
-      {output.failed || status.failed || final.failed ? (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <Steps items={items} record={current} running={running} />
+      {text && <AgentRichText content={text} />}
+      {failed ? (
         <InlineAlert>Couldn’t load the reply.</InlineAlert>
       ) : running ? (
-        <>
-          {" …"}
-          {write && (
-            <Button
-              size="xs"
-              variant="ghost"
-              className="ml-2 text-muted-foreground"
-              aria-label="Stop agent"
-              disabled={stopping}
-              onClick={() => {
-                setStopping(true);
-                write("agents/" + encodeURIComponent(record.id) + ":stop", {}).then(
-                  () => setRevision((n) => n + 1),
-                  () => setStopping(false),
-                );
-              }}
-            >
-              <Square className="fill-current" />
-              Stop
-            </Button>
-          )}
-        </>
+        write && (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="-ml-2 text-muted-foreground"
+            aria-label="Stop agent"
+            disabled={stopping}
+            onClick={() => {
+              setStopping(true);
+              write("agents/" + encodeURIComponent(record.id) + ":stop", {}).then(
+                () => setRevision((n) => n + 1),
+                () => setStopping(false),
+              );
+            }}
+          >
+            <Square className="fill-current" />
+            Stop
+          </Button>
+        )
       ) : !text && !output.loading && !final.loading ? (
         "No reply received."
       ) : null}

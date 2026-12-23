@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Health } from "@/api/generated/api";
+import { announceAgent } from "./agent-events";
 export type Read = (path: string, signal: AbortSignal) => Promise<unknown>;
 export async function readApi(path: string, signal: AbortSignal) {
   const response = await fetch("/api/v1/" + path, { signal });
@@ -94,6 +95,7 @@ export function watchInbox(refresh: () => void, onReplaced: () => void) {
     if (connected) {
       // Events sent while the stream was down are lost with the old runtime.
       refresh();
+      announceAgent();
     }
     connected = true;
     const health = (await readApi("runtime", new AbortController().signal).catch(() => undefined)) as Health | undefined;
@@ -119,7 +121,11 @@ export function watchInbox(refresh: () => void, onReplaced: () => void) {
   if (stream) {
     stream.addEventListener("open", () => void onOpen());
     stream.addEventListener("message", (event) => {
-      if (inboxEvents.has(JSON.parse(event.data).type)) {
+      const { type, agentId } = JSON.parse(event.data) as { type: string; agentId?: string };
+      if (agentId) {
+        announceAgent(agentId);
+      }
+      if (inboxEvents.has(type)) {
         schedule();
       }
     });

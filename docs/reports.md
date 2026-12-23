@@ -75,7 +75,13 @@ Open **Agent** beside **Merge**. The signed-in Claude Code CLI reads the
 worktree and answers questions. When you explicitly ask for a change,
 Redpact records your message in **Activity** on the current review. A
 recorded request blocks merging until the work is resubmitted. Check
-Activity for the receipt. Each new report version starts a new chat.
+Activity for the receipt.
+
+While the agent works, the chat lists each file it reads, search and command,
+and says when it is thinking. The answer replaces the list, which stays one
+click away under **Worked for … seconds**. The latest conversation about the
+report comes back when you reload the page. The pencil button at the top
+starts a new chat, and so does each new report version.
 
 The chat agent cannot edit files. The original agent sees the request in
 `redpact status`, makes the change, runs `redpact test --full` and submits

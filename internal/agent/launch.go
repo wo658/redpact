@@ -224,12 +224,13 @@ func (s *Launcher) run(
 	prompt string, log io.WriteCloser, requestChanges func(context.Context) error,
 ) evidence.AgentRecord {
 	var decision *reviewDecision
+	var fold thinkingFold
 	tail := &tailWriter{max: tailBytes}
 	lines := &lineWriter{each: func(line []byte) {
 		if requestChanges != nil && rec.Role == evidence.RoleAsk {
 			decision = lastReview(line, decision)
 		}
-		if items := Items(line); len(items) > 0 {
+		if items := fold.next(Items(line)); len(items) > 0 {
 			s.publish(evidence.AgentOutput, rec, items)
 		}
 	}}

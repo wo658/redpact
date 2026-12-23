@@ -73,6 +73,9 @@ const (
 	ItemKindText ItemKind = "text"
 	// ItemKindTool is a tool the agent used.
 	ItemKindTool ItemKind = "tool"
+	// ItemKindThinking says the agent was thinking; what it thought is left
+	// out.
+	ItemKindThinking ItemKind = "thinking"
 	// ItemKindError is a result that is an error, such as running out of turns.
 	ItemKindError ItemKind = "error"
 	// ItemKindNote is a line that is not the CLI's JSON, such as Redpact saying
