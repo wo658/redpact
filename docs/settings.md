@@ -155,7 +155,10 @@ The dashboard's Settings › Environment does the same: it lists the names
 and sets or removes a value, which it never shows again.
 
 Every test of the repository gets them, `env.set` wins over them, and their
-values show as `***` in logs. Agents never set or read them: when a test
+values show as `***` in logs. The [base branch app](#the-base-branch-app) gets
+them too, for its `build` and its `command`: what its services export,
+`app.env` and the project entry's `env` win over them. A running app keeps the
+values it started with, so stop it and start it again after changing one. Agents never set or read them: when a test
 fails because a variable is missing, the agent tells you its name and asks
 you to run `redpact env set`.
 

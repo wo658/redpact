@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -72,6 +73,8 @@ type fakeBaseEngine struct {
 	// before it is ready.
 	buildCode int
 	dies      bool
+	// buildOut and appLog replace what the build and the app print.
+	buildOut, appLog string
 }
 
 func (e *fakeBaseEngine) EnsureNetwork(context.Context, string, map[string]string) error { return nil }
@@ -105,8 +108,8 @@ func (e *fakeBaseEngine) ExecShell(_ context.Context, id, dir string, env []stri
 			return -1, errors.New("no such folder")
 		}
 		return 0, nil
-	case strings.HasPrefix(line, "tail "):
-		_, _ = io.WriteString(out, "Error: Cannot find module 'next'\n")
+	case line == "cat "+baseAppLog:
+		_, _ = io.WriteString(out, cmp.Or(e.appLog, "Error: Cannot find module 'next'\n"))
 		return 0, nil
 	}
 	e.execs = append(e.execs, id+": "+line+" in "+dir)
@@ -115,7 +118,7 @@ func (e *fakeBaseEngine) ExecShell(_ context.Context, id, dir string, env []stri
 	}
 	e.envs[line] = env
 	if line == "npm ci" {
-		_, _ = io.WriteString(out, "npm ERR! missing lockfile\n")
+		_, _ = io.WriteString(out, cmp.Or(e.buildOut, "npm ERR! missing lockfile\n"))
 		return e.buildCode, nil
 	}
 	return 0, nil
@@ -330,6 +333,7 @@ func TestBaseAppFails(t *testing.T) {
 		{name: "settings without a workspace", settings: `{"tests": {"u": {"mode": "in-process", "command": "x"}}, "app": {"command": "npm start"}}`, detail: "the settings at c1 have no workspace"},
 		{name: "a build that fails", setup: func(f baseFixture) { f.engine.buildCode = 2 }, detail: "the build exited with code 2:\nnpm ERR! missing lockfile"},
 		{name: "an app that exits", setup: func(f baseFixture) { f.engine.dies = true }, detail: "the app exited before it was ready:\nError: Cannot find module 'next'"},
+		{name: "local values that cannot be read", setup: func(f baseFixture) { f.apps.Locals = &fakeLocals{err: errors.New("bad env.json")} }, detail: "cannot read this repository's local values: bad env.json"},
 		{name: "no base branch", setup: func(f baseFixture) { f.refs.refs["/src/app"] = Ref{} }, detail: "the repository has no base branch"},
 	}
 	for _, tt := range tests {
@@ -353,6 +357,79 @@ func TestBaseAppFails(t *testing.T) {
 			}
 			if f.deps.stopped != len(f.deps.requests) {
 				t.Errorf("services stopped %d of %d", f.deps.stopped, len(f.deps.requests))
+			}
+		})
+	}
+}
+
+func TestBaseAppGetsLocalValues(t *testing.T) {
+	f := newBaseFixture()
+	locals := &fakeLocals{values: map[string]string{
+		"API_KEY": "k-123", "DB_URL": "local", "API_URL": "local", "MODE": "local", "PORT": "1"}}
+	f.apps.Locals = locals
+	got, err := f.apps.Start(context.Background(), "/wt/feature")
+	if err != nil || got.State != checkout.BaseAppStateRunning {
+		t.Fatalf("Start = %+v, %v", got, err)
+	}
+	// They are the repository's, not those of the folder it is checked out in.
+	if locals.root != "/src/app" {
+		t.Errorf("local values asked for %q", locals.root)
+	}
+	// The services take their secrets from them.
+	if req := f.deps.requests[0]; !maps.Equal(req.Locals, locals.values) {
+		t.Errorf("services got %v", req.Locals)
+	}
+	if len(f.engine.envs) != 2 {
+		t.Fatalf("envs = %v, want the build's and the command's", f.engine.envs)
+	}
+	// As for a test, what the services export and the settings' env win.
+	for line, list := range f.engine.envs {
+		env := envOf(list)
+		if env["API_KEY"] != "k-123" || env["DB_URL"] != "mysql://redpact-db:3306/app" || env["MODE"] != "base" {
+			t.Errorf("%s: env = %v", line, env)
+		}
+		if line != "npm ci" && (env["PORT"] != "8080" || env["API_URL"] != "http://0.0.0.0:8080/api") {
+			t.Errorf("%s: env = %v", line, env)
+		}
+	}
+}
+
+func TestBaseAppHidesLocalValues(t *testing.T) {
+	// The value has two lines, and the kept end of the output starts at
+	// its second.
+	long := "line-one\nline-two" + strings.Repeat("\nx", tailLines-1) + "\n"
+	tests := []struct {
+		name   string
+		setup  func(f baseFixture)
+		detail string
+	}{
+		{name: "the build's output", detail: "the build exited with code 2:\nkey=*** end",
+			setup: func(f baseFixture) { f.engine.buildCode, f.engine.buildOut = 2, "key=secret-123 end\n" }},
+		{name: "the app's log", detail: "the app exited before it was ready:\nkey=*** end",
+			setup: func(f baseFixture) { f.engine.dies, f.engine.appLog = true, "key=secret-123 end\n" }},
+		{name: "a value the end of the build's output cuts", detail: "the build exited with code 2:\n***",
+			setup: func(f baseFixture) { f.engine.buildCode, f.engine.buildOut = 2, long }},
+		{name: "a value the end of the app's log cuts", detail: "the app exited before it was ready:\n***",
+			setup: func(f baseFixture) { f.engine.dies, f.engine.appLog = true, long }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newBaseFixture()
+			var log strings.Builder
+			f.apps.Log = &log
+			f.apps.Locals = &fakeLocals{values: map[string]string{"API_KEY": "secret-123", "PEM": "line-one\nline-two"}}
+			tt.setup(f)
+			got, err := f.apps.Start(context.Background(), "/wt/feature")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.State != checkout.BaseAppStateFailed || !strings.HasPrefix(got.Detail, tt.detail) {
+				t.Errorf("Start = %+v, want failed with %q", got, tt.detail)
+			}
+			for _, out := range []string{got.Detail, log.String()} {
+				if strings.Contains(out, "secret-123") || strings.Contains(out, "line-two") {
+					t.Errorf("a local value shows in %q", out)
+				}
 			}
 		})
 	}

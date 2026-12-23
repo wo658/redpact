@@ -1,7 +1,6 @@
 package runner
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"net"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,8 +97,10 @@ type BaseApps struct {
 	Files  BaseAppFiles
 	Engine BaseAppEngine
 	// Copy copies the worktree at root into the container id's workspace.
-	Copy   func(ctx context.Context, id, root string, include []string) error
-	Deps   BaseAppDeps
+	Copy func(ctx context.Context, id, root string, include []string) error
+	Deps BaseAppDeps
+	// Locals, when set, gives an app its repository's local values.
+	Locals Locals
 	Wants  BaseAppWants
 	Ports  BaseAppPorts
 	HTTP   BaseAppHTTP
@@ -468,6 +470,13 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 		return nil, err
 	}
 
+	var locals map[string]string
+	if s.Locals != nil {
+		if locals, err = s.Locals.Values(ctx, ref.Repo); err != nil {
+			return nil, fmt.Errorf("cannot read this repository's local values: %w", err)
+		}
+	}
+
 	marks := map[string]string{docker.LabelBaseApp: id, docker.LabelCommit: ref.Commit}
 	var stopDeps func()
 	stop := func() {
@@ -484,13 +493,17 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 	if err := s.Engine.EnsureNetwork(ctx, network, map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindNetwork}); err != nil {
 		return nil, err
 	}
-	var exports map[string]string
+	// As for a test, what the services export wins over local values, and
+	// the env of the settings and the project entry over both.
+	given := map[string]string{}
+	maps.Copy(given, locals)
 	if len(deps.Uses) > 0 {
-		started, stopped, err := s.Deps.Start(ctx, ServiceRequest{Root: dir, Uses: deps.Uses, Network: network, Labels: maps.Clone(marks), Out: io.Discard})
+		started, stopped, err := s.Deps.Start(ctx, ServiceRequest{Root: dir, Uses: deps.Uses, Locals: locals, Network: network, Labels: maps.Clone(marks), Out: io.Discard})
 		if err != nil {
 			return fail(fmt.Errorf("cannot start the services the app uses: %w", err))
 		}
-		stopDeps, exports = stopped, started.Env
+		stopDeps = stopped
+		maps.Copy(given, started.Env)
 	}
 
 	labels := map[string]string{docker.LabelHome: s.Home, docker.LabelKind: docker.KindBaseApp}
@@ -523,13 +536,13 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 
 	workdir := path.Join(config.WorkspaceDir, app.Dir)
 	if app.Build != "" {
-		env, err := appEnv(nil, exports, app.Env, deps.Env, config.Endpoint{Host: "0.0.0.0"})
+		env, err := appEnv(nil, given, app.Env, deps.Env, config.Endpoint{Host: "0.0.0.0"})
 		if err != nil {
 			return fail(err)
 		}
-		var out tail
+		out := newTail(locals)
 		bctx, cancel := context.WithTimeout(ctx, BuildTimeout)
-		code, err := s.Engine.ExecShell(bctx, cid, workdir, env, app.Build, &out)
+		code, err := s.Engine.ExecShell(bctx, cid, workdir, env, app.Build, out)
 		cancel()
 		switch {
 		case err != nil:
@@ -538,7 +551,7 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 			return fail(fmt.Errorf("the build exited with code %d:\n%s", code, out.String()))
 		}
 	}
-	env, err := appEnv(nil, exports, app.Env, deps.Env, config.Endpoint{Host: "0.0.0.0", Port: BaseAppPort})
+	env, err := appEnv(nil, given, app.Env, deps.Env, config.Endpoint{Host: "0.0.0.0", Port: BaseAppPort})
 	if err != nil {
 		return fail(err)
 	}
@@ -560,15 +573,16 @@ func (s *BaseApps) prepare(ctx context.Context, ref Ref) (*baseLive, error) {
 		return fail(fmt.Errorf("docker published no port for %d", BaseAppPort))
 	}
 	target := s.target(port)
-	if err := s.waitReady(ctx, cid, "http://"+target, app); err != nil {
+	if err := s.waitReady(ctx, cid, "http://"+target, app, locals); err != nil {
 		return fail(err)
 	}
 	return &baseLive{commit: ref.Commit, target: target, started: s.Clock.Now(), stop: stop}, nil
 }
 
 // waitReady waits until the app answers on its ready path, or on any path
-// with any status when it names none.
-func (s *BaseApps) waitReady(ctx context.Context, cid, url string, app *config.App) error {
+// with any status when it names none. locals are hidden in the log of an
+// app that exits.
+func (s *BaseApps) waitReady(ctx context.Context, cid, url string, app *config.App, locals map[string]string) error {
 	timeout := app.ReadyTimeout
 	if timeout <= 0 {
 		timeout = s.ReadyTimeout
@@ -591,8 +605,10 @@ func (s *BaseApps) waitReady(ctx context.Context, cid, url string, app *config.A
 			return err
 		}
 		if code != 0 {
-			var log bytes.Buffer
-			_, _ = s.Engine.ExecShell(ctx, cid, "/", nil, "tail -n 20 "+baseAppLog, &log)
+			// The whole log is read, since its last lines alone could start
+			// inside a value and show the rest.
+			log := newTail(locals)
+			_, _ = s.Engine.ExecShell(ctx, cid, "/", nil, "cat "+baseAppLog, log)
 			return fmt.Errorf("the app exited before it was ready:\n%s", strings.TrimSpace(log.String()))
 		}
 		status, err := s.HTTP.Get(ctx, check)
@@ -724,13 +740,21 @@ func (s *BaseApps) logf(format string, args ...any) {
 	}
 }
 
-// tail keeps the last lines written to it.
-type tail struct{ buf []byte }
+// tail keeps the last lines written to it, with local values hidden before
+// anything is cut.
+type tail struct {
+	buf  []byte
+	mask *evidence.Masker
+}
 
 const tailLines = 20
 
+func newTail(locals map[string]string) *tail {
+	return &tail{mask: evidence.NewMasker(slices.Collect(maps.Values(locals)))}
+}
+
 func (t *tail) Write(p []byte) (int, error) {
-	t.buf = append(t.buf, p...)
+	t.buf = append(t.buf, t.mask.Write(p)...)
 	if len(t.buf) > 64<<10 {
 		t.buf = t.buf[len(t.buf)-32<<10:]
 	}
@@ -738,6 +762,7 @@ func (t *tail) Write(p []byte) (int, error) {
 }
 
 func (t *tail) String() string {
+	t.buf = append(t.buf, t.mask.Flush()...)
 	lines := strings.Split(strings.TrimRight(string(t.buf), "\n"), "\n")
 	if len(lines) > tailLines {
 		lines = lines[len(lines)-tailLines:]

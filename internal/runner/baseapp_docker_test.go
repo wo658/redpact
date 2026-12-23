@@ -56,7 +56,7 @@ func TestBaseAppInDocker(t *testing.T) {
 	writeRepoFile(t, repo, ".redpact/settings.json", `{
   "tests": {"unit": {"mode": "in-process", "command": "true"}},
   "workspace": {"image": "`+img+`"},
-  "app": {"build": "echo built > www/built.txt", "command": "exec httpd -f -p $PORT -h www", "ready": {"path": "/index.html"}}
+  "app": {"build": "echo $GREETING > www/built.txt", "command": "exec httpd -f -p $PORT -h www", "ready": {"path": "/index.html"}}
 }`)
 	writeRepoFile(t, repo, "www/index.html", "base v1\n")
 	gitRun("add", ".")
@@ -72,6 +72,7 @@ func TestBaseAppInDocker(t *testing.T) {
 			return engine.Volume(id, config.WorkspaceDir)
 		}),
 		Deps:     noDeps{},
+		Locals:   &fakeLocals{values: map[string]string{"GREETING": "built"}},
 		Wants:    store.New(home).BaseApps(),
 		Ports:    store.New(home).BaseAppPorts(),
 		HTTP:     PortChecker{},

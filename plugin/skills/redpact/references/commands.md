@@ -208,8 +208,9 @@ answers only while Redpact runs. `update` is a newer
 base commit being prepared (`starting`) or the last one that failed
 (`failed`, with `detail`) while the older app keeps running. When `state`
 is `failed`, `detail` says why, such as a missing `app` or `workspace` in the
-base branch's settings or the build's last lines; tell the user, since only
-a change to the base branch fixes it.
+base branch's settings or the build's last lines, with local values shown as
+`***`; tell the user, since fixing it takes a change to the base branch or,
+when a variable is missing, a local value only they may set.
 
 ## Exit codes
 
