@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,12 +18,15 @@ import (
 type LocalValues interface {
 	Set(repoID, name, value string) error
 	Unset(repoID, name string) (removed bool, err error)
-	Names(repoID string) ([]string, error)
+	// Hints is the end of each value by its name, empty for a short one.
+	Hints(repoID string) (map[string]string, error)
+	Value(repoID, name string) (string, error)
 }
 
-// EnvOutput is the answer to listing, setting or removing local values.
-// The runtime sends it and `redpact env` prints it as it is. It names
-// values but never holds one.
+// EnvOutput is what `redpact env` prints after listing, setting or removing
+// local values. Agents may read it, so it names values and holds nothing of
+// them: the hints the runtime sends with the names (LocalValueList) are for
+// the web UI and dropped here.
 type EnvOutput struct {
 	OK    bool      `json:"ok"`
 	Repo  string    `json:"repo,omitempty"`
@@ -41,11 +45,12 @@ type EnvSetRequest struct {
 }
 
 // EnvCodes are the error codes a local-value request answers with.
-var EnvCodes = []string{string(setup.VaultNoWorktree), string(runner.GitMissing), "not_found", string(setup.InvalidName), string(setup.EmptyValue), "internal"}
+var EnvCodes = []string{string(setup.VaultNoWorktree), string(runner.GitMissing), string(setup.NoValue), string(setup.InvalidName), string(setup.EmptyValue), "internal"}
 
 var envRefusals = refusals{other: http.StatusBadRequest, codes: map[string]refusal{
 	string(setup.VaultNoWorktree): {},
 	string(runner.GitMissing):     {http.StatusServiceUnavailable},
+	string(setup.NoValue):         {http.StatusNotFound},
 	string(setup.InvalidName):     {},
 	string(setup.EmptyValue):      {},
 }}
@@ -55,13 +60,25 @@ func (h *handler) listLocalValues(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	names, err := h.LocalValues.Names(id)
+	h.answerList(w, id, repo, "")
+}
+
+// getLocalValue answers with one value, for the person who asked the web
+// UI to show or copy it. No other answer holds a value, and no client
+// method asks for this one: the CLI prints where agents read.
+func (h *handler) getLocalValue(w http.ResponseWriter, r *http.Request) {
+	id, _, ok := h.localValuesRepo(w, r)
+	if !ok {
+		return
+	}
+	name := r.PathValue("name")
+	value, err := h.LocalValues.Value(id, name)
 	if err != nil {
 		status, out := envRefusal(err, "")
 		writeJSON(w, status, out)
 		return
 	}
-	writeJSON(w, http.StatusOK, envDone(repo, names))
+	writeJSON(w, http.StatusOK, LocalValue{OK: true, Name: name, Value: value})
 }
 
 func (h *handler) setLocalValue(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +100,7 @@ func (h *handler) setLocalValue(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, out)
 		return
 	}
-	h.answerNames(w, id, repo, req.Value)
+	h.answerList(w, id, repo, req.Value)
 }
 
 func (h *handler) unsetLocalValue(w http.ResponseWriter, r *http.Request) {
@@ -97,25 +114,30 @@ func (h *handler) unsetLocalValue(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, out)
 		return
 	}
-	h.answerNames(w, id, repo, "")
+	h.answerList(w, id, repo, "")
 }
 
-// answerNames answers a change with the names after it; secret is the
-// value just set, kept out of the answer.
-func (h *handler) answerNames(w http.ResponseWriter, id, repo, secret string) {
-	names, err := h.LocalValues.Names(id)
+// answerList answers with the names and hints a repository has now; secret
+// is a value just set, kept out of the answer.
+func (h *handler) answerList(w http.ResponseWriter, id, repo, secret string) {
+	hints, err := h.LocalValues.Hints(id)
 	if err != nil {
 		status, out := envRefusal(err, secret)
 		writeJSON(w, status, out)
 		return
 	}
-	writeJSON(w, http.StatusOK, envDone(repo, names))
+	names := slices.AppendSeq([]string{}, maps.Keys(hints))
+	slices.Sort(names)
+	writeJSON(w, http.StatusOK, LocalValueList{OK: true, Repo: repo, Names: names, Hints: hints})
 }
 
 // localValuesRepo answers the ID and main worktree of the request's
 // repository. Only a repository the runtime knows a checkout of has
-// values to change, so a mistyped ID is not kept as a new one.
+// values to change, so a mistyped ID is not kept as a new one. Every
+// request about local values passes here, so none of their answers is
+// cached.
 func (h *handler) localValuesRepo(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	w.Header().Set("Cache-Control", "no-store")
 	if h.LocalValues == nil {
 		writeJSON(w, http.StatusServiceUnavailable, EnvOutput{Error: &Problem{Code: "internal", Message: "this runtime cannot keep local values"}})
 		return "", "", false
@@ -128,15 +150,6 @@ func (h *handler) localValuesRepo(w http.ResponseWriter, r *http.Request) (strin
 	}
 	writeJSON(w, http.StatusNotFound, EnvOutput{Error: &Problem{Code: "not_found", Message: "no repository " + id + " is known to this runtime"}})
 	return "", "", false
-}
-
-// envDone is the answer naming a repository's values, sorted.
-func envDone(repo string, names []string) EnvOutput {
-	names = slices.Clone(names)
-	if names == nil {
-		names = []string{}
-	}
-	return EnvOutput{OK: true, Repo: repo, Names: &names}
 }
 
 // envRefusal is the answer to a request that could not be done. An error

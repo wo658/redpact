@@ -217,7 +217,7 @@ func TestEveryRouteNeedsTheToken(t *testing.T) {
 		{"GET", "/api/v1/projects/community/diagram"}, {"GET", "/api/v1/projects/community/diagram:render"},
 		{"GET", "/api/v1/checkouts/aaaaaaaaaaaa/status"}, {"POST", "/api/v1/checkouts/aaaaaaaaaaaa:release"},
 		{"POST", "/api/v1/checkouts/aaaaaaaaaaaa/runs"}, {"POST", "/api/v1/checkouts/aaaaaaaaaaaa:checkSettings"},
-		{"GET", "/api/v1/repos/r1/localValues"}, {"PATCH", "/api/v1/repos/r1/localValues/A"},
+		{"GET", "/api/v1/repos/r1/localValues"}, {"GET", "/api/v1/repos/r1/localValues/A"}, {"PATCH", "/api/v1/repos/r1/localValues/A"},
 		{"POST", "/api/v1/agent/checkouts/aaaaaaaaaaaa:submitReport"}, {"POST", "/api/v1/projectLists:check"},
 	}
 	s := newServer(t, nil)

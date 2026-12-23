@@ -1,6 +1,7 @@
 import { composeStories } from "@storybook/react-vite";
 import * as diagramStories from "./catalog/infra-diagram.stories";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Toaster } from "@/components/ui/sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupEditor } from "./setup-editor";
 import { rows } from "./review-examples";
@@ -37,7 +38,7 @@ it("scopes test information and local names to the selected repository", async (
           workspace: { image: "dev:local" },
           tests: [{ name: "unit", timeout: "4m", uses: ["postgres"], command: "go test" }],
         }
-      : { names: ["DB_USER"] },
+      : { names: ["DB_USER"], hints: { DB_USER: "" } },
   );
   render(<ProjectSettings project={project} read={read} dark={true} onDark={vi.fn()} />);
   expect(screen.getByRole("switch", { name: "Dark mode", checked: true })).toBeDefined();
@@ -48,6 +49,108 @@ it("scopes test information and local names to the selected repository", async (
   expect(await screen.findByText("DB_USER")).toBeDefined();
   expect(screen.getByText("dev:local")).toBeDefined();
   expect(read).toHaveBeenCalledWith("repos/r%2F1/localValues", expect.anything());
+});
+
+const localValues: Record<string, unknown> = {
+  "repos/r%2F1/tests": { found: true, valid: true, tests: [] },
+  "repos/r%2F1/localValues": { ok: true, repo: "/web", names: ["API_KEY", "PIN"], hints: { API_KEY: "wxyz", PIN: "" } },
+  "repos/r%2F1/localValues/API_KEY": { ok: true, name: "API_KEY", value: "sk-fake-0123456789-wxyz" },
+  "repos/r2/tests": { found: true, valid: true, tests: [] },
+  "repos/r2/localValues": { ok: true, repo: "/api", names: ["API_KEY"], hints: { API_KEY: "6789" } },
+};
+
+async function openEnvironment(
+  read = vi.fn(async (path: string) => localValues[path] ?? Promise.reject(new Error("Not found"))),
+  write = vi.fn(),
+) {
+  const two = { ...project, repos: [...project.repos, { id: "r2", name: "api", known: true }] };
+  render(
+    <>
+      <ProjectSettings project={two} read={read} write={write} dark={false} onDark={vi.fn()} initialSection="environment" />
+      <Toaster />
+    </>,
+  );
+  await screen.findByText("API_KEY");
+  return read;
+}
+
+it("shows one local value when asked and hides it again", async () => {
+  const read = await openEnvironment();
+  expect(screen.getByText("••••••••wxyz")).toBeDefined();
+  expect(screen.getByText("••••••••")).toBeDefined();
+  expect(read).not.toHaveBeenCalledWith("repos/r%2F1/localValues/API_KEY", expect.anything());
+
+  fireEvent.click(screen.getByRole("button", { name: "Show API_KEY" }));
+  expect(await screen.findByText("sk-fake-0123456789-wxyz")).toBeDefined();
+  expect(screen.getByText("••••••••")).toBeDefined();
+  expect(read).not.toHaveBeenCalledWith("repos/r%2F1/localValues/PIN", expect.anything());
+
+  fireEvent.click(screen.getByRole("button", { name: "Hide API_KEY" }));
+  expect(screen.queryByText("sk-fake-0123456789-wxyz")).toBeNull();
+  expect(screen.getByText("••••••••wxyz")).toBeDefined();
+});
+
+it("hides a shown local value after leaving its tab or repository, or changing a value", async () => {
+  Object.assign(Element.prototype, { hasPointerCapture: () => false, releasePointerCapture() {}, scrollIntoView() {} });
+  const write = vi.fn(async () => ({ ...(localValues["repos/r%2F1/localValues"] as object) }));
+  await openEnvironment(undefined, write);
+  const show = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Show API_KEY" }));
+    await screen.findByText("sk-fake-0123456789-wxyz");
+  };
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByRole("combobox", { name: "Repository" }));
+    fireEvent.click(await screen.findByRole("option", { name }));
+  };
+
+  await show();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Tests" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Environment" }));
+  expect(await screen.findByText("••••••••wxyz")).toBeDefined();
+
+  await show();
+  await pick("api");
+  expect(await screen.findByText("••••••••6789")).toBeDefined();
+  expect(screen.queryByText("sk-fake-0123456789-wxyz")).toBeNull();
+  await pick("web");
+  expect(await screen.findByText("••••••••wxyz")).toBeDefined();
+
+  await show();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "API_KEY" } });
+  fireEvent.change(screen.getByLabelText("Value"), { target: { value: "sk-fake-changed-wxyz" } });
+  fireEvent.click(screen.getByRole("button", { name: "Set value" }));
+  expect(await screen.findByText("••••••••wxyz")).toBeDefined();
+});
+
+it("copies a local value without showing it", async () => {
+  const copied: string[] = [];
+  vi.stubGlobal(
+    "ClipboardItem",
+    class {
+      constructor(readonly data: Record<string, Promise<Blob>>) {}
+    },
+  );
+  vi.stubGlobal("navigator", {
+    clipboard: {
+      write: async ([item]: { data: Record<string, Promise<Blob>> }[]) => void copied.push(await (await item.data["text/plain"]).text()),
+    },
+  });
+  await openEnvironment();
+  fireEvent.click(screen.getByRole("button", { name: "Copy API_KEY" }));
+  await screen.findByText("API_KEY copied");
+  expect(copied).toEqual(["sk-fake-0123456789-wxyz"]);
+  expect(screen.queryByText("sk-fake-0123456789-wxyz")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Copy PIN" }));
+  await screen.findByText("Couldn’t copy PIN");
+  expect(copied).toHaveLength(1);
+});
+
+it("keeps a local value hidden when it can’t be read", async () => {
+  await openEnvironment();
+  fireEvent.click(screen.getByRole("button", { name: "Show PIN" }));
+  await screen.findByText("Couldn’t read PIN");
+  expect(screen.getByRole("button", { name: "Show PIN" })).toBeDefined();
 });
 
 it("picks a repository's base branch and goes back to the inferred one", async () => {

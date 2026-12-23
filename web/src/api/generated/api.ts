@@ -273,3 +273,25 @@ export interface StatusReport {
    */
   delivery?: evidence.Delivery;
 }
+/**
+ * LocalValueList names a repository's local values, sorted, after a list
+ * request or a change.
+ */
+export interface LocalValueList {
+  ok: boolean;
+  repo: string;
+  names: string[];
+  /**
+   * Hints is the end of each value by its name, empty for a value too
+   * short to show any of.
+   */
+  hints: { [key: string]: string};
+}
+/**
+ * LocalValue is one local value in full.
+ */
+export interface LocalValue {
+  ok: boolean;
+  name: string;
+  value: string;
+}

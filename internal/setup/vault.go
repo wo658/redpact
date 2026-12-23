@@ -3,8 +3,8 @@ package setup
 import (
 	"context"
 	"errors"
-	"maps"
-	"slices"
+	"fmt"
+	"strings"
 
 	"github.com/wo658/redpact/internal/evidence"
 )
@@ -34,6 +34,7 @@ const (
 	VaultNoWorktree VaultCode = "no_worktree"
 	InvalidName     VaultCode = "invalid_name"
 	EmptyValue      VaultCode = "empty_value"
+	NoValue         VaultCode = "not_found"
 )
 
 // VaultError is a request that could not run.
@@ -56,13 +57,47 @@ func (s VaultService) Values(ctx context.Context, dir string) (map[string]string
 	return s.Store.LoadEnv(id)
 }
 
-// Names returns the names of a repository's values, sorted.
-func (s VaultService) Names(repoID string) ([]string, error) {
+// Hints returns, for each name a repository has a value of, the end of the
+// value: enough to tell which one it is, and empty when the value is too
+// short to show any of it.
+func (s VaultService) Hints(repoID string) (map[string]string, error) {
 	values, err := s.Store.LoadEnv(repoID)
 	if err != nil {
 		return nil, err
 	}
-	return slices.Sorted(maps.Keys(values)), nil
+	hints := make(map[string]string, len(values))
+	for name, value := range values {
+		hints[name] = hint(value)
+	}
+	return hints, nil
+}
+
+// Value returns one value of a repository.
+func (s VaultService) Value(repoID, name string) (string, error) {
+	if err := CheckName(name); err != nil {
+		return "", err
+	}
+	values, err := s.Store.LoadEnv(repoID)
+	if err != nil {
+		return "", err
+	}
+	value, ok := values[name]
+	if !ok {
+		return "", &VaultError{Code: NoValue, Err: fmt.Errorf("%s has no local value", name)}
+	}
+	return value, nil
+}
+
+// A hint is the last hintLength characters of a value, and never more than
+// a quarter of it.
+const hintLength = 4
+
+func hint(value string) string {
+	runes := []rune(strings.TrimSpace(value))
+	if len(runes) < 4*hintLength {
+		return ""
+	}
+	return string(runes[len(runes)-hintLength:])
 }
 
 // Set stores one value of a repository.

@@ -153,9 +153,11 @@ it("signs agents in from the browser with the code from the sign-in page", async
   expect(write).toHaveBeenCalledWith("agentSignIn/login:submitCode", { code: "abc" });
 });
 
-it("sets and removes a repository's local values by name only", async () => {
-  const read = vi.fn(async (path: string) => (path.endsWith("/tests") ? { found: true, valid: true, tests: [] } : { names: ["DB_USER"] }));
-  const write = vi.fn(async () => ({ ok: true, names: ["API_KEY", "DB_USER"] }));
+it("sets and removes a repository's local values", async () => {
+  const read = vi.fn(async (path: string) =>
+    path.endsWith("/tests") ? { found: true, valid: true, tests: [] } : { names: ["DB_USER"], hints: { DB_USER: "" } },
+  );
+  const write = vi.fn(async () => ({ ok: true, names: ["API_KEY", "DB_USER"], hints: { API_KEY: "", DB_USER: "" } }));
   render(<ProjectSettings project={project} read={read} write={write} dark={false} onDark={vi.fn()} />);
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Environment" }));
   await screen.findByText("DB_USER");
