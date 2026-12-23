@@ -1,9 +1,9 @@
 import { toast } from "sonner";
 import { InlineAlert } from "@/components/ui/alert";
 import { PageToolbar } from "./page-toolbar";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Checkout } from "@/api/generated/evidence";
-import type { BaseChoice, Stack } from "@/api/generated/checkout";
+import type { BaseApp, BaseChoice, Stack } from "@/api/generated/checkout";
 import type { BaseAppOutput } from "@/api/generated/api";
 import type { Listing } from "@/api/generated/config";
 import type { DiagramView } from "@/api/generated/api";
@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectTrigger, SelectContent, SelectValue, SelectGroup, SelectItem } from "@/components/ui/select";
 import type { Tree, Workspace } from "./navigation";
 import { useResource, type Read, type Write } from "./resource";
-import { Services, Diagram, BaseAppRows } from "./catalog/infra";
+import { AppRow, Services, Diagram, type AppRowProps, type BaseAppVerb } from "./catalog/infra";
 import { SetupEditor } from "./setup-editor";
 import { TestCommands } from "./catalog/settings";
 import { MachineSettings } from "./machine-settings";
@@ -86,6 +86,12 @@ export function ConnectRepository({ write, onConnected, embedded = false }: Conn
   );
 }
 
+// firstRead is true until a resource answers for the first time. Later reads
+// keep what is on screen, an alert and its button included.
+function firstRead(resource: { loading: boolean; data?: unknown; failed?: boolean }) {
+  return resource.loading && resource.data === undefined && !resource.failed;
+}
+
 type ProjectProps = { project?: Workspace; read: Read };
 export function Infrastructure({ project, read, write, revision = 0 }: ProjectProps & { write?: Write; revision?: number }) {
   const [retry, setRetry] = useState(0);
@@ -123,23 +129,30 @@ export function Infrastructure({ project, read, write, revision = 0 }: ProjectPr
         </TabsList>
       </PageToolbar>
       <TabsContent value="services" className="min-h-0 overflow-auto">
-        {stack.loading ? (
+        {firstRead(stack) ? (
           <Spinner aria-label="Loading services" />
         ) : !stack.data?.services ? (
           <InlineAlert>Couldn’t load services. {refresh}</InlineAlert>
         ) : (
           <Services
             services={stack.data.services}
-            renderDetails={(service) =>
-              write && service.kind === "app" && service.repoId ? (
-                <BaseAppControl repoId={service.repoId} read={read} write={write} revision={revision} />
-              ) : null
-            }
+            renderApp={(row) => {
+              const { name, repoId } = row.service;
+              // A repository has one base app, and its first entry holds it.
+              const owner = stack.data?.services.find((service) => service.kind === "app" && service.repoId === repoId)?.name;
+              const known = project.repos.some((repo) => repo.id === repoId && repo.known);
+              const note = !repoId ? "Base app unavailable" : !known ? "Not connected" : owner !== name ? "Same base app as " + owner : "";
+              return repoId && !note ? (
+                <BaseAppRow key={name} {...row} repoId={repoId} read={read} write={write} revision={revision + retry} />
+              ) : (
+                <AppRow key={name} {...row} note={note} />
+              );
+            }}
           />
         )}
       </TabsContent>
       <TabsContent value="diagram" className="min-h-0 overflow-auto">
-        {diagram.loading ? (
+        {firstRead(diagram) ? (
           <Spinner aria-label="Loading diagram" />
         ) : diagram.failed ? (
           <InlineAlert>Couldn’t load diagram. {refresh}</InlineAlert>
@@ -151,34 +164,56 @@ export function Infrastructure({ project, read, write, revision = 0 }: ProjectPr
   );
 }
 
-/** BaseAppControl reads, starts and stops a repository's base branch app. */
-function BaseAppControl({ repoId, read, write, revision }: { repoId: string; read: Read; write: Write; revision: number }) {
+/** BaseAppRow reads, starts and stops the base branch app of an app's repository. */
+function BaseAppRow({
+  repoId,
+  read,
+  write,
+  revision,
+  ...row
+}: AppRowProps & { repoId: string; read: Read; write?: Write; revision: number }) {
   const [asked, setAsked] = useState(0);
-  const [pending, setPending] = useState(false);
-  const [unreachable, setUnreachable] = useState(false);
+  const [pending, setPending] = useState<BaseAppVerb>();
+  const [answer, setAnswer] = useState<{ app: BaseApp; over?: BaseAppOutput }>();
+  const [refused, setRefused] = useState<{ verb: BaseAppVerb; at: string }>();
   const path = "repos/" + encodeURIComponent(repoId) + "/baseApp";
-  const app = useResource<BaseAppOutput>(read, path, revision + asked);
-  async function ask(verb: "start" | "stop") {
-    setPending(true);
-    setUnreachable(false);
+  const loaded = useResource<BaseAppOutput>(read, path, revision + asked);
+  const latest = useRef(loaded.data);
+  useEffect(() => {
+    latest.current = loaded.data;
+  });
+  if (loaded.failed || !loaded.data) {
+    return <AppRow {...row} note={loaded.failed ? "Couldn’t read the base app." : "Checking…"} />;
+  }
+  // An action's answer is newer than the read it replaces, until the next
+  // read lands.
+  const app = (answer?.over === loaded.data ? answer.app : loaded.data.app) ?? { repoId, repo: "", state: "stopped" as const };
+  const at = app.state + "/" + (app.update?.state ?? "");
+  if (refused && refused.at !== at) {
+    // Forgotten rather than hidden, so it stays away when the app comes
+    // back to the state it was refused in.
+    setRefused(undefined);
+  }
+  async function act(verb: BaseAppVerb) {
+    if (!write) {
+      return;
+    }
+    setPending(verb);
+    setRefused(undefined);
     try {
-      await write(path + ":" + verb, {});
+      // Starting again is how a failed commit is tried again.
+      const output = (await write(path + (verb === "stop" ? ":stop" : ":start"), {})) as BaseAppOutput;
+      if (output.app) {
+        setAnswer({ app: output.app, over: latest.current });
+      }
     } catch {
-      setUnreachable(true);
+      setRefused({ verb, at });
     } finally {
-      setPending(false);
+      setPending(undefined);
       setAsked((n) => n + 1);
     }
   }
-  return (
-    <BaseAppRows
-      app={app.data?.app}
-      pending={pending}
-      unreachable={unreachable || app.failed}
-      onStart={() => void ask("start")}
-      onStop={() => void ask("stop")}
-    />
-  );
+  return <AppRow {...row} app={app} pending={pending} refused={refused?.verb} onAct={write && ((verb) => void act(verb))} />;
 }
 
 // automatic is the picker's value for the base Redpact infers.
