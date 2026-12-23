@@ -113,6 +113,32 @@ func TestSkillInstallsWithTheProjectsScript(t *testing.T) {
 	}
 }
 
+// The machine and the GitHub account are the person's: the agent installs
+// only after a yes, and never stars or posts for them. It invites them once,
+// and only when Redpact really ran their tests.
+func TestSkillLeavesTheDecisionsToThePerson(t *testing.T) {
+	oneLine := func(file string) string { return strings.Join(strings.Fields(read(t, skillDir+"/"+file)), " ") }
+	install := oneLine("references/install.md")
+	tests := []struct{ name, text, want string }{
+		{name: "consent is a limit", text: oneLine("SKILL.md"), want: "Install or update Redpact only after the user said yes to it."},
+		{name: "never acts on GitHub for them", text: oneLine("SKILL.md"), want: "Never star Redpact's repository, open an issue or pull request there or send it anything unless the user asks you to."},
+		{name: "asks before installing", text: install, want: "Tell the user what you want to install, and wait for a yes"},
+		{name: "a no is final", text: install, want: "do not ask again in this conversation"},
+		{name: "invites only after tests ran", text: install, want: "If every test ran, passed or failed but none `runner_failed`, close with this once"},
+	}
+	for _, tt := range tests {
+		if !strings.Contains(tt.text, tt.want) {
+			t.Errorf("%s: the skill does not say %q", tt.name, tt.want)
+		}
+	}
+	if ask, run := strings.Index(install, "wait for a yes"), strings.Index(install, "curl "); ask < 0 || run < ask {
+		t.Error("install.md downloads before it asks")
+	}
+	if n := strings.Count(install, "a star on"); n != 1 {
+		t.Errorf("install.md invites to star %d times, want once", n)
+	}
+}
+
 // Plugin directories list the plugin with a square PNG of 512 to 2048 px.
 // It is for them alone, so the binary does not embed it.
 func TestPluginHasAnIcon(t *testing.T) {
