@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/wo658/redpact"
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/checkout"
 	"github.com/wo658/redpact/internal/diagram"
@@ -20,7 +21,6 @@ import (
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
 	"github.com/wo658/redpact/internal/store"
-	"github.com/wo658/redpact/plugin"
 	"github.com/wo658/redpact/web"
 )
 
@@ -159,11 +159,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	// waits for them. Their merge worktrees are a cache beside the data
 	// folder: they can be made again.
 	prefs := report.Preferences{Home: home, Settings: testRunner("", nil).Settings}
-	entryPlugin := unpackPlugin(stderr)
-	mergePlugin := ""
-	if entryPlugin != "" {
-		mergePlugin = filepath.Join(entryPlugin, plugin.Merge)
-	}
+	entryPlugin, mergePlugin := unpackPlugins(stderr)
 	deliveries := report.NewMerger(runCtx, report.MergeDeps{
 		Git:             git.CLI{},
 		OnMerged:        cleanup.AfterMerge,
@@ -302,18 +298,19 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	}, nil
 }
 
-// unpackPlugin writes the embedded entry plugin into the user's cache for
-// the agents Redpact starts, outside the data folder they may not read. A
-// setup agent without it still starts and a merge agent is refused, so a
-// failure is only said.
-func unpackPlugin(stderr io.Writer) string {
+// unpackPlugins writes the embedded plugins into the user's cache for the
+// agents Redpact starts, outside the data folder they may not read, and
+// returns the entry plugin's folder and the merge agent's. A setup agent
+// without one still starts and a merge agent is refused, so a failure is
+// only said.
+func unpackPlugins(stderr io.Writer) (entry, merge string) {
 	cache, err := os.UserCacheDir()
 	if err == nil {
 		var dir string
-		if dir, err = plugin.Unpack(filepath.Join(cache, "redpact", "plugin")); err == nil {
-			return dir
+		if dir, err = redpact.Unpack(filepath.Join(cache, "redpact", "plugin")); err == nil {
+			return filepath.Join(dir, redpact.EntryPlugin), filepath.Join(dir, redpact.MergePlugin)
 		}
 	}
 	fmt.Fprintf(stderr, "redpact: agents have no skills to load: %v\n", err)
-	return ""
+	return "", ""
 }

@@ -38,7 +38,7 @@ Rules not to undo (change the line here in the same commit if you must):
   once. The CLI answers with resources and error codes only, never a next
   step, a rule, a reason or advice; answers people read carry no advice
   either. The merge agent's instructions are a plugin of their own in
-  `plugin/merge`, one skill per situation, which it loads by the name its
+  `merge-plugin/`, one skill per situation, which it loads by the name its
   prompt gives. Role prompts in `internal/report` and `internal/agent` hold only
   what their role adds. `api.Contract` numbers the answers' shape and the
   skill names the one it was written for; change both together when a
@@ -52,9 +52,12 @@ internal/      one flat folder per package, named for what it is about
 e2e/           tests that build the binary and drive it as a subprocess
 web/           React + TypeScript UI, embedded with go:embed
 plugin/        the entry skill as an Agent Plugins 1.0 plugin, listed by
-               .claude-plugin/marketplace.json. The binary embeds it only to
-               unpack it into its own cache for the agents it starts; it
-               never writes it where people's agents read skills
+               .claude-plugin/marketplace.json. Plugin directories take the
+               folder as it is and refuse code, so it holds only the plugin.
+               The binary embeds it (embed.go at the root) only to unpack it
+               into its own cache for the agents it starts; it never writes
+               it where people's agents read skills
+merge-plugin/  the merge agent's own plugin, embedded and unpacked with it
 schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
 ```
 

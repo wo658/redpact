@@ -1,4 +1,4 @@
-package plugin
+package redpact
 
 import (
 	"io/fs"
@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// An agent Redpact starts loads the plugin from a folder: the same files
-// land in the same folder once, and the folder holds the whole plugin.
+// An agent Redpact starts loads its plugin from a folder: the same files
+// land in the same folder once, and the folder holds both plugins.
 func TestUnpack(t *testing.T) {
 	root := t.TempDir()
 	dir, err := Unpack(root)
@@ -18,11 +18,11 @@ func TestUnpack(t *testing.T) {
 	if filepath.Dir(dir) != root {
 		t.Fatalf("Unpack = %s, want a folder in %s", dir, root)
 	}
-	err = fs.WalkDir(Files, ".", func(path string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(Plugins, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		want, _ := fs.ReadFile(Files, path)
+		want, _ := fs.ReadFile(Plugins, path)
 		got, err := os.ReadFile(filepath.Join(dir, path))
 		if err != nil || string(got) != string(want) {
 			t.Errorf("%s: read %v, same %v", path, err, string(got) == string(want))
