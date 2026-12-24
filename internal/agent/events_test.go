@@ -75,6 +75,30 @@ func TestStartPublishes(t *testing.T) {
 	}
 }
 
+// The CLI reports thinking many times a second; one event says it.
+func TestStartPublishesThinkingOnce(t *testing.T) {
+	const thinking = `{"type":"system","subtype":"thinking_tokens","estimated_tokens":4}` + "\n"
+	run := func(_ context.Context, out io.Writer) (int, bool, error) {
+		_, _ = io.WriteString(out, thinking+thinking+thinking)
+		return 0, true, nil
+	}
+	events := &fakeEvents{}
+	s := newService(&fakeExec{run: run}, &fakeStore{}, "")
+	s.Events = events
+	_, done, err := s.Start(context.Background(), Request{Checkout: "c1", Spec: askSpec(), Prompt: "p"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	<-done
+	var items []evidence.AgentItem
+	for _, e := range events.list {
+		items = append(items, e.Items...)
+	}
+	if want := []evidence.AgentItem{{Kind: evidence.ItemKindThinking}}; !slices.Equal(items, want) {
+		t.Fatalf("items = %+v, want %+v", items, want)
+	}
+}
+
 func TestStop(t *testing.T) {
 	block := func(ctx context.Context, _ io.Writer) (int, bool, error) {
 		<-ctx.Done()

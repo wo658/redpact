@@ -4,6 +4,16 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ChatPanel } from "../chat-panel";
 
+function answer(mode: string) {
+  return {
+    kind: "text",
+    text:
+      mode === "requested"
+        ? "Change request recorded."
+        : "The selected run is **restored** after refresh, in `review-detail.tsx:82`.\n\n- A run that still exists opens again.\n- Otherwise the latest run opens instead.",
+  };
+}
+
 function Conversation({ mode }: { mode: "requested" | "reply" | "running" | "failed" | "unavailable" }) {
   const [open, setOpen] = useState(true);
   const id = useRef(0);
@@ -18,7 +28,14 @@ function Conversation({ mode }: { mode: "requested" | "reply" | "running" | "fai
             if (mode === "failed") {
               throw new Error("Offline");
             }
-            return { id: String(++id.current), checkoutId: "demo", state: mode === "running" ? "running" : "finished", session: "demo" };
+            return {
+              id: String(++id.current),
+              checkoutId: "demo",
+              state: mode === "running" ? "running" : "exited",
+              session: "demo",
+              startedAt: "2026-12-24T10:00:00Z",
+              endedAt: mode === "running" ? null : "2026-12-24T10:00:12Z",
+            };
           }}
           read={async (path) => {
             if (mode === "unavailable") {
@@ -28,15 +45,10 @@ function Conversation({ mode }: { mode: "requested" | "reply" | "running" | "fai
               return [];
             }
             return [
-              {
-                kind: "text",
-                text:
-                  mode === "requested"
-                    ? "Change request recorded."
-                    : mode === "running"
-                      ? "Checking the selected run"
-                      : "The selected run is restored after refresh. If it no longer exists, the latest run opens instead.",
-              },
+              { kind: "tool", tool: "Grep", text: "selectedRun" },
+              { kind: "tool", tool: "Read", text: "/work/web/src/components/app/review-detail.tsx" },
+              { kind: "thinking" },
+              ...(mode === "running" ? [] : [answer(mode)]),
             ];
           }}
         />

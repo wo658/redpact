@@ -86,6 +86,11 @@ export const ItemKindText = "text";
  */
 export const ItemKindTool = "tool";
 /**
+ * ItemKindThinking says the agent was thinking; what it thought is left
+ * out.
+ */
+export const ItemKindThinking = "thinking";
+/**
  * ItemKindError is a result that is an error, such as running out of turns.
  */
 export const ItemKindError = "error";
@@ -94,7 +99,7 @@ export const ItemKindError = "error";
  * the CLI is missing.
  */
 export const ItemKindNote = "note";
-export type ItemKind = typeof ItemKindText | typeof ItemKindTool | typeof ItemKindError | typeof ItemKindNote;
+export type ItemKind = typeof ItemKindText | typeof ItemKindTool | typeof ItemKindThinking | typeof ItemKindError | typeof ItemKindNote;
 /**
  * AgentItem is one thing an agent said or did, read from its output.
  */
