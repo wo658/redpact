@@ -64,6 +64,38 @@ func TestNote(t *testing.T) {
 	}
 }
 
+// A branch switched after the last run shows at once: a report names it, and
+// a pull request pushes to it.
+func TestBranchFollowsTheWorktree(t *testing.T) {
+	id := evidence.CheckoutID("/wt/a")
+	tests := []struct {
+		name      string
+		worktrees []git.Worktree
+		want      string
+	}{
+		{name: "switched", worktrees: []git.Worktree{{Path: "/repo", Branch: "main"}, {Path: "/wt/a", Branch: "new-work"}}, want: "new-work"},
+		{name: "detached", worktrees: []git.Worktree{{Path: "/wt/a"}}, want: ""},
+		{name: "gone keeps what the run said", worktrees: []git.Worktree{{Path: "/repo", Branch: "main"}}, want: "old-work"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fg := &fakeGit{branches: map[string]string{"/wt/a": "old-work"}}
+			r := New(fg, &fakeStore{}, fakeClock{})
+			r.Note(context.Background(), run("r1", id, "/wt/a", evidence.StatusFinished, t0))
+			fg.worktrees = tt.worktrees
+
+			if got, _ := r.Get(id); got.Branch != tt.want {
+				t.Errorf("Get: branch = %q, want %q", got.Branch, tt.want)
+			}
+			for _, c := range r.List() {
+				if c.ID == id && c.Branch != tt.want {
+					t.Errorf("List: branch = %q, want %q", c.Branch, tt.want)
+				}
+			}
+		})
+	}
+}
+
 // The other worktrees of a known repository are listed before their first
 // run, and are never written to the cache.
 func TestDiscoversWorktrees(t *testing.T) {
