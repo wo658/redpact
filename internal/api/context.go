@@ -17,9 +17,6 @@ type ContextOutput struct {
 	Contract int    `json:"contract"`
 	// Report is how work reports are written in this worktree.
 	Report ReportSettings `json:"report"`
-	// Instructions are the person's own instructions for this machine and
-	// repository; empty when there are none.
-	Instructions string `json:"instructions,omitempty"`
 }
 
 // ReportSettings is how the repository asks for work reports, defaults

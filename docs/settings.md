@@ -216,10 +216,10 @@ repository to let each reader choose.
 
 ## Agent instructions
 
-Agents learn how to work with Redpact from the redpact skill, and the agents
-Redpact starts from their prompts and the same skill. `redpact context`
-prints your instructions for the worktree it runs in. To add your own instructions, such as
-the language to write in, put Markdown files in:
+Your own agent learns how to work with Redpact from the redpact skill, and follows
+its own files, such as `CLAUDE.md` or `AGENTS.md`, for everything else. For the
+agents Redpact starts, such as the merge agent, add instructions like the
+language to write in as Markdown files in:
 
 - `~/.redpact/instructions/` for every repository on your machine;
 - `.redpact/instructions/` in a repository, committed, for everyone who
@@ -228,5 +228,5 @@ the language to write in, put Markdown files in:
 The `.md` files of each folder are read in name order and added after
 Redpact's own text, the repository's after yours. They win over Redpact's
 text on how to work and write, but never replace its rules on testing and
-merging. For agents Redpact starts, the repository's instructions come from
+merging. The repository's instructions come from
 its main worktree, so work under review cannot instruct its reviewer.

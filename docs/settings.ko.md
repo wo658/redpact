@@ -208,10 +208,10 @@ Automatic을 고르면 다시 자동으로 정합니다. 고른 값은 저장소
 
 ## 에이전트 지침
 
-에이전트는 redpact skill에서, Redpact가 띄우는 에이전트는 프롬프트와 같은
-skill에서 Redpact 사용법을 배웁니다. `redpact context`는 실행한 worktree에
-적용되는 지침을 출력합니다. 글을 쓸 언어처럼 직접 지침을 더하고 싶다면 다음
-폴더에 Markdown 파일을 두세요.
+내가 쓰는 에이전트는 redpact skill에서 Redpact 사용법을 배우고, 나머지는
+`CLAUDE.md`나 `AGENTS.md` 같은 자기 파일을 따릅니다. 머지 에이전트처럼 Redpact가
+띄우는 에이전트에게 글을 쓸 언어 같은 지침을 더하고 싶다면 다음 폴더에
+Markdown 파일을 두세요.
 
 - `~/.redpact/instructions/`: 이 컴퓨터의 모든 저장소에 적용
 - 저장소의 `.redpact/instructions/`: 커밋해서 그 저장소에서 일하는 모든
@@ -220,5 +220,5 @@ skill에서 Redpact 사용법을 배웁니다. `redpact context`는 실행한 wo
 각 폴더의 `.md` 파일을 이름 순서로 읽어 Redpact의 안내 뒤에 붙이며, 저장소의
 지침은 내 지침 뒤에 옵니다. 일하는 방식과 글쓰기에서는 Redpact의 안내보다
 우선하지만, 테스트와 머지에 관한 Redpact의 규칙을 대신하지는 않습니다.
-Redpact가 띄우는 에이전트에게는 저장소의 메인 worktree에 있는 지침을 쓰므로,
+저장소의 지침은 메인 worktree에 있는 것을 쓰므로,
 검토받는 작업이 검토하는 에이전트에게 지시할 수 없습니다.

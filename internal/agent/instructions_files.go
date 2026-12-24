@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -38,28 +37,12 @@ func ReadInstructions(dir string) ([]File, error) {
 // root.
 var repoInstructions = filepath.Join(".redpact", "instructions")
 
-// Worktree finds the worktree that contains a folder.
-type Worktree interface {
-	Root(ctx context.Context, dir string) (string, error)
-}
-
-// Instructions are the person's instructions: the machine layer under
-// Home, then a repository's layer. An empty Home, or a folder that cannot
-// be read, adds nothing.
+// Instructions are the person's instructions for the agents Redpact starts:
+// the machine layer under Home, then a repository's layer. An empty Home, or
+// a folder that cannot be read, adds nothing. The person's own agent has its
+// own files for this, so no command prints them.
 type Instructions struct {
 	Home string
-	// Worktree finds the repository for ForDir.
-	Worktree Worktree
-}
-
-// ForDir returns what `redpact context` says in dir: this machine's
-// instructions, then those of the worktree containing dir.
-func (in Instructions) ForDir(ctx context.Context, dir string) string {
-	root, err := in.Worktree.Root(ctx, dir)
-	if err != nil {
-		root = ""
-	}
-	return in.render(root)
 }
 
 // ForAgent returns what the first prompt of an agent Redpact starts ends

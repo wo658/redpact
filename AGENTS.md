@@ -88,7 +88,7 @@ tier and the tiers below it:
    in its process: the machine setup commands (`connect`, `doctor`,
    `update`), explore's request, `setup scan` (a setup agent's
    sandbox reaches no runtime; `api.LocalScanner`), `context` (the
-   version, contract, report settings and instructions), `schema`
+   version, contract and report settings), `schema`
    (the embedded input schemas, which the runtime also serves at
    `/api/v1/schemas`), `serve`, `open`, `version` and the no-runtime test
    path, which `cmd/redpact` wires to `api.LocalTester`.
