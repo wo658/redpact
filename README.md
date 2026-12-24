@@ -72,19 +72,19 @@ test:
 
 ```text
 Install Redpact and set it up for this repository.
-1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
-   Put the folder it reports on PATH if needed and check with `redpact version`.
-2. Install the redpact plugin for this repository:
+1. Install the redpact plugin:
    `claude plugin install redpact --marketplace wo658/redpact --scope project`
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-3. Read the plugin's skills/redpact/SKILL.md and references/setup.md and
-   follow them. Ask me before applying the settings.
+2. Read the plugin's skills/redpact/SKILL.md and references/install.md and
+   follow them. Ask me before installing the app and before applying the
+   settings.
 ```
 
-The agent proposes the test commands, Redpact runs each one once to check
-it, and the agent asks you before Redpact writes `.redpact/settings.json`.
+The agent says what it will install and where, and asks first. It then
+proposes the test commands, Redpact runs each one once to check
+it, and the agent asks again before Redpact writes `.redpact/settings.json`.
 
 ### Install it yourself
 
@@ -103,13 +103,13 @@ The script downloads the newest
 [release](https://github.com/wo658/redpact/releases/latest) for your system,
 checks it against `checksums.txt` and installs it to `~/.local/bin`. Set
 `REDPACT_INSTALL_DIR` to install elsewhere and `REDPACT_VERSION` (for example
-`v0.1.0`) to pick a release, or `REDPACT_VERSION=edge` for edge, the newest
+`v0.14.0`) to pick a release, or `REDPACT_VERSION=edge` for edge, the newest
 build of `main`. An edge build updates to the next edge build, a release to
 the next release.
 
 The dashboard looks for a new release once a day, shows
-"Update available" in the sidebar and installs it from Settings → App →
-Version. `redpact update` does the same from the terminal, and
+"Update available" in the sidebar and installs it from Settings →
+Machine. `redpact update` does the same from the terminal, and
 `redpact update --check` only says whether there is one. The runtime restarts
 on the new release once its runs end.
 
@@ -153,7 +153,8 @@ That line runs inside Claude Code. From a shell:
 
 See [Connect a repository](docs/connect.md) for user-wide installs and other
 ways to get the skill. The plugin holds one skill with everything an agent
-needs to work with Redpact; the CLI answers with facts only. The skill checks
+needs to work with Redpact, and offers to install the app where it is
+missing; the CLI answers with facts only. The skill checks
 the CLI's contract number with `redpact context` and says which of the two to
 update when they differ.
 

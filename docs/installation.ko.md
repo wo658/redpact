@@ -33,7 +33,7 @@ redpact version
 | 변수 | 기본값 | 효과 |
 | --- | --- | --- |
 | `REDPACT_INSTALL_DIR` | `~/.local/bin` | 설치할 폴더 |
-| `REDPACT_VERSION` | `latest` | 설치할 릴리스 태그. 예: `v0.1.0`. `edge`로 두면 [`main`의 최신 빌드](#edge-빌드)를 설치 |
+| `REDPACT_VERSION` | `latest` | 설치할 릴리스 태그. 예: `v0.14.0`. `edge`로 두면 [`main`의 최신 빌드](#edge-빌드)를 설치 |
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | REDPACT_INSTALL_DIR=/usr/local/bin sh
@@ -54,19 +54,19 @@ redpact open
 
 ```text
 Install Redpact and set it up for this repository.
-1. Install it: curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh
-   Put the folder it reports on PATH if needed and check with `redpact version`.
-2. Install the redpact plugin for this repository:
+1. Install the redpact plugin:
    `claude plugin install redpact --marketplace wo658/redpact --scope project`
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-3. Read the plugin's skills/redpact/SKILL.md and references/setup.md and
-   follow them. Ask me before applying the settings.
+2. Read the plugin's skills/redpact/SKILL.md and references/install.md and
+   follow them. Ask me before installing the app and before applying the
+   settings.
 ```
 
-2단계와 3단계에서 에이전트가 하는 일은 [저장소 연결](./connect.md)에서
-설명합니다.
+에이전트는 무엇을 어디에서 받아 어느 폴더에 설치할지 알리고, 동의를 받은
+뒤에만 위의 설치 스크립트를 실행합니다. 그다음 컴퓨터를 점검하고
+[저장소 연결](./connect.md)에서 설명하는 대로 저장소를 설정합니다.
 
 ## 업데이트
 

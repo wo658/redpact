@@ -24,8 +24,12 @@ Claude Code 세션 안에서는 `/plugin install redpact --marketplace wo658/red
 저장소 하나에만 Codex용 skill을 두려면 그 저장소에서
 `npx skills add wo658/redpact --skill redpact -a codex`를 실행합니다. 이 명령은
 `.agents/skills/redpact/`에 파일을 쓰고 Node.js가 필요합니다. 둘 다 쓸 수 없다면
-[`plugin/skills/redpact/SKILL.md`](https://github.com/wo658/redpact/blob/main/plugin/skills/redpact/SKILL.md)를
-`.claude/skills/redpact/`나 `.agents/skills/redpact/`에 직접 복사하세요.
+[`plugin/skills/redpact`](https://github.com/wo658/redpact/tree/main/plugin/skills/redpact)
+폴더를 `.claude/skills/redpact/`나 `.agents/skills/redpact/`에 직접 복사하세요.
+
+skill에는 안내만 들어 있고, 실제 일은 Redpact 앱이 합니다. 커밋된 skill만 받은
+팀원의 컴퓨터처럼 앱이 없는 곳에서는 에이전트가 [설치](./installation.md)를
+제안하고, 동의를 받은 뒤에만 설치합니다.
 
 에이전트가 Redpact와 일하며 따를 안내는 모두 skill에 있고, CLI는 사실과 오류
 코드만 돌려줍니다. 응답 형태에는 계약 번호가 있습니다. skill은 자신이 맞춰
@@ -83,8 +87,8 @@ redpact open
 그래프로 보여 줍니다. 이제부터 에이전트는 자기 worktree에서 `redpact test`를
 실행하고, 사람은 그 결과를 대시보드에서 검토합니다.
 
-worktree 안에서 `redpact status`를 실행하면 설정이 되어 있는지와 다음에 할
-일을 출력합니다.
+worktree 안에서 `redpact status`를 실행하면 설정이 되어 있는지와 작업 보고서의
+상태를 출력합니다.
 
 대시보드는 로컬 컴퓨터를 신뢰합니다. 이 컴퓨터의 브라우저에서 로컬 보고서
 링크를 열 수 있는 사람은, 다른 로컬 사용자를 포함해 누구나 그 내용을 읽을 수

@@ -362,3 +362,18 @@ func TestUnknownFlagIsStillAnError(t *testing.T) {
 		t.Fatalf("unknown command with --help: exit code = %d, want %d", code, ExitInput)
 	}
 }
+
+// Help names what a command does: connect only looks, status names no next
+// step, and update follows the channel of the installed build.
+func TestHelpDoesNotOverstate(t *testing.T) {
+	tests := []struct{ command, stale string }{
+		{command: "connect", stale: "install the agent skill in it"},
+		{command: "status", stale: "next step"},
+		{command: "update", stale: "newest build of main"},
+	}
+	for _, tt := range tests {
+		if help := strings.Join(strings.Fields(usageBlocks[tt.command]), " "); strings.Contains(help, tt.stale) {
+			t.Errorf("%s --help says %q", tt.command, tt.stale)
+		}
+	}
+}
