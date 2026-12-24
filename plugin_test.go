@@ -92,37 +92,70 @@ func TestSkillStaysInItsFolder(t *testing.T) {
 	}
 }
 
-// An agent installs the app only the way the README does, from a file the
-// person can read first.
-func TestSkillInstallsWithTheProjectsScript(t *testing.T) {
-	const script = "https://raw.githubusercontent.com/wo658/redpact/main/install.sh"
-	readme, err := os.ReadFile("README.md")
+// What a directory reviewed must be all that runs, so the plugin holds no
+// command that downloads the app: it sends the person to the install page,
+// and the README and the docs carry the command.
+func TestPluginLeavesInstallingToThePerson(t *testing.T) {
+	download := regexp.MustCompile(`install\.sh|releases/(latest/)?download|REDPACT_VERSION|curl -|go install`)
+	err := filepath.WalkDir(EntryPlugin, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Ext(file) == ".png" {
+			return err
+		}
+		text, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if found := download.FindString(string(text)); found != "" {
+			t.Errorf("%s holds an install step: %q", file, found)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	install := read(t, skillDir+"/references/install.md")
-	for name, text := range map[string]string{"README.md": string(readme), "install.md": install} {
-		if !strings.Contains(text, script) {
-			t.Errorf("%s does not install with %s", name, script)
-		}
-	}
-	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(install, -1) {
-		if regexp.MustCompile(`\bsudo\b|\|\s*(ba|z)?sh\b`).MatchString(block[1]) {
-			t.Errorf("install.md runs a download unread or as root:\n%s", block[1])
+	for _, page := range []string{"https://redpact.dev/en/download/", "https://github.com/wo658/redpact#install"} {
+		if !strings.Contains(read(t, skillDir+"/references/install.md"), page) {
+			t.Errorf("install.md does not send people to %s", page)
 		}
 	}
 }
 
-// The machine and the GitHub account are the person's: the agent installs
-// only after a yes, and never stars or posts for them. It invites them once,
+// People paste this request into their agent, so every page that shows it
+// shows the same one, with the command it needs.
+func TestInstallRequestIsTheSameEverywhere(t *testing.T) {
+	request := regexp.MustCompile("(?s)```text\n(Install Redpact.*?)```")
+	var first string
+	for _, file := range []string{"README.md", "docs/installation.md", "docs/installation.ko.md"} {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := request.FindStringSubmatch(string(text))
+		if found == nil {
+			t.Fatalf("%s has no request to paste", file)
+		}
+		if !strings.Contains(found[1], "https://raw.githubusercontent.com/wo658/redpact/main/install.sh") {
+			t.Errorf("the request in %s does not say how to install the app", file)
+		}
+		if first == "" {
+			first = found[1]
+		}
+		if found[1] != first {
+			t.Errorf("the request in %s differs from the one in README.md", file)
+		}
+	}
+}
+
+// The machine and the GitHub account are the person's: they install the
+// app, and the agent never stars or posts for them. It invites them once,
 // and only when Redpact really ran their tests.
 func TestSkillLeavesTheDecisionsToThePerson(t *testing.T) {
 	oneLine := func(file string) string { return strings.Join(strings.Fields(read(t, skillDir+"/"+file)), " ") }
 	install := oneLine("references/install.md")
 	tests := []struct{ name, text, want string }{
-		{name: "consent is a limit", text: oneLine("SKILL.md"), want: "Install or update Redpact only after the user said yes to it."},
+		{name: "consent is a limit", text: oneLine("SKILL.md"), want: "Never install or update Redpact on your own: do it only when the user asked you to."},
 		{name: "never acts on GitHub for them", text: oneLine("SKILL.md"), want: "Never star Redpact's repository, open an issue or pull request there or send it anything unless the user asks you to."},
-		{name: "asks before installing", text: install, want: "Tell the user what you want to install, and wait for a yes"},
+		{name: "the person installs", text: install, want: "The user installs the app"},
 		{name: "a no is final", text: install, want: "do not ask again in this conversation"},
 		{name: "invites only after tests ran", text: install, want: "If every test ran, passed or failed but none `runner_failed`, close with this once"},
 	}
@@ -130,9 +163,6 @@ func TestSkillLeavesTheDecisionsToThePerson(t *testing.T) {
 		if !strings.Contains(tt.text, tt.want) {
 			t.Errorf("%s: the skill does not say %q", tt.name, tt.want)
 		}
-	}
-	if ask, run := strings.Index(install, "wait for a yes"), strings.Index(install, "curl "); ask < 0 || run < ask {
-		t.Error("install.md downloads before it asks")
 	}
 	if n := strings.Count(install, "a star on"); n != 1 {
 		t.Errorf("install.md invites to star %d times, want once", n)

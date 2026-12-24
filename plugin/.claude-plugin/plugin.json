@@ -1,6 +1,6 @@
 {
   "name": "redpact",
-  "description": "Runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives you a work report to merge from. The skill drives Redpact, a free local app for macOS and Linux, and offers to install it when it is missing.",
+  "description": "Runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives you a work report to merge from. The skill drives Redpact, a free local app for macOS and Linux, and says where to get it when it is missing.",
   "author": {
     "name": "wo658",
     "url": "https://github.com/wo658"

@@ -56,19 +56,23 @@ you want to test:
 
 ```text
 Install Redpact and set it up for this repository.
-1. Install the redpact plugin:
+1. Install the app, unless `redpact version` already works:
+   `curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh`
+   If it says its folder is not on PATH, call redpact by its full path.
+2. Install the redpact plugin:
    `claude plugin install redpact --marketplace wo658/redpact --scope project`
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-2. Read the plugin's skills/redpact/SKILL.md and references/install.md and
-   follow them. Ask me before installing the app and before applying the
-   settings.
+3. Read the plugin's skills/redpact/SKILL.md and references/install.md and
+   follow them from "Check the machine". Ask me before applying the settings.
 ```
 
-The agent says what it will install, from where and to which folder, and runs
-the install script above only after you agree. It then checks the machine and
-sets the repository up as [Connect a repository](./connect.md) describes.
+The agent runs the install script above, adds the plugin, checks the machine
+and sets the repository up as [Connect a repository](./connect.md) describes.
+
+With the plugin alone, the agent does not install the app: it gives you the
+[install page](https://redpact.dev/en/download/) and goes on once you have it.
 
 ## Updates
 
