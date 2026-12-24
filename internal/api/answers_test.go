@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wo658/redpact"
 	"github.com/wo658/redpact/internal/runner"
 	"github.com/wo658/redpact/internal/setup"
-	"github.com/wo658/redpact/plugin"
 )
 
 // Each list of error codes is what its command's answer can carry: a code
@@ -129,7 +129,7 @@ func TestSkillListsEveryErrorCode(t *testing.T) {
 // skillCodes reads the codes in the first column of errors.md's tables.
 func skillCodes(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(plugin.Files, "skills/redpact/references/errors.md")
+	data, err := fs.ReadFile(redpact.Plugins, redpact.EntryPlugin+"/skills/redpact/references/errors.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func skillCodes(t *testing.T) []string {
 // The skill names the contract it was written for; an agent compares it
 // with what `redpact context` prints, so the two move together.
 func TestSkillNamesTheContract(t *testing.T) {
-	data, err := fs.ReadFile(plugin.Files, "skills/redpact/SKILL.md")
+	data, err := fs.ReadFile(redpact.Plugins, redpact.EntryPlugin+"/skills/redpact/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package plugin
+package redpact
 
 import (
 	"bytes"
@@ -14,11 +14,11 @@ import (
 	"testing"
 )
 
-const skillDir = "skills/redpact"
+const skillDir = EntryPlugin + "/skills/redpact"
 
 func read(t *testing.T, path string) string {
 	t.Helper()
-	data, err := fs.ReadFile(Files, path)
+	data, err := fs.ReadFile(Plugins, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,11 +48,11 @@ func TestSkillLinksItsReferences(t *testing.T) {
 	linked := map[string]bool{}
 	for _, l := range links {
 		linked[l[1]] = true
-		if _, err := fs.Stat(Files, skillDir+"/"+l[1]); err != nil {
+		if _, err := fs.Stat(Plugins, skillDir+"/"+l[1]); err != nil {
 			t.Errorf("SKILL.md links %s, which is missing", l[1])
 		}
 	}
-	refs, err := fs.ReadDir(Files, skillDir+"/references")
+	refs, err := fs.ReadDir(Plugins, skillDir+"/references")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSkillLinksItsReferences(t *testing.T) {
 // on a file outside.
 func TestSkillStaysInItsFolder(t *testing.T) {
 	link := regexp.MustCompile(`\]\(([^)#]+)(#[^)]*)?\)`)
-	err := fs.WalkDir(Files, skillDir, func(file string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(Plugins, skillDir, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -81,7 +81,7 @@ func TestSkillStaysInItsFolder(t *testing.T) {
 				continue
 			}
 			target := path.Join(path.Dir(file), l[1])
-			if _, err := fs.Stat(Files, target); err != nil || !strings.HasPrefix(target, skillDir+"/") {
+			if _, err := fs.Stat(Plugins, target); err != nil || !strings.HasPrefix(target, skillDir+"/") {
 				t.Errorf("%s links %s, which is not in the skill's folder", file, l[1])
 			}
 		}
@@ -96,7 +96,7 @@ func TestSkillStaysInItsFolder(t *testing.T) {
 // person can read first.
 func TestSkillInstallsWithTheProjectsScript(t *testing.T) {
 	const script = "https://raw.githubusercontent.com/wo658/redpact/main/install.sh"
-	readme, err := os.ReadFile("../README.md")
+	readme, err := os.ReadFile("README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,10 +139,11 @@ func TestSkillLeavesTheDecisionsToThePerson(t *testing.T) {
 	}
 }
 
-// Plugin directories list the plugin with a square PNG of 512 to 2048 px.
+// Plugin directories list the plugin with a square PNG of 512 to 2048 px,
+// which Claude's reads from .claude-plugin/icon.png.
 // It is for them alone, so the binary does not embed it.
 func TestPluginHasAnIcon(t *testing.T) {
-	f, err := os.Open("assets/icon.png")
+	f, err := os.Open(EntryPlugin + "/.claude-plugin/icon.png")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func TestSkillSpeaksWithOneVoice(t *testing.T) {
 		{name: "one name for the diff tab", missing: "Changes tab"},
 		{name: "no unfilled table", missing: "{{"},
 	}
-	err := fs.WalkDir(Files, ".", func(path string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(Plugins, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -193,11 +194,11 @@ func TestSkillSpeaksWithOneVoice(t *testing.T) {
 // What people read before they install the plugin, and the schemas'
 // descriptions agents read while editing settings, name no manual either.
 func TestNothingPointsAtTheManual(t *testing.T) {
-	paths, err := filepath.Glob("../schema/*.json")
+	paths, err := filepath.Glob("schema/*.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range append(paths, "../.claude-plugin/marketplace.json") {
+	for _, path := range append(paths, ".claude-plugin/marketplace.json") {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -218,11 +219,11 @@ func TestPluginPackagesTheSkill(t *testing.T) {
 		Name    string  `json:"name"`
 		Version *string `json:"version"`
 	}
-	decode(t, []byte(read(t, "plugin.json")), &manifest)
+	decode(t, []byte(read(t, EntryPlugin+"/plugin.json")), &manifest)
 	if manifest.Schema != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" || manifest.Name != "redpact" || manifest.Version != nil {
 		t.Fatalf("plugin.json = %+v, want the 1.0.0 schema, name redpact and no version", manifest)
 	}
-	data, err := os.ReadFile("../.claude-plugin/marketplace.json")
+	data, err := os.ReadFile(".claude-plugin/marketplace.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +244,7 @@ func TestPluginPackagesTheSkill(t *testing.T) {
 	if entry.Name != manifest.Name || entry.Source != "./plugin" || entry.Version != nil {
 		t.Fatalf("marketplace entry = %+v, want redpact from ./plugin with no version", entry)
 	}
-	skills, err := fs.ReadDir(Files, "skills")
+	skills, err := fs.ReadDir(Plugins, EntryPlugin+"/skills")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,25 +253,25 @@ func TestPluginPackagesTheSkill(t *testing.T) {
 	}
 }
 
-// The merge agent's skills are a plugin of their own inside the folder, so
+// The merge agent's skills are a plugin of their own outside plugin/, so
 // people's agents do not load them. Their names are what the agent is
 // allowed to load.
 func TestMergePluginHoldsASkillPerSituation(t *testing.T) {
 	var manifest struct {
 		Name string `json:"name"`
 	}
-	decode(t, []byte(read(t, Merge+"/.claude-plugin/plugin.json")), &manifest)
+	decode(t, []byte(read(t, MergePlugin+"/.claude-plugin/plugin.json")), &manifest)
 	if manifest.Name != "redpact-merge" {
 		t.Fatalf("name = %q, want redpact-merge", manifest.Name)
 	}
-	skills, err := fs.ReadDir(Files, Merge+"/skills")
+	skills, err := fs.ReadDir(Plugins, MergePlugin+"/skills")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	for _, s := range skills {
 		names = append(names, s.Name())
-		if data := read(t, Merge+"/skills/"+s.Name()+"/SKILL.md"); !strings.HasPrefix(data, "---\nname: "+s.Name()+"\ndescription: ") {
+		if data := read(t, MergePlugin+"/skills/"+s.Name()+"/SKILL.md"); !strings.HasPrefix(data, "---\nname: "+s.Name()+"\ndescription: ") {
 			t.Errorf("%s/SKILL.md does not open with its name and description", s.Name())
 		}
 	}
@@ -284,8 +285,8 @@ func TestMergePluginHoldsASkillPerSituation(t *testing.T) {
 // Both describe the same plugin, so they differ only in the schema line.
 func TestClaudeManifestMatchesThePlugin(t *testing.T) {
 	var root, claude map[string]any
-	decode(t, []byte(read(t, "plugin.json")), &root)
-	decode(t, []byte(read(t, ".claude-plugin/plugin.json")), &claude)
+	decode(t, []byte(read(t, EntryPlugin+"/plugin.json")), &root)
+	decode(t, []byte(read(t, EntryPlugin+"/.claude-plugin/plugin.json")), &claude)
 	delete(root, "$schema")
 	if _, ok := claude["$schema"]; ok {
 		t.Error(".claude-plugin/plugin.json names a schema; Claude's manifest has none")
@@ -298,6 +299,32 @@ func TestClaudeManifestMatchesThePlugin(t *testing.T) {
 func decode(t *testing.T, data []byte, v any) {
 	t.Helper()
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(v); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Plugin directories take the folder as it is in the repository and refuse
+// one that holds code or a second plugin, so what the binary needs of its
+// own lives outside.
+func TestPluginFolderHoldsOnlyThePlugin(t *testing.T) {
+	err := filepath.WalkDir(EntryPlugin, func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".claude-plugin" && file != filepath.Join(EntryPlugin, ".claude-plugin") {
+				t.Errorf("%s is the manifest of a second plugin", file)
+			}
+			return nil
+		}
+		switch filepath.Ext(file) {
+		case ".md", ".json", ".png":
+		default:
+			t.Errorf("%s is neither text for agents nor an image", file)
+		}
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 }
