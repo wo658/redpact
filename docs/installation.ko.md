@@ -54,19 +54,24 @@ redpact open
 
 ```text
 Install Redpact and set it up for this repository.
-1. Install the redpact plugin:
+1. Install the app, unless `redpact version` already works:
+   `curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh`
+   If it says its folder is not on PATH, call redpact by its full path.
+2. Install the redpact plugin:
    `claude plugin install redpact --marketplace wo658/redpact --scope project`
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-2. Read the plugin's skills/redpact/SKILL.md and references/install.md and
-   follow them. Ask me before installing the app and before applying the
-   settings.
+3. Read the plugin's skills/redpact/SKILL.md and references/install.md and
+   follow them from "Check the machine". Ask me before applying the settings.
 ```
 
-에이전트는 무엇을 어디에서 받아 어느 폴더에 설치할지 알리고, 동의를 받은
-뒤에만 위의 설치 스크립트를 실행합니다. 그다음 컴퓨터를 점검하고
+에이전트는 위의 설치 스크립트를 실행하고 플러그인을 넣은 뒤, 컴퓨터를 점검하고
 [저장소 연결](./connect.md)에서 설명하는 대로 저장소를 설정합니다.
+
+플러그인만 넣었다면 에이전트가 앱을 직접 설치하지 않습니다.
+[설치 페이지](https://redpact.dev/ko/download/)를 알려 주고, 설치가 끝나면 이어서
+진행합니다.
 
 ## 업데이트
 

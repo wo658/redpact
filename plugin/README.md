@@ -36,17 +36,16 @@ Ask your agent in your own words, for example:
 
 ## Requirements
 
-- The Redpact app, a free download that runs on your machine. When it is
-  missing, the agent offers to install the newest release with the project's
-  [install script](https://github.com/wo658/redpact#install), which checks
-  the download and puts one file in `~/.local/bin`. It does so only after you
-  agree; you can also install it yourself first.
+- The Redpact app, a free download that runs on your machine. Install
+  it from the [install page](https://redpact.dev/en/download/) or the
+  [README](https://github.com/wo658/redpact#install): one command to copy,
+  which puts one file in `~/.local/bin`. When it is missing, the agent tells
+  you so and goes on once you have it.
 - macOS or Linux, on x86-64 or ARM64. Docker for tests that use containers.
 
 ## What it runs
 
-- The install script, if you agreed to it.
-- After that, the `redpact` CLI in the current worktree. Redpact runs the test
+- The `redpact` CLI in the current worktree. Redpact runs the test
   commands your repository declares in `.redpact/settings.json`.
 - No API keys are needed. When a merge conflicts or breaks tests, or you ask an
   agent something in the dashboard, Redpact starts the `claude` CLI you are
@@ -64,7 +63,7 @@ authors, read from your repository's Git history to show who made a change.
 
 It uses the network for these:
 
-- **GitHub releases:** the install and each update download from there. A
+- **GitHub releases:** the app and each update of it come from there. A
   running Redpact also asks once a day for the newest version number, and
   sends nothing about you or your code with it.
 - **Your Git remote:** when you ask for a pull request, Redpact fetches from the

@@ -1,6 +1,6 @@
 ---
 name: redpact
-description: Redpact is a free, open-source local app that runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives people a work report to merge from. This skill drives its redpact command to run tests and read the verdict, write the work report, answer change requests and set a repository up. It needs the app on this computer (macOS or Linux) and, when it is missing, installs it with the user's consent. Use it in a repository that has .redpact/settings.json before running any test, lint or build command, when starting a worktree or branch for a task, when checking whether a change is ready to merge, when writing or updating a work report, and when a merge or pull request Redpact made failed. Elsewhere use it only when the user mentions Redpact or asks to install it, set it up or connect a repository to it.
+description: Redpact is a free, open-source local app that runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives people a work report to merge from. This skill drives its redpact command to run tests and read the verdict, write the work report, answer change requests and set a repository up. It needs the app on this computer (macOS or Linux) and, when it is missing, says where the user gets it and goes on from there. Use it in a repository that has .redpact/settings.json before running any test, lint or build command, when starting a worktree or branch for a task, when checking whether a change is ready to merge, when writing or updating a work report, and when a merge or pull request Redpact made failed. Elsewhere use it only when the user mentions Redpact or asks to install it, set it up or connect a repository to it.
 compatibility: Needs macOS or Linux and the Redpact app with contract 2 (redpact context prints it). references/install.md covers installing it.
 ---
 
@@ -30,9 +30,9 @@ a running Redpact and prints:
 ```
 
 - **`redpact` is not found**: the app this skill drives is not on this
-  machine. Follow [references/install.md](references/install.md): it lists
-  what the user should know before deciding, takes you, with their yes, from
-  installing the app to the first test run, and says how to go on after a no.
+  machine. Follow [references/install.md](references/install.md): it says
+  where the user gets it, takes you from there to the first test run, and
+  says how to go on without it.
 - **`context` is an unknown command, or `contract` is below 2**: the
   installed Redpact is older than this skill. See
   [references/install.md](references/install.md#an-installed-redpact-that-is-too-old).
@@ -108,7 +108,8 @@ on, or a decision that is theirs.
   checked them and the user agreed.
 - Show `redpact doctor`'s install lines to the user; never run them
   yourself.
-- Install or update Redpact only after the user said yes to it.
+- Never install or update Redpact on your own: do it only when the user
+  asked you to.
 - Never star Redpact's repository, open an issue or pull request there or
   send it anything unless the user asks you to.
 

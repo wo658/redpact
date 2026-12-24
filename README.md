@@ -72,19 +72,21 @@ test:
 
 ```text
 Install Redpact and set it up for this repository.
-1. Install the redpact plugin:
+1. Install the app, unless `redpact version` already works:
+   `curl -fsSL https://raw.githubusercontent.com/wo658/redpact/main/install.sh | sh`
+   If it says its folder is not on PATH, call redpact by its full path.
+2. Install the redpact plugin:
    `claude plugin install redpact --marketplace wo658/redpact --scope project`
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-2. Read the plugin's skills/redpact/SKILL.md and references/install.md and
-   follow them. Ask me before installing the app and before applying the
-   settings.
+3. Read the plugin's skills/redpact/SKILL.md and references/install.md and
+   follow them from "Check the machine". Ask me before applying the settings.
 ```
 
-The agent says what it will install and where, and asks first. It then
-proposes the test commands, Redpact runs each one once to check
-it, and the agent asks again before Redpact writes `.redpact/settings.json`.
+The agent installs the app and the plugin and proposes the test commands.
+Redpact runs each one once to check it, and the agent asks you before Redpact
+writes `.redpact/settings.json`.
 
 ### Install it yourself
 
@@ -153,7 +155,7 @@ That line runs inside Claude Code. From a shell:
 
 See [Connect a repository](docs/connect.md) for user-wide installs and other
 ways to get the skill. The plugin holds one skill with everything an agent
-needs to work with Redpact, and offers to install the app where it is
+needs to work with Redpact, and says where to get the app when it is
 missing; the CLI answers with facts only. The skill checks
 the CLI's contract number with `redpact context` and says which of the two to
 update when they differ.
