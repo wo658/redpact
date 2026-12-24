@@ -26,16 +26,15 @@ func TestContext(t *testing.T) {
 			want:     `{"ok":true,"version":"1.2.3","contract":2,"report":{"format":"html"}}`,
 		},
 		{
-			name: "the repository's report settings and the person's instructions",
+			name: "the repository's report settings",
 			args: []string{"context"},
 			env: Env{
 				ReportStyle: func(context.Context, string) config.Report {
 					return config.Report{Language: "ko", Style: ".redpact/style.md"}
 				},
-				Instructions: func(_ context.Context, dir string) string { return "Write tests first in " + dir + ".\n" },
 			},
 			wantCode: ExitPassed,
-			want:     `{"ok":true,"version":"1.2.3","contract":2,"report":{"language":"ko","format":"html","style":".redpact/style.md"},"instructions":"Write tests first in /repo.\n"}`,
+			want:     `{"ok":true,"version":"1.2.3","contract":2,"report":{"language":"ko","format":"html","style":".redpact/style.md"}}`,
 		},
 		{
 			name:     "rejects arguments",

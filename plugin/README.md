@@ -7,18 +7,8 @@ a work report to merge from. This plugin gives Claude Code and Codex the
 
 ## Install
 
-In Claude Code:
-
-```text
-/plugin install redpact --marketplace wo658/redpact
-```
-
-For Codex, in a shell:
-
-```sh
-codex plugin marketplace add wo658/redpact
-codex plugin add redpact@redpact
-```
+[Connect a repository](https://github.com/wo658/redpact/blob/main/docs/connect.md)
+says how to add the plugin to Claude Code and Codex.
 
 ## Examples
 
@@ -79,10 +69,8 @@ Redpact writes `.redpact/settings.json` or `.redpact/stack.json` in your
 repository, and the agent asks you before it has Redpact do so. Redpact merges, pushes or opens a pull request
 only when you ask for that in the dashboard.
 
-The agent also reads notes you or your team keep as Markdown files in
-`~/.redpact/instructions/` and the repository's `.redpact/instructions/`, and a
-style file for reports if the settings name one. These are local files; nothing
-is fetched. When you ask for it, the agent also lists the services several of
+When the settings name a style file for reports, the agent reads it. It is a
+local file; nothing is fetched. When you ask for it, the agent also lists the services several of
 your repositories share and draws them as a page for the dashboard.
 
 ## Your data

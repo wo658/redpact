@@ -6,7 +6,6 @@ import (
 
 	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/proc"
 	"github.com/wo658/redpact/internal/store"
 )
@@ -24,7 +23,7 @@ func launcher(home string, events evidence.Publisher) *agent.Launcher {
 		Token:  signIns(home).Token,
 		Events: events,
 		// The person's instructions end every agent's first prompt.
-		Instructions: agent.Instructions{Home: home, Worktree: git.CLI{}}.ForAgent,
+		Instructions: agent.Instructions{Home: home}.ForAgent,
 	}
 }
 

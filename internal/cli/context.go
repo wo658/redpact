@@ -8,16 +8,13 @@ import (
 )
 
 // contextCommand prints what an agent needs before its first command: the
-// version and contract it checks its skill against, how reports are
-// written here and the person's own instructions.
+// version and contract it checks its skill against, and how reports are
+// written here.
 func contextCommand(ctx context.Context, args []string, env Env) int {
 	if len(args) > 0 {
 		return argumentError(env.Stderr, "redpact context", "unexpected argument", args[0])
 	}
 	out := api.ContextOutput{OK: true, Version: env.Version, Contract: api.Contract, Report: api.ReportSettingsOf(env.reportStyle(ctx))}
-	if env.Instructions != nil {
-		out.Instructions = env.Instructions(ctx, env.Dir)
-	}
 	printJSON(env, out)
 	return ExitPassed
 }

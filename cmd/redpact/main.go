@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"syscall"
 
-	"github.com/wo658/redpact/internal/agent"
 	"github.com/wo658/redpact/internal/api"
 	"github.com/wo658/redpact/internal/cli"
 	"github.com/wo658/redpact/internal/config"
@@ -88,8 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	home, err := store.Home()
 	machineHome := home
 	if err != nil {
-		// Without a data folder only the repository's settings and
-		// instructions apply.
+		// Without a data folder only the repository's settings apply.
 		machineHome = ""
 	}
 	// One per process, so every run in it shares the build locks.
@@ -98,7 +96,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		services = newServices(home)
 	}
 	env.ReportStyle = report.Preferences{Home: machineHome, Settings: tests.Settings}.Style
-	env.Instructions = agent.Instructions{Home: machineHome, Worktree: git.CLI{}}.ForDir
 	if err != nil {
 		missing := cli.Unavailable{Err: err}
 		env.Tester = missing

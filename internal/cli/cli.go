@@ -83,9 +83,6 @@ type Env struct {
 	// containing dir, the repository's settings over the machine's;
 	// nil means the defaults. `redpact context` reads it in this process.
 	ReportStyle func(ctx context.Context, dir string) config.Report
-	// Instructions returns the person's instructions for the worktree
-	// containing dir; nil adds nothing.
-	Instructions func(ctx context.Context, dir string) string
 }
 
 const usageHeader = `usage: redpact <command>
