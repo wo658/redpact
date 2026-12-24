@@ -282,7 +282,8 @@ func TestMergePluginHoldsASkillPerSituation(t *testing.T) {
 
 // Anthropic's plugin directory and Claude Code look for the manifest in
 // .claude-plugin/, while the Agent Plugins 1.0 manifest sits at the root.
-// Both describe the same plugin, so they differ only in the schema line.
+// Both describe the same plugin, so they differ only in the schema
+// line and the link to the privacy policy.
 func TestClaudeManifestMatchesThePlugin(t *testing.T) {
 	var root, claude map[string]any
 	decode(t, []byte(read(t, EntryPlugin+"/plugin.json")), &root)
@@ -291,9 +292,26 @@ func TestClaudeManifestMatchesThePlugin(t *testing.T) {
 	if _, ok := claude["$schema"]; ok {
 		t.Error(".claude-plugin/plugin.json names a schema; Claude's manifest has none")
 	}
+	// Only Claude's directory reads this one.
+	if want := "https://github.com/wo658/redpact/blob/main/plugin/README.md#your-data"; claude["privacyPolicyUrl"] != want {
+		t.Errorf("privacyPolicyUrl = %v, want %s", claude["privacyPolicyUrl"], want)
+	}
+	delete(claude, "privacyPolicyUrl")
+	if !strings.Contains(readFile(t, EntryPlugin+"/README.md"), "\n## Your data\n") {
+		t.Error("the plugin README has no section Your data, which privacyPolicyUrl opens")
+	}
 	if !reflect.DeepEqual(root, claude) {
 		t.Errorf(".claude-plugin/plugin.json = %v, want the root manifest without its schema: %v", claude, root)
 	}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 func decode(t *testing.T, data []byte, v any) {

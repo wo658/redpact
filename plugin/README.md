@@ -54,8 +54,13 @@ Ask your agent in your own words, for example:
 
 ## Your data
 
-Redpact has no account, no server of its own and no telemetry. Runs, logs,
-reports and settings stay in `~/.redpact` on your machine.
+**Redpact collects no personal data. Everything it stores stays on your
+computer.** It has no account, no server of its own and no telemetry, so it
+sends its developer nothing.
+
+Runs, logs, reports and settings are kept in `~/.redpact` until you delete them
+there. The only personal data Redpact itself adds to them is the names of commit
+authors, read from your repository's Git history to show who made a change.
 
 It uses the network for these:
 
