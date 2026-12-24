@@ -28,8 +28,8 @@ Claude Code 세션 안에서는 `/plugin install redpact --marketplace wo658/red
 폴더를 `.claude/skills/redpact/`나 `.agents/skills/redpact/`에 직접 복사하세요.
 
 skill에는 안내만 들어 있고, 실제 일은 Redpact 앱이 합니다. 커밋된 skill만 받은
-팀원의 컴퓨터처럼 앱이 없는 곳에서는 에이전트가 [설치](./installation.md)를
-제안하고, 동의를 받은 뒤에만 설치합니다.
+팀원의 컴퓨터처럼 앱이 없는 곳에서는, 그 팀원이 [앱을 설치](./installation.md)할
+때까지 에이전트가 앱이 없다고 알리고 프로젝트의 테스트 명령을 씁니다.
 
 에이전트가 Redpact와 일하며 따를 안내는 모두 skill에 있고, CLI는 사실과 오류
 코드만 돌려줍니다. 응답 형태에는 계약 번호가 있습니다. skill은 자신이 맞춰

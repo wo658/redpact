@@ -80,8 +80,8 @@ Install Redpact and set it up for this repository.
    for Claude Code, or
    `codex plugin marketplace add wo658/redpact && codex plugin add redpact@redpact`
    for Codex.
-3. Read the plugin's skills/redpact/SKILL.md and references/install.md and
-   follow them from "Check the machine". Ask me before applying the settings.
+3. Read the plugin's skills/redpact/SKILL.md and references/setup.md and set
+   this repository up as they say. Ask me before applying the settings.
 ```
 
 The agent installs the app and the plugin and proposes the test commands.
