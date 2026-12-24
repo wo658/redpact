@@ -475,6 +475,97 @@ func TestRuntimeDelivery(t *testing.T) {
 	})
 }
 
+// TestPullRequestAfterABranchSwitch asks for a pull request of work that was
+// tested on one branch and committed on another. Only the branch the work is
+// on now may move on origin. gh is a stand-in and origin a local folder.
+func TestPullRequestAfterABranchSwitch(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs a runtime and Git")
+	}
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := t.TempDir()
+	writeFile(t, fake, "gh", `#!/bin/sh
+case "$1 $2" in
+"auth status") ;;
+"pr list") echo '[]' ;;
+"pr create")
+	echo "$*" > '`+fake+`/created'
+	echo https://github.com/fake/fake/pull/1
+	;;
+"pr view") echo '{"state": "OPEN", "mergeCommit": null}' ;;
+*) exit 1 ;;
+esac
+`)
+	if err := os.Chmod(filepath.Join(fake, "gh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := gitEnv("REDPACT_HOME="+home, "REDPACT_NO_RUNTIME=", "GH_TOKEN", "GITHUB_TOKEN",
+		"PATH="+fake+string(os.PathListSeparator)+os.Getenv("PATH"))
+	info := serve(t, home, env)
+
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Redpact opens pull requests only for an origin that names github.com.
+	origin, repo := filepath.Join(root, "github.com", "origin.git"), filepath.Join(root, "repo")
+	gitIn(t, root, "init", "-q", "--bare", "-b", "main", origin)
+	gitIn(t, root, "init", "-q", "-b", "main", repo)
+	gitIn(t, repo, "config", "user.name", "Pat Person")
+	gitIn(t, repo, "config", "user.email", "pat@example.com")
+	writeFile(t, repo, "a.txt", "one\n")
+	writeFile(t, repo, ".redpact/settings.json", `{"tests": {"check": {"mode": "in-process", "command": "true"}}}`)
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "first")
+	gitIn(t, repo, "remote", "add", "origin", origin)
+	gitIn(t, repo, "branch", "develop")
+	gitIn(t, repo, "push", "-q", "origin", "main", "develop")
+	before := gitIn(t, repo, "rev-parse", "main")
+
+	writeFile(t, repo, "a.txt", "two\n")
+	if r := redpact(t, repo, env, "test", "--full"); r.code != 0 {
+		t.Fatalf("test exited %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	// The run's end is noted after the command returns; switching before
+	// that would let the note read the new branch.
+	id := evidence.CheckoutID(repo)
+	deadline := time.Now().Add(10 * time.Second)
+	for noted := false; !noted; {
+		var c struct{ Verdict *struct{ State string } }
+		get(t, info, "/api/v1/checkouts/"+id, &c)
+		if noted = c.Verdict != nil; !noted && time.Now().After(deadline) {
+			t.Fatal("the run's end was never noted")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	gitIn(t, repo, "switch", "-q", "-c", "new-work")
+	gitIn(t, repo, "commit", "-q", "-am", "new work")
+	if r := redpact(t, repo, env, "result", "--summary", "<p>what and why</p>"); r.code != 0 {
+		t.Fatalf("result exited %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+
+	ask, err := json.Marshal(map[string]any{"version": 1, "how": "pr", "into": "develop", "remote": origin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := call(t, info, "POST", "/api/v1/checkouts/"+id+":deliver", string(ask), nil); code != 202 {
+		t.Fatalf("delivery = %d, want 202", code)
+	}
+	if r := delivered(t, info, id); r.State != "pr_open" {
+		t.Fatalf("report = %+v, want an open pull request", r)
+	}
+	want := "develop " + before + "\nmain " + before + "\nnew-work " + gitIn(t, repo, "rev-parse", "HEAD")
+	if got := gitIn(t, origin, "for-each-ref", "--format=%(refname:short) %(objectname)"); got != want {
+		t.Errorf("origin's branches =\n%s\nwant only new-work to be new:\n%s", got, want)
+	}
+	if created, _ := os.ReadFile(filepath.Join(fake, "created")); !strings.Contains(string(created), "--base develop --head new-work ") {
+		t.Errorf("gh %s\nwant a pull request of new-work into develop", created)
+	}
+}
+
 // TestMergeWithoutAReport merges a worktree made by hand in a repository
 // Redpact knows: nothing ran in it and nobody submitted a report.
 func TestMergeWithoutAReport(t *testing.T) {

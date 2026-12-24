@@ -164,9 +164,9 @@ func countsAsFull(run evidence.Run) bool {
 	return run.Status == evidence.StatusFinished && (run.Scope == config.ScopeFull || run.Scope == "")
 }
 
-// current brings a cached checkout up to now: where it stands against the
-// base branch, and whether its verdict still holds for the code in the
-// worktree and the base branch as they are. What cannot be
+// current brings a cached checkout up to now: the branch it is on, where it
+// stands against the base branch, and whether its verdict still holds for
+// the code in the worktree and the base branch as they are. What cannot be
 // read, such as a worktree that is gone, stays as the last run left it. It
 // must be called without r.mu held, since it runs git.
 func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Reports) evidence.Checkout {
@@ -201,6 +201,7 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 		}
 		return c
 	}
+	c.Branch = branchNow(ctx, g, c)
 	if c.Base != nil {
 		if ahead, behind, err := g.Divergence(ctx, c.Path, *c.Base); err == nil {
 			c.Ahead, c.Behind = &ahead, &behind
@@ -224,6 +225,23 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 	v := evidence.Current(*c.Verdict, moved)
 	c.Verdict = &v
 	return c
+}
+
+// branchNow returns the branch c's worktree is on, "" when HEAD is detached.
+// People switch branches between a run and its commit, and a pull request
+// pushes to the branch named here, so the last run's answer will not do. It
+// asks for the repository's worktrees since List shares that read among them.
+func branchNow(ctx context.Context, g Git, c evidence.Checkout) string {
+	worktrees, err := g.Worktrees(ctx, c.Repo)
+	if err != nil {
+		return c.Branch
+	}
+	for _, w := range worktrees {
+		if evidence.CheckoutID(w.Path) == c.ID {
+			return w.Branch
+		}
+	}
+	return c.Branch
 }
 
 // describe reads what git knows about a run's checkout. A worktree that is
