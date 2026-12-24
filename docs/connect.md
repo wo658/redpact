@@ -29,8 +29,8 @@ folder to `.claude/skills/redpact/` or `.agents/skills/redpact/` yourself.
 
 The skill is instructions only and works with the Redpact app. Where the app
 is not installed, for example on a teammate's computer that has only the
-committed skill, the agent offers to [install it](./installation.md) and does
-so only after a yes.
+committed skill, the agent says so and uses the project's own test commands
+until that person [installs it](./installation.md).
 
 The skill holds every instruction an agent follows with Redpact; the CLI
 answers with facts and error codes only. Each answer's shape has a contract

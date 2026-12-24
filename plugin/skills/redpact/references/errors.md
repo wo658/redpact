@@ -22,9 +22,9 @@ Exit codes are in [commands.md](commands.md).
 | `docker_unavailable` | Docker is not running or not reachable; the user starts it |
 | `busy` | a test run of the worktree is queued or running |
 | `partial` | some of the worktree's containers and volumes were not removed; `failed` lists them |
-| `runtime_mismatch` | a runtime of another version is running and could not be replaced; the user stops it |
+| `runtime_mismatch` | a runtime of another version is running and could not be replaced, or the running one could not be reached from here; tell the user, who decides whether to stop it |
 | `interrupted` | the command stopped waiting for the runtime; a test run goes on there, and `link`, when present, opens it |
-| `internal` | Redpact itself failed; read the log `message` names, if any, and tell the user. When the runtime did not start, your sandbox may be the cause: ask the user to run `redpact open` in their own terminal, then try again. If it still fails, see Reporting a bug, below |
+| `internal` | Redpact itself failed; read the log `message` names, if any, and tell the user. When the runtime did not start, tell the user: they can start it with `redpact open`, and then you try again. If it keeps failing, see Reporting a bug, below |
 
 ## Setup, projects and diagrams
 

@@ -1,13 +1,12 @@
 # Setting Redpact up
 
-Contents: A repository's settings; A project (Drawing the architecture,
+Contents: Before you start; A repository's settings; A project (Drawing the architecture,
 Running the tests in a container, What a run starts, Seed a container
 service's data, A repository's app, Project list format); Settings format.
 Errors of these commands are in [errors.md](errors.md).
 
 
-Do this only when the user asks. Every agent, whether the user's own or one
-Redpact starts, sets Redpact up through these commands and nothing else: you
+Do this only when the user asks. Set Redpact up through these commands and nothing else: you
 propose, Redpact checks and writes, and the user agrees in the conversation.
 Never write `.redpact/settings.json`, `.redpact/stack.json` or anything in
 Redpact's data folder yourself.
@@ -21,6 +20,19 @@ There are two things to set up:
   broker or app that another repository defines. A repository that shares
   nothing needs no project.
 
+## Before you start
+
+- `redpact doctor --json` checks the machine
+  ([commands.md](commands.md#redpact-doctor)). Settle an `error` with the
+  user before going on. The `docker` warning stops only tests that use a
+  container or services: the user starts Docker, or agrees to run the tests
+  on this machine with `"workspace": null`.
+- `redpact connect`, run in the repository, writes nothing and prints `repo`
+  and `settings.found`; the other fields need no action. When it is true, someone already set the repository
+  up: run `redpact test --full` and tell the user the verdict as it is.
+  `no_worktree` means this folder is not in a git repository: ask which one
+  to set up.
+
 ## A repository's settings
 
 1. `redpact setup scan` — prints `candidates`: test commands guessed from the
@@ -28,8 +40,8 @@ There are two things to set up:
 2. Read the repository's README, build scripts, `package.json` scripts and CI
    workflows. Keep the commands the repository really uses; add what the guess
    missed, such as integration tests, linters and type checks; drop what does
-   not apply. For new settings, setup checks omitted workspaces in a container and
-   saves the checked image on apply. When editing existing
+   not apply. When new settings leave `workspace` out, setup
+   picks a container image, checks in it and saves it on apply. When editing existing
    settings, preserve the execution mode unless the user requests a change.
    Prefer the repository's own wrappers (`./gradlew`, `npm run`).
 3. Write the proposal to a file outside `.redpact/`, for example
@@ -37,7 +49,9 @@ There are two things to set up:
    test clearly covers one part of the repository, and `changeCommand` only
    where the repository's own tool can select cases by change; leave both out
    when unsure.
-4. `redpact setup check <file>` — Redpact runs every test once in this
+4. Show the user the commands you propose, and the image Docker will pull for
+   them if there is one, and ask whether to try them. After
+   a yes, run `redpact setup check <file>`: Redpact runs every test once in this
    worktree and prints `state` and, per test, `result`, `exitCode` and
    `logTail`. Command output streams to stderr.
    - `passed`: every command exited 0.
@@ -54,7 +68,9 @@ There are two things to set up:
    `--accept-failed` when they agreed to keep failing tests. Apply writes
    only the checked proposal, including any resolved workspace image, and never replaces existing
    settings unless you pass `--replace` because the user asked.
-7. Tell the user to commit `.redpact/settings.json`.
+7. Tell the user to commit `.redpact/settings.json`. Then run
+   `redpact test --full`, tell them the verdict, and say that `redpact open`
+   shows the run in the dashboard.
 
 ## A project
 
@@ -99,10 +115,10 @@ infrastructure repository.
 6. To share the project with the team, ask the user which repository should
    hold it, then run `redpact project save <name>` inside that repository.
    It writes `.redpact/stack.json` with every repository named by its origin
-   remote URL; a repository without one fails with `no_remote`, so ask the
+   remote URL, so check first that no URL holds a credential; a repository without one fails with `no_remote`, so ask the
    user to add it. Tell the user to commit `.redpact/stack.json`.
-7. Draw the project's architecture and hand it in (below). Draw it again
-   whenever the list changes.
+7. Draw the project's architecture and hand it in (below). When the list
+   changes later, offer to draw it again.
 
 ### Drawing the architecture
 
@@ -170,7 +186,8 @@ all required tools when the checks need more.
 - `include`: files Git ignores that the tests need. Keep secrets in local
   values (`redpact env set`) instead.
 - `docker`: `true` only when the tests start containers themselves, such as
-  Testcontainers.
+  Testcontainers. It lets the tests control Docker on this computer, so say
+  that to the user and propose it only when they agree.
 
 Each test's `dir` becomes `/workspace/<dir>` in the container. The first run
 copies every file; later runs copy only what changed, and build output stays
@@ -270,7 +287,7 @@ repository's tests use them once they are on its base branch.
                  "env": {"POSTGRES_PASSWORD": "test"}, "ready": "pg_isready -U postgres"},
     "llm":      {"provider": "external",
                  "variants": {"mock": {"env": {"LLM_URL": "http://localhost:4010"}},
-                              "api":  {"secrets": ["LLM_API_KEY"]}}},
+                              "api":  {"secrets": ["LLM_TOKEN"]}}},
     "api":      {"app": "channel-api", "uses": ["mysql", "kafka"]},
     "auth":     {"app": "auth-service", "source": "pin:v1.4",
                  "uses": ["postgres", "kafka", "llm=mock"]}
@@ -338,7 +355,7 @@ Schema, every key with its type and default, for this version.
   that matches no test's `paths` runs every test.
 - `changeCommand`: optional command `redpact test` runs instead of `command`
   so the project's tool runs only the cases the changes touch, for example
-  `npx vitest run --changed $REDPACT_BASE`. It must exit 0 when no case is
+  `./node_modules/.bin/vitest run --changed $REDPACT_BASE`. It must exit 0 when no case is
   selected. `redpact test --full` always runs `command`.
 - `env.passthrough`, `env.set`: optional variables beyond the built-in allow
   list.

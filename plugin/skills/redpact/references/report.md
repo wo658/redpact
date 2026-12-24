@@ -5,7 +5,7 @@ knows (commits, changed files, the verdict), and a person reads it and
 either merges the work or asks for changes. Merging is the person's
 decision.
 
-1. After `redpact test --full` passes, commit the tested changes as they
+1. When the verdict of `redpact test --full` is `ready`, commit the tested changes as they
    are. A report covers committed work only: `redpact result` refuses a
    worktree with changes that are not committed (`uncommitted`).
    Committing the tested code as it is keeps the verdict, so no new run is
@@ -27,7 +27,8 @@ describe its own style in a file that `report.style` names.
 The `report` settings say in which language and format to write, and for
 an HTML page which style file to follow, if any: `redpact context` prints
 them as `report` (`language`, `format`, `style`), defaults filled in, from
-`.redpact/settings.json` or the machine's `config.json`.
+`.redpact/settings.json` or the machine's `config.json`. Without a `language`,
+write in the one the user uses with you.
 `redpact result` refuses a summary in another format with `invalid_request`.
 
 - **html** (the default) is one self-contained HTML fragment in a `.html`
@@ -68,8 +69,9 @@ What `redpact result` prints, and what each delivery means, is in
 ### Who decides
 
 1. What the person asked for in this conversation.
-2. The style file that `report.style` names, if one is set. It wins over
-   the rest of this section on every point it covers.
+2. The style file in the repository that `report.style` names, if one is set.
+   It covers only how the page looks and is laid out, and there it comes
+   before the rest of this section.
 3. The repository's own design system (`DESIGN.md`, design tokens), when
    the work is about the repository's UI.
 4. This section.
@@ -188,8 +190,8 @@ removes. If a sentence says it faster, write the sentence.
 
 ### A project's own style
 
-Set `report.style` to a Markdown file in the repository, for example
-`.redpact/report-style.md`, in `.redpact/settings.json` or in the machine's
-`config.json`. Read that file before you plan the page. It may give colours
+When people set `report.style`, it names a Markdown file in the repository,
+for example `.redpact/report-style.md`. Read that file before you plan the
+page, for its look only. It may give colours
 for light and dark, fonts, a section order, pictures to prefer and things
 to avoid; whatever it does not cover, this section decides.

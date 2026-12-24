@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "redpact",
-  "description": "Runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives you a work report to merge from. The skill drives Redpact, a free local app for macOS and Linux, and says where to get it when it is missing.",
+  "description": "Runs a repository's own tests for coding-agent worktrees, compares failures with the base branch and gives you a work report to merge from. The skill drives Redpact, a free local app for macOS and Linux that you install yourself.",
   "author": { "name": "wo658", "url": "https://github.com/wo658" },
   "homepage": "https://github.com/wo658/redpact",
   "repository": "https://github.com/wo658/redpact",

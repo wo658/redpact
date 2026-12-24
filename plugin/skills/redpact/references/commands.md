@@ -1,6 +1,6 @@
 # Redpact commands and their answers
 
-Every command prints one JSON object on stdout; progress and logs go to
+Unless noted below, a command prints one JSON object on stdout; progress and logs go to
 stderr. An answer is a resource, or `"ok": false` with `error.code` and
 `error.message` ([errors.md](errors.md)).
 
@@ -75,7 +75,7 @@ ended (see Work report below).
 - `tests[].detail`: set when `result` is `runner_failed`, meaning the command
   could not start, the shell could not run it (exit 126 or 127: a program is
   missing or not executable), it timed out or was canceled. Its exit code
-  says nothing about the code. For a missing program, ask the user to run
+  says nothing about the code. For a missing program, run
   `redpact doctor`; a fresh worktree may also lack installed dependencies
   such as `node_modules`.
 - `warnings`: settings that work but should be written differently.
@@ -99,17 +99,18 @@ left it, a local merge runs the default tests on the merged code first and
 is refused if it broke a test that passes on the target; otherwise your full
 run is the evidence. For a pull request Redpact pushes only a branch that
 already holds `origin/<target>`; it merges that in itself only where
-`delivery.conflicts` is `review`. When the work may go
-out as a pull request, fetch origin and merge `origin/<target>` into your
-branch, resolve any conflicts and commit before `redpact test --full`, so
-the code people review on GitHub is the code your run tested. Never
-merge, push or otherwise deliver the work yourself, and never ask the
-runtime to.
+`delivery.conflicts` is `review`. When the user says
+the work goes out as a pull request, bring your branch up to date first: fetch
+origin, merge `origin/<target>` into your branch, resolve any conflicts and
+commit before `redpact test --full`, so
+the code people review on GitHub is the code your run tested. Unless the
+user directly asks you to, never merge your branch into its target, push it or
+otherwise deliver the work yourself. Never ask the runtime to.
 
 A person can also deliver a branch that has no report: its `delivery` then
 comes with `version` 0, and a local merge always tests the merged code first.
 
-What each delivery means:
+What each delivery means (`none` until a person asks for one):
 
 - `merging`: the merge is running on the commit the person asked for.
 - `merged`: the work is on `delivery.into`.
@@ -137,7 +138,7 @@ What each delivery means:
   it. A commit after that ends the merge with `stale`, so leave the code as
   it is while it is being merged. Changes that are not committed do not change
   the report and are never merged.
-- Never merge your own work, and never write to the data folder or call the
+- Never write to the data folder or call the
   runtime to change a report: merging is the person's decision.
 - A summary does not change the verdict. Do not submit one in place of
   fixing a failed test.
@@ -174,7 +175,8 @@ Show its `install` lines to the user; never run them yourself.
 ## Exploratory HTTP checks
 
 When you want a reviewable record of requests to a running application,
-run `redpact explore start "<question>"` in its worktree. Use
+run `redpact explore start "<question>"` in its worktree. Send requests only
+to the app under test on this machine, or to an address the user named. Use
 `redpact explore curl [options] URL` for each request you choose to record.
 It accepts a single HTTP(S) URL, method (`-X`), headers (`-H`), literal
 body (`-d`, `--data-raw`, `--json`) and response headers (`-i`).
@@ -186,7 +188,8 @@ JSON: its errors are plain text on stderr, and it exits 2 when the command
 was called wrongly (for example `curl` before `start`, or a URL that is not
 HTTP) and 1 when a recorded request failed.
 The Tests tab shows the session after refresh. Headers and query strings
-stay out of the record. Body previews can contain sensitive data.
+stay out of the record. Body previews can contain sensitive data, so
+do not record requests that return credentials or personal data.
 Continue to run the project's automated checks for the work report.
 
 ## The base branch app
@@ -200,7 +203,8 @@ until someone stops it. When the base branch moves, it prepares the new tip
 beside the running app and swaps them once the new one answers.
 
 - `redpact app` prints the app as it is now.
-- `redpact app start` asks for it and returns at once, usually `starting`;
+- `redpact app start` asks for it; do that when the user wants to see the app
+  or agrees, and tell them it keeps running. It returns at once, usually `starting`;
   run `redpact app` again until `state` is `running` or `failed`. A build
   takes as long as the repository's build. A person may have started it
   already; starting it again does no harm and retries a failed commit.
