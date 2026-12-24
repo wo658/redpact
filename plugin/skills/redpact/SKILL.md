@@ -30,9 +30,9 @@ a running Redpact and prints:
 ```
 
 - **`redpact` is not found**: the app this skill drives is not on this
-  machine. Follow [references/install.md](references/install.md): with the
-  user's yes it takes you from installing the app to the first test run, and
-  it says how to go on after a no.
+  machine. Follow [references/install.md](references/install.md): it lists
+  what the user should know before deciding, takes you, with their yes, from
+  installing the app to the first test run, and says how to go on after a no.
 - **`context` is an unknown command, or `contract` is below 2**: the
   installed Redpact is older than this skill. See
   [references/install.md](references/install.md#an-installed-redpact-that-is-too-old).
