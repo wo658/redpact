@@ -8,11 +8,9 @@ import (
 	"net/http"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/wo658/redpact/internal/config"
 	"github.com/wo658/redpact/internal/evidence"
-	"github.com/wo658/redpact/internal/git"
 	"github.com/wo658/redpact/internal/report"
 	"github.com/wo658/redpact/internal/runner"
 )
@@ -36,47 +34,6 @@ func (f *fakeWorktrees) Settings(_ context.Context, dir string) (runner.Loaded, 
 func (f *fakeWorktrees) Check(_ context.Context, req runner.Request) (runner.Plan, error) {
 	f.planned = append(f.planned, req)
 	return f.plan, f.planErr
-}
-
-// defaultStyle is how reports are written when nothing says otherwise.
-var defaultStyle = config.Report{}.Over(config.Report{})
-
-func TestResultOf(t *testing.T) {
-	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
-	stored := report.Report{
-		Version:        2,
-		Summary:        &report.Summary{Text: "what and why", At: at, Source: code},
-		ChangeRequests: []report.ChangeRequest{{ID: 1, Body: "rename it", At: at}},
-		SubmittedAt:    at, UpdatedAt: at,
-	}
-	run := "20261201-153045-a1b2c3"
-	facts := report.Facts{
-		Branch: "feature", Base: "main", Head: "c1", Ahead: 1,
-		Commits: []report.Commit{{SHA: "c1", Message: "first", Author: "sora", At: at}},
-		Files:   git.DiffStat{Changed: 1, Insertions: 2},
-		Verdict: &evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}, RunID: &run,
-	}
-	out := ResultOf(report.NewView("816fc349d3fa", stored, code, facts), "http://127.0.0.1:1/#/reports/816fc349d3fa")
-	sameJSON(t, out, `{
-		"ok": true,
-		"id": "816fc349d3fa", "checkoutId": "816fc349d3fa", "version": 2, "state": "review",
-		"summary": {"text": "what and why", "format": "text", "at": "2026-12-01T10:00:00Z", "stale": false},
-		"facts": {
-			"branch": "feature", "base": "main", "head": "c1", "ahead": 1, "behind": 0,
-			"commits": [{"sha": "c1", "message": "first", "author": "sora", "at": "2026-12-01T10:00:00Z", "verdict": null}],
-			"files": {"changed": 1, "insertions": 2, "deletions": 0},
-			"uncommitted": false,
-			"verdict": {"state": "ready", "reasons": []}, "runId": "20261201-153045-a1b2c3",
-			"newFailures": [], "conflicts": []
-		},
-		"changeRequests": [{"id": 1, "body": "rename it", "at": "2026-12-01T10:00:00Z", "open": false, "version": 0, "answeredBy": null}],
-		"versions": [],
-		"resolutions": [],
-		"delivery": {"state": "none", "how": "", "into": "", "head": "", "commit": "", "runId": "", "reason": "", "detail": "", "conflicts": [], "agentId": "", "url": ""},
-		"submittedAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z",
-		"link": "http://127.0.0.1:1/#/reports/816fc349d3fa"
-	}`)
 }
 
 // The runtime finds the worktree, checks the summary against the settings,

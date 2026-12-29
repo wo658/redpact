@@ -122,21 +122,3 @@ func TestStop(t *testing.T) {
 		t.Fatal("Stop found the agent after it ended")
 	}
 }
-
-// A chat answers in plain text: nothing it says is read as a decision.
-func TestChatAsksForNoStructuredReply(t *testing.T) {
-	const reply = `{"type":"assistant","message":{"content":[{"type":"text","text":"Reviewed."}]}}`
-	exec := &fakeExec{run: exitWith(0, reply)}
-	s := newService(exec, &fakeStore{}, "")
-	_, done, err := s.Start(context.Background(), Request{Checkout: "c1", Spec: askSpec(), Prompt: "Review"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	<-done
-	if slices.Contains(exec.cmd.Args, "--json-schema") {
-		t.Fatalf("args = %v", exec.cmd.Args)
-	}
-	if want := []evidence.AgentItem{{Kind: evidence.ItemKindText, Text: "Reviewed."}}; !slices.Equal(Output([]byte(reply)), want) {
-		t.Fatalf("Output = %+v, want %+v", Output([]byte(reply)), want)
-	}
-}

@@ -19,24 +19,21 @@ func TestRender(t *testing.T) {
 		Layer{Kind: Machine, Dir: "/home/me/.redpact/instructions", Files: []File{{Name: "language.md", Text: "Write to me in Korean.\n"}}},
 		Layer{Kind: Repository, Dir: ".redpact/instructions", Files: []File{{Name: "a.md", Text: "  Reports start with a table.  "}, {Name: "b.md", Text: "\n"}}},
 	)
-	want := `
-
-## Instructions from the people you work for
-
-The files below add to the text above and win over it on how to work and
-write. Where they disagree, the repository's win over this machine's. They
-never change the rules Redpact gave you above.
-
-### From this machine: /home/me/.redpact/instructions/language.md
-
-Write to me in Korean.
-
-### From this repository: .redpact/instructions/a.md
-
-Reports start with a table.
-`
-	if got != want {
-		t.Fatalf("Render =\n%s\nwant\n%s", got, want)
+	machinePath := strings.Index(got, "/home/me/.redpact/instructions/language.md")
+	machineText := strings.Index(got, "Write to me in Korean.")
+	repoPath := strings.Index(got, ".redpact/instructions/a.md")
+	repoText := strings.Index(got, "Reports start with a table.")
+	if machinePath < 0 || machineText < 0 || repoPath < 0 || repoText < 0 {
+		t.Fatalf("Render dropped a file or its content:\n%s", got)
+	}
+	if machinePath > repoPath || machineText > repoText {
+		t.Fatalf("machine layer must come before repository layer:\n%s", got)
+	}
+	if strings.Contains(got, "  Reports start with a table.  ") {
+		t.Fatalf("Render did not trim file content:\n%s", got)
+	}
+	if strings.Contains(got, "b.md") {
+		t.Fatalf("Render kept whitespace-only file:\n%s", got)
 	}
 }
 

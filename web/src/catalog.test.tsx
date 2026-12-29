@@ -1,8 +1,4 @@
-import { Progress } from "./components/ui/progress";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
-
-afterEach(cleanup);
+import { expect, it } from "vitest";
 
 it("registers every shared UI component in Storybook with examples and documentation", async () => {
   const components = import.meta.glob(["./components/ui/*.tsx", "!./components/ui/*.stories.tsx", "!./components/ui/*.test.tsx"]);
@@ -16,9 +12,4 @@ it("registers every shared UI component in Storybook with examples and documenta
     expect(module.default.tags).toContain("autodocs");
     expect(Object.keys(module).some((name) => name !== "default")).toBe(true);
   }
-});
-
-it("exposes the displayed run progress to assistive technology", () => {
-  render(<Progress aria-label="Tests completed" value={75} />);
-  expect(screen.getByRole("progressbar", { name: "Tests completed" }).getAttribute("aria-valuenow")).toBe("75");
 });

@@ -461,6 +461,11 @@ type baseObserver struct{ rec *recorder }
 // RunID is the run the base commands are recorded in.
 func (o baseObserver) RunID() string { return o.rec.id }
 
+var (
+	_ RunIDer = (*recorder)(nil)
+	_ RunIDer = baseObserver{}
+)
+
 func (o baseObserver) TestStarted(name, command string) {
 	o.rec.TestStarted(evidence.BaseLog(name), command)
 }

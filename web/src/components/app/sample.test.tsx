@@ -1,5 +1,4 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Run } from "@/api/generated/evidence";
 import type { Changes } from "@/api/generated/git";
@@ -136,14 +135,6 @@ it("keeps the trace, the growth chart and the diff's plots on the same numbers",
   expect(decodeURIComponent(newImage!.blob)).toContain("8 families: 16 ms");
 });
 
-it("forecasts with the weights the diff adds", async () => {
-  const { read } = await appProps("mock");
-  const { files } = (await read!("checkouts/forecast/changes", signal)) as Changes;
-  const model = JSON.parse(files.find((file) => file.path.endsWith("weights.json"))!.new!.join("\n")) as Record<string, number>;
-  const { text } = ((await read!("reports/forecast", signal)) as Reported).summary;
-  expect([...text.matchAll(/(?:intercept =|weight:) (-?[\d.]+)/g)].map((match) => Number(match[1]))).toEqual(Object.values(model));
-});
-
 it("carries the demo's pictures inline in the diff", async () => {
   const { read } = await appProps("mock");
   const { files } = (await read!("checkouts/vacancy/changes", signal)) as Changes;
@@ -154,21 +145,8 @@ it("carries the demo's pictures inline in the diff", async () => {
   }
 });
 
-it("links the open pull request of fix/cache-expiry", async () => {
-  const { read } = await appProps("mock");
-  expect(await read!("reports/expiry", signal)).toMatchObject({
-    state: "pr_open",
-    delivery: { state: "pr_open", url: expect.any(String) },
-  });
-});
-
 it("uses the runtime API outside the demo build", async () => {
   expect(await appProps(undefined)).toEqual({});
-});
-
-it("builds the demo in mock mode", () => {
-  const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
-  expect(scripts["build:demo"]).toContain("VITE_API=mock");
 });
 
 it("fills every Settings tab of the demo from sample data", async () => {

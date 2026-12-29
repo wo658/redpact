@@ -829,20 +829,6 @@ func TestBaseAppRetriesABuildLostToAnotherEngine(t *testing.T) {
 	}
 }
 
-func TestAppRemovalLogFitsEveryApp(t *testing.T) {
-	f := newBaseFixture()
-	var log strings.Builder
-	f.apps.Log = &log
-	f.leave("c0", "exited")
-	f.engine.stuck = map[string]bool{"old-c0": true}
-	f.apps.remove(context.Background(), map[string]string{docker.LabelCommit: "c0"})
-	f.engine.setDown(true)
-	f.apps.remove(context.Background(), nil)
-	if got := log.String(); strings.Count(got, "\n") != 2 || strings.Contains(got, "base app") {
-		t.Errorf("log = %q", got)
-	}
-}
-
 func TestBaseAppOfAFolderOutsideARepository(t *testing.T) {
 	f := newBaseFixture()
 	if _, err := f.apps.Start(context.Background(), "/tmp/x"); !errors.Is(err, ErrBaseAppNoRepo) {

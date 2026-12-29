@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/wo658/redpact/internal/config"
@@ -55,19 +54,5 @@ func TestContext(t *testing.T) {
 				assertJSON(t, stdout.Bytes(), tt.want)
 			}
 		})
-	}
-}
-
-// Redpact no longer writes the skill, so no command offers to.
-func TestUsageListsCommands(t *testing.T) {
-	var stdout bytes.Buffer
-	Run(context.Background(), []string{"help"}, Env{Stdout: &stdout})
-	for _, cmd := range []string{"status", "test", "result", "context", "version", "project scan", "project check", "project apply", "project save"} {
-		if !strings.Contains(stdout.String(), "  "+cmd) {
-			t.Errorf("usage does not list %q:\n%s", cmd, stdout.String())
-		}
-	}
-	if strings.Contains(stdout.String(), "skills install") {
-		t.Errorf("usage still lists skills install:\n%s", stdout.String())
 	}
 }

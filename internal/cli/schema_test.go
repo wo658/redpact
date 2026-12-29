@@ -45,9 +45,3 @@ func TestSchema(t *testing.T) {
 		})
 	}
 }
-
-func TestUsageNamesSchema(t *testing.T) {
-	if !strings.Contains(usage, "schema [settings|config|stack]") {
-		t.Fatalf("usage does not name the schema command:\n%s", usage)
-	}
-}

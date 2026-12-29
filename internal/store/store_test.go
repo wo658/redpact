@@ -47,9 +47,12 @@ func TestSaveAndLoadRun(t *testing.T) {
 	if !reflect.DeepEqual(got, run) {
 		t.Fatalf("LoadRun = %+v, want %+v", got, run)
 	}
-	leftovers, _ := filepath.Glob(filepath.Join(s.Dir, "runs", run.ID, "*.tmp*"))
-	if len(leftovers) != 0 {
-		t.Fatalf("temporary files left behind: %v", leftovers)
+	entries, err := os.ReadDir(filepath.Join(s.Dir, "runs", run.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "run.json" {
+		t.Fatalf("unexpected files in run directory: %v", entries)
 	}
 }
 

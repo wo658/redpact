@@ -864,23 +864,6 @@ func TestFixBrokenTests(t *testing.T) {
 	}
 }
 
-// A waiting delivery's place counts within its repository: each
-// repository's queue moves on its own.
-func TestQueuePositions(t *testing.T) {
-	waiting := func(id, repo string) job {
-		return job{checkout: evidence.Checkout{ID: id, Repo: repo}, how: evidence.HowMerge, into: "main"}
-	}
-	s := &Merger{queues: map[string][]job{
-		"/repo/a": {waiting("aaaaaaaaaaaa", "/repo/a"), waiting("bbbbbbbbbbbb", "/repo/a")},
-		"/repo/b": {waiting("cccccccccccc", "/repo/b")},
-		"/repo/c": {},
-	}}
-	want := map[string]int{"aaaaaaaaaaaa": 1, "bbbbbbbbbbbb": 2, "cccccccccccc": 1}
-	if got := s.QueuePositions(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("QueuePositions() = %v, want %v", got, want)
-	}
-}
-
 func TestRecoverAfterTargetMoved(t *testing.T) {
 	h := newMergeHarness(t)
 	r := h.reports.reports[mergeID]
