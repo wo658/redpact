@@ -32,7 +32,14 @@ merge that did not land and no new summary has answered yet, and
 - `result`: `passed` when every selected test passed, otherwise `failed`.
 - `scope`: `change` (the tests your changes touch), `full` (every default
   test) or `named`. A change run that cannot tell what is touched runs as
-  `full` and says why in `escalated`. `skipped[]` lists the tests it left out.
+  `full` and says why in `escalated`: `unmatched_change` (a changed file
+  matches no test's `paths`), `settings_changed` (the test settings changed)
+  or `no_base`. `skipped[]` lists the tests it left out with a `reason`:
+  `unaffected` (no changed file matches its `paths`) or `not_default` (your
+  changes match its `paths`, but only `redpact test <name>` runs it, not even
+  a full run: run it, and tell the user its result. One refused with
+  `not_supported` cannot run yet: tell the user that nothing tested those
+  changes).
 - `verdict.state`: `ready`, `blocked`, `stale` or `unverified`.
   `verdict.reasons` explains anything but `ready`: `new_failures` (a command or case
   newly fails here), `conflict` (the branch does not
@@ -41,12 +48,17 @@ merge that did not land and no new summary has answered yet, and
   test did not run to its end), `not_compared` (a failure could not be
   compared with the base branch), `flaky` (a test failed that has also passed
   on this same code) or `source_changed` (the code changed while the tests
-  ran: run again without editing meanwhile) or `partial` (not a full run).
+  ran: run again without editing meanwhile), `settings_changed` (the test
+  settings changed after the run was asked for, even if Git does not track
+  them: run again) or
+  `partial` (not a full run).
 - `tests[]`: one entry per test with `name`, `command`, `result`, `exitCode`
   and `durationMs`.
 - `tests[].state`: what the result means next to the base branch. Redpact
   runs each failed command on the base branch too (its log is on stderr as
-  `<name>@base`) and remembers earlier results on the same code:
+  `<name>@base`) and remembers earlier results on the same code. Results
+  count together only when the test's environment, services, workspace and
+  local values were the same as well:
   - `healthy`: passed.
   - `new_failure`: the base command passed or a failed case is new.
     Fix the new failure.

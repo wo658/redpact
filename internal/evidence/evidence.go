@@ -64,8 +64,11 @@ type Info struct {
 	// Escalated says why a change run became a full run.
 	Escalated config.Escalation `json:"escalated,omitempty"`
 	// MergeBase is the commit the changes were counted from.
-	MergeBase string        `json:"mergeBase,omitempty"`
-	Skipped   []config.Skip `json:"skipped,omitempty"`
+	MergeBase string `json:"mergeBase,omitempty"`
+	// Settings is config.TestsDigest of the settings the run used; empty when
+	// they changed while it was queued and in records made before it was kept.
+	Settings string        `json:"settings,omitempty"`
+	Skipped  []config.Skip `json:"skipped,omitempty"`
 	// Warnings point out settings that work but should change.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -95,6 +98,11 @@ type Test struct {
 	// Runs counts this command's finished results on this same code, this
 	// one included: the more, the more the state can be trusted.
 	Runs int `json:"runs,omitempty"`
+	// Conditions is a digest of what decides the result besides the code and
+	// the command: the test's environment, its services, the workspace and
+	// the local values. Only results under the same conditions are repeats of
+	// each other. Empty in records made before it was kept.
+	Conditions string `json:"conditions,omitempty"`
 	// Base is the same command's result on the base branch, set when a
 	// failure was compared.
 	Base *BaseTest `json:"base,omitempty"`
@@ -206,9 +214,10 @@ func (s SourceState) Same(o SourceState) bool {
 	return s.Commit == o.Commit && s.Changes == o.Changes
 }
 
-// Tally counts how often a command passed and failed on one tree among
-// runs. Commands that did not run to their end are left out.
-func Tally(runs []Run, tree, name, command string) (passes, fails int) {
+// Tally counts how often a command passed and failed on one tree under the
+// same conditions among runs: a failure before a missing value was set says
+// nothing about how steady the test is. Commands that did not run to their end are left out.
+func Tally(runs []Run, tree, name, command, conditions string) (passes, fails int) {
 	if tree == "" {
 		return 0, 0
 	}
@@ -220,7 +229,7 @@ func Tally(runs []Run, tree, name, command string) (passes, fails int) {
 			continue
 		}
 		for _, t := range run.Tests {
-			if t.Name != name || t.Command != command {
+			if t.Name != name || t.Command != command || t.Conditions != conditions {
 				continue
 			}
 			switch t.Result {

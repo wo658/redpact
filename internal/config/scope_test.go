@@ -120,7 +120,7 @@ func TestSelect(t *testing.T) {
 			},
 		},
 		{
-			name:      "a file only a non-default test claims is not unmatched",
+			name:      "a file only a non-default test claims is not unmatched, and the run names that test",
 			asked:     ScopeChange,
 			changes:   known("docs/guide.md"),
 			wantScope: ScopeChange,
@@ -128,6 +128,44 @@ func TestSelect(t *testing.T) {
 			wantSkipped: []Skip{
 				{Name: "unit", Reason: Unaffected},
 				{Name: "web", Reason: Unaffected},
+				{Name: "extra", Reason: NotDefault},
+			},
+		},
+		{
+			name:      "a full run names the non-default test the changes touch",
+			asked:     ScopeFull,
+			changes:   known("docs/guide.md"),
+			wantScope: ScopeFull,
+			wantRan: []ran{
+				{Name: "unit", Command: "go test ./..."},
+				{Name: "web", Command: "npm run check"},
+				{Name: "lint", Command: "golangci-lint run"},
+			},
+			wantSkipped: []Skip{{Name: "extra", Reason: NotDefault}},
+		},
+		{
+			name:          "an escalated run names it too",
+			asked:         ScopeChange,
+			changes:       known("docs/guide.md", "README.md"),
+			wantScope:     ScopeFull,
+			wantEscalated: EscalationUnmatchedChange,
+			wantRan: []ran{
+				{Name: "unit", Command: "go test ./..."},
+				{Name: "web", Command: "npm run check"},
+				{Name: "lint", Command: "golangci-lint run"},
+			},
+			wantSkipped: []Skip{{Name: "extra", Reason: NotDefault}},
+		},
+		{
+			name:          "settings changed outside Git run everything",
+			asked:         ScopeChange,
+			changes:       Changes{Base: "abc", Files: []string{"web/a.ts"}, Settings: true},
+			wantScope:     ScopeFull,
+			wantEscalated: EscalationSettingsChanged,
+			wantRan: []ran{
+				{Name: "unit", Command: "go test ./..."},
+				{Name: "web", Command: "npm run check"},
+				{Name: "lint", Command: "golangci-lint run"},
 			},
 		},
 		{

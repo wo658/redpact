@@ -37,14 +37,15 @@ var rank = map[Group]int{GroupNeedsYou: 0, GroupBlocked: 1, GroupInProgress: 2, 
 type Kind string
 
 const (
-	KindNewFailures   Kind = "new_failures"
-	KindConflict      Kind = "conflict"
-	KindBaseMoved     Kind = "base_moved"
-	KindSourceChanged Kind = "source_changed"
-	KindNotRun        Kind = "not_run"
-	KindNotCompared   Kind = "not_compared"
-	KindFlaky         Kind = "flaky"
-	KindPartial       Kind = "partial"
+	KindNewFailures     Kind = "new_failures"
+	KindConflict        Kind = "conflict"
+	KindBaseMoved       Kind = "base_moved"
+	KindSourceChanged   Kind = "source_changed"
+	KindSettingsChanged Kind = "settings_changed"
+	KindNotRun          Kind = "not_run"
+	KindNotCompared     Kind = "not_compared"
+	KindFlaky           Kind = "flaky"
+	KindPartial         Kind = "partial"
 	// KindBaseFailures: tests that fail here also fail on the base branch.
 	KindBaseFailures Kind = "base_failures"
 	// KindUncommitted: the worktree holds changes no commit has.

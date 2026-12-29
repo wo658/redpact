@@ -96,7 +96,7 @@ func (s Recorder) Test(ctx context.Context, req RecordRequest) (evidence.Run, er
 // Queue checks a request, gives the run its IDs and saves it as queued.
 // Requests that cannot run return a *Error and leave no record.
 func (s Recorder) Queue(ctx context.Context, req RecordRequest) (evidence.Run, error) {
-	plan, err := s.Runner.Check(ctx, Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope})
+	plan, err := s.Runner.Check(ctx, Request{Dir: req.Dir, Names: req.Names, Scope: req.Scope, FullRunSettings: s.fullRunSettings})
 	if err != nil {
 		return evidence.Run{}, err
 	}
@@ -113,6 +113,21 @@ func (s Recorder) Queue(ctx context.Context, req RecordRequest) (evidence.Run, e
 	}
 	s.publish(evidence.Event{Type: evidence.RunQueued, RunID: run.ID, CheckoutID: run.CheckoutID})
 	return run, nil
+}
+
+// fullRunSettings returns the settings digest of the last full run of the
+// worktree at root, "" when none recorded it. The merge manager's runs carry a
+// checkout's ID but ran elsewhere.
+func (s Recorder) fullRunSettings(root string) string {
+	if s.Records == nil {
+		return ""
+	}
+	for _, run := range s.Records.Latest(evidence.CheckoutID(root), 0) {
+		if run.Settings != "" && run.Status == evidence.StatusFinished && run.Scope == config.ScopeFull && run.Purpose != evidence.PurposeMerge {
+			return run.Settings
+		}
+	}
+	return ""
 }
 
 // Execute runs a queued run and saves it as it starts and when it ends. The
@@ -136,6 +151,8 @@ func (s Recorder) ExecuteOn(ctx context.Context, run evidence.Run, env []string,
 		run.StartedAt = s.Clock.Now().UTC()
 		run.FinishedAt = run.StartedAt
 		run.Result = evidence.ResultFailed
+		// Nothing ran, so it is no full run of any settings.
+		run.Settings = ""
 		run.Warnings = append(run.Warnings, err.Error())
 		for i := range run.Tests {
 			run.Tests[i].Status = evidence.StatusFinished
@@ -182,6 +199,7 @@ func (s Recorder) newRun(plan Plan) (evidence.Run, error) {
 		Escalated:  plan.Escalated,
 		MergeBase:  plan.MergeBase,
 		Skipped:    plan.Skipped,
+		Settings:   plan.Settings,
 	}, Tests: []evidence.Test{}}
 	for _, def := range plan.Tests {
 		run.Tests = append(run.Tests, evidence.Test{
@@ -204,6 +222,12 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 	run.Status = evidence.StatusRunning
 	run.StartedAt = s.Clock.Now().UTC()
 	run.Source = &evidence.Source{Start: start}
+	// The run keeps the tests it picked when it was queued. With other
+	// settings by now it covers neither version, so it names none.
+	resettled := run.Settings != plan.Settings
+	if resettled {
+		run.Settings = ""
+	}
 	ref, err := s.baseRef(ctx, plan.Root, base)
 	if err != nil {
 		run.Warnings = append(run.Warnings, fmt.Sprintf("cannot read the base branch: %v", err))
@@ -259,7 +283,7 @@ func (s Recorder) execute(ctx context.Context, run evidence.Run, plan Plan, env 
 		c.history = s.Records.Latest("", 0)
 	}
 
-	facts := evidence.Facts{SourceChanged: changed, Partial: sc != config.ScopeFull}
+	facts := evidence.Facts{SourceChanged: changed, SettingsChanged: resettled, Partial: sc != config.ScopeFull}
 	if s.Base != nil && run.Status == evidence.StatusFinished {
 		conflicts, err := s.Base.Conflicts(ctx, plan.Root, ref)
 		if err != nil {
@@ -359,7 +383,7 @@ func (s Recorder) compare(ctx context.Context, c *comparison, plan Plan, runs []
 // judge gives a test that ran to its end its state, counts it in facts and
 // returns a warning when its state deserves one.
 func (c comparison) judge(t *evidence.Test, tr TestRun, durations map[string]int64, facts *evidence.Facts) string {
-	passes, fails := evidence.Tally(c.history, c.tree, tr.Name, tr.Command)
+	passes, fails := evidence.Tally(c.history, c.tree, tr.Name, tr.Command, tr.Conditions)
 	if tr.Status == Failed {
 		fails++
 	} else {
@@ -474,6 +498,7 @@ func testOf(tr TestRun, durationMs int64) evidence.Test {
 		Mode:       tr.Mode,
 		Command:    tr.Command,
 		Narrowed:   tr.Narrowed,
+		Conditions: tr.Conditions,
 		Status:     evidence.StatusFinished,
 		Result:     string(tr.Status),
 		ExitCode:   &code,

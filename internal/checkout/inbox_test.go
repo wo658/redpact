@@ -314,6 +314,7 @@ func TestKindPerVerdictReason(t *testing.T) {
 		{evidence.ReasonConflict, KindConflict},
 		{evidence.ReasonBaseMoved, KindBaseMoved},
 		{evidence.ReasonSourceChanged, KindSourceChanged},
+		{evidence.ReasonSettingsChanged, KindSettingsChanged},
 		{evidence.ReasonNotRun, KindNotRun},
 		{evidence.ReasonNotCompared, KindNotCompared},
 		{evidence.ReasonFlaky, KindFlaky},

@@ -198,17 +198,22 @@ export const EscalationUnmatchedChange = "unmatched_change";
 export const EscalationNoBase = "no_base";
 export type Escalation = typeof EscalationSettingsChanged | typeof EscalationUnmatchedChange | typeof EscalationNoBase;
 /**
- * Unaffected is the reason a test was skipped: no changed file matched its
- * paths.
+ * Unaffected: no changed file matched its paths.
  */
 export const Unaffected = "unaffected";
+/**
+ * NotDefault: a changed file matched its paths, but it is not among the
+ * default tests, so only a run that names it covers that change.
+ */
+export const NotDefault = "not_default";
 /**
  * SettingsFile is where a repository keeps its Redpact settings, relative to
  * the worktree root.
  */
 export const SettingsFile = ".redpact/settings.json";
 /**
- * Skip is a default test a change run left out.
+ * Skip is a test a run left out: a default test a change run did not need,
+ * or one the changes touch that is not a default test.
  */
 export interface Skip {
   name: string;
@@ -226,6 +231,12 @@ export interface Changes {
    * Files are slash-separated paths relative to the worktree root.
    */
   Files: string[];
+  /**
+   * Settings is true when the settings are known to differ from those of
+   * the worktree's last full run. Files cannot tell when people keep the
+   * settings out of Git.
+   */
+  Settings: boolean;
 }
 /**
  * Selection is what a run will run.

@@ -547,6 +547,11 @@ export interface Info {
    * MergeBase is the commit the changes were counted from.
    */
   mergeBase?: string;
+  /**
+   * Settings is config.TestsDigest of the settings the run used; empty when
+   * they changed while it was queued and in records made before it was kept.
+   */
+  settings?: string;
   skipped?: config.Skip[];
   /**
    * Warnings point out settings that work but should change.
@@ -586,6 +591,13 @@ export interface Test {
    * one included: the more, the more the state can be trusted.
    */
   runs?: number /* int */;
+  /**
+   * Conditions is a digest of what decides the result besides the code and
+   * the command: the test's environment, its services, the workspace and
+   * the local values. Only results under the same conditions are repeats of
+   * each other. Empty in records made before it was kept.
+   */
+  conditions?: string;
   /**
    * Base is the same command's result on the base branch, set when a
    * failure was compared.
@@ -704,6 +716,11 @@ export const ReasonBaseMoved = "base_moved";
  */
 export const ReasonSourceChanged = "source_changed";
 /**
+ * ReasonSettingsChanged: the settings that decide the tests differ from
+ * those the run used.
+ */
+export const ReasonSettingsChanged = "settings_changed";
+/**
  * ReasonNotRun: a command did not run to its end.
  */
 export const ReasonNotRun = "not_run";
@@ -720,7 +737,7 @@ export const ReasonFlaky = "flaky";
  * not evidence for a merge.
  */
 export const ReasonPartial = "partial";
-export type Reason = typeof ReasonNewFailures | typeof ReasonConflict | typeof ReasonBaseMoved | typeof ReasonSourceChanged | typeof ReasonNotRun | typeof ReasonNotCompared | typeof ReasonFlaky | typeof ReasonPartial;
+export type Reason = typeof ReasonNewFailures | typeof ReasonConflict | typeof ReasonBaseMoved | typeof ReasonSourceChanged | typeof ReasonSettingsChanged | typeof ReasonNotRun | typeof ReasonNotCompared | typeof ReasonFlaky | typeof ReasonPartial;
 /**
  * TestState says what one command's result means next to the base branch.
  */
@@ -739,6 +756,11 @@ export interface Facts {
    * start and the end of the run, so the results may not match the code.
    */
   SourceChanged: boolean;
+  /**
+   * SettingsChanged is true when the settings changed between picking the
+   * tests and running them, so the run covers neither version.
+   */
+  SettingsChanged: boolean;
   /**
    * NotRun is true when a command did not run to its end.
    */
@@ -772,6 +794,10 @@ export interface Moved {
    * Source: the worktree holds other code than the run tested.
    */
   Source: boolean;
+  /**
+   * Settings: the settings that decide the tests are not the run's.
+   */
+  Settings: boolean;
   /**
    * Base: the base branch is at another commit than during the run.
    */

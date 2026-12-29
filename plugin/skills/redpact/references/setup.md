@@ -408,7 +408,9 @@ Schema, every key with its type and default, for this version.
 - `paths`: optional globs of the files the test checks, relative to the
   worktree root (`"web/**"`, `"**/*.go"`). `redpact test` skips the test when
   no changed file matches. Without it the test always runs. A changed file
-  that matches no test's `paths` runs every test.
+  that matches no test's `paths` runs every default test. One that matches
+  only a test outside `default` does not run it: the answer lists that test in
+  `skipped` as `not_default`.
 - `changeCommand`: optional command `redpact test` runs instead of `command`
   so the project's tool runs only the cases the changes touch, for example
   `./node_modules/.bin/vitest run --changed $REDPACT_BASE`. It must exit 0 when no case is

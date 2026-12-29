@@ -390,6 +390,57 @@ func TestVerdictFollowsTheWorktree(t *testing.T) {
 	}
 }
 
+// Settings kept out of Git change without the code changing, so a verdict is
+// checked against the settings its run used as well.
+func TestVerdictFollowsTheSettings(t *testing.T) {
+	code := evidence.SourceState{Commit: "c1", Tree: "t1"}
+	ready := evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}
+	stale := evidence.Verdict{State: evidence.StateStale, Reasons: []evidence.Reason{evidence.ReasonSettingsChanged}}
+	tests := []struct {
+		name string
+		// used is what the run recorded, now what the worktree has.
+		used, now string
+		err       error
+		sourceErr error
+		want      evidence.Verdict
+	}{
+		{name: "the same settings", used: "s1", now: "s1", want: ready},
+		{name: "other settings", used: "s1", now: "s2", want: stale},
+		{name: "settings that cannot be read", used: "s1", err: errors.New("gone"), want: stale},
+		{name: "a run from before settings were recorded", now: "s2", want: ready},
+		{name: "a worktree that cannot be read keeps its verdict", used: "s1", now: "s2", sourceErr: errors.New("gone"), want: ready},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fg := &fakeGit{
+				branches:   map[string]string{"/wt/a": "feature"},
+				source:     map[string]evidence.SourceState{"/wt/a": code},
+				sourceErr:  tt.sourceErr,
+				baseCommit: "b1",
+			}
+			finished := run("r1", "aaaaaaaaaaaa", "/wt/a", evidence.StatusFinished, t0)
+			finished.Source = &evidence.Source{Start: &code, End: &code}
+			finished.Base = &evidence.BaseRef{Branch: "main", Commit: "b1"}
+			finished.Settings = tt.used
+			r := New(fg, fakeClock{})
+			r.UseSettings(func(root, repo string) (string, error) {
+				if root != "/wt/a" || repo == "" {
+					t.Errorf("settings of %q in %q, want the worktree and its repository", root, repo)
+				}
+				return tt.now, tt.err
+			})
+			r.Load(context.Background(), []evidence.Run{finished})
+			got, _ := r.Get("aaaaaaaaaaaa")
+			if got.Verdict == nil || !reflect.DeepEqual(*got.Verdict, tt.want) {
+				t.Fatalf("Get verdict = %+v, want %+v", got.Verdict, tt.want)
+			}
+			if list := r.List(); !reflect.DeepEqual(*list[0].Verdict, tt.want) {
+				t.Fatalf("List verdict = %+v, want %+v", list[0].Verdict, tt.want)
+			}
+		})
+	}
+}
+
 // Ahead and behind are counted when the checkout is read, so a commit made
 // after the last run shows.
 func TestDivergenceIsReadFresh(t *testing.T) {

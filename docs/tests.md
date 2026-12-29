@@ -18,7 +18,11 @@ way. You can run the same commands yourself, from inside a worktree.
 A change run decides what is touched from each test's `paths`. A test
 without `paths` always runs, and a changed file that matches no test's
 `paths` makes the run a full run. When a change run cannot tell what is
-touched, it runs as a full run and says why.
+touched, it runs as a full run and says why. Test settings changed since
+the worktree's last full run do that too, even when Git does not track them.
+
+A test outside the `default` list runs only when it is named. When a change
+matches its `paths`, the run lists it under `skipped` as `not_default`.
 
 ## Pass or fail is the exit code
 
@@ -43,7 +47,7 @@ Each test then gets a state:
 | `healthy` | Passed. |
 | `new_failure` | The base command passed or a failed case is new. |
 | `broken_on_base` | The failure is accounted for on the base branch and does not block the change. |
-| `flaky` | Has both passed and failed on this same code. |
+| `flaky` | Has both passed and failed on this same code, with the same environment, services, workspace and local values. |
 | `not_compared` | The failure could not be compared with the base branch. |
 
 When the same command fails on two different source trees, Redpact compares
@@ -59,12 +63,12 @@ Every run ends in one verdict for the worktree:
 | --- | --- |
 | `ready` | A full run passed, or failed only on tests that are broken on the base branch too, and the branch merges cleanly. |
 | `blocked` | A test is a new failure, or the branch does not merge into the base branch cleanly. |
-| `unverified` | Something is unknown: a test did not run to its end, a failure could not be compared, a test is flaky, the code changed during the run, or the run was not a full run. |
-| `stale` | The worktree's code or the base branch moved after the run. |
+| `unverified` | Something is unknown: a test did not run to its end, a failure could not be compared, a test is flaky, the code changed during the run, the test settings changed while it was queued, or the run was not a full run. |
+| `stale` | The worktree's code, its test settings (even when Git does not track them) or the base branch changed after the run. |
 
 `verdict.reasons` lists why a verdict is not `ready`: `new_failures`,
 `conflict`, `not_run`, `not_compared`, `flaky`, `source_changed`,
-`partial` or `base_moved`.
+`settings_changed`, `partial` or `base_moved`.
 
 The verdict belongs to the code that was tested. Committing the tested
 changes as they are keeps it; any other edit makes it stale, and a new
