@@ -1,5 +1,7 @@
 import { LineCounts } from "./line-counts";
 import { SourceCode } from "./source-code";
+import { isMarkdown, MarkdownPreview } from "./markdown-preview";
+import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/alert";
 import { useMemo, useState } from "react";
 import { Cloud, GitBranch } from "lucide-react";
@@ -308,6 +310,7 @@ function CommitChanges({
 export function FileViewer({ read, path }: RepositoryView) {
   const tree = useResource<Tree>(read, path + "/tree", 0);
   const [picked, pick] = useState("");
+  const [source, setSource] = useState(false);
   const files = tree.data?.paths ?? [];
   const file = files.includes(picked) ? picked : files[0];
   const content = useResource<File>(read, file ? path + "/files/" + file.split("/").map(encodeURIComponent).join("/") : "", 0);
@@ -323,14 +326,23 @@ export function FileViewer({ read, path }: RepositoryView) {
   return (
     <CommitFiles entries={files} selected={file} onSelect={pick} truncated={tree.data.truncated}>
       <section aria-label="File contents" className="min-w-0 rounded-lg border">
-        <h3 className="truncate border-b bg-muted/40 px-3 py-2 text-xs font-medium" title={file}>
-          {file}
-        </h3>
+        <div className="flex h-9 items-center gap-2 border-b bg-muted/40 px-3">
+          <h3 className="min-w-0 flex-1 truncate text-xs font-medium" title={file}>
+            {file}
+          </h3>
+          {isMarkdown(file) && !!content.data?.lines?.length && (
+            <Button size="xs" variant="ghost" onClick={() => setSource(!source)}>
+              {source ? "Show preview" : "Show source"}
+            </Button>
+          )}
+        </div>
         <div className="text-xs">
           {content.loading ? (
             "Loading file…"
           ) : !content.data?.lines ? (
             "File unavailable"
+          ) : content.data.lines.length && isMarkdown(file) && !source ? (
+            <MarkdownPreview lines={content.data.lines} />
           ) : content.data.lines.length ? (
             <SourceCode path={file} lines={content.data.lines} />
           ) : (
