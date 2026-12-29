@@ -11,6 +11,46 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Source: Story = {};
+export const Markdown: Story = {
+  args: {
+    read: async (path) =>
+      path.endsWith("/tree")
+        ? { paths: ["README.md", "build.gradle.kts", "docs/alerts.md"] }
+        : {
+            lines: [
+              "---",
+              "owner: waitlist",
+              "---",
+              "",
+              "# Waitlist",
+              "",
+              "Tells families when a **daycare seat** opens. See the [Kotlin docs](https://kotlinlang.org/docs/home.html).",
+              "",
+              "## Run it",
+              "",
+              "```kotlin",
+              "fun main() = runApplication<Waitlist>()",
+              "```",
+              "",
+              "1. Start `redis`",
+              "2. Apply the migrations",
+              "   - `V1__create_waitlist.sql`",
+              "",
+              "- [x] Send seat notices as one batch",
+              "- [ ] Forecast the wait",
+              "",
+              "| Service | Port |",
+              "| --- | --- |",
+              "| MySQL | 3306 |",
+              "| Redis | 6379 |",
+              "",
+              "> Seat counts expire after a minute.",
+              "",
+              "![Seat chart](docs/seats.png)",
+            ],
+          },
+  },
+};
 export const Empty: Story = { args: { read: async () => ({ paths: [] }) } };
 export const Unavailable: Story = {
   args: {
