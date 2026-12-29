@@ -38,6 +38,8 @@ const apiSettings = `{"tests": {"u": {"mode": "in-process", "command": "x"}},
   "app": {"build": "make", "command": "./api", "env": {"SERVER_PORT": "{port}"}, "ready": {"path": "/health"}}}`
 
 type fakeServicesGit struct {
+	// tree is the code every worktree holds.
+	tree     string
 	seed     string
 	base     string
 	detached *[]string
@@ -51,6 +53,10 @@ func (g fakeServicesGit) Checkout(_ context.Context, dir string) (string, string
 		return "/src/channel-api", "", nil
 	}
 	return "/other", "", nil
+}
+
+func (g fakeServicesGit) Source(context.Context, string) (evidence.SourceState, error) {
+	return evidence.SourceState{Tree: g.tree}, nil
 }
 
 func (g fakeServicesGit) Base(context.Context, string) (string, error) { return "main", nil }

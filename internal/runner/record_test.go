@@ -242,8 +242,49 @@ func TestExecuteFinishesWhenSettingsBrokeAfterQueueing(t *testing.T) {
 	if got.Status != evidence.StatusFinished || got.Result != evidence.ResultFailed || len(got.Warnings) == 0 {
 		t.Fatalf("run = %+v, want finished and failed with a warning", got.Info)
 	}
+	if got.Settings != "" {
+		t.Fatalf("settings = %q: a run that never ran covers none", got.Settings)
+	}
 	if last := h.events.list[len(h.events.list)-1]; last.Type != evidence.RunFinished {
 		t.Fatalf("last event = %s, want run.finished", last.Type)
+	}
+}
+
+// A queued run keeps the tests it picked, so settings edited before it starts
+// leave it proving nothing about either version.
+func TestExecuteIsUnverifiedWhenTheSettingsChangedInTheQueue(t *testing.T) {
+	const before = `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`
+	tests := []struct {
+		name  string
+		after string
+		want  evidence.Verdict
+	}{
+		{name: "the same settings", after: before, want: evidence.Verdict{State: evidence.StateReady, Reasons: []evidence.Reason{}}},
+		{name: "another default test", after: `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}, "extra": {"mode": "in-process", "command": "lint-cmd"}}}`,
+			want: evidence.Verdict{State: evidence.StateUnverified, Reasons: []evidence.Reason{evidence.ReasonSettingsChanged}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
+			h.files.write(recordRoot+"/"+config.SettingsFile, []byte(before))
+			run, err := h.service.Queue(context.Background(), RecordRequest{Dir: recordRoot})
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.files.write(recordRoot+"/"+config.SettingsFile, []byte(tt.after))
+			got, err := h.service.Execute(context.Background(), run, []string{})
+			if err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			if !reflect.DeepEqual(got.Verdict, tt.want) {
+				t.Fatalf("verdict = %+v, want %+v", got.Verdict, tt.want)
+			}
+			// No later run may take it for a full run of these settings.
+			if (got.Settings == "") != (tt.want.State != evidence.StateReady) {
+				t.Fatalf("settings = %q", got.Settings)
+			}
+		})
 	}
 }
 
@@ -515,6 +556,10 @@ func TestTestComparesFailuresWithTheBase(t *testing.T) {
 			h.worktree.states = []sourceState{{commit: "c1", tree: tt.tree}, {commit: "c1", changes: tt.endChanges, tree: endTree}}
 			base := &fakeBaseline{ref: tt.ref, status: tt.base, err: tt.baseErr}
 			h.service.Base = base
+			// Earlier runs count only under the conditions this one has.
+			for _, before := range tt.history {
+				before.Tests[0].Conditions = h.service.Runner.Conditions(context.Background(), recordRoot, config.Def{Name: "unit", Dir: "svc", Command: "unit-cmd"}, false, []string{"PATH=/bin"})
+			}
 			h.service.Records = fakeRecords(tt.history)
 			run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Env: []string{"PATH=/bin"}})
 			if err != nil {
@@ -611,27 +656,111 @@ func TestTestLeavesNarrowedFailuresUncompared(t *testing.T) {
 }
 
 // A command that passes now but failed before on the same code is flaky,
-// which warns without changing a ready verdict.
+// which warns without changing a ready verdict. A failure under other
+// conditions, such as before a missing value was set, is no repeat.
 func TestTestMarksAPassAfterAFailureFlaky(t *testing.T) {
-	h := newHarness(t)
-	h.files.write(recordRoot+"/"+config.SettingsFile, []byte(`{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`))
-	h.worktree.states = []sourceState{{commit: "c1", tree: "t1"}, {commit: "c1", tree: "t1"}}
-	h.service.Records = fakeRecords{{
-		Info:  evidence.Info{Source: &evidence.Source{Start: &evidence.SourceState{Tree: "t1"}, End: &evidence.SourceState{Tree: "t1"}}},
-		Tests: []evidence.Test{{Name: "lint", Command: "lint-cmd", Result: "failed"}},
-	}}
-	run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot})
+	const lint = `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd"}}}`
+	tests := []struct {
+		name string
+		// settings and locals are what the failed run had.
+		settings  string
+		locals    map[string]string
+		wantFlaky bool
+	}{
+		{name: "the same conditions", settings: lint, locals: map[string]string{"URL": "right"}, wantFlaky: true},
+		{name: "a local value was missing", settings: lint},
+		{name: "a local value was wrong", settings: lint, locals: map[string]string{"URL": "wrong"}},
+		{name: "another environment", settings: `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd", "env": {"set": {"MODE": "x"}}}}}`,
+			locals: map[string]string{"URL": "right"}},
+		{name: "another folder", settings: `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd", "dir": "web"}}}`,
+			locals: map[string]string{"URL": "right"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			tree := sourceState{commit: "c1", tree: "t1"}
+			h.worktree.states = []sourceState{tree, tree, tree, tree}
+			h.service.Random = bytes.NewReader(bytes.Repeat([]byte{1}, 64))
+			locals := &fakeLocals{values: tt.locals}
+			h.service.Runner.Locals = locals
+			h.files.write(recordRoot+"/"+config.SettingsFile, []byte(tt.settings))
+			before, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Env: []string{}})
+			if err != nil {
+				t.Fatalf("Test: %v", err)
+			}
+			before.Tests[0].Result = "failed"
+			h.service.Records = fakeRecords{before}
+
+			locals.values = map[string]string{"URL": "right"}
+			h.files.write(recordRoot+"/"+config.SettingsFile, []byte(lint))
+			run, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Env: []string{}})
+			if err != nil {
+				t.Fatalf("Test: %v", err)
+			}
+			if run.Verdict.State != evidence.StateReady || run.Result != evidence.ResultPassed {
+				t.Fatalf("run = %+v, want passed and ready", run.Info)
+			}
+			state, runs, warnings := evidence.TestStateHealthy, 1, []string(nil)
+			if tt.wantFlaky {
+				state, runs, warnings = evidence.TestStateFlaky, 2, []string{"lint passed, but failed 1 of 2 times on this same code."}
+			}
+			if lint := run.Tests[0]; lint.State != state || lint.Runs != runs || lint.Conditions == "" {
+				t.Fatalf("lint = %+v, want %s after %d runs, with its conditions", lint, state, runs)
+			}
+			if !reflect.DeepEqual(run.Warnings, warnings) {
+				t.Fatalf("warnings = %q, want %q", run.Warnings, warnings)
+			}
+		})
+	}
+}
+
+// Settings kept out of Git change without a changed file, so a change run
+// compares them with those of the checkout's last full run.
+func TestChangeRunCoversEverythingAfterTheSettingsChanged(t *testing.T) {
+	const before = `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd", "paths": ["docs/**"]}}}`
+	const after = `{"tests": {"lint": {"mode": "in-process", "command": "lint-cmd", "paths": ["docs/**"], "timeout": "1m"}}}`
+	used, err := config.TestsDigest([]byte(before))
 	if err != nil {
-		t.Fatalf("Test: %v", err)
+		t.Fatal(err)
 	}
-	if run.Verdict.State != evidence.StateReady || run.Result != evidence.ResultPassed {
-		t.Fatalf("run = %+v, want passed and ready", run.Info)
+	run := func(scope config.Scope, status evidence.Status, purpose, settings string) evidence.Run {
+		return evidence.Run{Info: evidence.Info{Scope: scope, Status: status, Purpose: purpose, Settings: settings}}
 	}
-	if lint := run.Tests[0]; lint.State != evidence.TestStateFlaky || lint.Runs != 2 {
-		t.Fatalf("lint = %+v, want flaky after 2 runs", lint)
+	last := run(config.ScopeFull, evidence.StatusFinished, "", used)
+	tests := []struct {
+		name     string
+		settings string
+		records  fakeRecords
+		want     config.Escalation
+	}{
+		{name: "the settings of the last full run", settings: before, records: fakeRecords{last}},
+		{name: "changed since", settings: after, records: fakeRecords{last}, want: config.EscalationSettingsChanged},
+		{name: "only a full run that ended counts", settings: after, want: config.EscalationSettingsChanged, records: fakeRecords{
+			run(config.ScopeChange, evidence.StatusFinished, "", "new"),
+			run(config.ScopeFull, evidence.StatusCanceled, "", "new"),
+			run(config.ScopeFull, evidence.StatusFinished, evidence.PurposeMerge, "new"),
+			run(config.ScopeFull, evidence.StatusFinished, "", ""),
+			last,
+		}},
+		{name: "no full run yet", settings: after},
 	}
-	if want := []string{"lint passed, but failed 1 of 2 times on this same code."}; !reflect.DeepEqual(run.Warnings, want) {
-		t.Fatalf("warnings = %q, want %q", run.Warnings, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.files.write(recordRoot+"/"+config.SettingsFile, []byte(tt.settings))
+			h.service.Runner.Changes = fakeRecordChanges{base: "b4se", files: []string{"docs/a.md"}}
+			h.service.Records = tt.records
+			got, err := h.service.Test(context.Background(), RecordRequest{Dir: recordRoot, Scope: config.ScopeChange})
+			if err != nil {
+				t.Fatalf("Test: %v", err)
+			}
+			if got.Escalated != tt.want {
+				t.Fatalf("escalated = %q, want %q", got.Escalated, tt.want)
+			}
+			if digest, _ := config.TestsDigest([]byte(tt.settings)); got.Settings == "" || got.Settings != digest {
+				t.Fatalf("settings = %q, want %q", got.Settings, digest)
+			}
+		})
 	}
 }
 

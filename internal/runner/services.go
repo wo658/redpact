@@ -2,6 +2,7 @@ package runner
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -36,6 +37,8 @@ type ServicesGit interface {
 	Base(ctx context.Context, repo string) (string, error)
 	Resolve(ctx context.Context, dir, rev string) (string, error)
 	Detached(ctx context.Context, repo, path, commit string) error
+	// Source reads the code the worktree at dir holds.
+	Source(ctx context.Context, dir string) (evidence.SourceState, error)
 	TrackedFile(ctx context.Context, repo, commit, path string) ([]byte, bool, error)
 }
 
@@ -161,21 +164,9 @@ type running struct {
 // order, and returns a stop function that stops them in reverse. On error
 // whatever started is already stopped.
 func (s *Services) Start(ctx context.Context, req ServiceRequest) (Started, func(), error) {
-	uses := make([]config.Use, 0, len(req.Uses))
-	for _, u := range req.Uses {
-		parsed, err := config.ParseUse(u)
-		if err != nil {
-			return Started{}, nil, err
-		}
-		uses = append(uses, parsed)
-	}
-	list, self, err := s.project(ctx, req.Root)
+	list, self, resolved, err := s.resolve(ctx, req.Root, req.Uses)
 	if err != nil {
 		return Started{}, nil, err
-	}
-	resolved, err := config.Resolve(list, uses, self)
-	if err != nil {
-		return Started{}, nil, fmt.Errorf("project %q: %w", list.Name, err)
 	}
 	if req.Network != "" {
 		// Checked before anything starts, so a run that cannot work
@@ -231,6 +222,139 @@ func (s *Services) Start(ctx context.Context, req ServiceRequest) (Started, func
 		}
 	}
 	return res, stopAll, nil
+}
+
+// Describe says what the services a test in the worktree at root gets for
+// uses are: how the project defines them and what they start from that the
+// worktree's own code does not hold.
+func (s *Services) Describe(ctx context.Context, root string, uses []string) (string, error) {
+	list, self, resolved, err := s.resolve(ctx, root, uses)
+	if err != nil {
+		return "", err
+	}
+	defs := make([]definition, 0, len(resolved))
+	for _, r := range resolved {
+		d := definition{Service: r.Service, Variant: r.Variant}
+		var err error
+		switch {
+		case r.Service.Kind == config.ServiceKindApp:
+			err = s.describeApp(ctx, &d, list, r, root)
+		case r.Service.Kind == config.ServiceKindCompose || r.Service.Snapshot != nil:
+			err = s.describeContainer(ctx, &d, cmp.Or(serviceRoot(list, self, r.Service, root), root), root)
+		}
+		if err != nil {
+			return "", err
+		}
+		defs = append(defs, d)
+	}
+	data, err := json.Marshal(defs)
+	return string(data), err
+}
+
+// definition is what a service is, as Describe tells it.
+type definition struct {
+	Service config.Service
+	Variant string
+	// Commit is the code of another repository's app, App how it starts when
+	// its commit does not say.
+	Commit string
+	App    *config.App
+	// Spec is a container as Compose resolves it, values Git ignores included.
+	Spec  docker.Spec
+	Ready []string
+	// Prepare is the script that fills a snapshot.
+	Prepare string
+	// Tree is the code of another repository the container mounts files of.
+	Tree string
+}
+
+func (s *Services) describeApp(ctx context.Context, d *definition, list config.ServiceList, r config.Resolved, root string) error {
+	repo := list.Repos[r.Service.Repo]
+	if r.Self {
+		d.App = s.appSettings(root, repo)
+		return nil
+	}
+	dir, err := s.appDir(ctx, list, r, root)
+	if err != nil {
+		return err
+	}
+	d.Commit = filepath.Base(dir)
+	_, tracked, err := s.Git.TrackedFile(ctx, repo, d.Commit, config.SettingsFile)
+	if err != nil {
+		return err
+	}
+	if !tracked {
+		d.App = s.appSettings(repo, repo)
+	}
+	return nil
+}
+
+// describeContainer describes a service whose files are in from, for a test
+// in the worktree at root.
+func (s *Services) describeContainer(ctx context.Context, d *definition, from, root string) error {
+	var err error
+	d.Spec, d.Ready, err = s.containerSpec(ctx, from, d.Service)
+	if err != nil {
+		return err
+	}
+	if d.Service.Snapshot != nil {
+		script, err := s.Files.ReadScript(from, d.Service.Snapshot.Prepare)
+		if err != nil {
+			return err
+		}
+		d.Prepare = string(script)
+	}
+	if from != root && len(d.Spec.Mounts) > 0 {
+		source, err := s.Git.Source(ctx, from)
+		if err != nil {
+			return err
+		}
+		d.Tree = source.Tree
+	}
+	// Another worktree with the same code mounts the same files.
+	d.Spec.Mounts = slices.Clone(d.Spec.Mounts)
+	for i, m := range d.Spec.Mounts {
+		if rel, err := filepath.Rel(from, m.Source); err == nil {
+			d.Spec.Mounts[i].Source = rel
+		}
+	}
+	return nil
+}
+
+// appSettings returns how the app of the worktree at root is started, nil
+// when its settings cannot be read: starting it then says why.
+func (s *Services) appSettings(root, repo string) *config.App {
+	data, _, err := ReadSettings(s.Files, root, inRepo(repo))
+	if err != nil {
+		return nil
+	}
+	settings, _, err := config.Parse(data)
+	if err != nil {
+		return nil
+	}
+	return settings.App
+}
+
+// resolve finds the project of the worktree at root, its repository's name
+// there and the services uses names in it.
+func (s *Services) resolve(ctx context.Context, root string, names []string) (config.ServiceList, string, []config.Resolved, error) {
+	uses := make([]config.Use, 0, len(names))
+	for _, u := range names {
+		parsed, err := config.ParseUse(u)
+		if err != nil {
+			return config.ServiceList{}, "", nil, err
+		}
+		uses = append(uses, parsed)
+	}
+	list, self, err := s.project(ctx, root)
+	if err != nil {
+		return config.ServiceList{}, "", nil, err
+	}
+	resolved, err := config.Resolve(list, uses, self)
+	if err != nil {
+		return config.ServiceList{}, "", nil, fmt.Errorf("project %q: %w", list.Name, err)
+	}
+	return list, self, resolved, nil
 }
 
 // AppDeps is what a repository's app entry in its project asks for.

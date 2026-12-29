@@ -93,6 +93,9 @@ func newState(ctx, runCtx context.Context, p runtimeConfig, starter *runner.Serv
 	tracked := git.NewTracked()
 	checkouts := checkout.New(tracked, systemClock{})
 	checkouts.UseAdded(st)
+	checkouts.UseSettings(func(root, repo string) (string, error) {
+		return runner.SettingsDigest(store.FS{}, root, repo)
+	})
 	// The web lists checkouts on every event and from every tab; they
 	// share git's answers for a moment, and an event that says a checkout
 	// changed drops them before any client hears it.

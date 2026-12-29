@@ -25,6 +25,9 @@ func TestDecide(t *testing.T) {
 		{name: "a flaky failure proves nothing", facts: Facts{FlakyFailures: 1}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonFlaky}}},
 		{name: "a run that left tests out is never ready", facts: Facts{Partial: true}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonPartial}}},
 		{name: "partial comes last", facts: Facts{Partial: true, Uncompared: 1, FlakyFailures: 1}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonNotCompared, ReasonFlaky, ReasonPartial}}},
+		{name: "settings changed before the run", facts: Facts{SettingsChanged: true}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonSettingsChanged}}},
+		{name: "a new failure still blocks after the settings changed", facts: Facts{SettingsChanged: true, NewFailures: 1}, want: Verdict{State: StateBlocked, Reasons: []Reason{ReasonNewFailures, ReasonSettingsChanged}}},
+		{name: "source and settings changed", facts: Facts{SourceChanged: true, SettingsChanged: true}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonSourceChanged, ReasonSettingsChanged}}},
 		{name: "partial after source changed", facts: Facts{Partial: true, SourceChanged: true}, want: Verdict{State: StateUnverified, Reasons: []Reason{ReasonSourceChanged, ReasonPartial}}},
 		{name: "a new failure blocks a partial run", facts: Facts{Partial: true, NewFailures: 1}, want: Verdict{State: StateBlocked, Reasons: []Reason{ReasonNewFailures}}},
 	}
@@ -50,6 +53,8 @@ func TestCurrent(t *testing.T) {
 		{name: "nothing moved keeps the reasons", v: blocked, want: blocked},
 		{name: "the code changed after the run", v: ready, moved: Moved{Source: true}, want: Verdict{State: StateStale, Reasons: []Reason{ReasonSourceChanged}}},
 		{name: "the base branch moved", v: ready, moved: Moved{Base: true}, want: Verdict{State: StateStale, Reasons: []Reason{ReasonBaseMoved}}},
+		{name: "the settings changed", v: ready, moved: Moved{Settings: true}, want: Verdict{State: StateStale, Reasons: []Reason{ReasonSettingsChanged}}},
+		{name: "everything moved", v: ready, moved: Moved{Source: true, Settings: true, Base: true}, want: Verdict{State: StateStale, Reasons: []Reason{ReasonSourceChanged, ReasonSettingsChanged, ReasonBaseMoved}}},
 		{name: "both moved", v: blocked, moved: Moved{Source: true, Base: true}, want: Verdict{State: StateStale, Reasons: []Reason{ReasonSourceChanged, ReasonBaseMoved}}},
 	}
 	for _, tt := range tests {

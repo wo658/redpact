@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -178,11 +179,17 @@ type fakeRunner struct {
 	cases  map[string][]evidence.Case
 	roots  []string
 	names  []string
+	// locals stands for the repository's local values.
+	locals string
 	// ws is the base commit's workspace.
 	ws *config.Workspace
 }
 
 func (r *fakeRunner) Workspace(string, string) (*config.Workspace, error) { return r.ws, nil }
+
+func (r *fakeRunner) Conditions(_ context.Context, _ string, def config.Def, _ bool, _ []string) string {
+	return fmt.Sprint(def.Env, def.Uses, r.locals)
+}
 
 func (r *fakeRunner) RunIn(_ context.Context, root string, defs []config.Def, _ *config.Workspace, _ []string, _ map[string]string, _ Observer) []TestRun {
 	r.roots = append(r.roots, root)
@@ -210,5 +217,39 @@ func TestRunForgetsResultsOfAnotherLocalWorkspace(t *testing.T) {
 	}
 	if len(run.names) != 2 {
 		t.Fatalf("ran unit %d times, want once per image", len(run.names))
+	}
+}
+
+// A base result answers only for a run under the same conditions: the same
+// command in another environment can fail for another reason.
+func TestBaselineRemembersResultsByTheirConditions(t *testing.T) {
+	run := &fakeRunner{status: map[string]Status{"unit": Failed}}
+	s := NewBaseline(&fakeBaselineGit{}, run, "/home/state/base")
+	ref := Ref{Repo: "/repo", Branch: "main", Commit: "c1"}
+	unit := config.Def{Name: "unit", Command: "go test"}
+	withEnv, withService := unit, unit
+	withEnv.Env.Set = map[string]string{"MODE": "strict"}
+	withService.Uses = []string{"mysql"}
+	steps := []struct {
+		name   string
+		def    config.Def
+		locals string
+		runs   int
+	}{
+		{name: "first", def: unit, runs: 1},
+		{name: "again", def: unit, runs: 1},
+		{name: "another environment", def: withEnv, runs: 2},
+		{name: "another service", def: withService, runs: 3},
+		{name: "another local value", def: unit, locals: "changed", runs: 4},
+		{name: "back to the first", def: unit, runs: 4},
+	}
+	for _, step := range steps {
+		run.locals = step.locals
+		if _, err := s.Run(context.Background(), ref, []config.Def{step.def}, false, []string{}, nil); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if len(run.names) != step.runs {
+			t.Fatalf("%s: ran unit %d times so far, want %d", step.name, len(run.names), step.runs)
+		}
 	}
 }

@@ -66,6 +66,9 @@ type Registry struct {
 	reports Reports
 	// projectOf finds a repository's project; nil makes each its own.
 	projectOf func(repo string) string
+	// settingsOf digests the settings a worktree would run its tests with
+	// now; nil leaves verdicts to the code and the base branch.
+	settingsOf func(root, repo string) (string, error)
 	// seen is when each discovered worktree was first listed.
 	seen map[string]time.Time
 	// added keeps the worktrees added by path; nil keeps none.
@@ -74,15 +77,17 @@ type Registry struct {
 	reads *listReads
 }
 
-// tested is the code and the base branch commit of a checkout's last
-// finished run.
+// tested is the code, the settings and the base branch commit of a checkout's
+// last finished run.
 type tested struct {
 	source *evidence.SourceState
-	base   *evidence.BaseRef
+	// settings is a digest, empty when the run did not record it.
+	settings string
+	base     *evidence.BaseRef
 }
 
 func testedBy(run evidence.Run) tested {
-	t := tested{base: run.Base}
+	t := tested{base: run.Base, settings: run.Settings}
 	if run.Source != nil {
 		t.source = run.Source.End
 	}
@@ -158,7 +163,7 @@ func countsAsFull(run evidence.Run) bool {
 
 // current brings a cached checkout up to now: the branch it is on, where it
 // stands against the base branch, and whether its verdict still holds for
-// the code in the worktree and the base branch as they are. What cannot be
+// the code in the worktree, its settings and the base branch as they are. What cannot be
 // read, such as a worktree that is gone, stays as the last run left it,
 // except the base branch (see rebase and stillAt). It must be called without
 // r.mu held, since it runs git.
@@ -203,6 +208,7 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 	if on.source != nil {
 		if now := source(); now != nil {
 			moved.Source = !on.source.Same(*now)
+			moved.Settings = r.settingsMoved(c, on.settings)
 		}
 	}
 	if on.base != nil {
@@ -211,6 +217,21 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 	v := evidence.Current(*c.Verdict, moved)
 	c.Verdict = &v
 	return c
+}
+
+// settingsMoved reports whether c would run its tests with other settings
+// than the ones used digests. Settings that cannot be read count as moved, as a base
+// branch does. Ask only about a worktree that is there: without its own file
+// the main worktree's would answer for it.
+func (r *Registry) settingsMoved(c evidence.Checkout, used string) bool {
+	r.mu.Lock()
+	settingsOf := r.settingsOf
+	r.mu.Unlock()
+	if used == "" || settingsOf == nil {
+		return false
+	}
+	now, err := settingsOf(c.Path, c.Repo)
+	return err != nil || now != used
 }
 
 // rebase reads c's base branch again, since a person may pick another one
@@ -504,6 +525,16 @@ func (r *Registry) UseProjects(projectOf func(repo string) string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.projectOf = projectOf
+}
+
+// UseSettings sets how the settings a worktree would run its tests with are
+// digested, as evidence.Info.Settings was: by its root and the repository's
+// main worktree. Settings kept out of Git change without the code changing,
+// and a verdict does not outlive them.
+func (r *Registry) UseSettings(settingsOf func(root, repo string) (string, error)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.settingsOf = settingsOf
 }
 
 // withProject names the project whose list has the checkout's repository;

@@ -68,6 +68,10 @@ type Locals interface {
 // export, with a function that stops them.
 type ServiceStarter interface {
 	Start(ctx context.Context, req ServiceRequest) (Started, func(), error)
+	// Describe says what the services a test in the worktree at root gets
+	// for uses are. Most of that is kept outside the worktree's code, so it
+	// changes without a commit. It can hold secrets: only digest it.
+	Describe(ctx context.Context, root string, uses []string) (string, error)
 }
 
 // Containers opens the container a run's tests run in when the worktree's
@@ -125,6 +129,10 @@ type Tester struct {
 	Locals   Locals
 	Services ServiceStarter
 	Results  Results
+	// Key gives the key of the digests of tests' conditions. They cover local
+	// values, which could be guessed from a digest anyone can compute. It is
+	// asked for only when a test runs; nil digests without a key.
+	Key func() []byte
 	// Containers runs the tests of a worktree whose settings have a
 	// workspace in a container; without it those tests cannot run.
 	Containers Containers
@@ -136,6 +144,10 @@ type Request struct {
 	Names []string
 	// Scope is what to run when no names are given; zero means full.
 	Scope config.Scope
+	// FullRunSettings, when set, gives the settings digest of the last full
+	// run of the worktree at root, "" when none is known. A change run after
+	// the settings changed becomes a full run.
+	FullRunSettings func(root string) string
 }
 
 // Status is how one test command ended. Its exit code decides between
@@ -160,6 +172,9 @@ type TestRun struct {
 	Narrowed bool
 	ExitCode int
 	Status   Status
+	// Conditions is a digest of what decides the result besides the code and
+	// the command; see evidence.Test.
+	Conditions string
 	// Detail explains a RunnerFailed status.
 	Detail string
 	// Cases are the cases the test's results name, failed ones with where
@@ -202,7 +217,9 @@ type Plan struct {
 	Tests []config.Def
 	// Workspace is the container the tests run in; nil is the host.
 	Workspace *config.Workspace
-	Warnings  []string
+	// Settings is the digest of the settings the plan was read from.
+	Settings string
+	Warnings []string
 	// Scope is what the run covers, after any escalation.
 	Scope     config.Scope
 	Escalated config.Escalation
@@ -226,7 +243,7 @@ func (s Tester) Resume(ctx context.Context, dir string, picks []Pick) (Plan, err
 	if err != nil {
 		return Plan{}, err
 	}
-	plan := Plan{Root: loaded.Root, Workspace: loaded.Settings.Workspace, Warnings: loaded.Warnings, Tests: []config.Def{}}
+	plan := Plan{Root: loaded.Root, Workspace: loaded.Settings.Workspace, Settings: loaded.Digest, Warnings: loaded.Warnings, Tests: []config.Def{}}
 	for _, p := range picks {
 		def, ok := loaded.Settings.Tests[p.Name]
 		switch {
@@ -266,7 +283,7 @@ func (s Tester) Check(ctx context.Context, req Request) (Plan, error) {
 		return Plan{}, err
 	}
 	root, settings := loaded.Root, loaded.Settings
-	plan := Plan{Root: root, Workspace: settings.Workspace, Warnings: loaded.Warnings}
+	plan := Plan{Root: root, Workspace: settings.Workspace, Settings: loaded.Digest, Warnings: loaded.Warnings}
 	plan.MergeBase, plan.Changed, err = s.changes(ctx, root)
 	if err != nil {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf("cannot read what changed since the base, so every default test runs: %v", err))
@@ -275,7 +292,12 @@ func (s Tester) Check(ctx context.Context, req Request) (Plan, error) {
 	if asked == "" {
 		asked = config.ScopeFull
 	}
-	sel, err := config.Select(settings.Tests, settings.Default, req.Names, asked, config.Changes{Base: plan.MergeBase, Files: plan.Changed})
+	changes := config.Changes{Base: plan.MergeBase, Files: plan.Changed}
+	if req.FullRunSettings != nil {
+		last := req.FullRunSettings(root)
+		changes.Settings = last != "" && last != loaded.Digest
+	}
+	sel, err := config.Select(settings.Tests, settings.Default, req.Names, asked, changes)
 	if err != nil {
 		return Plan{}, &Error{Code: NoTestsMatched, Err: err}
 	}
@@ -327,7 +349,10 @@ func (s Tester) RunIn(ctx context.Context, root string, defs []config.Def, ws *c
 			run = TestRun{Name: def.Name, Mode: def.Mode, Command: def.Command, Status: RunnerFailed,
 				Detail: fmt.Sprintf("cannot read this repository's local values: %v", localsErr)}
 		} else {
+			// Taken before the run, from the same values the command gets.
+			conditions := s.conditions(ctx, root, def, ws != nil, ws, env, locals)
 			run = s.run(ctx, root, def, env, locals, vars, obs, in)
+			run.Conditions = conditions
 		}
 		obs.TestFinished(run)
 		runs = append(runs, run)

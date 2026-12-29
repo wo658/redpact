@@ -22,6 +22,9 @@ const (
 	ReasonBaseMoved Reason = "base_moved"
 	// ReasonSourceChanged: the code differs from the code the run tested.
 	ReasonSourceChanged Reason = "source_changed"
+	// ReasonSettingsChanged: the settings that decide the tests differ from
+	// those the run used.
+	ReasonSettingsChanged Reason = "settings_changed"
 	// ReasonNotRun: a command did not run to its end.
 	ReasonNotRun Reason = "not_run"
 	// ReasonNotCompared: a failure could not be compared with the base branch.
@@ -81,6 +84,9 @@ type Facts struct {
 	// SourceChanged is true when the worktree's code differed between the
 	// start and the end of the run, so the results may not match the code.
 	SourceChanged bool
+	// SettingsChanged is true when the settings changed between picking the
+	// tests and running them, so the run covers neither version.
+	SettingsChanged bool
 	// NotRun is true when a command did not run to its end.
 	NotRun bool
 	// NewFailures counts commands with a new failure.
@@ -102,6 +108,9 @@ type Facts struct {
 func Decide(f Facts) Verdict {
 	if f.SourceChanged {
 		reasons := []Reason{ReasonSourceChanged}
+		if f.SettingsChanged {
+			reasons = append(reasons, ReasonSettingsChanged)
+		}
 		if f.NotRun {
 			reasons = append(reasons, ReasonNotRun)
 		}
@@ -121,9 +130,15 @@ func Decide(f Facts) Verdict {
 		blocked = append(blocked, ReasonConflict)
 	}
 	if len(blocked) > 0 {
+		if f.SettingsChanged {
+			blocked = append(blocked, ReasonSettingsChanged)
+		}
 		return Verdict{State: StateBlocked, Reasons: blocked}
 	}
 	var unknown []Reason
+	if f.SettingsChanged {
+		unknown = append(unknown, ReasonSettingsChanged)
+	}
 	if f.NotRun {
 		unknown = append(unknown, ReasonNotRun)
 	}
@@ -146,16 +161,21 @@ func Decide(f Facts) Verdict {
 type Moved struct {
 	// Source: the worktree holds other code than the run tested.
 	Source bool
+	// Settings: the settings that decide the tests are not the run's.
+	Settings bool
 	// Base: the base branch is at another commit than during the run.
 	Base bool
 }
 
-// Current is a run's verdict as of now: stale once the code or the base
-// branch moved, whatever the run had found.
+// Current is a run's verdict as of now: stale once the code, the settings or
+// the base branch moved, whatever the run had found.
 func Current(v Verdict, m Moved) Verdict {
 	var reasons []Reason
 	if m.Source {
 		reasons = append(reasons, ReasonSourceChanged)
+	}
+	if m.Settings {
+		reasons = append(reasons, ReasonSettingsChanged)
 	}
 	if m.Base {
 		reasons = append(reasons, ReasonBaseMoved)

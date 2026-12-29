@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"syscall"
 
 	"github.com/wo658/redpact/internal/api"
@@ -179,6 +180,7 @@ func testRunner(home string, services *runner.Services, engine *docker.Finder) r
 	}
 	if home != "" {
 		s.Locals = locals(home)
+		s.Key = sync.OnceValue(func() []byte { return store.New(home).ConditionsKey(rand.Reader) })
 		s.Services = services
 		s.Containers = &runner.Opener{
 			Engine:  docker.Docker{Engine: engine.Engine},

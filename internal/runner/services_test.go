@@ -17,6 +17,7 @@ type fakeServices struct {
 	err          error
 	got          []string
 	network, run string
+	described    string
 	stopped      bool
 }
 
@@ -28,6 +29,10 @@ func (f *fakeServices) Start(_ context.Context, req ServiceRequest) (Started, fu
 	}
 	_, _ = io.WriteString(req.Out, "redpact: mysql is ready\n")
 	return Started{Env: f.exports}, func() { f.stopped = true }, nil
+}
+
+func (f *fakeServices) Describe(context.Context, string, []string) (string, error) {
+	return f.described, nil
 }
 
 type svcExecutor struct {

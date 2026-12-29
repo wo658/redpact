@@ -130,27 +130,29 @@ func TestSourceStateSame(t *testing.T) {
 }
 
 func TestTally(t *testing.T) {
-	run := func(start, end, name, command, result string) Run {
+	run := func(start, end, name, command, conditions, result string) Run {
 		return Run{
 			Info:  Info{Source: &Source{Start: &SourceState{Tree: start}, End: &SourceState{Tree: end}}},
-			Tests: []Test{{Name: name, Command: command, Result: result}},
+			Tests: []Test{{Name: name, Command: command, Conditions: conditions, Result: result}},
 		}
 	}
 	runs := []Run{
-		run("t1", "t1", "unit", "go test", "passed"),
-		run("t1", "t1", "unit", "go test", "failed"),
-		run("t1", "t1", "unit", "go test", "failed"),
-		run("t1", "t1", "unit", "go test", "runner_failed"),
-		run("t1", "t1", "unit", "go test -race", "passed"),
-		run("t1", "t1", "lint", "go test", "passed"),
-		run("t2", "t2", "unit", "go test", "passed"),
-		run("t1", "t2", "unit", "go test", "passed"),
-		{Tests: []Test{{Name: "unit", Command: "go test", Result: "passed"}}},
+		run("t1", "t1", "unit", "go test", "e1", "passed"),
+		run("t1", "t1", "unit", "go test", "e1", "failed"),
+		run("t1", "t1", "unit", "go test", "e1", "failed"),
+		run("t1", "t1", "unit", "go test", "e1", "runner_failed"),
+		run("t1", "t1", "unit", "go test", "e2", "passed"),
+		run("t1", "t1", "unit", "go test", "", "passed"),
+		run("t1", "t1", "unit", "go test -race", "e1", "passed"),
+		run("t1", "t1", "lint", "go test", "e1", "passed"),
+		run("t2", "t2", "unit", "go test", "e1", "passed"),
+		run("t1", "t2", "unit", "go test", "e1", "passed"),
+		{Tests: []Test{{Name: "unit", Command: "go test", Conditions: "e1", Result: "passed"}}},
 	}
-	if passes, fails := Tally(runs, "t1", "unit", "go test"); passes != 1 || fails != 2 {
+	if passes, fails := Tally(runs, "t1", "unit", "go test", "e1"); passes != 1 || fails != 2 {
 		t.Fatalf("Tally = %d passes, %d fails; want 1 and 2", passes, fails)
 	}
-	if passes, fails := Tally(runs, "", "unit", "go test"); passes != 0 || fails != 0 {
+	if passes, fails := Tally(runs, "", "unit", "go test", "e1"); passes != 0 || fails != 0 {
 		t.Fatalf("Tally without a tree = %d, %d; want nothing", passes, fails)
 	}
 }

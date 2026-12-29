@@ -28,15 +28,21 @@ const (
 	EscalationNoBase          Escalation = "no_base"
 )
 
-// Unaffected is the reason a test was skipped: no changed file matched its
-// paths.
-const Unaffected = "unaffected"
+// Why a run left a test out.
+const (
+	// Unaffected: no changed file matched its paths.
+	Unaffected = "unaffected"
+	// NotDefault: a changed file matched its paths, but it is not among the
+	// default tests, so only a run that names it covers that change.
+	NotDefault = "not_default"
+)
 
 // SettingsFile is where a repository keeps its Redpact settings, relative to
 // the worktree root.
 const SettingsFile = ".redpact/settings.json"
 
-// Skip is a default test a change run left out.
+// Skip is a test a run left out: a default test a change run did not need,
+// or one the changes touch that is not a default test.
 type Skip struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
@@ -48,6 +54,10 @@ type Changes struct {
 	Base string
 	// Files are slash-separated paths relative to the worktree root.
 	Files []string
+	// Settings is true when the settings are known to differ from those of
+	// the worktree's last full run. Files cannot tell when people keep the
+	// settings out of Git.
+	Settings bool
 }
 
 // Selection is what a run will run.
@@ -70,11 +80,12 @@ func Select(defs map[string]Def, defaults, names []string, asked Scope, ch Chang
 	if err != nil {
 		return Selection{}, err
 	}
+	beyond := touchedBeyond(defs, tests, ch.Files)
 	if asked != ScopeChange {
-		return Selection{Scope: ScopeFull, Tests: tests}, nil
+		return Selection{Scope: ScopeFull, Tests: tests, Skipped: beyond}, nil
 	}
 	if why := escalation(defs, ch); why != "" {
-		return Selection{Scope: ScopeFull, Escalated: why, Tests: tests}, nil
+		return Selection{Scope: ScopeFull, Escalated: why, Tests: tests, Skipped: beyond}, nil
 	}
 	out := Selection{Scope: ScopeChange, Tests: []Def{}}
 	for _, def := range tests {
@@ -88,14 +99,31 @@ func Select(defs map[string]Def, defaults, names []string, asked Scope, ch Chang
 		}
 		out.Tests = append(out.Tests, def)
 	}
+	out.Skipped = append(out.Skipped, beyond...)
 	return out, nil
+}
+
+// touchedBeyond lists the tests whose paths a changed file matches but that
+// are not among the default ones. No run without names covers them, full or
+// not, so their changes would otherwise go untested without a word.
+func touchedBeyond(defs map[string]Def, defaults []Def, files []string) []Skip {
+	var out []Skip
+	for _, name := range sortedKeys(defs) {
+		if slices.ContainsFunc(defaults, func(d Def) bool { return d.Name == name }) {
+			continue
+		}
+		if slices.ContainsFunc(files, func(f string) bool { return matchesAny(defs[name].Paths, f) }) {
+			out = append(out, Skip{Name: name, Reason: NotDefault})
+		}
+	}
+	return out
 }
 
 func escalation(defs map[string]Def, ch Changes) Escalation {
 	if ch.Base == "" {
 		return EscalationNoBase
 	}
-	if slices.Contains(ch.Files, SettingsFile) {
+	if ch.Settings || slices.Contains(ch.Files, SettingsFile) {
 		return EscalationSettingsChanged
 	}
 	var claimed [][]string

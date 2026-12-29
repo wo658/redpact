@@ -16,6 +16,8 @@ type Loaded struct {
 	// Root is the worktree root; empty when the folder is not in a worktree.
 	Root     string
 	Settings config.Settings
+	// Digest is config.TestsDigest of the settings.
+	Digest   string
 	Warnings []string
 }
 
@@ -58,6 +60,17 @@ func ReadSettings(files Files, root string, repo func() (string, error)) (data [
 	return found, local, localErr
 }
 
+// SettingsDigest is config.TestsDigest of the settings the worktree at root
+// runs its tests with, as ReadSettings finds them; repo is its repository's
+// main worktree.
+func SettingsDigest(files Files, root, repo string) (string, error) {
+	data, _, err := ReadSettings(files, root, inRepo(repo))
+	if err != nil {
+		return "", err
+	}
+	return config.TestsDigest(data)
+}
+
 // inRepo names a main worktree already known.
 func inRepo(repo string) func() (string, error) {
 	return func() (string, error) { return repo, nil }
@@ -82,6 +95,9 @@ func (s Tester) Settings(ctx context.Context, dir string) (Loaded, error) {
 	}
 	settings, warnings, err := config.Parse(data)
 	if err != nil {
+		return out, &Error{Code: SettingsInvalid, Err: err}
+	}
+	if out.Digest, err = config.TestsDigest(data); err != nil {
 		return out, &Error{Code: SettingsInvalid, Err: err}
 	}
 	out.Settings = settings

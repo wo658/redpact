@@ -19,6 +19,11 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 테스트는 늘 실행되고, 어느 테스트의 `paths`에도 맞지 않는 파일이 바뀌면 전체
 실행이 됩니다. 무엇이 닿았는지 알 수 없으면 전체 실행으로 바꾸고 이유를
 알려 줍니다.
+Git이 추적하지 않더라도 이 worktree의 마지막 전체 실행 뒤에 테스트 설정이
+바뀌었다면 마찬가지로 전체 실행이 됩니다.
+
+`default` 목록에 없는 테스트는 이름을 지정할 때만 실행됩니다. 변경한 파일이 그런
+테스트의 `paths`에 맞으면 `skipped`에 `not_default`로 표시됩니다.
 
 ## 통과와 실패는 종료 코드로 정합니다
 
@@ -43,7 +48,7 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 | `healthy` | 통과했습니다. |
 | `new_failure` | 기준 브랜치에서 통과한 명령이 실패했거나 새로 실패한 케이스가 있습니다. |
 | `broken_on_base` | 기준 브랜치에서 확인된 기존 실패만 있어 병합을 막지 않습니다. |
-| `flaky` | 같은 코드에서 통과한 적도 실패한 적도 있습니다. |
+| `flaky` | 환경 변수, 서비스, workspace, 로컬 값까지 같은 조건의 같은 코드에서 통과한 적도 실패한 적도 있습니다. |
 | `not_compared` | 실패를 기준 브랜치와 비교할 수 없습니다. |
 
 서로 다른 소스에서 같은 명령이 실패하면 결과 파일에 기록된 실패 케이스를 비교합니다.
@@ -58,12 +63,12 @@ description: redpact test가 worktree의 테스트를 실행하고 판정하며,
 | --- | --- |
 | `ready` | 전체 실행이 통과했거나, 기준 브랜치에서도 깨진 테스트만 실패했고, 브랜치가 충돌 없이 머지됩니다. |
 | `blocked` | 새로 실패한 테스트가 있거나, 브랜치가 기준 브랜치에 깔끔하게 머지되지 않습니다. |
-| `unverified` | 알 수 없는 부분이 있습니다. 끝까지 실행되지 않은 테스트, 비교하지 못한 실패, flaky 테스트가 있거나, 실행 중에 코드가 바뀌었거나, 전체 실행이 아니었습니다. |
-| `stale` | 실행 뒤에 worktree의 코드나 기준 브랜치가 바뀌었습니다. |
+| `unverified` | 알 수 없는 부분이 있습니다. 끝까지 실행되지 않은 테스트, 비교하지 못한 실패, flaky 테스트가 있거나, 실행 중에 코드가 바뀌었거나, 대기 중에 테스트 설정이 바뀌었거나, 전체 실행이 아니었습니다. |
+| `stale` | 실행 뒤에 worktree의 코드, 테스트 설정(Git이 추적하지 않아도 해당), 기준 브랜치 중 하나가 바뀌었습니다. |
 
 `verdict.reasons`는 판정이 `ready`가 아닌 이유를 담습니다. `new_failures`,
-`conflict`, `not_run`, `not_compared`, `flaky`, `source_changed`, `partial`,
-`base_moved` 중 하나 이상입니다.
+`conflict`, `not_run`, `not_compared`, `flaky`, `source_changed`, `settings_changed`,
+`partial`, `base_moved` 중 하나 이상입니다.
 
 판정은 테스트한 코드에 속합니다. 테스트한 변경을 그대로 커밋하면 판정이
 유지되지만, 그 밖에 무엇이든 고치면 stale이 되어 `redpact test --full`을 다시

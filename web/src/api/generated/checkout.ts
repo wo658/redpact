@@ -195,6 +195,7 @@ export const KindNewFailures = "new_failures";
 export const KindConflict = "conflict";
 export const KindBaseMoved = "base_moved";
 export const KindSourceChanged = "source_changed";
+export const KindSettingsChanged = "settings_changed";
 export const KindNotRun = "not_run";
 export const KindNotCompared = "not_compared";
 export const KindFlaky = "flaky";
@@ -248,7 +249,7 @@ export const KindAgentActive = "agent_active";
  * run tested and no report covers; Count is the commits ahead.
  */
 export const KindUnsubmittedWork = "unsubmitted";
-export type Kind = typeof KindNewFailures | typeof KindConflict | typeof KindBaseMoved | typeof KindSourceChanged | typeof KindNotRun | typeof KindNotCompared | typeof KindFlaky | typeof KindPartial | typeof KindBaseFailures | typeof KindUncommitted | typeof KindRunning | typeof KindQueued | typeof KindDelivering | typeof KindDeliveryFailed | typeof KindMerged | typeof KindPROpen | typeof KindReview | typeof KindNoReport | typeof KindNotTested | typeof KindChangesRequested | typeof KindAgentActive | typeof KindUnsubmittedWork;
+export type Kind = typeof KindNewFailures | typeof KindConflict | typeof KindBaseMoved | typeof KindSourceChanged | typeof KindSettingsChanged | typeof KindNotRun | typeof KindNotCompared | typeof KindFlaky | typeof KindPartial | typeof KindBaseFailures | typeof KindUncommitted | typeof KindRunning | typeof KindQueued | typeof KindDelivering | typeof KindDeliveryFailed | typeof KindMerged | typeof KindPROpen | typeof KindReview | typeof KindNoReport | typeof KindNotTested | typeof KindChangesRequested | typeof KindAgentActive | typeof KindUnsubmittedWork;
 /**
  * Reason says why work is in its group, with what the inbox row shows.
  */

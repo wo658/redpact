@@ -42,6 +42,19 @@ func FilterEnv(env, passthrough []string) []string {
 	return out
 }
 
+// incidental are allowed variables that differ from shell to shell without
+// deciding a test's result.
+var incidental = []string{"TERM", "SHELL", "TMPDIR", "USER", "LOGNAME"}
+
+// DecidingEnv keeps the variables of FilterEnv that can decide a test's
+// result, such as the PATH its tools are found on.
+func DecidingEnv(env, passthrough []string) []string {
+	return slices.DeleteFunc(FilterEnv(env, passthrough), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(incidental, name) && !slices.Contains(passthrough, name)
+	})
+}
+
 func allow(name string) bool {
 	if slices.Contains(allowed, name) {
 		return true

@@ -26,6 +26,10 @@ type BaselineGit interface {
 // of each command's environment.
 type Runner interface {
 	Workspace(root, repo string) (*config.Workspace, error)
+	// Conditions is a digest of what decides def's result in the worktree at
+	// root besides the code, the command and the workspace; contained is
+	// whether it runs in a workspace container.
+	Conditions(ctx context.Context, root string, def config.Def, contained bool, env []string) string
 	RunIn(ctx context.Context, root string, defs []config.Def, ws *config.Workspace, env []string, vars map[string]string, obs Observer) []TestRun
 }
 
@@ -59,6 +63,9 @@ type Baseline struct {
 
 type key struct {
 	repo, commit, name, dir, command string
+	// conditions is what else decides the result: the same command in
+	// another environment is another test.
+	conditions string
 	// results is how the command's cases are read, since a run read
 	// another way names other cases.
 	results config.Results
@@ -136,12 +143,16 @@ func (s *Baseline) Run(ctx context.Context, ref Ref, defs []config.Def, containe
 	defer lock.Unlock()
 
 	local := s.local(ref)
+	keys := make([]key, len(defs))
+	for i, def := range defs {
+		keys[i] = keyOf(ref, def, contained, local, s.runner.Conditions(ctx, ref.Repo, def, contained, env))
+	}
 	out := make([]TestRun, len(defs))
 	var todo []config.Def
 	var at []int
 	s.mu.Lock()
 	for i, def := range defs {
-		if run, ok := s.done[keyOf(ref, def, contained, local)]; ok {
+		if run, ok := s.done[keys[i]]; ok {
 			out[i] = run
 			continue
 		}
@@ -169,7 +180,7 @@ func (s *Baseline) Run(ctx context.Context, ref Ref, defs []config.Def, containe
 		out[at[i]] = run
 		// A command that did not run to its end may do so next time.
 		if run.Status != RunnerFailed {
-			s.done[keyOf(ref, todo[i], contained, local)] = remembered(run)
+			s.done[keys[at[i]]] = remembered(run)
 		}
 	}
 	return out, nil
@@ -201,8 +212,8 @@ func (s *Baseline) workspace(path string, ref Ref, contained bool) (*config.Work
 	return ws, nil
 }
 
-func keyOf(ref Ref, def config.Def, contained bool, local string) key {
-	k := key{repo: ref.Repo, commit: ref.Commit, name: def.Name, dir: def.Dir, command: def.Command, contained: contained, local: local}
+func keyOf(ref Ref, def config.Def, contained bool, local, conditions string) key {
+	k := key{repo: ref.Repo, commit: ref.Commit, name: def.Name, dir: def.Dir, command: def.Command, conditions: conditions, contained: contained, local: local}
 	if def.Results != nil {
 		k.results = *def.Results
 	}
