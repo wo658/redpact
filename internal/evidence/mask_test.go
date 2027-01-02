@@ -14,6 +14,7 @@ func TestMaskerHidesValuesAcrossWrites(t *testing.T) {
 	}{
 		{"whole value in one write", []string{"hunter22"}, []string{"pw=hunter22\n"}, "pw=***\n"},
 		{"value split over writes", []string{"hunter22"}, []string{"pw=hun", "ter", "22 ok\n"}, "pw=*** ok\n"},
+		{"value split at every byte", []string{"hunter22"}, []string{"p", "w", "=", "h", "u", "n", "t", "e", "r", "2", "2", "\n"}, "pw=***\n"},
 		{"several values", []string{"alpha123", "beta4567"}, []string{"alpha123 beta4567\n"}, "*** ***\n"},
 		{"longer value wins", []string{"abcd", "abcdefgh"}, []string{"abcdefgh abcd\n"}, "*** ***\n"},
 		{"short values are not masked", []string{"dev"}, []string{"dev mode\n"}, "dev mode\n"},
