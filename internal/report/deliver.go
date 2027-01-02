@@ -28,7 +28,7 @@ func (s *Merger) deliver(j job) {
 	if j.how == evidence.HowPR {
 		working = evidence.DeliveryStatePushing
 	}
-	d, err := s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+	d, err := s.note(keep, id, func(r Report, at time.Time) (Report, error) {
 		if r.Delivery == nil {
 			return r, fmt.Errorf("checkout %s has no delivery to work on", id)
 		}
@@ -61,7 +61,7 @@ func (s *Merger) deliver(j job) {
 		_ = s.deps.Git.CleanMerge(keep, repo, run.path)
 	}
 
-	_, _ = s.store(keep, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+	_, _ = s.note(keep, id, func(r Report, at time.Time) (Report, error) {
 		switch end.State {
 		case evidence.DeliveryStateMerged, evidence.DeliveryStatePROpen:
 			return Landed(r, end, at), nil
@@ -131,7 +131,7 @@ func (r *delivery) internal(err error) evidence.Delivery {
 func (r *delivery) progress() {
 	want := r.d
 	// The stored report keeps its own times and version.
-	_, _ = r.store(context.WithoutCancel(r.ctx), r.job.checkout.ID, func(rep Report, _ evidence.SourceState, at time.Time) (Report, error) {
+	_, _ = r.note(context.WithoutCancel(r.ctx), r.job.checkout.ID, func(rep Report, at time.Time) (Report, error) {
 		return SetDelivery(rep, want, at), nil
 	})
 }

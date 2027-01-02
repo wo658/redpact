@@ -57,7 +57,8 @@ func NewService(deps Deps) *Service {
 func (s *Service) Submit(ctx context.Context, dir string, page []byte) (Diagram, error) {
 	repo, _, err := s.deps.Git.Checkout(ctx, dir)
 	if err != nil {
-		return Diagram{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
+		// Both wrapped: a git that cannot run keeps its code.
+		return Diagram{}, fmt.Errorf("%w: %w", ErrNoWorktree, err)
 	}
 	// As the registry does: a repository in no list is a project of its
 	// own, named by its ID.

@@ -13,8 +13,10 @@ const discoverTimeout = 10 * time.Second
 // discover returns the worktrees of the known repositories that no run has
 // named yet, so work shows up before its first test run. A repository is
 // still learned from a run; its other worktrees are read from git each time
-// and never cached, since they come and go without telling the runtime. It
-// runs git, so it must be called without r.mu held.
+// and never cached, since they come and go without telling the runtime. Each
+// has its path, repository and branch; where it stands against the base is
+// left to current, which whoever shows it calls anyway. It runs git, so it
+// must be called without r.mu held.
 func (r *Registry) discover(g Git, known []evidence.Checkout) []evidence.Checkout {
 	ctx, cancel := context.WithTimeout(context.Background(), discoverTimeout)
 	defer cancel()
@@ -40,12 +42,10 @@ func (r *Registry) discover(g Git, known []evidence.Checkout) []evidence.Checkou
 				continue
 			}
 			have[id] = true
-			c := evidence.Checkout{
+			found = append(found, evidence.Checkout{
 				ID: id, Path: w.Path, Repo: k.Repo, Branch: w.Branch,
 				RepoID: k.RepoID, ProjectID: k.ProjectID, UpdatedAt: r.firstSeen(id),
-			}
-			r.diverge(ctx, g, &c)
-			found = append(found, c)
+			})
 		}
 	}
 	return found

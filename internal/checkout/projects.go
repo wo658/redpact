@@ -60,13 +60,21 @@ const dialTTL = 5 * time.Second
 
 // lists returns every list that parses, read at most once per listsTTL.
 func (s *Service) lists(ctx context.Context) []listed {
+	lists, _ := s.listsAndOwners(ctx)
+	return lists
+}
+
+// listsAndOwners returns the lists with the owners they name, built once
+// per read: the registry asks for a repository's project per checkout.
+func (s *Service) listsAndOwners(ctx context.Context) ([]listed, map[string]string) {
 	s.listsMu.Lock()
 	defer s.listsMu.Unlock()
 	now := s.now()
 	if s.listsAt.IsZero() || now.Sub(s.listsAt) >= listsTTL || now.Before(s.listsAt) {
 		s.listsCache, s.listsAt = s.readLists(ctx), now
+		s.ownersCache = ownersOf(s.listsCache)
 	}
-	return s.listsCache
+	return s.listsCache, s.ownersCache
 }
 
 // readLists reads every list that parses. A list that does not is left
@@ -124,9 +132,11 @@ func (s *Service) ProjectOf(ctx context.Context, repo string) string {
 }
 
 // owners maps a repository's main worktree to the project whose list names
-// it; the first list by name wins when two name one repository.
+// it; the first list by name wins when two name one repository. The map is
+// shared, so callers only read it.
 func (s *Service) owners(ctx context.Context) map[string]string {
-	return ownersOf(s.lists(ctx))
+	_, owners := s.listsAndOwners(ctx)
+	return owners
 }
 
 func ownersOf(lists []listed) map[string]string {
@@ -144,7 +154,7 @@ func ownersOf(lists []listed) map[string]string {
 // Projects returns the projects kept in lists, by name, then each known
 // repository in no list as a project of its own, also by name.
 func (s *Service) Projects(ctx context.Context) ([]Project, error) {
-	return projectsOf(s.checkouts.List(), s.lists(ctx)), nil
+	return projectsOf(s.checkouts.Known(), s.lists(ctx)), nil
 }
 
 func projectsOf(all []evidence.Checkout, lists []listed) []Project {
@@ -201,7 +211,7 @@ func projectsOf(all []evidence.Checkout, lists []listed) []Project {
 // now. A repository in no list has no services.
 func (s *Service) Stack(ctx context.Context, projectID string) (Stack, error) {
 	lists := s.lists(ctx)
-	projects := projectsOf(s.checkouts.List(), lists)
+	projects := projectsOf(s.checkouts.Known(), lists)
 	i := slices.IndexFunc(projects, func(p Project) bool { return p.ID == projectID })
 	if i < 0 {
 		return Stack{}, fmt.Errorf("%w: unknown project", ErrNotFound)

@@ -28,7 +28,9 @@ func (r *Registry) UseAdded(a Added) {
 }
 
 // Add registers the worktree that holds dir, an absolute path, so it shows
-// before its first run.
+// before its first run. The answer says where the checkout is and what its
+// last run left; every command asks it first, so it does not read the code,
+// the report or the delivery as Get does.
 func (r *Registry) Add(ctx context.Context, dir string) (evidence.Checkout, error) {
 	if !filepath.IsAbs(dir) {
 		return evidence.Checkout{}, fmt.Errorf("%w: %q is not an absolute path", ErrNotRepository, dir)
@@ -46,13 +48,16 @@ func (r *Registry) Add(ctx context.Context, dir string) (evidence.Checkout, erro
 		return evidence.Checkout{}, err
 	}
 	r.mu.Lock()
-	if _, ok := r.byID[c.ID]; !ok {
+	defer r.mu.Unlock()
+	known, ok := r.byID[c.ID]
+	if !ok {
 		c.UpdatedAt = r.clock.Now().UTC()
 		r.byID[c.ID] = c
+		return c, nil
 	}
-	r.mu.Unlock()
-	got, _ := r.Get(c.ID)
-	return got, nil
+	locate(&known, c)
+	r.byID[c.ID] = known
+	return known, nil
 }
 
 // keep adds root to the kept worktrees once.

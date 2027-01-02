@@ -143,8 +143,11 @@ type PRStatus struct {
 
 // MergeReports keeps the delivery in each checkout's report.
 type MergeReports interface {
-	// Change applies one transition, saves it and announces report.updated.
-	Change(ctx context.Context, checkoutID string, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (View, error)
+	// Change applies one transition on the code the worktree holds now,
+	// saves it and announces report.updated.
+	Change(ctx context.Context, checkoutID string, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (Report, error)
+	// Record is Change without reading the worktree.
+	Record(checkoutID string, apply func(r Report, at time.Time) (Report, error)) (Report, error)
 	// Stored returns the stored report and the code the worktree holds now.
 	Stored(ctx context.Context, checkoutID string) (Report, evidence.SourceState, error)
 	// Delivering lists the checkouts whose stored delivery is in progress.
@@ -153,10 +156,12 @@ type MergeReports interface {
 	Saved(checkoutID string) (Report, error)
 }
 
-// MergeCheckouts reads known checkouts as they stand now.
+// MergeCheckouts reads known checkouts as they stand now; Known answers
+// from memory, as their last runs left them.
 type MergeCheckouts interface {
 	Get(id string) (evidence.Checkout, bool)
 	List() []evidence.Checkout
+	Known() []evidence.Checkout
 }
 
 // MergeAgents starts the merge agent; agent.Launcher satisfies it.
@@ -451,27 +456,41 @@ func (s *Merger) QueuePositions() map[string]int {
 	return out
 }
 
-// store applies one transition to a checkout's report, announces it and
-// returns the delivery it leaves.
+// store applies one transition that depends on the code the checkout's
+// worktree holds now, which is read for it, announces it and returns the
+// delivery it leaves. A step that is the same whatever the worktree holds
+// goes through note.
 func (s *Merger) store(ctx context.Context, checkoutID string, transition func(Report, evidence.SourceState, time.Time) (Report, error)) (evidence.Delivery, error) {
-	var stored evidence.Delivery
-	_, err := s.deps.Reports.Change(ctx, checkoutID, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
-		next, err := transition(r, now, at)
-		if err == nil && next.Delivery != nil {
-			stored = next.Delivery.Whole()
-		}
-		return next, err
-	})
+	r, err := s.deps.Reports.Change(ctx, checkoutID, transition)
+	return s.stored(ctx, checkoutID, r, err)
+}
+
+// note stores where a delivery stands without reading the worktree: a
+// delivery is stored at every step, and hashing the worktree for each would
+// cost more than the step.
+func (s *Merger) note(ctx context.Context, checkoutID string, transition func(Report, time.Time) (Report, error)) (evidence.Delivery, error) {
+	r, err := s.deps.Reports.Record(checkoutID, transition)
+	return s.stored(ctx, checkoutID, r, err)
+}
+
+// stored announces a saved transition and returns the delivery it left.
+// The reports announced report.updated for the report; merge.state is what
+// the delivery's own watchers subscribe to.
+func (s *Merger) stored(ctx context.Context, checkoutID string, r Report, err error) (evidence.Delivery, error) {
 	if err != nil {
 		return evidence.Delivery{}, err
+	}
+	var d evidence.Delivery
+	if r.Delivery != nil {
+		d = r.Delivery.Whole()
 	}
 	if s.deps.Events != nil {
 		s.deps.Events.Publish(evidence.Event{Type: evidence.MergeState, At: s.deps.Clock.Now().UTC(), CheckoutID: checkoutID})
 	}
-	if stored.State == evidence.DeliveryStateMerged && s.deps.OnMerged != nil {
+	if d.State == evidence.DeliveryStateMerged && s.deps.OnMerged != nil {
 		s.deps.OnMerged(ctx, checkoutID)
 	}
-	return stored, nil
+	return d, nil
 }
 
 // path is where a repository's merge worktree is kept.
@@ -493,7 +512,9 @@ func (s *Merger) Recover(ctx context.Context) {
 	var jobs []pending
 	cleaned := map[string]bool{}
 	for _, id := range ids {
-		r, _, err := s.deps.Reports.Stored(ctx, id)
+		// What was asked is in the stored report; the job needs the
+		// checkout's repository, path and branch.
+		r, err := s.deps.Reports.Saved(id)
 		c, ok := s.deps.Checkouts.Get(id)
 		if err != nil || !ok || r.Delivery == nil {
 			continue
@@ -505,7 +526,7 @@ func (s *Merger) Recover(ctx context.Context) {
 				_ = s.deps.Git.CleanMerge(ctx, c.Repo, s.path(c.Repo))
 				cleaned[c.Repo] = true
 			}
-			_, _ = s.store(ctx, id, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+			_, _ = s.note(ctx, id, func(r Report, at time.Time) (Report, error) {
 				next, _ := Interrupted(r, at)
 				return next, nil
 			})
@@ -539,6 +560,10 @@ func (s *Merger) Recover(ctx context.Context) {
 func (s *Merger) Settle(ctx context.Context) {
 	for _, c := range s.deps.Checkouts.List() {
 		if c.Base == nil || c.Repo == "" || c.Branch == "" {
+			continue
+		}
+		// Most worktrees have no summary to close; theirs is not read.
+		if saved, err := s.deps.Reports.Saved(c.ID); err != nil || saved.Summary == nil || (saved.Delivery != nil && saved.Delivery.InProgress()) {
 			continue
 		}
 		stored, now, err := s.deps.Reports.Stored(ctx, c.ID)

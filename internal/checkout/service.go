@@ -95,7 +95,9 @@ type Service struct {
 
 	listsMu    sync.Mutex
 	listsCache []listed
-	listsAt    time.Time
+	// ownersCache is ownersOf(listsCache).
+	ownersCache map[string]string
+	listsAt     time.Time
 
 	dialsMu sync.Mutex
 	dials   map[string]dialed

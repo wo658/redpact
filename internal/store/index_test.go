@@ -1,6 +1,8 @@
 package store
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -130,5 +132,30 @@ func TestIndexRebuildsFromRecords(t *testing.T) {
 	want := []evidence.Status{evidence.StatusRunning, evidence.StatusCanceled}
 	if ids := runIDs(got); len(got) != 2 || got[0].Status != want[0] || got[1].Status != want[1] {
 		t.Fatalf("rebuilt index = %v %+v, want the records' current status %v", ids, got, want)
+	}
+}
+
+// A run the index holds is answered from memory; one it does not know is
+// still read from its record.
+func TestIndexLoadRun(t *testing.T) {
+	s := New(t.TempDir())
+	saveAll(t, s, run("20261201-000000-aaaaaa", "a", evidence.StatusFinished))
+	x := NewIndex(s)
+	if _, err := x.Load(); err != nil {
+		t.Fatal(err)
+	}
+	saveAll(t, s, run("20261202-000000-bbbbbb", "a", evidence.StatusFinished))
+	if err := os.Remove(filepath.Join(s.Dir, "runs", "20261201-000000-aaaaaa", "run.json")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := x.LoadRun("20261201-000000-aaaaaa")
+	if err != nil || got.CheckoutID != "a" || len(got.Tests) != 1 {
+		t.Fatalf("an indexed run = %+v, %v; want it from memory", got, err)
+	}
+	if got, err := x.LoadRun("20261202-000000-bbbbbb"); err != nil || got.ID != "20261202-000000-bbbbbb" {
+		t.Fatalf("a run saved past the index = %+v, %v; want its record", got, err)
+	}
+	if _, err := x.LoadRun("20261203-000000-cccccc"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("an unknown run: %v, want not exist", err)
 	}
 }

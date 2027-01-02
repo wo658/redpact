@@ -82,8 +82,8 @@ func TestResultOf(t *testing.T) {
 // The runtime finds the worktree, checks the summary against the settings,
 // reads or submits the report and writes the whole answer.
 func TestResultRoute(t *testing.T) {
-	const root = "/wt/a"
-	id := evidence.CheckoutID(root)
+	// The report is the route's checkout's, whose worktree is root.
+	const root, id = "/wt/a", "aaaaaaaaaaaa"
 	valid := runner.Loaded{Root: root}
 	markdown := runner.Loaded{Root: root, Settings: config.Settings{Report: config.Report{Format: config.FormatMarkdown}}}
 	korean := runner.Loaded{Root: root, Settings: config.Settings{Report: config.Report{Language: "ko", Format: config.FormatHTML}}}
@@ -103,10 +103,10 @@ func TestResultRoute(t *testing.T) {
 		wantCall   string
 	}{
 		{name: "read", body: `{}`, loaded: valid, want: 200, wantCall: "get " + id},
-		{name: "submit a summary", body: `{"summary":"<p>done</p>","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<p>done</p>" html`},
-		{name: "a file's name tells its format", body: `{"summary":"<h1>Done</h1>","file":"report.html","submit":true}`, loaded: valid, want: 200, wantCall: `submit /wt/a "<h1>Done</h1>" html`},
-		{name: "the repository's settings come before the machine's", body: `{"summary":"## Done","submit":true}`, loaded: markdown, machine: config.Local{Report: config.Report{Format: config.FormatHTML}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
-		{name: "the machine's settings apply when the repository has none", body: `{"summary":"## Done","submit":true}`, loaded: valid, machine: config.Local{Report: config.Report{Format: config.FormatAny}}, want: 200, wantCall: `submit /wt/a "## Done" markdown`},
+		{name: "submit a summary", body: `{"summary":"<p>done</p>","submit":true}`, loaded: valid, want: 200, wantCall: `submit aaaaaaaaaaaa "<p>done</p>" html`},
+		{name: "a file's name tells its format", body: `{"summary":"<h1>Done</h1>","file":"report.html","submit":true}`, loaded: valid, want: 200, wantCall: `submit aaaaaaaaaaaa "<h1>Done</h1>" html`},
+		{name: "the repository's settings come before the machine's", body: `{"summary":"## Done","submit":true}`, loaded: markdown, machine: config.Local{Report: config.Report{Format: config.FormatHTML}}, want: 200, wantCall: `submit aaaaaaaaaaaa "## Done" markdown`},
+		{name: "the machine's settings apply when the repository has none", body: `{"summary":"## Done","submit":true}`, loaded: valid, machine: config.Local{Report: config.Report{Format: config.FormatAny}}, want: 200, wantCall: `submit aaaaaaaaaaaa "## Done" markdown`},
 		{
 			name: "an empty summary", body: `{"summary":" \n","submit":true}`, loaded: valid, want: 400,
 			wantCode: "invalid_request", wantMsg: "the summary is empty",
@@ -148,11 +148,11 @@ func TestResultRoute(t *testing.T) {
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
 		},
 		{
-			name: "a summary before any run", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCall: `submit /wt/a "<p>s</p>" html`,
+			name: "a summary before any run", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: /wt/a", report.ErrNotTested), want: 422, wantCall: `submit aaaaaaaaaaaa "<p>s</p>" html`,
 			wantCode: "not_tested", wantMsg: "this worktree has no run yet: /wt/a",
 		},
 		{
-			name: "changes not committed", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCall: `submit /wt/a "<p>s</p>" html`,
+			name: "changes not committed", body: `{"summary":"<p>s</p>","submit":true}`, loaded: valid, reportErr: fmt.Errorf("%w: commit them first", report.ErrUncommitted), want: 409, wantCall: `submit aaaaaaaaaaaa "<p>s</p>" html`,
 			wantCode: "uncommitted",
 		},
 		{name: "a broken store", body: `{}`, loaded: valid, reportErr: errors.New("disk on fire"), want: 500, wantCall: "get " + id, wantCode: "internal", wantMsg: "disk on fire"},

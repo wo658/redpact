@@ -340,7 +340,7 @@ func (c *fakeCheckouts) Note(_ context.Context, run evidence.Run) {
 	c.notes = append(c.notes, run.Status)
 }
 
-func (c *fakeCheckouts) Get(id string) (evidence.Checkout, bool) {
+func (c *fakeCheckouts) Locate(id string) (evidence.Checkout, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	ch, ok := c.known[id]

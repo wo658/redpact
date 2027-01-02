@@ -122,23 +122,22 @@ func (h *handler) answerDiagram(ctx context.Context, req DiagramRequest) (int, P
 	if len(req.HTML) > diagram.MaxBytes {
 		return diagramTooLarge(req.File, len(req.HTML))
 	}
-	loaded, err := h.Worktrees.Settings(ctx, req.Dir)
-	var rerr *runner.Error
-	switch {
-	case errors.As(err, &rerr) && (rerr.Code == runner.NoWorktree || rerr.Code == runner.GitMissing):
-		return diagramFailure(string(rerr.Code), rerr.Err.Error())
-	case err != nil && loaded.Root == "":
-		return diagramFailure("internal", err.Error())
+	// The checkout's path is its worktree's root, and a worktree whose
+	// settings are missing or invalid still belongs to a project, so the
+	// settings are not read. Once accepted, the page is kept whether or not
+	// the client waits.
+	d, err := h.Diagrams.Submit(context.WithoutCancel(ctx), req.Dir, []byte(req.HTML))
+	var coded interface {
+		error
+		ErrorCode() string
 	}
-	// A worktree whose settings are missing or invalid still belongs to a
-	// project. Once accepted, the page is kept whether or not the client
-	// waits.
-	d, err := h.Diagrams.Submit(context.WithoutCancel(ctx), loaded.Root, []byte(req.HTML))
 	switch {
 	case errors.Is(err, diagram.ErrEmpty):
 		return diagramFailure("invalid_request", err.Error())
 	case errors.Is(err, diagram.ErrTooLarge):
 		return diagramFailure("too_large", err.Error())
+	case errors.As(err, &coded) && coded.ErrorCode() == string(runner.GitMissing):
+		return diagramFailure(string(runner.GitMissing), coded.Error())
 	case errors.Is(err, diagram.ErrNoWorktree):
 		return diagramFailure(string(runner.NoWorktree), err.Error())
 	case err != nil:

@@ -119,7 +119,7 @@ func TestFacts(t *testing.T) {
 // A worktree that is gone still shows its report, with what is known.
 func TestFactsOfAWorktreeThatIsGone(t *testing.T) {
 	h := newHarness()
-	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
+	if _, err := h.Submit(context.Background(), id, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	h.git.err = errors.New("no such folder")
@@ -135,7 +135,7 @@ func TestFactsOfAWorktreeThatIsGone(t *testing.T) {
 func TestServiceSubmit(t *testing.T) {
 	h := newHarness()
 	ctx := context.Background()
-	v, err := h.Submit(ctx, root+"/sub", "what and why", FormatMarkdown)
+	v, err := h.Submit(ctx, id, "what and why", FormatMarkdown)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestServiceSubmit(t *testing.T) {
 	if v, _ := h.Get(ctx, id); !v.Summary.Stale || v.State != evidence.ReportStateReview {
 		t.Fatalf("after an edit: %+v, want a stale summary still in review", v)
 	}
-	if v, err := h.Submit(ctx, root, "again", FormatMarkdown); err != nil || v.Version != 2 || v.Summary.Stale {
+	if v, err := h.Submit(ctx, id, "again", FormatMarkdown); err != nil || v.Version != 2 || v.Summary.Stale {
 		t.Fatalf("second submit = %+v, %v", v, err)
 	}
 }
@@ -164,24 +164,23 @@ func TestServiceSubmit(t *testing.T) {
 func TestSubmitRefusals(t *testing.T) {
 	tests := []struct {
 		name    string
-		dir     string
+		id      string
 		text    string
 		format  Format
 		break_  func(h *harness)
 		wantErr error
 	}{
-		{name: "an empty summary", dir: root, text: " \n", wantErr: ErrInvalid},
-		{name: "an unknown format", dir: root, text: "s", format: "pdf", wantErr: ErrInvalid},
-		{name: "outside a worktree", dir: "/elsewhere", text: "s", break_: func(h *harness) { h.git.rootErr = errors.New("not a git repository") }, wantErr: ErrNoWorktree},
-		{name: "a worktree the runtime does not know", dir: "/wt/other", text: "s", wantErr: ErrNotTested},
-		{name: "a known worktree that never ran", dir: root, text: "s", break_: func(h *harness) {
+		{name: "an empty summary", id: id, text: " \n", wantErr: ErrInvalid},
+		{name: "an unknown format", id: id, text: "s", format: "pdf", wantErr: ErrInvalid},
+		{name: "a worktree the runtime does not know", id: evidence.CheckoutID("/wt/other"), text: "s", wantErr: ErrNotTested},
+		{name: "a known worktree that never ran", id: id, text: "s", break_: func(h *harness) {
 			c := h.checkouts[id]
 			c.LastRunID = nil
 			h.checkouts[id] = c
 		}, wantErr: ErrNotTested},
-		{name: "changes not committed", dir: root, text: "s", break_: func(h *harness) { h.git.source = evidence.SourceState{Commit: "c1", Changes: "h", Tree: "td"} }, wantErr: ErrUncommitted},
-		{name: "a worktree that cannot be read", dir: root, text: "s", break_: func(h *harness) { h.git.err = errBroken }, wantErr: errBroken},
-		{name: "a report that cannot be saved", dir: root, text: "s", break_: func(h *harness) { h.store.saveErr = errBroken }, wantErr: errBroken},
+		{name: "changes not committed", id: id, text: "s", break_: func(h *harness) { h.git.source = evidence.SourceState{Commit: "c1", Changes: "h", Tree: "td"} }, wantErr: ErrUncommitted},
+		{name: "a worktree that cannot be read", id: id, text: "s", break_: func(h *harness) { h.git.err = errBroken }, wantErr: errBroken},
+		{name: "a report that cannot be saved", id: id, text: "s", break_: func(h *harness) { h.store.saveErr = errBroken }, wantErr: errBroken},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -193,14 +192,14 @@ func TestSubmitRefusals(t *testing.T) {
 			if format == "" {
 				format = FormatMarkdown
 			}
-			if _, err := h.Submit(context.Background(), tt.dir, tt.text, format); !errors.Is(err, tt.wantErr) {
+			if _, err := h.Submit(context.Background(), tt.id, tt.text, format); !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}
 			if len(h.events.list) != 0 {
 				t.Fatalf("events = %+v, want none", h.events.list)
 			}
 			// A change that was not saved is not remembered either.
-			h.store.saveErr, h.git.err, h.git.rootErr = nil, nil, nil
+			h.store.saveErr, h.git.err = nil, nil
 			if v, err := h.Get(context.Background(), id); err != nil || v.Version != 0 {
 				t.Fatalf("after the refusal: %+v, %v; want the report untouched", v, err)
 			}
@@ -218,7 +217,7 @@ func TestServiceRef(t *testing.T) {
 	if ref, _ := h.Ref(id, now); ref != nil || asked != 0 {
 		t.Fatalf("Ref without a report = %+v after reading the worktree %d times; want nil and no read", ref, asked)
 	}
-	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
+	if _, err := h.Submit(context.Background(), id, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	ref, _ := h.Ref(id, now)
@@ -250,22 +249,10 @@ var errBroken = errors.New("broken")
 type fakeGit struct {
 	source  evidence.SourceState
 	err     error
-	rootErr error
 	commits []git.Commit
 	files   git.DiffStat
 	logged  string
 	diffed  string
-}
-
-// Root answers the worktree root for any folder below it.
-func (g *fakeGit) Root(_ context.Context, dir string) (string, error) {
-	if g.rootErr != nil {
-		return "", g.rootErr
-	}
-	if len(dir) >= len(root) && dir[:len(root)] == root {
-		return root, nil
-	}
-	return dir, nil
 }
 
 func (g *fakeGit) Source(context.Context, string) (evidence.SourceState, error) {
@@ -353,7 +340,7 @@ func (c *fakeClock) Now() time.Time { return c.now }
 func TestMergedReportKeepsSubmittedContext(t *testing.T) {
 	h := newHarness()
 	h.git.commits = []git.Commit{{SHA: "c1", Message: "original change"}}
-	v, err := h.Submit(t.Context(), root, "<p>Why this matters</p>", FormatHTML)
+	v, err := h.Submit(t.Context(), id, "<p>Why this matters</p>", FormatHTML)
 	if err != nil {
 		t.Fatal(err)
 	}
