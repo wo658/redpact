@@ -164,7 +164,7 @@ func newCleanup(p runtimeConfig, state runtimeState, stderr io.Writer) *runner.S
 
 // newDeliveries lands reports. Deliveries end with a signal like runs do,
 // and a shutdown request waits for them. plugin is the merge agent's.
-func newDeliveries(runCtx context.Context, p runtimeConfig, state runtimeState, reports *report.Service, agents *agent.Launcher, cleanup *runner.Sweeper, plugin string) *report.Merger {
+func newDeliveries(runCtx context.Context, p runtimeConfig, state runtimeState, reports *report.Service, agents *agent.Launcher, cleanup *runner.Sweeper, harnessOf func() evidence.Harness, plugin string) *report.Merger {
 	home := p.home
 	prefs := report.Preferences{Home: home, Settings: testRunner("", nil, nil).Settings}
 	return report.NewMerger(runCtx, report.MergeDeps{
@@ -184,10 +184,9 @@ func newDeliveries(runCtx context.Context, p runtimeConfig, state runtimeState, 
 		Clock:    systemClock{},
 		// Merge worktrees are a cache beside the data folder: they can be
 		// made again.
-		Dir: store.New(home).MergeDir(),
-		// The one CLI Redpact can sandbox today; a setting comes with a
-		// second one.
-		Harness: evidence.HarnessClaude,
+		Dir:       store.New(home).MergeDir(),
+		Harness:   evidence.HarnessClaude,
+		HarnessOf: harnessOf,
 		// Without a home folder the agent's credential folders cannot be
 		// named, and agent.Build refuses the start.
 		Home:    p.userHome,
@@ -197,7 +196,7 @@ func newDeliveries(runCtx context.Context, p runtimeConfig, state runtimeState, 
 
 // newAsker answers people's questions with agents. plugin is the entry
 // plugin.
-func newAsker(runCtx context.Context, p runtimeConfig, state runtimeState, reports *report.Service, agents *agent.Launcher, plugin string) *report.Asker {
+func newAsker(runCtx context.Context, p runtimeConfig, state runtimeState, reports *report.Service, agents *agent.Launcher, harnessOf func() evidence.Harness, plugin string) *report.Asker {
 	st := store.New(p.home)
 	return report.NewAsker(runCtx, report.AskDeps{
 		Checkouts: state.checkouts,
@@ -209,6 +208,7 @@ func newAsker(runCtx context.Context, p runtimeConfig, state runtimeState, repor
 		Files:     store.FS{},
 		Clock:     systemClock{},
 		Random:    rand.Reader,
+		HarnessOf: harnessOf,
 		Home:      p.userHome,
 		DataDir:   p.dataDir,
 		Plugin:    plugin,
@@ -241,10 +241,11 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 	})
 	// One launcher for every agent the runtime starts, so one runs per
 	// checkout whatever its role.
+	si := signIns(home)
 	agents := launcher(home, state.bus)
 	entryPlugin, mergePlugin := unpackPlugins(stderr)
-	deliveries := newDeliveries(runCtx, p, state, reports, agents, cleanup, mergePlugin)
-	asks := newAsker(runCtx, p, state, reports, agents, entryPlugin)
+	deliveries := newDeliveries(runCtx, p, state, reports, agents, cleanup, si.Harness, mergePlugin)
+	asks := newAsker(runCtx, p, state, reports, agents, si.Harness, entryPlugin)
 	diagrams := diagram.NewService(diagram.Deps{
 		Git:       git.CLI{},
 		ProjectOf: state.repos.ProjectOf,
@@ -305,7 +306,7 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 			Deliveries:   deliveries,
 			Questions:    asks,
 			Skills:       skillCatalog,
-			SignIns:      signIns(home),
+			SignIns:      si,
 			Environment:  environment,
 			Setup:        setupService(home, starter, p.engine),
 			Lists:        projectLists(home, p.engine),

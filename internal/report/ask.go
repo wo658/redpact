@@ -74,6 +74,10 @@ type AskDeps struct {
 	Clock     evidence.Clock
 	// Random supplies session IDs.
 	Random io.Reader
+	// Harness is the CLI ask and setup agents run on, and HarnessOf (when set)
+	// reads the live machine setting on each start.
+	Harness   evidence.Harness
+	HarnessOf func() evidence.Harness
 	// Home and DataDir are the folders the agent may not read.
 	Home    string
 	DataDir string
@@ -140,16 +144,21 @@ func (s *Asker) Ask(ctx context.Context, checkoutID, session, message string) (e
 		if r.Summary == nil {
 			return evidence.AgentRecord{}, &Error{Code: NoReport, Err: fmt.Errorf("checkout %s has no summary to review", checkoutID)}
 		}
-		if spec.Session, err = s.newSession(); err != nil {
-			return evidence.AgentRecord{}, err
+		if spec.Harness == evidence.HarnessClaude {
+			if spec.Session, err = s.newSession(); err != nil {
+				return evidence.AgentRecord{}, err
+			}
 		}
 		version = r.Version
 		prompt = s.firstPrompt(c, r, message)
 	} else {
-		// A follow-up stays on the version its conversation reviews.
+		// A follow-up stays on the version and CLI its conversation started on.
 		first, err := s.ownSession(evidence.RoleAsk, checkoutID, session)
 		if err != nil {
 			return evidence.AgentRecord{}, err
+		}
+		if first.Harness != "" {
+			spec.Harness = first.Harness
 		}
 		spec.Session, spec.Resume = session, true
 		version = first.ReportVersion
@@ -174,8 +183,20 @@ func (s *Asker) prepare(ctx context.Context, role evidence.Role, checkoutID, mes
 	if err != nil {
 		return "", evidence.Checkout{}, agent.Spec{}, err
 	}
-	spec := agent.Spec{Role: role, Harness: evidence.HarnessClaude, Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
+	spec := agent.Spec{Role: role, Harness: s.harness(), Worktree: c.Path, GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir}
 	return message, c, spec, nil
+}
+
+func (s *Asker) harness() evidence.Harness {
+	if s.deps.HarnessOf != nil {
+		if h := s.deps.HarnessOf(); h != "" {
+			return h
+		}
+	}
+	if s.deps.Harness != "" {
+		return s.deps.Harness
+	}
+	return evidence.HarnessClaude
 }
 
 // newSession picks the session a conversation starts.

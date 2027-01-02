@@ -166,7 +166,7 @@ func TestDiagnose(t *testing.T) {
 			t.Fatalf("OK = false, want true: %+v", got)
 		}
 		wantDocker := Check{Name: "docker", Kind: KindDocker, Level: LevelWarning, Detail: "no Docker host answered", Install: dockerLinux}
-		wantAgent := Check{Name: "agent", Kind: KindAgent, Level: LevelWarning, Detail: "neither claude nor codex is on PATH", Install: agentInstall}
+		wantAgent := Check{Name: "agent", Kind: KindAgent, Level: LevelWarning, Detail: "none of claude, codex or agy is on PATH", Install: agentInstall}
 		if !reflect.DeepEqual(got.Checks[1:], []Check{wantDocker, wantAgent}) {
 			t.Fatalf("checks = %+v", got.Checks[1:])
 		}

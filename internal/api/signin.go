@@ -35,6 +35,23 @@ func (h *handler) clearToken(w http.ResponseWriter, r *http.Request) {
 	h.writeSignIn(w, h.SignIns.ClearToken(), "")
 }
 
+// setHarness sets which coding agent CLI Redpact starts on this machine.
+func (h *handler) setHarness(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Harness evidence.Harness `json:"harness"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTokenBody)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", `send {"harness": "claude" | "codex" | "agy"}`)
+		return
+	}
+	err := h.SignIns.SetHarness(req.Harness)
+	if errors.Is(err, agent.ErrUnsupported) {
+		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	h.writeSignIn(w, err, "")
+}
+
 // writeSignIn answers with the sign-in state after a change, or with the
 // change's error. secret, when set, is scrubbed from the error as a last
 // guard; the services already leave it out.
@@ -101,15 +118,18 @@ func (h *handler) cancelLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) agentLimits(w http.ResponseWriter, r *http.Request) {
+	harness := evidence.HarnessClaude
+	if h.SignIns != nil {
+		harness = h.SignIns.Harness()
+	}
 	view := LimitsView{
-		// The one CLI Redpact starts agents on for now.
-		Harness:              evidence.HarnessClaude,
+		Harness:              harness,
 		TimeoutMinutes:       int(agent.DefaultTimeout.Minutes()),
 		Unreadable:           agent.Unreadable(),
 		DataFolderUnreadable: true,
 	}
 	for _, role := range agent.Roles {
-		view.Roles = append(view.Roles, agent.LimitsOf(role))
+		view.Roles = append(view.Roles, agent.LimitsFor(harness, role))
 	}
 	writeJSON(w, http.StatusOK, view)
 }

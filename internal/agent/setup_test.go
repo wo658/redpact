@@ -51,8 +51,16 @@ func TestBuildReadOnlyInMainWorktree(t *testing.T) {
 	}
 }
 
-func TestBuildRefusesSetupOnCodex(t *testing.T) {
-	if _, err := Build(Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home}); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("Build error = %v, want %v", err, ErrUnsupported)
+func TestBuildSetupOnCodexAndAntigravity(t *testing.T) {
+	for _, h := range []evidence.Harness{evidence.HarnessCodex, evidence.HarnessAntigravity} {
+		t.Run(string(h), func(t *testing.T) {
+			cmd, err := Build(Spec{Role: evidence.RoleSetup, Harness: h, Worktree: worktree, GitDir: gitDir, Home: home})
+			if err != nil {
+				t.Fatalf("Build(%s): %v", h, err)
+			}
+			if cmd.Name != string(h) || cmd.Dir != worktree {
+				t.Fatalf("command = %q in %q", cmd.Name, cmd.Dir)
+			}
+		})
 	}
 }

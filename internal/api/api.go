@@ -272,6 +272,7 @@ func New(cfg Config, port int) http.Handler {
 	api.HandleFunc("GET /api/v1/agentLimits", h.agentLimits)
 	api.HandleFunc("GET /api/v1/agentSignIn", h.signInState)
 	api.HandleFunc("GET /api/v1/agentSignIn:check", h.signInCheck)
+	api.HandleFunc("PUT /api/v1/agentSignIn/harness", h.setHarness)
 	api.HandleFunc("PUT /api/v1/agentSignIn/token", h.storeToken)
 	api.HandleFunc("DELETE /api/v1/agentSignIn/token", h.clearToken)
 	api.HandleFunc("GET /api/v1/agentSignIn/login", h.loginState)

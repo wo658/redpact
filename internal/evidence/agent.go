@@ -19,8 +19,9 @@ const (
 type Harness string
 
 const (
-	HarnessClaude Harness = "claude"
-	HarnessCodex  Harness = "codex"
+	HarnessClaude      Harness = "claude"
+	HarnessCodex       Harness = "codex"
+	HarnessAntigravity Harness = "agy"
 )
 
 // SignIn is how an agent's CLI signs in to its model.

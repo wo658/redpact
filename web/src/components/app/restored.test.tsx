@@ -88,7 +88,7 @@ it("shows the machine check and config without running install lines", async () 
 });
 
 const agents = {
-  agentSignIn: { way: "token", tokenStored: true },
+  agentSignIn: { harness: "claude", way: "token", tokenStored: true },
   agentLimits: {
     harness: "claude",
     timeoutMinutes: 30,
@@ -102,7 +102,7 @@ const agents = {
 };
 
 it("shows how agents sign in and removes the stored token", async () => {
-  const write = vi.fn(async () => ({ way: "login", tokenStored: false }));
+  const write = vi.fn(async () => ({ harness: "claude", way: "login", tokenStored: false }));
   render(<ProjectSettings project={project} read={reader(agents)} write={write} theme="light" onTheme={vi.fn()} />);
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Agents" }));
   expect(await screen.findByText("Setup token stored")).toBeDefined();
@@ -114,12 +114,32 @@ it("shows how agents sign in and removes the stored token", async () => {
   expect(await screen.findByText("Claude Code login")).toBeDefined();
 });
 
-it("stores a pasted setup token with PUT and never shows it again", async () => {
-  const write = vi.fn(async () => ({ way: "token", tokenStored: true }));
+it("hides Claude token controls when another agent CLI is selected", async () => {
   render(
     <ProjectSettings
       project={project}
-      read={reader({ ...agents, agentSignIn: { way: "login", tokenStored: false } })}
+      read={reader({
+        ...agents,
+        agentSignIn: { harness: "agy", way: "login", tokenStored: false },
+        agentLimits: { ...agents.agentLimits, harness: "agy" },
+      })}
+      write={vi.fn()}
+      theme="light"
+      onTheme={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Agents" }));
+  expect(await screen.findByText("Antigravity CLI login")).toBeDefined();
+  expect(screen.queryByLabelText("Setup token")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign in with Claude" })).toBeNull();
+});
+
+it("stores a pasted setup token with PUT and never shows it again", async () => {
+  const write = vi.fn(async () => ({ harness: "claude", way: "token", tokenStored: true }));
+  render(
+    <ProjectSettings
+      project={project}
+      read={reader({ ...agents, agentSignIn: { harness: "claude", way: "login", tokenStored: false } })}
       write={write}
       theme="light"
       onTheme={vi.fn()}
@@ -136,7 +156,7 @@ it("stores a pasted setup token with PUT and never shows it again", async () => 
 it("signs agents in from the browser with the code from the sign-in page", async () => {
   const read = reader({
     ...agents,
-    agentSignIn: { way: "login", tokenStored: false },
+    agentSignIn: { harness: "claude", way: "login", tokenStored: false },
     "agentSignIn/login": { status: "open", url: "https://claude.ai/oauth", wantsCode: true },
   });
   const write = vi.fn(async (path: string) =>

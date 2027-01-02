@@ -28,6 +28,14 @@ type Local struct {
 	// Delivery is this person's choice of the way of delivering offered
 	// first; a repository's settings win over it.
 	Delivery Delivery
+	// Agent is which coding agent CLI Redpact starts on this machine.
+	Agent Agent
+}
+
+// Agent is the coding agent CLI Redpact starts for merge, ask and setup
+// roles on this machine.
+type Agent struct {
+	CLI string
 }
 
 type fileLocal struct {
@@ -38,6 +46,11 @@ type fileLocal struct {
 	BaseApps fileBaseApps      `json:"baseApps"`
 	Report   *fileReport       `json:"report"`
 	Delivery *fileDelivery     `json:"delivery"`
+	Agent    *fileAgent        `json:"agent"`
+}
+
+type fileAgent struct {
+	CLI string `json:"cli"`
 }
 
 type fileRuntime struct {
@@ -114,7 +127,24 @@ func ParseLocal(data []byte) (Local, error) {
 		return Local{}, err
 	}
 	local.Delivery = delivery
+	agent, err := parseAgent(raw.Agent)
+	if err != nil {
+		return Local{}, err
+	}
+	local.Agent = agent
 	return local, nil
+}
+
+func parseAgent(raw *fileAgent) (Agent, error) {
+	if raw == nil || raw.CLI == "" {
+		return Agent{}, nil
+	}
+	switch raw.CLI {
+	case "claude", "codex", "agy":
+		return Agent{CLI: raw.CLI}, nil
+	default:
+		return Agent{}, fmt.Errorf("agent.cli must be claude, codex or agy, not %q", raw.CLI)
+	}
 }
 
 // parseBaseAppPorts checks the ports of base apps and cleans their paths.

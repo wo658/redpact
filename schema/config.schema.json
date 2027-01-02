@@ -81,6 +81,18 @@
         }
       }
     },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which coding agent CLI Redpact starts on this machine for merge, ask and setup roles.",
+      "properties": {
+        "cli": {
+          "enum": ["claude", "codex", "agy"],
+          "default": "claude",
+          "description": "claude: Claude Code. codex: OpenAI Codex CLI. agy: Antigravity CLI."
+        }
+      }
+    },
     "runtime": {
       "type": "object",
       "additionalProperties": false,

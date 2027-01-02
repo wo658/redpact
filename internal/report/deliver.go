@@ -580,6 +580,18 @@ func (r *delivery) runAgent(ctx context.Context, req agent.Request) *evidence.De
 	return nil
 }
 
+func (s *Merger) harness() evidence.Harness {
+	if s.deps.HarnessOf != nil {
+		if h := s.deps.HarnessOf(); h != "" {
+			return h
+		}
+	}
+	if s.deps.Harness != "" {
+		return s.deps.Harness
+	}
+	return evidence.HarnessClaude
+}
+
 // agentRequest describes the merge agent for a delivery: it works in the
 // merge worktree and may only read the repository's Git folder.
 func (s *Merger) agentRequest(ctx context.Context, j job, conflicts []string) (agent.Request, error) {
@@ -593,7 +605,7 @@ func (s *Merger) agentRequest(ctx context.Context, j job, conflicts []string) (a
 	}
 	return agent.Request{
 		Checkout: j.checkout.ID,
-		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.deps.Harness, Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir, Plugin: s.deps.Plugin},
+		Spec:     agent.Spec{Role: evidence.RoleMerge, Harness: s.harness(), Worktree: s.path(j.checkout.Repo), GitDir: gitDir, Home: s.deps.Home, DataDir: s.deps.DataDir, Plugin: s.deps.Plugin},
 		Prompt:   agentPrompt(j.checkout.Branch, j.target(), conflicts),
 	}, nil
 }

@@ -174,3 +174,65 @@ func TestLocal(t *testing.T) {
 		})
 	}
 }
+
+func TestSetAgentCLI(t *testing.T) {
+	tests := []struct {
+		name   string
+		before string
+		cli    string
+		want   map[string]any
+	}{
+		{name: "no config yet", cli: "codex", want: map[string]any{"agent": map[string]any{"cli": "codex"}}},
+		{
+			name:   "keeps other keys",
+			before: `{"docker": {"host": "unix:///d.sock"}}`,
+			cli:    "agy",
+			want:   map[string]any{"docker": map[string]any{"host": "unix:///d.sock"}, "agent": map[string]any{"cli": "agy"}},
+		},
+		{
+			name:   "replaces agent cli",
+			before: `{"agent": {"cli": "codex"}}`,
+			cli:    "claude",
+			want:   map[string]any{"agent": map[string]any{"cli": "claude"}},
+		},
+		{
+			name:   "empty clears agent section",
+			before: `{"docker": {"host": "unix:///d.sock"}, "agent": {"cli": "agy"}}`,
+			cli:    "",
+			want:   map[string]any{"docker": map[string]any{"host": "unix:///d.sock"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "config.json")
+			if tt.before != "" {
+				if err := os.WriteFile(path, []byte(tt.before), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s := New(dir)
+			if err := s.SetAgentCLI(tt.cli); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("config.json = %s, want %v", data, tt.want)
+			}
+			cli, err := s.AgentCLI()
+			if err != nil || cli != tt.cli {
+				t.Fatalf("AgentCLI = %q, %v; want %q", cli, err, tt.cli)
+			}
+		})
+	}
+	if err := New(t.TempDir()).SetAgentCLI("aider"); err == nil {
+		t.Fatal("SetAgentCLI accepted unknown cli")
+	}
+}

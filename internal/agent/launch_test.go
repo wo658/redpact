@@ -271,7 +271,7 @@ func TestStartRefuses(t *testing.T) {
 		{name: "no checkout", req: Request{Spec: spec(), Prompt: "p"}, code: Invalid},
 		{name: "no prompt", req: Request{Checkout: "c1", Spec: spec()}, code: Invalid},
 		{name: "spec Build refuses", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessClaude, Worktree: "relative", GitDir: "/g", Home: "/h"}, Prompt: "p"}, code: Invalid},
-		{name: "ask agent on codex", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessCodex, Worktree: "/w", GitDir: "/g"}, Prompt: "p"}, code: NotSupported},
+		{name: "unknown harness", req: Request{Checkout: "c1", Spec: Spec{Role: evidence.RoleAsk, Harness: "aider", Worktree: "/w", GitDir: "/g"}, Prompt: "p"}, code: NotSupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -326,4 +326,39 @@ func TestStartAddsInstructionsToTheFirstPrompt(t *testing.T) {
 	if exec.stdin != "and the tests?" {
 		t.Fatalf("stdin of a resumed conversation = %q, want the message alone", exec.stdin)
 	}
+}
+
+func TestStartCapturesCLISessionAndFormatsAntigravityPrompt(t *testing.T) {
+	t.Run("codex captures thread_id", func(t *testing.T) {
+		exec := &fakeExec{run: exitWith(0, `{"type":"thread.started","thread_id":"0199a213-81c0-7800-8aa1-bbab2a035a53"}`+"\n")}
+		st := &fakeStore{}
+		s := newService(exec, st, "")
+		sp := Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessCodex, Worktree: "/work/repo", GitDir: "/work/repo/.git", Home: "/Users/me"}
+		_, done, err := s.Start(context.Background(), Request{Checkout: "c1", Spec: sp, Prompt: "why?"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := <-done
+		if last.Session != "0199a213-81c0-7800-8aa1-bbab2a035a53" {
+			t.Fatalf("session = %q, want captured thread_id", last.Session)
+		}
+	})
+
+	t.Run("agy formats stdin as stream-json and captures conversation_id", func(t *testing.T) {
+		exec := &fakeExec{run: exitWith(0, `{"event":"init","conversation_id":"c3b66b04-872b-4fbe-a3a4-058a026ef20a"}`+"\n")}
+		st := &fakeStore{}
+		s := newService(exec, st, "")
+		sp := Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessAntigravity, Worktree: "/work/repo", GitDir: "/work/repo/.git", Home: "/Users/me"}
+		_, done, err := s.Start(context.Background(), Request{Checkout: "c1", Spec: sp, Prompt: "why?"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := <-done
+		if last.Session != "c3b66b04-872b-4fbe-a3a4-058a026ef20a" {
+			t.Fatalf("session = %q, want captured conversation_id", last.Session)
+		}
+		if want := `{"event":"user","message":{"content":"why?"}}` + "\n"; exec.stdin != want {
+			t.Fatalf("stdin = %q, want %q", exec.stdin, want)
+		}
+	})
 }

@@ -21,9 +21,10 @@ import (
 // setupToken stands for a token from `claude setup-token`.
 const setupToken = "sk-ant-oat01-sample_token_for_tests_1"
 
-// memSecrets is config.json's secrets in memory; err makes every call fail.
+// memSecrets is config.json's secrets and agent.cli in memory; err makes every call fail.
 type memSecrets struct {
 	values map[string]string
+	cli    string
 	err    error
 }
 
@@ -46,6 +47,21 @@ func (m *memSecrets) SetSecret(name, value string) error {
 	return nil
 }
 
+func (m *memSecrets) AgentCLI() (string, error) {
+	if m.err != nil {
+		return "", m.err
+	}
+	return m.cli, nil
+}
+
+func (m *memSecrets) SetAgentCLI(cli string) error {
+	if m.err != nil {
+		return m.err
+	}
+	m.cli = cli
+	return nil
+}
+
 func TestSignInRoutes(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -59,19 +75,23 @@ func TestSignInRoutes(t *testing.T) {
 		wantCode   string
 		wantStored string
 	}{
-		{name: "login", method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
-		{name: "token stored", stored: setupToken, method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "login", method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"harness":"claude","way":"login","tokenStored":false}`},
+		{name: "token stored", stored: setupToken, method: "GET", path: "/api/v1/agentSignIn", want: 200, wantBody: `{"harness":"claude","way":"token","tokenStored":true}`, wantStored: setupToken},
 		{name: "broken config.json", storeErr: errors.New("config.json: invalid character"), method: "GET", path: "/api/v1/agentSignIn", want: 500, wantCode: "config_error"},
-		{name: "store", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
-		{name: "replace", stored: "sk-ant-old", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "store", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"harness":"claude","way":"token","tokenStored":true}`, wantStored: setupToken},
+		{name: "replace", stored: "sk-ant-old", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 200, wantBody: `{"harness":"claude","way":"token","tokenStored":true}`, wantStored: setupToken},
 		{name: "store empty", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": ""}`, want: 400, wantCode: "invalid_token"},
 		{name: "store with a newline", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `\n"}`, want: 400, wantCode: "invalid_token"},
 		{name: "store with a space", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "sk-ant ` + setupToken + `"}`, want: 400, wantCode: "invalid_token"},
 		{name: "store without JSON", method: "PUT", path: "/api/v1/agentSignIn/token", body: setupToken, want: 400, wantCode: "invalid_request"},
 		{name: "store a number", method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": 12}`, want: 400, wantCode: "invalid_request"},
 		{name: "store into a broken config.json", storeErr: errors.New("config.json: invalid character"), method: "PUT", path: "/api/v1/agentSignIn/token", body: `{"token": "` + setupToken + `"}`, want: 500, wantCode: "config_error"},
-		{name: "remove", stored: setupToken, method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
-		{name: "remove when none", method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"way":"login","tokenStored":false}`},
+		{name: "remove", stored: setupToken, method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"harness":"claude","way":"login","tokenStored":false}`},
+		{name: "remove when none", method: "DELETE", path: "/api/v1/agentSignIn/token", want: 200, wantBody: `{"harness":"claude","way":"login","tokenStored":false}`},
+		{name: "switch to codex", stored: setupToken, method: "PUT", path: "/api/v1/agentSignIn/harness", body: `{"harness": "codex"}`, want: 200, wantBody: `{"harness":"codex","way":"login","tokenStored":true}`, wantStored: setupToken},
+		{name: "switch to agy", method: "PUT", path: "/api/v1/agentSignIn/harness", body: `{"harness": "agy"}`, want: 200, wantBody: `{"harness":"agy","way":"login","tokenStored":false}`},
+		{name: "switch to unknown harness", method: "PUT", path: "/api/v1/agentSignIn/harness", body: `{"harness": "aider"}`, want: 400, wantCode: "invalid_request"},
+		{name: "switch harness without JSON", method: "PUT", path: "/api/v1/agentSignIn/harness", body: `codex`, want: 400, wantCode: "invalid_request"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -200,6 +220,11 @@ func TestAgentLimits(t *testing.T) {
 		`{"role":"setup","writes":"nothing","tools":["Read","Grep","Glob","Bash(git diff:*)","Bash(git status:*)","Bash(git log:*)","Bash(git show:*)","Skill(redpact:redpact)","Bash(redpact context:*)","Bash(redpact setup scan:*)"],"denied":["WebFetch","WebSearch","Edit","Write","NotebookEdit"],"network":"none"}]}`
 	if body != want+"\n" {
 		t.Fatalf("limits =\n%s\nwant\n%s", body, want)
+	}
+	s.secrets.cli = "agy"
+	agyBody := readBody(t, s.do(t, "GET", "/api/v1/agentLimits", "", nil))
+	if !strings.Contains(agyBody, `"harness":"agy"`) || !strings.Contains(agyBody, `"write_file(*)"`) {
+		t.Fatalf("agy limits = %s", agyBody)
 	}
 }
 

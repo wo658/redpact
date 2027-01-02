@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -153,10 +155,19 @@ func (s *Launcher) Start(ctx context.Context, req Request) (evidence.AgentRecord
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
-	// A resumed conversation was given the instructions when it started.
+	// A resumed conversation was given its skills and instructions when it started.
 	prompt := req.Prompt
-	if !req.Spec.Resume && s.Instructions != nil {
-		prompt += s.Instructions(req.Spec)
+	if !req.Spec.Resume {
+		if req.Spec.Harness != evidence.HarnessClaude && req.Spec.Plugin != "" {
+			prompt += pluginSkills(req.Spec.Role, req.Spec.Plugin)
+		}
+		if s.Instructions != nil {
+			prompt += s.Instructions(req.Spec)
+		}
+	}
+	stdin, err := FormatPrompt(req.Spec.Harness, prompt)
+	if err != nil {
+		return evidence.AgentRecord{}, nil, err
 	}
 
 	s.mu.Lock()
@@ -201,7 +212,7 @@ func (s *Launcher) Start(ctx context.Context, req Request) (evidence.AgentRecord
 	done := make(chan evidence.AgentRecord, 1)
 	go func() {
 		defer close(done)
-		done <- s.run(runCtx, rec, cmd, env, prompt, log)
+		done <- s.run(runCtx, rec, cmd, env, stdin, log)
 	}()
 	return rec, done, nil
 }
@@ -210,6 +221,11 @@ func (s *Launcher) run(ctx context.Context, rec evidence.AgentRecord, cmd Comman
 	var fold thinkingFold
 	tail := &tailWriter{max: tailBytes}
 	lines := &lineWriter{each: func(line []byte) {
+		if rec.Session == "" {
+			if sid := SessionID(line); sid != "" {
+				rec.Session = sid
+			}
+		}
 		if len(fold.next(Items(line))) > 0 {
 			s.publish(evidence.AgentOutput, rec)
 		}
@@ -306,4 +322,35 @@ func (w *tailWriter) Write(p []byte) (int, error) {
 		w.buf = append(w.buf[:0], w.buf[over:]...)
 	}
 	return len(p), nil
+}
+
+// pluginSkills loads the unpacked plugin's skill text for CLIs that have no
+// --plugin-dir flag, keeping plugin/ and merge-plugin/ as the single source.
+func pluginSkills(role evidence.Role, pluginDir string) string {
+	var paths []string
+	switch role {
+	case evidence.RoleMerge:
+		paths = []string{
+			filepath.Join(pluginDir, "skills", "resolve-conflicts", "SKILL.md"),
+			filepath.Join(pluginDir, "skills", "repair-tests", "SKILL.md"),
+		}
+	case evidence.RoleSetup:
+		paths = []string{
+			filepath.Join(pluginDir, "skills", "redpact", "SKILL.md"),
+			filepath.Join(pluginDir, "skills", "redpact", "references", "setup.md"),
+		}
+	default:
+		return ""
+	}
+	var b strings.Builder
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil || len(bytes.TrimSpace(data)) == 0 {
+			continue
+		}
+		b.WriteString("\n\n---\n\n")
+		b.Write(bytes.TrimSpace(data))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }

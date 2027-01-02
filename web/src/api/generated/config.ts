@@ -154,6 +154,12 @@ export interface DeliveryListed {
   conflicts?: Conflicts;
 }
 /**
+ * AgentListed is which coding agent CLI Redpact starts; empty fields are not set.
+ */
+export interface AgentListed {
+  cli?: string;
+}
+/**
  * MachineListing is the machine's config.json as the runtime API shows it.
  * Secrets are named, never shown.
  */
@@ -168,6 +174,7 @@ export interface MachineListing {
   secrets: string[];
   report?: ReportListed;
   delivery?: DeliveryListed;
+  agent?: AgentListed;
 }
 
 //////////

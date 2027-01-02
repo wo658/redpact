@@ -209,10 +209,12 @@ type MergeDeps struct {
 	Clock  evidence.Clock
 	// Dir holds one merge worktree per repository, named by its repo ID.
 	Dir string
-	// Harness is the CLI a merge agent runs on, and Home the user's home
-	// folder whose credential folders it may not read.
-	Harness evidence.Harness
-	Home    string
+	// Harness is the CLI a merge agent runs on, and HarnessOf (when set) reads
+	// the live machine setting on each start. Home is the user's home folder
+	// whose credential folders it may not read.
+	Harness   evidence.Harness
+	HarnessOf func() evidence.Harness
+	Home      string
 	// DataDir is Redpact's data folder, which holds local values the agent
 	// may not read.
 	DataDir string

@@ -182,6 +182,7 @@ function MachineConfig({ read }: { read: Read }) {
           )}
           <Row name="Offer first">{config.delivery?.how === "pr" ? "Pull request" : "Merge"}</Row>
           <Row name="Resolved conflicts">{config.delivery?.conflicts === "review" ? "Review first" : "Merge"}</Row>
+          {config.agent?.cli && <Row name="Agent CLI">{config.agent.cli}</Row>}
           <h4 className="pt-2 text-xs font-medium text-muted-foreground">Secrets</h4>
           {config.secrets.length ? (
             <ul>

@@ -179,7 +179,12 @@ function SetupAgent({ read, write, path }: { read: Read; write: Write; path: str
       {messages.map((record) => (
         <div key={record.id} className="flex flex-col gap-1 text-sm whitespace-pre-wrap">
           <p className="font-medium">{record.message}</p>
-          <Answer read={read} write={write} record={record} onFinished={() => {}} />
+          <Answer
+            read={read}
+            write={write}
+            record={record}
+            onFinished={(done) => setMessages((prev) => prev.map((m) => (m.id === done.id ? { ...done, message: m.message } : m)))}
+          />
         </div>
       ))}
       <Field>

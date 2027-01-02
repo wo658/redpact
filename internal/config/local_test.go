@@ -46,6 +46,12 @@ func TestParseLocal(t *testing.T) {
 		{name: "secret name with a digit first", data: `{"secrets": {"1TOKEN": "x"}}`, wantErr: `secrets: name "1TOKEN" must match`},
 		{name: "empty secret value", data: `{"secrets": {"TOKEN": ""}}`, wantErr: `secrets: TOKEN is empty`},
 		{name: "secret that is not a string", data: `{"secrets": {"TOKEN": 1}}`, wantErr: "cannot unmarshal number"},
+		{name: "agent claude", data: `{"agent": {"cli": "claude"}}`, want: Local{Agent: Agent{CLI: "claude"}}},
+		{name: "agent codex", data: `{"agent": {"cli": "codex"}}`, want: Local{Agent: Agent{CLI: "codex"}}},
+		{name: "agent agy", data: `{"agent": {"cli": "agy"}}`, want: Local{Agent: Agent{CLI: "agy"}}},
+		{name: "empty agent", data: `{"agent": {}}`},
+		{name: "unknown agent cli", data: `{"agent": {"cli": "aider"}}`, wantErr: `agent.cli must be claude, codex or agy`},
+		{name: "unknown agent key", data: `{"agent": {"model": "x"}}`, wantErr: `unknown field "model"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
