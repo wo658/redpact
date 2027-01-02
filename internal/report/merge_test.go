@@ -116,6 +116,9 @@ func TestDeliveryLands(t *testing.T) {
 		t.Fatalf("answer = %+v, want the queued delivery of h1 into main", first)
 	}
 	h.Close()
+	h.reports.mu.Lock()
+	reads := h.reports.sources[mergeID]
+	h.reports.mu.Unlock()
 
 	want := evidence.Delivery{State: evidence.DeliveryStateMerged, How: "merge", Into: "main", Head: "h1", Commit: "m1", Conflicts: []string{}, Version: 1, At: mergeT0}
 	if got := h.delivery(mergeID); !reflect.DeepEqual(got, want) {
@@ -143,6 +146,12 @@ func TestDeliveryLands(t *testing.T) {
 	}
 	if len(h.agents.starts()) != 0 || len(h.reports.requests(mergeID)) != 0 {
 		t.Fatal("a clean merge started an agent or asked for changes")
+	}
+	// The code is read where something is decided on it: the request,
+	// whether it still holds before the merge, and whether other work is
+	// on the target now. Storing each step reads none.
+	if reads != 3 {
+		t.Fatalf("the delivery read the worktree's code %d times, want 3", reads)
 	}
 }
 

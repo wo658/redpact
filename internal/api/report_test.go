@@ -49,8 +49,8 @@ func (f *fakeReports) Get(_ context.Context, id string) (report.View, error) {
 	return f.answer("get "+id, id)
 }
 
-func (f *fakeReports) Submit(_ context.Context, dir, summary string, format report.Format) (report.View, error) {
-	return f.answer(fmt.Sprintf("submit %s %q %s", dir, summary, format), reportID)
+func (f *fakeReports) Submit(_ context.Context, id, summary string, format report.Format) (report.View, error) {
+	return f.answer(fmt.Sprintf("submit %s %q %s", id, summary, format), reportID)
 }
 
 func TestReportRoutes(t *testing.T) {

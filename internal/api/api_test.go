@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -43,8 +44,10 @@ type server struct {
 	docker    fakeDocker
 	bus       *checkout.Bus
 	shutdowns int
-	done      chan struct{}
-	now       time.Time
+	// gets counts the checkouts read in full, which hashes their worktree.
+	gets atomic.Int32
+	done chan struct{}
+	now  time.Time
 	// revealed is the last folder shown; revealErr makes showing fail.
 	revealed  string
 	revealErr error
@@ -77,11 +80,11 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 		Version:      "1.2.3",
 		Token:        token,
 		Runs:         s.runs,
-		Checkouts: fakeCheckouts{
+		Checkouts: countedCheckouts{gets: &s.gets, fakeCheckouts: fakeCheckouts{
 			"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a", RepoID: "r1", Repo: "/repo", LastRunID: new("r1")},
 			// A worktree added but never tested.
 			"cccccccccccc": {ID: "cccccccccccc", Path: "/wt/c", RepoID: "r1", Repo: "/repo"},
-		},
+		}},
 		Adder:       s.adder,
 		Home:        "/home/me",
 		Events:      s.bus,
@@ -606,6 +609,56 @@ func (f fakeCheckouts) Get(id string) (evidence.Checkout, bool) {
 }
 
 func (f fakeCheckouts) Locate(id string) (evidence.Checkout, bool) { return f.Get(id) }
+
+// countedCheckouts counts Get, which reads the code a worktree holds as the
+// registry's does; Locate does not.
+type countedCheckouts struct {
+	fakeCheckouts
+	gets *atomic.Int32
+}
+
+func (f countedCheckouts) Get(id string) (evidence.Checkout, bool) {
+	f.gets.Add(1)
+	return f.fakeCheckouts.Get(id)
+}
+
+func (f countedCheckouts) Locate(id string) (evidence.Checkout, bool) {
+	return f.fakeCheckouts.Get(id)
+}
+
+// A route that needs only where the checkout is does not read the checkout
+// in full: that hashes the worktree for a verdict and a report nobody asked
+// about. The services such a route calls read the code where they decide on
+// it.
+func TestRoutesLocateTheCheckout(t *testing.T) {
+	const at, agent = "/api/v1/checkouts/aaaaaaaaaaaa", "/api/v1/agent/checkouts/aaaaaaaaaaaa"
+	routes := []struct{ method, path, body string }{
+		{"POST", at + ":planTests", `{"scope":"change"}`},
+		{"POST", at + "/runs", `{"scope":"change"}`},
+		{"POST", at + ":retest", ``},
+		{"POST", at + ":reveal", ``},
+		{"POST", at + ":release", ``},
+		{"POST", at + ":checkSettings", `{"settings":"{}"}`},
+		{"POST", at + ":applySettings", `{"settings":"{}"}`},
+		{"POST", at + "/app:start", ``},
+		{"GET", at + "/status", ``},
+		{"POST", agent + ":submitReport", `{"summary":"<p>s</p>","submit":true}`},
+		{"POST", agent + ":submitReport", `{}`},
+		{"POST", agent + ":uploadDiagram", `{"html":"<svg></svg>"}`},
+		{"GET", agent + "/exploration", ``},
+	}
+	for _, r := range routes {
+		s := newServer(t, nil)
+		s.worktrees.loaded = runner.Loaded{Root: "/wt/a"}
+		resp := s.do(t, r.method, r.path, r.body, nil)
+		if body := readBody(t, resp); resp.StatusCode == http.StatusNotFound {
+			t.Errorf("%s %s = %d %s", r.method, r.path, resp.StatusCode, body)
+		}
+		if n := s.gets.Load(); n != 0 {
+			t.Errorf("%s %s read the checkout in full %d times, want 0", r.method, r.path, n)
+		}
+	}
+}
 
 func TestEventsRejectsBadLastEventID(t *testing.T) {
 	s := newServer(t, nil)

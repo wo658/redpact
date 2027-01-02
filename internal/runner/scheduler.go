@@ -33,7 +33,8 @@ type QueueRecords interface {
 // Checkouts learns checkouts from runs.
 type Checkouts interface {
 	Note(ctx context.Context, run evidence.Run)
-	Get(id string) (evidence.Checkout, bool)
+	// Locate finds a checkout's path without reading the code it holds.
+	Locate(id string) (evidence.Checkout, bool)
 }
 
 // Deps are what the scheduler works with.
@@ -157,7 +158,8 @@ func (s *Scheduler) Live(id string) bool {
 // Retest runs a known checkout's default tests again, whole: a person who
 // asks wants evidence.
 func (s *Scheduler) Retest(ctx context.Context, checkoutID string) (evidence.Run, error) {
-	c, ok := s.deps.Checkouts.Get(checkoutID)
+	// Only its path is used; the run reads the code it tests.
+	c, ok := s.deps.Checkouts.Locate(checkoutID)
 	if !ok {
 		return evidence.Run{}, fmt.Errorf("checkout %s: %w", checkoutID, ErrNotFound)
 	}

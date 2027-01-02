@@ -13,7 +13,8 @@ import (
 // Reports reads and changes work reports.
 type Reports interface {
 	Get(ctx context.Context, id string) (report.View, error)
-	Submit(ctx context.Context, dir, summary string, format report.Format) (report.View, error)
+	// Submit stores a summary for the checkout id.
+	Submit(ctx context.Context, id, summary string, format report.Format) (report.View, error)
 	// Stored returns a checkout's stored report, zero when there is none,
 	// and the code its worktree holds now.
 	Stored(ctx context.Context, id string) (report.Report, evidence.SourceState, error)
@@ -47,8 +48,6 @@ func writeReport(w http.ResponseWriter, v report.View, err error) {
 		writeError(w, http.StatusConflict, "uncommitted", err.Error())
 	case errors.Is(err, report.ErrNotTested):
 		writeError(w, http.StatusUnprocessableEntity, "not_tested", err.Error())
-	case errors.Is(err, report.ErrNoWorktree):
-		writeError(w, http.StatusUnprocessableEntity, "no_worktree", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 	}

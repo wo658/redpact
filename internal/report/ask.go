@@ -45,7 +45,8 @@ type AskRuns interface {
 
 // Reports reads a checkout's work report.
 type Reports interface {
-	Stored(ctx context.Context, checkoutID string) (Report, evidence.SourceState, error)
+	// Saved returns the stored report without reading the worktree.
+	Saved(checkoutID string) (Report, error)
 }
 
 // Records reads and saves agent records and logs.
@@ -132,7 +133,7 @@ func (s *Asker) Ask(ctx context.Context, checkoutID, session, message string) (e
 	prompt := message
 	var version int
 	if session == "" {
-		r, _, err := s.deps.Reports.Stored(ctx, checkoutID)
+		r, err := s.deps.Reports.Saved(checkoutID)
 		if err != nil {
 			return evidence.AgentRecord{}, err
 		}

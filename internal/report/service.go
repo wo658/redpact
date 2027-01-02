@@ -17,15 +17,12 @@ var (
 	ErrNotFound = errors.New("unknown checkout")
 	// ErrNotTested: the worktree has no run yet, so it has no report.
 	ErrNotTested = errors.New("this worktree has no run yet")
-	// ErrNoWorktree: the folder is not inside a git worktree.
-	ErrNoWorktree = errors.New("not inside a git worktree")
 	// ErrInvalid: a summary without text or in an unknown format.
 	ErrInvalid = errors.New("invalid request")
 )
 
 // Git reads a worktree.
 type Git interface {
-	Root(ctx context.Context, dir string) (string, error)
 	Source(ctx context.Context, dir string) (evidence.SourceState, error)
 	Log(ctx context.Context, dir, base string, limit int) ([]git.Commit, error)
 	// DiffStat sums what differs between the merge base and the worktree.
@@ -144,21 +141,19 @@ func readOnce(read readSource) readSource {
 	}
 }
 
-// Submit stores a summary in format for the worktree that contains dir,
-// written on the code the worktree holds now.
-func (s *Service) Submit(ctx context.Context, dir, text string, format Format) (View, error) {
-	root, err := s.deps.Git.Root(ctx, dir)
-	if err != nil {
-		return View{}, fmt.Errorf("%w: %v", ErrNoWorktree, err)
-	}
-	c, ok := s.deps.Checkouts.Get(evidence.CheckoutID(root))
+// Submit stores a summary in format for a known checkout, written on the
+// code its worktree holds now.
+func (s *Service) Submit(ctx context.Context, id, text string, format Format) (View, error) {
+	// The verdict in the snapshot and the summary are of the same code.
+	source := readOnce(s.deps.Git.Source)
+	c, ok := s.deps.Checkouts.GetWith(id, source)
 	// A report sums up tested work: a worktree the runtime knows but never
 	// ran, such as a new worktree of a known repository, has nothing to show.
 	if !ok || c.LastRunID == nil {
-		return View{}, fmt.Errorf("%w: %s", ErrNotTested, root)
+		return View{}, ErrNotTested
 	}
 	snapshot := s.facts(ctx, c, evidence.SourceState{})
-	return s.change(ctx, c, true, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
+	r, now, err := s.change(ctx, c, source, true, func(r Report, now evidence.SourceState, at time.Time) (Report, error) {
 		next, err := Submit(r, text, format, now, at)
 		if err != nil {
 			return r, err
@@ -168,6 +163,10 @@ func (s *Service) Submit(ctx context.Context, dir, text string, format Format) (
 		next.RepoID, next.ProjectID = c.RepoID, c.ProjectID
 		return next, nil
 	})
+	if err != nil {
+		return View{}, err
+	}
+	return NewView(c.ID, r, now, *r.Snapshot), nil
 }
 
 // Ref is a checkout's report in short, for checkouts and work items: nil
@@ -192,16 +191,26 @@ func (s *Service) Ref(id string, now func() evidence.SourceState) (*evidence.Rep
 	return ref, Standing(r, code)
 }
 
-// Change applies one transition to a known checkout's report, saves it and
-// announces it, like the changes above. The merge manager moves a report's
-// delivery through it; apply's error comes back as it is.
-// now is zero when the worktree cannot be read.
-func (s *Service) Change(ctx context.Context, id string, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (View, error) {
-	c, err := s.checkout(id)
-	if err != nil {
-		return View{}, err
+// Change applies one transition to a known checkout's report, saves it,
+// announces it and returns what is stored. The merge manager moves a report's
+// delivery through it; apply's error comes back as it is. now is the code the
+// worktree holds, read once, zero when it cannot be read. A transition that
+// does not depend on it goes through Record.
+func (s *Service) Change(ctx context.Context, id string, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (Report, error) {
+	c, ok := s.deps.Checkouts.Locate(id)
+	if !ok {
+		return Report{}, ErrNotFound
 	}
-	return s.change(ctx, c, false, apply)
+	r, _, err := s.change(ctx, c, s.deps.Git.Source, false, apply)
+	return r, err
+}
+
+// Record is Change for a transition that is the same whatever the worktree
+// holds, such as a delivery's next step: it reads no worktree.
+func (s *Service) Record(id string, apply func(r Report, at time.Time) (Report, error)) (Report, error) {
+	return s.save(id, evidence.SourceState{}, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+		return apply(r, at)
+	})
 }
 
 // Stored returns a known checkout's stored report and the code its worktree
@@ -249,50 +258,45 @@ func (s *Service) Delivering() ([]string, error) {
 	return out, nil
 }
 
-func (s *Service) checkout(id string) (evidence.Checkout, error) {
-	c, ok := s.deps.Checkouts.Get(id)
-	if !ok {
-		return evidence.Checkout{}, ErrNotFound
+// change applies one transition to c's report on the code source reads,
+// saves it and announces it. needsSource refuses the change when the worktree
+// cannot be read: a summary bound to no code would bind nothing.
+func (s *Service) change(ctx context.Context, c evidence.Checkout, source readSource, needsSource bool, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (Report, evidence.SourceState, error) {
+	now, err := source(ctx, c.Path)
+	if err != nil && needsSource {
+		return Report{}, now, fmt.Errorf("cannot read the worktree's code: %w", err)
 	}
-	return c, nil
+	r, err := s.save(c.ID, now, apply)
+	return r, now, err
 }
 
-// change applies one transition to c's report, saves it and announces it.
-// needsSource refuses the change when the worktree cannot be read: a
-// summary bound to no code would bind nothing.
-func (s *Service) change(ctx context.Context, c evidence.Checkout, needsSource bool, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (View, error) {
-	now, err := s.deps.Git.Source(ctx, c.Path)
-	if err != nil && needsSource {
-		return View{}, fmt.Errorf("cannot read the worktree's code: %w", err)
-	}
+// save is one read, rule and write of a checkout's report, announced once
+// it is stored.
+func (s *Service) save(id string, now evidence.SourceState, apply func(r Report, now evidence.SourceState, at time.Time) (Report, error)) (Report, error) {
 	at := s.deps.Clock.Now().UTC()
 
 	s.mu.Lock()
-	r, err := s.load(c.ID)
-	previousVersion := r.Version
+	r, err := s.load(id)
 	if err == nil {
 		r, err = apply(r, now, at)
 	}
 	if err == nil {
-		err = s.deps.Store.SaveReport(c.ID, r)
+		err = s.deps.Store.SaveReport(id, r)
 	}
 	if err == nil {
-		s.known[c.ID] = r
+		s.known[id] = r
 	}
 	s.mu.Unlock()
 	if errors.Is(err, ErrEmpty) || errors.Is(err, ErrFormat) {
-		return View{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return Report{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	if err != nil {
-		return View{}, err
+		return Report{}, err
 	}
 	if s.deps.Events != nil {
-		s.deps.Events.Publish(evidence.Event{Type: evidence.ReportUpdated, At: at, CheckoutID: c.ID})
+		s.deps.Events.Publish(evidence.Event{Type: evidence.ReportUpdated, At: at, CheckoutID: id})
 	}
-	if r.Version != previousVersion && r.Snapshot != nil {
-		return NewView(c.ID, r, now, *r.Snapshot), nil
-	}
-	return s.view(ctx, c, r, now), nil
+	return r, nil
 }
 
 // load returns a stored report, or the zero report when there is none.

@@ -180,7 +180,7 @@ func (r *delivery) pullRequest(ctx context.Context) evidence.Delivery {
 // one, and returns its URL.
 func (r *delivery) openPR(ctx context.Context, base, head string) (string, error) {
 	gh, c := r.deps.GitHub, r.job.checkout
-	stored, _, err := r.deps.Reports.Stored(ctx, c.ID)
+	stored, err := r.deps.Reports.Saved(c.ID)
 	if err != nil {
 		return "", err
 	}
@@ -224,13 +224,13 @@ func (s *Merger) Follow(ctx context.Context) {
 	if s.deps.GitHub == nil {
 		return
 	}
-	for _, c := range s.deps.Checkouts.List() {
+	// It runs every minute, so it reads no worktree: the checkouts are as
+	// memory has them, and an open pull request stands for the version it
+	// delivered whatever the worktree holds now.
+	for _, c := range s.deps.Checkouts.Known() {
 		if c.Repo == "" {
 			continue
 		}
-		// It runs every minute, so it reads no worktree: an open pull
-		// request stands for the version it delivered whatever the
-		// worktree holds now.
 		stored, err := s.deps.Reports.Saved(c.ID)
 		if err != nil {
 			continue
@@ -244,7 +244,7 @@ func (s *Merger) Follow(ctx context.Context) {
 			continue
 		}
 		// Best effort: one that cannot be changed is followed next time.
-		_, _ = s.store(ctx, c.ID, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) {
+		_, _ = s.note(ctx, c.ID, func(r Report, at time.Time) (Report, error) {
 			// The pull request may have been replaced meanwhile.
 			if r.Delivery == nil || r.Delivery.State != evidence.DeliveryStatePROpen || r.Delivery.URL != d.URL {
 				return r, nil

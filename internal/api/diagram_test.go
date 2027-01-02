@@ -205,20 +205,21 @@ func TestSubmitDiagramAnswers(t *testing.T) {
 			want: `{"ok":true,"project":"community","updatedAt":"2026-12-04T09:00:00Z","bytes":8,"link":"http://HOST/api/v1/projects/community/diagram:render?v=1796374800000"}`,
 		},
 		{
-			name: "outside a worktree", body: `{"html":"x","file":"arch.html"}`,
-			loadErr:    &runner.Error{Code: runner.NoWorktree, Err: errors.New("not a git repository")},
-			wantStatus: 422,
-			want:       `{"ok":false,"error":{"code":"no_worktree","message":"not a git repository"}}`,
+			name: "a worktree that is gone", body: `{"html":"x","file":"arch.html"}`,
+			submitErr:  fmt.Errorf("%w: %w", diagram.ErrNoWorktree, errors.New("not a git repository")),
+			wantStatus: 422, wantCall: `submit /wt/a "x"`,
+			want: `{"ok":false,"error":{"code":"no_worktree","message":"not inside a git worktree: not a git repository"}}`,
 		},
 		{
 			name: "git missing", body: `{"html":"x","file":"arch.html"}`,
-			loadErr:    &runner.Error{Code: runner.GitMissing, Err: errors.New("no git")},
-			wantStatus: 503,
-			want:       `{"ok":false,"error":{"code":"git_missing","message":"no git"}}`,
+			submitErr:  fmt.Errorf("%w: %w", diagram.ErrNoWorktree, &Error{Code: string(runner.GitMissing), Message: "no git"}),
+			wantStatus: 503, wantCall: `submit /wt/a "x"`,
+			want: `{"ok":false,"error":{"code":"git_missing","message":"no git"}}`,
 		},
 		{
+			// The settings are not read: a worktree without them has a project.
 			name: "a worktree without settings still has a project", body: `{"html":"x","file":"arch.html"}`,
-			loaded: root, loadErr: &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
+			loadErr:    &runner.Error{Code: runner.NotSetup, Err: errors.New("no settings")},
 			wantStatus: 200, wantCall: `submit /wt/a "x"`,
 		},
 		{

@@ -93,8 +93,7 @@ func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	req.Dir = c.Path
-	out := h.answerResult(r.Context(), req, c.LastRunID != nil)
+	out := h.answerResult(r.Context(), req, c)
 	status := http.StatusOK
 	if out.Error != nil {
 		status = resultRefusals.status(out.Error.Code)
@@ -106,8 +105,8 @@ func (h *handler) result(w http.ResponseWriter, r *http.Request) {
 // misformatted one is told as such wherever it was sent from. Finding the
 // checkout adds it, so an untested one is told apart here: a report sums
 // up tested work.
-func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bool) ResultOutput {
-	loaded, err := h.Worktrees.Settings(ctx, req.Dir)
+func (h *handler) answerResult(ctx context.Context, req ResultRequest, c evidence.Checkout) ResultOutput {
+	loaded, err := h.Worktrees.Settings(ctx, c.Path)
 	// Settings that cannot be read leave the machine's style.
 	style := h.reportStyle(loaded.Settings)
 	var format report.Format
@@ -131,18 +130,17 @@ func (h *handler) answerResult(ctx context.Context, req ResultRequest, tested bo
 		return resultFailure("internal", err.Error(), style)
 	}
 	// A worktree whose settings are missing or invalid still has a report.
-	root := loaded.Root
 	var view report.View
 	if req.Submit {
 		// Once accepted, a summary is stored whether or not the client waits.
-		view, err = h.Reports.Submit(context.WithoutCancel(ctx), root, req.Summary, format)
-	} else if !tested {
+		view, err = h.Reports.Submit(context.WithoutCancel(ctx), c.ID, req.Summary, format)
+	} else if c.LastRunID == nil {
 		err = report.ErrNotFound
 	} else {
-		view, err = h.Reports.Get(ctx, evidence.CheckoutID(root))
+		view, err = h.Reports.Get(ctx, c.ID)
 	}
 	if err != nil {
-		return resultFailure(reportCode(err), reportMessage(err, root), style)
+		return resultFailure(reportCode(err), reportMessage(err, c.Path), style)
 	}
 	return ResultOf(view, h.reportLink(view.ID))
 }
@@ -157,14 +155,12 @@ func reportCode(err error) string {
 		return "invalid_request"
 	case errors.Is(err, report.ErrUncommitted):
 		return "uncommitted"
-	case errors.Is(err, report.ErrNoWorktree):
-		return string(runner.NoWorktree)
 	}
 	return "internal"
 }
 
 func reportMessage(err error, root string) string {
-	if errors.Is(err, report.ErrNotFound) {
+	if errors.Is(err, report.ErrNotFound) || errors.Is(err, report.ErrNotTested) {
 		return "this worktree has no run yet: " + root
 	}
 	return err.Error()

@@ -73,18 +73,8 @@ func statusOf(loaded runner.Loaded, err error, known statusKnown) StatusOutput {
 	return out
 }
 
-// locatedAt is checkoutAt for a route that needs only the checkout's path:
-// it does not read the code the worktree holds.
-func (h *handler) locatedAt(w http.ResponseWriter, r *http.Request) (evidence.Checkout, bool) {
-	c, ok := h.Checkouts.Locate(r.PathValue("id"))
-	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
-	}
-	return c, ok
-}
-
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.locatedAt(w, r)
+	c, ok := h.checkoutAt(w, r)
 	if !ok {
 		return
 	}
@@ -143,7 +133,7 @@ func sessionRefused(err error) (int, *Problem) {
 // checkout the path names, without a run.
 func (h *handler) sessionServices(call func(SessionServices, context.Context, string) (runner.KeptServices, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		c, ok := h.locatedAt(w, r)
+		c, ok := h.checkoutAt(w, r)
 		if !ok {
 			return
 		}

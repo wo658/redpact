@@ -140,9 +140,7 @@ func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 	defer r.mu.Unlock()
 	c, ok := r.byID[run.CheckoutID]
 	if !ok || fresh.Repo != "" {
-		c.ID, c.Path, c.Repo, c.Branch = fresh.ID, fresh.Path, fresh.Repo, fresh.Branch
-		c.RepoID, c.ProjectID = fresh.RepoID, fresh.ProjectID
-		c.Base, c.Ahead, c.Behind = fresh.Base, fresh.Ahead, fresh.Behind
+		locate(&c, fresh)
 	}
 	id := run.ID
 	c.LastRunID = &id
@@ -153,6 +151,14 @@ func (r *Registry) Note(ctx context.Context, run evidence.Run) {
 	}
 	c.UpdatedAt = r.updatedAt(run)
 	r.byID[run.CheckoutID] = c
+}
+
+// locate gives c what git said of its worktree in fresh, keeping what its runs
+// left.
+func locate(c *evidence.Checkout, fresh evidence.Checkout) {
+	c.ID, c.Path, c.Repo, c.Branch = fresh.ID, fresh.Path, fresh.Repo, fresh.Branch
+	c.RepoID, c.ProjectID = fresh.RepoID, fresh.ProjectID
+	c.Base, c.Ahead, c.Behind = fresh.Base, fresh.Ahead, fresh.Behind
 }
 
 // countsAsFull reports whether a run may set its checkout's verdict: a
@@ -208,7 +214,7 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 	if on.source != nil {
 		if now := source(); now != nil {
 			moved.Source = !on.source.Same(*now)
-			moved.Settings = r.settingsMoved(c, on.settings)
+			moved.Settings = r.settingsMoved(g, c, on.settings)
 		}
 	}
 	if on.base != nil {
@@ -222,15 +228,24 @@ func (r *Registry) current(g Git, c evidence.Checkout, on tested, reports Report
 // settingsMoved reports whether c would run its tests with other settings
 // than the ones used digests. Settings that cannot be read count as moved, as a base
 // branch does. Ask only about a worktree that is there: without its own file
-// the main worktree's would answer for it.
-func (r *Registry) settingsMoved(c evidence.Checkout, used string) bool {
+// the main worktree's would answer for it. List keeps the digest with its git
+// reads: the file is read and decoded for every checkout with a verdict.
+func (r *Registry) settingsMoved(g Git, c evidence.Checkout, used string) bool {
 	r.mu.Lock()
 	settingsOf := r.settingsOf
 	r.mu.Unlock()
 	if used == "" || settingsOf == nil {
 		return false
 	}
-	now, err := settingsOf(c.Path, c.Repo)
+	read := func() (any, error) { return settingsOf(c.Path, c.Repo) }
+	var v any
+	var err error
+	if cached, ok := g.(cachedGit); ok {
+		v, err = cached.reads.Do(cached.reads.worktree(c.Path), key("settings", c.Path, c.Repo), read)
+	} else {
+		v, err = read()
+	}
+	now, _ := v.(string)
 	return err != nil || now != used
 }
 

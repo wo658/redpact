@@ -57,6 +57,18 @@ func (x *Index) SaveRun(run evidence.Run) error {
 	return nil
 }
 
+// LoadRun answers a run the index holds from memory, and reads any other
+// from its record: the inbox asks for two runs per row.
+func (x *Index) LoadRun(id string) (evidence.Run, error) {
+	x.mu.Lock()
+	run, ok := x.runs[id]
+	x.mu.Unlock()
+	if ok {
+		return run, nil
+	}
+	return x.Store.LoadRun(id)
+}
+
 // Latest lists runs newest first, optionally for one checkout and at most
 // limit (0 means all).
 func (x *Index) Latest(checkout string, limit int) []evidence.Run {

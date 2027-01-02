@@ -132,6 +132,8 @@ type fakeMergeCheckouts []evidence.Checkout
 
 func (f fakeMergeCheckouts) List() []evidence.Checkout { return f }
 
+func (f fakeMergeCheckouts) Known() []evidence.Checkout { return f }
+
 func (f fakeMergeCheckouts) Get(id string) (evidence.Checkout, bool) {
 	for _, c := range f {
 		if c.ID == id {
@@ -186,22 +188,38 @@ type fakeMergeReports struct {
 	stored   int
 	// states are the "<delivery state>/<report state>" each change left.
 	states map[string][]string
+	// sources counts how often each checkout's code was read.
+	sources map[string]int
 }
 
-func (f *fakeMergeReports) Change(_ context.Context, id string, apply func(Report, evidence.SourceState, time.Time) (Report, error)) (View, error) {
+func (f *fakeMergeReports) Change(_ context.Context, id string, apply func(Report, evidence.SourceState, time.Time) (Report, error)) (Report, error) {
+	return f.move(id, true, apply)
+}
+
+func (f *fakeMergeReports) Record(id string, apply func(Report, time.Time) (Report, error)) (Report, error) {
+	return f.move(id, false, func(r Report, _ evidence.SourceState, at time.Time) (Report, error) { return apply(r, at) })
+}
+
+// move stores one transition. read says whether the caller had the
+// worktree's code read for it.
+func (f *fakeMergeReports) move(id string, read bool, apply func(Report, evidence.SourceState, time.Time) (Report, error)) (Report, error) {
 	now := f.git.sourceOf(f.paths[id])
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.reports[id]
 	if !ok {
-		return View{}, errors.New("unknown checkout")
+		return Report{}, errors.New("unknown checkout")
 	}
-	next, err := apply(r, now, mergeT0)
+	given := evidence.SourceState{}
+	if read {
+		f.read(id)
+		given = now
+	}
+	next, err := apply(r, given, mergeT0)
 	if err != nil {
-		return View{}, err
+		return Report{}, err
 	}
 	f.reports[id] = next
-	view := NewView(id, next, now, Facts{})
 	// The delivery as stored, also when it no longer stands for the code.
 	var delivery evidence.DeliveryState
 	if next.Delivery != nil {
@@ -210,8 +228,16 @@ func (f *fakeMergeReports) Change(_ context.Context, id string, apply func(Repor
 	if f.states == nil {
 		f.states = map[string][]string{}
 	}
-	f.states[id] = append(f.states[id], string(delivery)+"/"+string(view.State))
-	return view, nil
+	f.states[id] = append(f.states[id], string(delivery)+"/"+string(StateOf(next, now)))
+	return next, nil
+}
+
+// read counts one read of a worktree's code. f.mu must be held.
+func (f *fakeMergeReports) read(id string) {
+	if f.sources == nil {
+		f.sources = map[string]int{}
+	}
+	f.sources[id]++
 }
 
 func (f *fakeMergeReports) Stored(_ context.Context, id string) (Report, evidence.SourceState, error) {
@@ -224,6 +250,7 @@ func (f *fakeMergeReports) Stored(_ context.Context, id string) (Report, evidenc
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.read(id)
 	return f.reports[id], f.git.sourceOf(f.paths[id]), nil
 }
 

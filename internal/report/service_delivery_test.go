@@ -13,7 +13,7 @@ import (
 // submit submits version 1 of the harness's checkout on headA.
 func submit(t *testing.T, h *harness) {
 	t.Helper()
-	if _, err := h.Submit(context.Background(), root, "done", FormatMarkdown); err != nil {
+	if _, err := h.Submit(context.Background(), id, "done", FormatMarkdown); err != nil {
 		t.Fatal(err)
 	}
 	h.events.list = nil
@@ -28,13 +28,16 @@ func TestChangeStoresADelivery(t *testing.T) {
 		return RequestDelivery(r, 1, "", now, ask, at)
 	}
 
-	v, err := h.Change(ctx, id, queue)
+	stored, err := h.Change(ctx, id, queue)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := evidence.Delivery{State: evidence.DeliveryStateQueued, How: evidence.HowMerge, Into: "main", Head: headA.Commit, Conflicts: []string{}, Version: 1, At: t0}
-	if v.State != evidence.ReportStateMerging || !reflect.DeepEqual(v.Delivery, want) {
-		t.Fatalf("view: state %q, delivery %+v; want merging and %+v", v.State, v.Delivery, want)
+	if stored.Delivery == nil || !reflect.DeepEqual(stored.Delivery.Whole(), want) {
+		t.Fatalf("stored delivery %+v, want %+v", stored.Delivery, want)
+	}
+	if v, err := h.Get(ctx, id); err != nil || v.State != evidence.ReportStateMerging || !reflect.DeepEqual(v.Delivery, want) {
+		t.Fatalf("view: state %q, delivery %+v, %v; want merging and %+v", v.State, v.Delivery, err, want)
 	}
 	if got := h.store.reports[id].Delivery; got == nil || got.State != evidence.DeliveryStateQueued {
 		t.Fatalf("stored delivery = %+v", got)
@@ -64,7 +67,10 @@ func TestChangeStoresADelivery(t *testing.T) {
 		d.State, d.Reason = evidence.DeliveryStateFailed, evidence.DeliveryReasonTestsFailed
 		return SetDelivery(r, d, at), nil
 	}
-	if v, err := h.Change(ctx, id, failed); err != nil || v.State != evidence.ReportStateMergeFailed || v.Delivery.Reason != evidence.DeliveryReasonTestsFailed {
+	if _, err := h.Change(ctx, id, failed); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := h.Get(ctx, id); err != nil || v.State != evidence.ReportStateMergeFailed || v.Delivery.Reason != evidence.DeliveryReasonTestsFailed {
 		t.Fatalf("failed: %+v, %v", v, err)
 	}
 	h.git.source = headB

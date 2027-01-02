@@ -347,9 +347,11 @@ func cutVerb(segment string) (id, verb string, ok bool) {
 }
 
 // checkoutAt is the checkout the path names, or false once the answer
-// says it is unknown.
+// says it is unknown. It tells where the checkout is and what its last run
+// left, which is all a route needs to pass the request on; it does not read
+// the code the worktree holds, as a checkout shown to a person does.
 func (h *handler) checkoutAt(w http.ResponseWriter, r *http.Request) (evidence.Checkout, bool) {
-	c, ok := h.Checkouts.Get(r.PathValue("id"))
+	c, ok := h.Checkouts.Locate(r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 	}
@@ -491,8 +493,10 @@ func (h *handler) getRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getCheckout(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.checkoutAt(w, r)
+	// Shown to a person: the verdict, report and delivery as of the code now.
+	c, ok := h.Checkouts.Get(r.PathValue("id"))
 	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown checkout")
 		return
 	}
 	sessions, err := h.Explorations(c.ID)

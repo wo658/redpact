@@ -92,9 +92,7 @@ func (r fakeAskRuns) ReadLog(id, test string) ([]byte, error) {
 
 type fakeReports map[string]Report
 
-func (r fakeReports) Stored(_ context.Context, id string) (Report, evidence.SourceState, error) {
-	return r[id], evidence.SourceState{}, nil
-}
+func (r fakeReports) Saved(id string) (Report, error) { return r[id], nil }
 
 type fakeRecords struct {
 	mu    sync.Mutex
