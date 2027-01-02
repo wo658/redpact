@@ -10,7 +10,7 @@ base branch and produces a rule-based verdict. Humans review work reports on the
 and merge the branch from there; a Redpact-spawned merge agent integrates it.
 
 Out of scope: MCP servers, API-key LLM calls (Redpact only runs the user's
-logged-in `claude` or `codex` CLI), test DSLs, CI SaaS.
+logged-in `claude`, `codex` or `agy` CLI), test DSLs, CI SaaS.
 
 Rules not to undo (change the line here in the same commit if you must):
 

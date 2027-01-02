@@ -26,7 +26,8 @@ export type Role = typeof RoleMerge | typeof RoleAsk | typeof RoleSetup;
  */
 export const HarnessClaude = "claude";
 export const HarnessCodex = "codex";
-export type Harness = typeof HarnessClaude | typeof HarnessCodex;
+export const HarnessAntigravity = "agy";
+export type Harness = typeof HarnessClaude | typeof HarnessCodex | typeof HarnessAntigravity;
 /**
  * SignIn is how an agent's CLI signs in to its model.
  */

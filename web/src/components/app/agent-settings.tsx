@@ -1,21 +1,36 @@
 import { useEffect, useState } from "react";
 import type { Check, LoginFlow, State } from "@/api/generated/agent";
 import type { LimitsView, SkillsOverview } from "@/api/generated/api";
+import type { Harness } from "@/api/generated/evidence";
 import { InlineAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useResource, type Read, type Write } from "./resource";
 import { Row } from "./machine-settings";
 
+const harnesses: Record<Harness, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  agy: "Antigravity CLI",
+};
+
+const harnessOrder: Harness[] = ["claude", "codex", "agy"];
+
+function harnessLabel(h?: Harness) {
+  return h ? (harnesses[h] ?? h) : harnesses.claude;
+}
+
 // AgentSettings is how the agents Redpact starts sign in, what each role may
 // do and where the entry skill is for the agents people run themselves.
 export function AgentSettings({ read, write, projectId }: { read: Read; write?: Write; projectId?: string }) {
+  const [limitsRevision, setLimitsRevision] = useState(0);
   return (
     <div className="flex flex-col divide-y">
-      <SignIn read={read} write={write} />
-      <Limits read={read} />
+      <SignIn read={read} write={write} onHarnessChange={() => setLimitsRevision((n) => n + 1)} />
+      <Limits read={read} revision={limitsRevision} />
       <Skills read={read} projectId={projectId} />
     </div>
   );
@@ -24,7 +39,7 @@ export function AgentSettings({ read, write, projectId }: { read: Read; write?: 
 // Statuses in which a sign-in from the browser still moves on its own.
 const moving = new Set(["starting", "open", "finishing"]);
 
-function SignIn({ read, write }: { read: Read; write?: Write }) {
+function SignIn({ read, write, onHarnessChange }: { read: Read; write?: Write; onHarnessChange: () => void }) {
   const [revision, setRevision] = useState(0);
   const [changed, setChanged] = useState<State>();
   const [token, setToken] = useState("");
@@ -43,6 +58,8 @@ function SignIn({ read, write }: { read: Read; write?: Write }) {
   const current = polled ?? login;
   const loaded = useResource<State>(read, "agentSignIn", revision + (ended ? 1 : 0));
   const state = ended ? loaded.data : (changed ?? loaded.data);
+  const activeHarness: Harness = state?.harness ?? "claude";
+  const isClaude = activeHarness === "claude";
   const [checking, setChecking] = useState(0);
   const check = useResource<Check>(read, checking ? "agentSignIn:check" : "", checking);
   useEffect(() => {
@@ -80,20 +97,58 @@ function SignIn({ read, write }: { read: Read; write?: Write }) {
       ) : !state ? (
         <InlineAlert>Couldn’t read how agents sign in.</InlineAlert>
       ) : (
-        <Row name="Agents sign in with">{state.way === "token" ? "Setup token stored" : "Claude Code login"}</Row>
+        <>
+          {write ? (
+            <Field>
+              <FieldLabel htmlFor="agent-harness">Agent CLI</FieldLabel>
+              <Select
+                value={activeHarness}
+                disabled={pending}
+                onValueChange={(value) => {
+                  if (value === activeHarness) {
+                    return;
+                  }
+                  void act(async () => {
+                    const next = (await write("agentSignIn/harness", { harness: value }, "PUT")) as State;
+                    setChanged(next);
+                    setLogin(undefined);
+                    setChecking(0);
+                    onHarnessChange();
+                  }, "Couldn’t switch the agent CLI.");
+                }}
+              >
+                <SelectTrigger id="agent-harness" aria-label="Agent CLI">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {harnessOrder.map((h) => (
+                      <SelectItem key={h} value={h}>
+                        {harnesses[h]}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : (
+            <Row name="Agent CLI">{harnessLabel(activeHarness)}</Row>
+          )}
+          <Row name="Agents sign in with">{state.way === "token" ? "Setup token stored" : `${harnessLabel(activeHarness)} login`}</Row>
+        </>
       )}
       {check.loading && <Spinner aria-label="Checking the sign-in" />}
       {check.failed && <InlineAlert>Couldn’t check the sign-in.</InlineAlert>}
       {check.data && !check.loading && (
         <>
-          <Row name="Claude Code">
+          <Row name={harnessLabel(check.data.harness ?? activeHarness)}>
             {!check.data.cli.installed ? "Not installed" : check.data.cli.loggedIn ? "Logged in" : "Not logged in"}
           </Row>
           <Row name="Agents">{check.data.ready ? "Ready" : "Can’t sign in"}</Row>
           {check.data.error && <p className="text-xs text-muted-foreground">{check.data.error}</p>}
         </>
       )}
-      {write && state?.tokenStored && (
+      {write && isClaude && state?.tokenStored && (
         <Button
           size="sm"
           variant="outline"
@@ -109,7 +164,7 @@ function SignIn({ read, write }: { read: Read; write?: Write }) {
           Remove token
         </Button>
       )}
-      {write && state && !state.tokenStored && (
+      {write && isClaude && state && !state.tokenStored && (
         <form
           className="flex flex-col gap-2"
           onSubmit={(e) => {
@@ -160,7 +215,7 @@ function SignIn({ read, write }: { read: Read; write?: Write }) {
           </div>
         </form>
       )}
-      {write && current && following && (
+      {write && isClaude && current && following && (
         <div className="flex flex-col gap-2 rounded-lg border p-3">
           {current.status === "starting" && <p role="status">Starting the sign-in…</p>}
           {current.url && (
@@ -214,15 +269,15 @@ function SignIn({ read, write }: { read: Read; write?: Write }) {
           </Button>
         </div>
       )}
-      {current?.status === "failed" && <InlineAlert>{current.error || "The sign-in failed."}</InlineAlert>}
-      {current?.status === "done" && <p role="status">Signed in.</p>}
+      {isClaude && current?.status === "failed" && <InlineAlert>{current.error || "The sign-in failed."}</InlineAlert>}
+      {isClaude && current?.status === "done" && <p role="status">Signed in.</p>}
       {problem && <InlineAlert>{problem}</InlineAlert>}
     </section>
   );
 }
 
-function Limits({ read }: { read: Read }) {
-  const state = useResource<LimitsView>(read, "agentLimits", 0);
+function Limits({ read, revision }: { read: Read; revision: number }) {
+  const state = useResource<LimitsView>(read, "agentLimits", revision);
   const limits = state.data;
   return (
     <section aria-label="Agent limits" className="flex flex-col gap-2 py-4">
@@ -233,7 +288,7 @@ function Limits({ read }: { read: Read }) {
         <InlineAlert>Couldn’t read the agent limits.</InlineAlert>
       ) : (
         <>
-          <Row name="Agent">{limits.harness === "claude" ? "Claude Code" : limits.harness}</Row>
+          <Row name="Agent">{harnessLabel(limits.harness)}</Row>
           <Row name="Time limit">{limits.timeoutMinutes} minutes</Row>
           <h4 className="pt-2 text-xs font-medium text-muted-foreground">Folders no agent reads</h4>
           <ul>

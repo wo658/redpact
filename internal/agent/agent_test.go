@@ -72,20 +72,103 @@ func TestBuildClaude(t *testing.T) {
 }
 
 func TestBuildCodex(t *testing.T) {
-	cmd, err := Build(Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
+	tests := []struct {
+		name string
+		spec Spec
+		want []string
+	}{
+		{
+			name: "merge writes its worktree",
+			spec: Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home},
+			want: []string{
+				"exec", "--json", "--sandbox", "workspace-write", "--ignore-user-config",
+				"-c", "sandbox_workspace_write.network_access=false",
+				"-c", "sandbox_workspace_write.exclude_slash_tmp=true",
+				"-c", `approval_policy="never"`,
+				"-C", worktree,
+				"-",
+			},
+		},
+		{
+			name: "ask is read-only",
+			spec: Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home},
+			want: []string{
+				"exec", "--json", "--sandbox", "read-only", "--ignore-user-config",
+				"-c", `approval_policy="never"`,
+				"-C", worktree,
+				"-",
+			},
+		},
+		{
+			name: "ask resumes a thread",
+			spec: Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessCodex, Worktree: worktree, GitDir: gitDir, Home: home, Session: session, Resume: true},
+			want: []string{
+				"exec", "--json", "--sandbox", "read-only", "--ignore-user-config",
+				"-c", `approval_policy="never"`,
+				"-C", worktree,
+				"resume", session, "-",
+			},
+		},
 	}
-	want := []string{
-		"exec", "--json", "--sandbox", "workspace-write", "--ignore-user-config",
-		"-c", "sandbox_workspace_write.network_access=false",
-		"-c", "sandbox_workspace_write.exclude_slash_tmp=true",
-		"-c", `approval_policy="never"`,
-		"-C", worktree,
-		"-",
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd, err := Build(tt.spec)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			if cmd.Name != "codex" || cmd.Dir != worktree || !slices.Equal(cmd.Args, tt.want) {
+				t.Fatalf("command = %q %q in %q, want %q", cmd.Name, cmd.Args, cmd.Dir, tt.want)
+			}
+		})
 	}
-	if cmd.Name != "codex" || cmd.Dir != worktree || !slices.Equal(cmd.Args, want) {
-		t.Fatalf("command = %q %q in %q, want %q", cmd.Name, cmd.Args, cmd.Dir, want)
+}
+
+func TestBuildAntigravity(t *testing.T) {
+	tests := []struct {
+		name         string
+		spec         Spec
+		wantSettings string
+		wantTail     []string
+	}{
+		{
+			name: "merge writes its worktree only",
+			spec: Spec{Role: evidence.RoleMerge, Harness: evidence.HarnessAntigravity, Worktree: worktree, GitDir: gitDir, Home: home, DataDir: "/Users/me/.redpact", Plugin: "/cache/merge"},
+			wantSettings: `{"agentMode":"","enableTerminalSandbox":true,"toolPermission":"proceed-in-sandbox","allowNonWorkspaceAccess":false,"disableSlashCommands":true,` +
+				`"permissions":{"allow":["read_file(/work/repo/.git)","read_file(/cache/merge)","write_file(/work/repo-merge-1)","command(git diff)","command(git status)","command(git log)","command(git show)"],` +
+				`"deny":["read_url(*)","execute_url(*)","download_url(*)","mcp(*)","write_file(/work/repo/.git)","read_file(/Users/me/.ssh)","read_file(/Users/me/.aws)","read_file(/Users/me/.config/gh)","read_file(/Users/me/.gnupg)","read_file(/Users/me/.docker)","read_file(/Users/me/.redpact)"]}}`,
+		},
+		{
+			name: "ask writes nothing and resumes a conversation",
+			spec: Spec{Role: evidence.RoleAsk, Harness: evidence.HarnessAntigravity, Worktree: worktree, GitDir: gitDir, Home: home, Session: session, Resume: true},
+			wantSettings: `{"agentMode":"","enableTerminalSandbox":true,"toolPermission":"proceed-in-sandbox","allowNonWorkspaceAccess":false,"disableSlashCommands":true,` +
+				`"permissions":{"allow":["read_file(/work/repo/.git)","command(git diff)","command(git status)","command(git log)","command(git show)"],` +
+				`"deny":["read_url(*)","execute_url(*)","download_url(*)","mcp(*)","write_file(/work/repo/.git)","write_file(*)","read_file(/Users/me/.ssh)","read_file(/Users/me/.aws)","read_file(/Users/me/.config/gh)","read_file(/Users/me/.gnupg)","read_file(/Users/me/.docker)"]}}`,
+			wantTail: []string{"--conversation", session},
+		},
+		{
+			name: "setup allows redpact read commands",
+			spec: Spec{Role: evidence.RoleSetup, Harness: evidence.HarnessAntigravity, Worktree: worktree, GitDir: gitDir, Home: home, Plugin: "/cache/plugin"},
+			wantSettings: `{"agentMode":"","enableTerminalSandbox":true,"toolPermission":"proceed-in-sandbox","allowNonWorkspaceAccess":false,"disableSlashCommands":true,` +
+				`"permissions":{"allow":["read_file(/work/repo/.git)","read_file(/cache/plugin)","command(git diff)","command(git status)","command(git log)","command(git show)","command(redpact context)","command(redpact setup scan)"],` +
+				`"deny":["read_url(*)","execute_url(*)","download_url(*)","mcp(*)","write_file(/work/repo/.git)","write_file(*)","read_file(/Users/me/.ssh)","read_file(/Users/me/.aws)","read_file(/Users/me/.config/gh)","read_file(/Users/me/.gnupg)","read_file(/Users/me/.docker)"]}}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd, err := Build(tt.spec)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			want := []string{
+				"--no-server", "--sandbox", "--disable-slash-commands",
+				"--input-format", "stream-json", "--output-format", "stream-json",
+				"--settings", tt.wantSettings,
+			}
+			want = append(want, tt.wantTail...)
+			if cmd.Name != "agy" || cmd.Dir != worktree || !slices.Equal(cmd.Args, want) {
+				t.Fatalf("command = %q %q in %q, want\n%q", cmd.Name, cmd.Args, cmd.Dir, want)
+			}
+		})
 	}
 }
 
@@ -102,6 +185,7 @@ func TestBuildRefuses(t *testing.T) {
 		{name: "missing git dir", change: func(s *Spec) { s.GitDir = "" }, want: ErrInvalid},
 		{name: "git dir inside the worktree", change: func(s *Spec) { s.GitDir = worktree + "/.git" }, want: ErrInvalid},
 		{name: "claude without home", change: func(s *Spec) { s.Home = "" }, want: ErrInvalid},
+		{name: "agy without home", change: func(s *Spec) { s.Harness = evidence.HarnessAntigravity; s.Home = "" }, want: ErrInvalid},
 		{name: "relative data folder", change: func(s *Spec) { s.DataDir = ".redpact" }, want: ErrInvalid},
 		{name: "relative plugin folder", change: func(s *Spec) { s.Plugin = "plugin" }, want: ErrInvalid},
 	}
@@ -142,6 +226,7 @@ func TestEnv(t *testing.T) {
 			"CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-t", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0",
 		}},
 		{name: "codex never gets the claude token", harness: evidence.HarnessCodex, token: "sk-ant-oat01-t", want: base},
+		{name: "agy never gets the claude token", harness: evidence.HarnessAntigravity, token: "sk-ant-oat01-t", want: base},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,6 +246,7 @@ func TestSignInOf(t *testing.T) {
 		{evidence.HarnessClaude, "", evidence.SignInLogin},
 		{evidence.HarnessClaude, "t", evidence.SignInToken},
 		{evidence.HarnessCodex, "t", evidence.SignInLogin},
+		{evidence.HarnessAntigravity, "t", evidence.SignInLogin},
 	}
 	for _, tt := range tests {
 		if got := SignInOf(tt.harness, tt.token); got != tt.want {
@@ -182,6 +268,7 @@ func TestJudge(t *testing.T) {
 		{name: "claude asks to log in", exit: Exit{Started: true, Code: 1, Tail: []byte(`{"type":"result","is_error":true,"result":"Invalid API key · Please run /login"}`)}, want: evidence.AgentStateNotSignedIn},
 		{name: "claude token expired", exit: Exit{Started: true, Code: 1, Tail: []byte("OAuth token has expired. Please obtain a new token")}, want: evidence.AgentStateNotSignedIn},
 		{name: "not logged in", exit: Exit{Started: true, Code: 1, Tail: []byte("Not logged in")}, want: evidence.AgentStateNotSignedIn},
+		{name: "agy authentication required", exit: Exit{Started: true, Code: 1, Tail: []byte("authentication required: run agy login")}, want: evidence.AgentStateNotSignedIn},
 		{name: "login text but exit 0", exit: Exit{Started: true, Tail: []byte("Please run /login")}, want: evidence.AgentStateExited},
 	}
 	for _, tt := range tests {

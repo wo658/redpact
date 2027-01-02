@@ -196,7 +196,19 @@ export function ChatPanel({
         {messages.map((record) => (
           <div key={record.id} className="flex flex-col gap-4">
             <p className="max-w-[90%] self-end rounded-lg rounded-br-sm bg-accent px-4 py-2 text-accent-foreground">{record.message}</p>
-            <Answer read={read} write={write} record={record} onFinished={onSent} />
+            <Answer
+              read={read}
+              write={write}
+              record={record}
+              onFinished={(done) => {
+                // Keep the finished record's CLI-assigned session ID for follow-up turns.
+                const now = store.get(conversation);
+                store.update(conversation, {
+                  messages: now.messages.map((m) => (m.id === done.id ? { ...done, message: m.message } : m)),
+                });
+                onSent();
+              }}
+            />
           </div>
         ))}
         {error && <InlineAlert>Couldn’t send your message. Check the report and agent connection.</InlineAlert>}
@@ -348,7 +360,17 @@ function Steps({ items, record, running }: { items: AgentItem[]; record: AgentRe
   );
 }
 
-export function Answer({ read, write, record, onFinished }: { read: Read; write?: Write; record: AgentRecord; onFinished: () => void }) {
+export function Answer({
+  read,
+  write,
+  record,
+  onFinished,
+}: {
+  read: Read;
+  write?: Write;
+  record: AgentRecord;
+  onFinished: (record: AgentRecord) => void;
+}) {
   const [revision, setRevision] = useState(0);
   const [stopping, setStopping] = useState(false);
   const outputPath = "agents/" + encodeURIComponent(record.id) + "/output";
@@ -364,9 +386,9 @@ export function Answer({ read, write, record, onFinished }: { read: Read; write?
   useEffect(() => {
     if (record.state === "running" && !running && !completed.current) {
       completed.current = true;
-      onFinished();
+      onFinished(current);
     }
-  }, [record.state, running, onFinished]);
+  }, [record.state, running, current, onFinished]);
   // The output read beside the last status may predate the answer.
   const final = useResource<AgentItem[]>(read, !running && record.state === "running" ? outputPath : "", revision);
   const failed = output.failed || status.failed || final.failed;

@@ -131,6 +131,47 @@ type fakeAskClock struct{}
 
 func (fakeAskClock) Now() time.Time { return time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC) }
 
+func TestAskCodexAndAntigravity(t *testing.T) {
+	for _, h := range []evidence.Harness{evidence.HarnessCodex, evidence.HarnessAntigravity} {
+		t.Run(string(h), func(t *testing.T) {
+			agents := &fakeAgents{}
+			records := &fakeRecords{list: []evidence.AgentRecord{
+				{ID: "20261203-090000-000001", Checkout: askCheckoutID, Role: evidence.RoleAsk, Harness: h, Session: session, ReportVersion: 2},
+			}}
+			svc := NewAsker(context.Background(), AskDeps{
+				Agents: agents,
+				Checkouts: fakeAskCheckouts{
+					askCheckoutID: {ID: askCheckoutID, Path: "/work/shop-refund", Branch: "feat/refund"},
+				},
+				Git:     fakeAskGit{},
+				Runs:    fakeAskRuns{},
+				Reports: fakeReports{askCheckoutID: {Version: 2, Summary: &Summary{Text: "ok"}}},
+				Records: records,
+				Clock:   fakeAskClock{},
+				Random:  bytes.NewReader(bytes.Repeat([]byte{0x11}, 32)),
+				Harness: h,
+				Home:    "/Users/me",
+				DataDir: "/Users/me/.redpact",
+			})
+			defer svc.Close()
+
+			if _, err := svc.Ask(context.Background(), askCheckoutID, "", "first?"); err != nil {
+				t.Fatalf("first Ask: %v", err)
+			}
+			if got := agents.reqs[0].Spec; got.Harness != h || got.Session != "" || got.Resume {
+				t.Fatalf("first spec = %+v", got)
+			}
+
+			if _, err := svc.Ask(context.Background(), askCheckoutID, session, "more?"); err != nil {
+				t.Fatalf("follow-up Ask: %v", err)
+			}
+			if got := agents.reqs[1].Spec; got.Harness != h || got.Session != session || !got.Resume {
+				t.Fatalf("follow-up spec = %+v", got)
+			}
+		})
+	}
+}
+
 func ptr[T any](v T) *T { return &v }
 
 func newService(agents *fakeAgents, records *fakeRecords) *Asker {

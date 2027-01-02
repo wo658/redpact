@@ -6,14 +6,14 @@ import type * as proc from "./proc";
 // source: check.go
 
 /**
- * Auth asks the Claude CLI whether it is logged in.
+ * Auth asks an agent CLI whether it is logged in.
  */
 export type Auth = unknown;
 /**
  * Check is whether the agents Redpact starts can sign in.
  */
 export interface Check extends State {
-  cli: proc.ClaudeLogin;
+  cli: proc.CLILogin;
   ready: boolean;
   error?: string;
 }
@@ -99,23 +99,34 @@ export interface LoginFlow {
  */
 export type Secrets = unknown;
 /**
- * State is how agents sign in. It never holds the token.
+ * AgentConfig reads and changes agent.cli in config.json.
+ */
+export type AgentConfig = unknown;
+/**
+ * State is which CLI agents run on and how they sign in. It never holds the
+ * token.
  */
 export interface State {
+  harness: evidence.Harness;
   way: evidence.SignIn;
   tokenStored: boolean;
 }
 /**
- * SignInService reads and changes the stored token. Use it through a pointer.
+ * SignInService reads and changes the active agent CLI and stored Claude
+ * setup token. Use it through a pointer.
  */
 export interface SignInService {
   Secrets: Secrets;
+  /**
+   * Agent reads and writes agent.cli in config.json; nil uses Claude.
+   */
+  Agent: AgentConfig;
   /**
    * Terminal runs `claude setup-token` for a sign-in from the browser.
    */
   Terminal: Terminal;
   /**
-   * Auth asks the CLI whether it is logged in; nil skips the question.
+   * Auth asks the active CLI whether it is logged in; nil skips the question.
    */
   Auth: Auth;
 }

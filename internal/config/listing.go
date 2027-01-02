@@ -85,6 +85,11 @@ type DeliveryListed struct {
 	Conflicts Conflicts `json:"conflicts,omitempty"`
 }
 
+// AgentListed is which coding agent CLI Redpact starts; empty fields are not set.
+type AgentListed struct {
+	CLI string `json:"cli,omitempty"`
+}
+
 // MachineListing is the machine's config.json as the runtime API shows it.
 // Secrets are named, never shown.
 type MachineListing struct {
@@ -96,6 +101,7 @@ type MachineListing struct {
 	Secrets    []string        `json:"secrets"`
 	Report     *ReportListed   `json:"report,omitempty"`
 	Delivery   *DeliveryListed `json:"delivery,omitempty"`
+	Agent      *AgentListed    `json:"agent,omitempty"`
 }
 
 // Missing is the listing of a repository without settings.
@@ -143,7 +149,15 @@ func ListMachine(l Local) MachineListing {
 		Secrets:  append([]string{}, slices.Sorted(maps.Keys(l.Secrets))...),
 		Report:   listReport(l.Report),
 		Delivery: listDelivery(l.Delivery),
+		Agent:    listAgent(l.Agent),
 	}
+}
+
+func listAgent(a Agent) *AgentListed {
+	if a == (Agent{}) {
+		return nil
+	}
+	return &AgentListed{CLI: a.CLI}
 }
 
 func listTest(d Def, isDefault bool) TestListed {

@@ -49,10 +49,12 @@ type Spec struct {
 	// the agent may not read it. Empty skips the rule.
 	DataDir string
 	// Plugin is the folder of the plugin this binary embeds for the role,
-	// which a Claude agent loads for the session; empty loads none.
+	// which a Claude agent loads via --plugin-dir and other CLIs receive in
+	// their first prompt; empty loads none.
 	Plugin string
-	// Session is the CLI session the agent starts (a lowercase UUID), so a
-	// later start can resume it; empty lets the CLI pick one. Claude only.
+	// Session is the CLI session or conversation ID (a lowercase UUID).
+	// Claude takes a caller-picked ID on the first turn; Codex and
+	// Antigravity pick their own and take it only when Resume is true.
 	Session string
 	// Resume continues Session instead of starting it.
 	Resume bool
@@ -87,6 +89,11 @@ const (
 // mergeSkills let a merge agent load the skill of its situation.
 var mergeSkills = []string{"Skill(" + SkillResolveConflicts + ")", "Skill(" + SkillRepairTests + ")"}
 
+// ValidHarness reports whether h is a coding agent CLI Redpact can start.
+func ValidHarness(h evidence.Harness) bool {
+	return h == evidence.HarnessClaude || h == evidence.HarnessCodex || h == evidence.HarnessAntigravity
+}
+
 // Build returns the command that starts the agent s describes.
 func Build(s Spec) (Command, error) {
 	if err := check(s); err != nil {
@@ -97,6 +104,8 @@ func Build(s Spec) (Command, error) {
 		return claude(s)
 	case evidence.HarnessCodex:
 		return codex(s), nil
+	case evidence.HarnessAntigravity:
+		return antigravity(s)
 	}
 	return Command{}, fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 }
@@ -105,7 +114,7 @@ func check(s Spec) error {
 	if s.Role != evidence.RoleMerge && s.Role != evidence.RoleAsk && s.Role != evidence.RoleSetup {
 		return fmt.Errorf("%w: role %q", ErrUnsupported, s.Role)
 	}
-	if s.Harness != evidence.HarnessClaude && s.Harness != evidence.HarnessCodex {
+	if !ValidHarness(s.Harness) {
 		return fmt.Errorf("%w: harness %q", ErrUnsupported, s.Harness)
 	}
 	if !filepath.IsAbs(s.Worktree) || !filepath.IsAbs(s.GitDir) {
@@ -116,7 +125,7 @@ func check(s Spec) error {
 	if within(s.Worktree, s.GitDir) && LimitsOf(s.Role).Writes != WritesNothing {
 		return fmt.Errorf("%w: git dir %q is inside worktree %q; use a linked worktree", ErrInvalid, s.GitDir, s.Worktree)
 	}
-	if s.Harness == evidence.HarnessClaude && !filepath.IsAbs(s.Home) {
+	if (s.Harness == evidence.HarnessClaude || s.Harness == evidence.HarnessAntigravity) && !filepath.IsAbs(s.Home) {
 		return fmt.Errorf("%w: home %q must be absolute", ErrInvalid, s.Home)
 	}
 	if s.DataDir != "" && !filepath.IsAbs(s.DataDir) {
@@ -126,12 +135,10 @@ func check(s Spec) error {
 		return fmt.Errorf("%w: plugin folder %q must be absolute", ErrInvalid, s.Plugin)
 	}
 	switch {
-	case LimitsOf(s.Role).Writes == WritesNothing && s.Harness == evidence.HarnessCodex:
-		// codex exec resume takes none of the sandbox options, so a
-		// follow-up could not be held to the first start's limits.
-		return fmt.Errorf("%w: %s agent on codex", ErrUnsupported, s.Role)
-	case s.Harness == evidence.HarnessCodex && s.Session != "":
-		return fmt.Errorf("%w: sessions on codex", ErrUnsupported)
+	case s.Harness != evidence.HarnessClaude && s.Session != "" && !s.Resume:
+		// Codex and Antigravity assign their own thread/conversation IDs on
+		// the first turn and accept an ID only to resume.
+		return fmt.Errorf("%w: pre-assigned session on %s", ErrUnsupported, s.Harness)
 	case s.Resume && s.Session == "":
 		return fmt.Errorf("%w: resume needs a session", ErrInvalid)
 	case s.Session != "" && !ValidSession(s.Session):
@@ -231,15 +238,115 @@ func claude(s Spec) (Command, error) {
 func codex(s Spec) Command {
 	// workspace-write keeps Git's common folder read-only for a linked
 	// worktree. $TMPDIR stays writable because macOS developer tools,
-	// git among them, fail without it.
+	// git among them, fail without it. Read-only roles use read-only.
+	sandbox := "workspace-write"
+	if LimitsOf(s.Role).Writes == WritesNothing {
+		sandbox = "read-only"
+	}
 	args := []string{
-		"exec", "--json", "--sandbox", "workspace-write", "--ignore-user-config",
-		"-c", "sandbox_workspace_write.network_access=false",
-		"-c", "sandbox_workspace_write.exclude_slash_tmp=true",
-		"-c", `approval_policy="never"`,
-		"-C", s.Worktree,
+		"exec", "--json", "--sandbox", sandbox, "--ignore-user-config",
+	}
+	if sandbox == "workspace-write" {
+		args = append(args,
+			"-c", "sandbox_workspace_write.network_access=false",
+			"-c", "sandbox_workspace_write.exclude_slash_tmp=true",
+		)
+	}
+	args = append(args, "-c", `approval_policy="never"`, "-C", s.Worktree)
+	if s.Resume {
+		args = append(args, "resume", s.Session)
 	}
 	return Command{Name: string(evidence.HarnessCodex), Args: append(args, "-"), Dir: s.Worktree}
+}
+
+type agySettings struct {
+	AgentMode               string         `json:"agentMode"`
+	EnableTerminalSandbox   bool           `json:"enableTerminalSandbox"`
+	ToolPermission          string         `json:"toolPermission"`
+	AllowNonWorkspaceAccess bool           `json:"allowNonWorkspaceAccess"`
+	DisableSlashCommands    bool           `json:"disableSlashCommands"`
+	Permissions             agyPermissions `json:"permissions"`
+}
+
+type agyPermissions struct {
+	Allow []string `json:"allow"`
+	Deny  []string `json:"deny"`
+}
+
+func antigravity(s Spec) (Command, error) {
+	limits := LimitsOf(s.Role)
+	allow := []string{"read_file(" + s.GitDir + ")"}
+	if s.Plugin != "" {
+		allow = append(allow, "read_file("+s.Plugin+")")
+	}
+	if limits.Writes == WritesWorktree {
+		allow = append(allow, "write_file("+s.Worktree+")")
+	}
+	allow = append(allow,
+		"command(git diff)", "command(git status)", "command(git log)", "command(git show)",
+	)
+	if s.Role == evidence.RoleSetup {
+		allow = append(allow, "command(redpact context)", "command(redpact setup scan)")
+	}
+	deny := []string{
+		"read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)",
+		"write_file(" + s.GitDir + ")",
+	}
+	if limits.Writes == WritesNothing {
+		deny = append(deny, "write_file(*)")
+	}
+	for _, d := range secretDirs {
+		deny = append(deny, "read_file("+filepath.Join(s.Home, d)+")")
+	}
+	if s.DataDir != "" {
+		deny = append(deny, "read_file("+s.DataDir+")")
+	}
+	settings := agySettings{
+		// Default mode with proceed-in-sandbox never bypasses the OS sandbox
+		// and soft-denies unapproved actions in headless mode instead of hanging.
+		AgentMode:               "",
+		EnableTerminalSandbox:   true,
+		ToolPermission:          "proceed-in-sandbox",
+		AllowNonWorkspaceAccess: false,
+		DisableSlashCommands:    true,
+		Permissions: agyPermissions{
+			Allow: allow,
+			Deny:  deny,
+		},
+	}
+	data, err := json.Marshal(settings)
+	if err != nil {
+		return Command{}, err
+	}
+	args := []string{
+		"--no-server", "--sandbox", "--disable-slash-commands",
+		"--input-format", "stream-json", "--output-format", "stream-json",
+		"--settings", string(data),
+	}
+	if s.Resume {
+		args = append(args, "--conversation", s.Session)
+	}
+	return Command{Name: string(evidence.HarnessAntigravity), Args: args, Dir: s.Worktree}, nil
+}
+
+// FormatPrompt encodes prompt for h's standard input. Antigravity reads
+// NDJSON user events when started with --input-format stream-json.
+func FormatPrompt(h evidence.Harness, prompt string) (string, error) {
+	if h != evidence.HarnessAntigravity {
+		return prompt, nil
+	}
+	payload := struct {
+		Event   string `json:"event"`
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}{Event: "user"}
+	payload.Message.Content = prompt
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	return string(data) + "\n", nil
 }
 
 // loginDirs locate the CLIs' own sign-in; they are kept so the user's
@@ -286,7 +393,10 @@ type Exit struct {
 }
 
 // loginAsks are what the CLIs print when they have no usable sign-in.
-var loginAsks = []string{"Please run /login", "Not logged in", "Invalid API key", "OAuth token has expired", "authentication_error"}
+var loginAsks = []string{
+	"Please run /login", "Not logged in", "Invalid API key", "OAuth token has expired",
+	"authentication_error", "authentication required", "not authenticated", "run agy login", "codex login",
+}
 
 // Judge returns the state an ended agent leaves. It says nothing about the
 // work: the caller checks the worktree itself.

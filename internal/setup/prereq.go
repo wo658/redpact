@@ -100,7 +100,7 @@ type Facts struct {
 var MinGit = [2]int{2, 31}
 
 // AgentNames are the agent CLIs Redpact can start.
-var AgentNames = []string{"claude", "codex"}
+var AgentNames = []string{"claude", "codex", "agy"}
 
 // Managers are the package managers install hints know, in the order they
 // are preferred.
@@ -109,7 +109,7 @@ var Managers = []string{"brew", "apt-get", "dnf", "pacman"}
 const (
 	dockerMac    = "Install or start a Docker engine: Docker Desktop, OrbStack or colima."
 	dockerLinux  = "Install Docker Engine (https://docs.docker.com/engine/install/) and start it."
-	agentInstall = "Install Claude Code (npm install -g @anthropic-ai/claude-code) or Codex (npm install -g @openai/codex)."
+	agentInstall = "Install Claude Code (npm install -g @anthropic-ai/claude-code), Codex (npm install -g @openai/codex) or Antigravity CLI (agy)."
 )
 
 // shellWords are builtins and keywords: features of the shell, not
@@ -339,7 +339,7 @@ func agentCheck(agents map[string]Probe) Check {
 		}
 	}
 	if len(found) == 0 {
-		c.Level, c.Detail, c.Install = LevelWarning, "neither claude nor codex is on PATH", agentInstall
+		c.Level, c.Detail, c.Install = LevelWarning, "none of claude, codex or agy is on PATH", agentInstall
 		return c
 	}
 	c.Level, c.Detail = LevelOK, strings.Join(found, ", ")

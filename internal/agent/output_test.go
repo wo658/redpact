@@ -64,3 +64,76 @@ func TestOutputKeepsOneThinkingItemInARow(t *testing.T) {
 		t.Fatalf("Output =\n%+v\nwant\n%+v", got, want)
 	}
 }
+
+func TestOutputCodexAndAntigravity(t *testing.T) {
+	t.Run("codex jsonl", func(t *testing.T) {
+		log := `{"type":"thread.started","thread_id":"0199a213-81c0-7800-8aa1-bbab2a035a53"}` + "\n" +
+			`{"type":"item.completed","item":{"id":"i0","type":"reasoning","text":"checking"}}` + "\n" +
+			`{"type":"item.completed","item":{"id":"i1","type":"command_execution","command":"git diff"}}` + "\n" +
+			`{"type":"item.completed","item":{"id":"i2","type":"file_change","changes":[{"path":"a.go","kind":"update"}]}}` + "\n" +
+			`{"type":"item.completed","item":{"id":"i3","type":"agent_message","text":"All clear."}}` + "\n" +
+			`{"type":"turn.completed","usage":{"input_tokens":10}}` + "\n"
+		want := []evidence.AgentItem{
+			{Kind: evidence.ItemKindThinking},
+			{Kind: evidence.ItemKindTool, Tool: "Bash", Text: "git diff"},
+			{Kind: evidence.ItemKindTool, Tool: "Edit", Text: "a.go"},
+			{Kind: evidence.ItemKindText, Text: "All clear."},
+		}
+		if got := Output([]byte(log)); !slices.Equal(got, want) {
+			t.Fatalf("Output =\n%+v\nwant\n%+v", got, want)
+		}
+	})
+
+	t.Run("codex error", func(t *testing.T) {
+		got := Items([]byte(`{"type":"turn.failed","error":{"message":"rate limit"}}`))
+		want := []evidence.AgentItem{{Kind: evidence.ItemKindError, Text: "rate limit"}}
+		if !slices.Equal(got, want) {
+			t.Fatalf("Items = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("agy stream-json merges deltas", func(t *testing.T) {
+		log := `{"event":"init","conversation_id":"c3b66b04-872b-4fbe-a3a4-058a026ef20a","init":{"cwd":"/w"}}` + "\n" +
+			`{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}` + "\n" +
+			`{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"git status"}}}}` + "\n" +
+			`{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"agent_response","text_delta":"Looks "}}` + "\n" +
+			`{"event":"step_update","step_update":{"step_index":2,"state":"DONE","step_type":"agent_response","text_delta":"good."}}` + "\n" +
+			`{"event":"result","result":{"conversation_id":"c3b66b04-872b-4fbe-a3a4-058a026ef20a","status":"SUCCESS","response":"Looks good."}}` + "\n"
+		want := []evidence.AgentItem{
+			{Kind: evidence.ItemKindTool, Tool: "Bash", Text: "git status"},
+			{Kind: evidence.ItemKindText, Text: "Looks good."},
+		}
+		if got := Output([]byte(log)); !slices.Equal(got, want) {
+			t.Fatalf("Output =\n%+v\nwant\n%+v", got, want)
+		}
+	})
+
+	t.Run("agy error result", func(t *testing.T) {
+		got := Items([]byte(`{"event":"result","result":{"status":"ERROR","error":"authentication required"}}`))
+		want := []evidence.AgentItem{{Kind: evidence.ItemKindError, Text: "authentication required"}}
+		if !slices.Equal(got, want) {
+			t.Fatalf("Items = %+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestSessionID(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		want string
+	}{
+		{"codex thread.started", `{"type":"thread.started","thread_id":"0199a213-81c0-7800-8aa1-bbab2a035a53"}`, "0199a213-81c0-7800-8aa1-bbab2a035a53"},
+		{"agy init", `{"event":"init","conversation_id":"c3b66b04-872b-4fbe-a3a4-058a026ef20a"}`, "c3b66b04-872b-4fbe-a3a4-058a026ef20a"},
+		{"agy result", `{"event":"result","result":{"conversation_id":"c3b66b04-872b-4fbe-a3a4-058a026ef20a","status":"SUCCESS"}}`, "c3b66b04-872b-4fbe-a3a4-058a026ef20a"},
+		{"invalid id ignored", `{"type":"thread.started","thread_id":"--bad"}`, ""},
+		{"other line", `{"type":"assistant"}`, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SessionID([]byte(tt.line)); got != tt.want {
+				t.Fatalf("SessionID = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

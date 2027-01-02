@@ -32,24 +32,57 @@ func (f *fakeSecrets) SetSecret(name, value string) error {
 	return nil
 }
 
+// fakeAgentConfig is config.json's agent.cli in memory.
+type fakeAgentConfig struct {
+	cli string
+	err error
+}
+
+func (f *fakeAgentConfig) AgentCLI() (string, error) { return f.cli, f.err }
+
+func (f *fakeAgentConfig) SetAgentCLI(cli string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.cli = cli
+	return nil
+}
+
 func TestState(t *testing.T) {
 	tests := []struct {
 		name   string
+		cli    string
 		stored map[string]string
 		want   State
 	}{
-		{name: "nothing stored", stored: map[string]string{}, want: State{Way: evidence.SignInLogin}},
-		{name: "another secret only", stored: map[string]string{"DB_PASSWORD": "p"}, want: State{Way: evidence.SignInLogin}},
-		{name: "token stored", stored: map[string]string{TokenVar: tok}, want: State{Way: evidence.SignInToken, TokenStored: true}},
+		{name: "nothing stored", stored: map[string]string{}, want: State{Harness: evidence.HarnessClaude, Way: evidence.SignInLogin}},
+		{name: "another secret only", stored: map[string]string{"DB_PASSWORD": "p"}, want: State{Harness: evidence.HarnessClaude, Way: evidence.SignInLogin}},
+		{name: "token stored", stored: map[string]string{TokenVar: tok}, want: State{Harness: evidence.HarnessClaude, Way: evidence.SignInToken, TokenStored: true}},
+		{name: "codex uses login even when claude token is stored", cli: "codex", stored: map[string]string{TokenVar: tok}, want: State{Harness: evidence.HarnessCodex, Way: evidence.SignInLogin, TokenStored: true}},
+		{name: "agy uses login", cli: "agy", stored: map[string]string{}, want: State{Harness: evidence.HarnessAntigravity, Way: evidence.SignInLogin}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &SignInService{Secrets: &fakeSecrets{values: tt.stored}}
+			s := &SignInService{Secrets: &fakeSecrets{values: tt.stored}, Agent: &fakeAgentConfig{cli: tt.cli}}
 			got, err := s.State()
 			if err != nil || got != tt.want {
 				t.Fatalf("State = %+v, %v; want %+v", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestSetHarness(t *testing.T) {
+	cfg := &fakeAgentConfig{}
+	s := &SignInService{Secrets: &fakeSecrets{values: map[string]string{}}, Agent: cfg}
+	if err := s.SetHarness(evidence.HarnessAntigravity); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Harness(); got != evidence.HarnessAntigravity {
+		t.Fatalf("Harness = %s, want agy", got)
+	}
+	if err := s.SetHarness("aider"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("SetHarness(aider) = %v, want ErrUnsupported", err)
 	}
 }
 
@@ -103,7 +136,7 @@ func TestClearToken(t *testing.T) {
 	if secrets.values["DB_PASSWORD"] != "p" {
 		t.Fatal("another secret was removed")
 	}
-	if got, _ := s.State(); got != (State{Way: evidence.SignInLogin}) {
+	if got, _ := s.State(); got != (State{Harness: evidence.HarnessClaude, Way: evidence.SignInLogin}) {
 		t.Fatalf("State = %+v, want login", got)
 	}
 }

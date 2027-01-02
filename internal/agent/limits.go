@@ -36,8 +36,46 @@ type Limits struct {
 	Network Network  `json:"network"`
 }
 
-// LimitsOf returns the limits of an agent of role.
+// LimitsOf returns the limits of an agent of role on Claude Code.
 func LimitsOf(role evidence.Role) Limits {
+	return LimitsFor(evidence.HarnessClaude, role)
+}
+
+// LimitsFor returns the limits Build passes to h for an agent of role.
+func LimitsFor(h evidence.Harness, role evidence.Role) Limits {
+	switch h {
+	case evidence.HarnessCodex:
+		l := Limits{
+			Role:    role,
+			Writes:  WritesWorktree,
+			Tools:   []string{"sandbox(workspace-write)"},
+			Denied:  []string{"network"},
+			Network: NetworkNone,
+		}
+		if role == evidence.RoleAsk || role == evidence.RoleSetup {
+			l.Writes = WritesNothing
+			l.Tools = []string{"sandbox(read-only)"}
+			l.Denied = []string{"writes", "network"}
+		}
+		return l
+	case evidence.HarnessAntigravity:
+		l := Limits{
+			Role:    role,
+			Writes:  WritesWorktree,
+			Tools:   []string{"write_file(worktree)", "command(git diff)", "command(git status)", "command(git log)", "command(git show)"},
+			Denied:  []string{"read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)"},
+			Network: NetworkNone,
+		}
+		if role == evidence.RoleAsk || role == evidence.RoleSetup {
+			l.Writes = WritesNothing
+			l.Tools = []string{"command(git diff)", "command(git status)", "command(git log)", "command(git show)"}
+			l.Denied = append(l.Denied, "write_file(*)")
+			if role == evidence.RoleSetup {
+				l.Tools = append(l.Tools, "command(redpact context)", "command(redpact setup scan)")
+			}
+		}
+		return l
+	}
 	l := Limits{
 		Role:    role,
 		Writes:  WritesWorktree,

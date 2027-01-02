@@ -29,13 +29,19 @@ func (s *Asker) Setup(ctx context.Context, checkoutID, session, message string) 
 	spec.Plugin = s.deps.Plugin
 	prompt := message
 	if session == "" {
-		if spec.Session, err = s.newSession(); err != nil {
-			return evidence.AgentRecord{}, err
+		if spec.Harness == evidence.HarnessClaude {
+			if spec.Session, err = s.newSession(); err != nil {
+				return evidence.AgentRecord{}, err
+			}
 		}
 		prompt = s.setupPrompt(c, message)
 	} else {
-		if _, err := s.ownSession(evidence.RoleSetup, checkoutID, session); err != nil {
+		first, err := s.ownSession(evidence.RoleSetup, checkoutID, session)
+		if err != nil {
 			return evidence.AgentRecord{}, err
+		}
+		if first.Harness != "" {
+			spec.Harness = first.Harness
 		}
 		spec.Session, spec.Resume = session, true
 	}

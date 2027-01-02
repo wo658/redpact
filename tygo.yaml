@@ -42,7 +42,7 @@ type_mappings:
   diagram.Diagram: "diagram.Diagram"
   git.DiffStat: "git.DiffStat"
   git.FileStat: "git.FileStat"
-  proc.ClaudeLogin: "proc.ClaudeLogin"
+  proc.CLILogin: "proc.CLILogin"
   agent.Limits: "agent.Limits"
   setup.Group: "setup.Group"
   setup.Scope: "setup.Scope"

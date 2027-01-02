@@ -209,7 +209,7 @@ const data: Record<string, unknown> = {
     unset: [],
   },
   machineSettings: { port: 23357, portFixed: false, secrets: [], report: { language: "en", format: "html" }, delivery: { how: "merge" } },
-  agentSignIn: { way: "login", tokenStored: false },
+  agentSignIn: { harness: "claude", way: "login", tokenStored: false },
   agentLimits: {
     harness: "claude",
     timeoutMinutes: 30,
@@ -270,7 +270,7 @@ function sampleServices(on: boolean) {
     : { stoppedServices: ["mysql", "redis"] };
 }
 
-export const sampleWrite: Write = async (path) => {
+export const sampleWrite: Write = async (path, body) => {
   if (/\/app:(start|stop)$/.test(path)) {
     const app = path.endsWith("start")
       ? { declared: true, state: "running", url: "http://127.0.0.1:55110" }
@@ -308,8 +308,12 @@ export const sampleWrite: Write = async (path) => {
   if (path === "runtime/update:check" || path === "runtime:update") {
     return data["runtime/update"];
   }
+  if (path === "agentSignIn/harness") {
+    const harness = (body as { harness?: string } | undefined)?.harness ?? "claude";
+    return { harness, way: "login", tokenStored: false };
+  }
   if (path.startsWith("agentSignIn")) {
-    return { way: "login", tokenStored: false, status: "canceled", wantsCode: false };
+    return { harness: "claude", way: "login", tokenStored: false, status: "canceled", wantsCode: false };
   }
   if (path.includes("/localValues/")) {
     return data["repos/0/localValues"];

@@ -27,10 +27,13 @@ func launcher(home string, events evidence.Publisher) *agent.Launcher {
 	}
 }
 
-// signIns reads and changes the agents' stored setup token in config.json.
+// signIns reads and changes the agents' active CLI and stored setup token in
+// config.json.
 func signIns(home string) *agent.SignInService {
+	st := store.New(home)
 	return &agent.SignInService{
-		Secrets: store.New(home),
+		Secrets: st,
+		Agent:   st,
 		// `claude setup-token` gets the environment a test command gets.
 		Terminal: proc.SetupToken{Env: evidence.FilterEnv(os.Environ(), nil)},
 		// The CLI is asked in the environment agents get, so a token in

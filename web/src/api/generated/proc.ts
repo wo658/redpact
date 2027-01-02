@@ -4,20 +4,20 @@
 // source: authstatus.go
 
 /**
- * ClaudeLogin is what `claude auth status` says, without the account's
- * email or organization.
+ * CLILogin is what an agent CLI's auth status command says, without the
+ * account's email or organization.
  */
-export interface ClaudeLogin {
+export interface CLILogin {
   installed: boolean;
   loggedIn: boolean;
   method?: string;
 }
 /**
- * AuthStatus asks the Claude CLI whether it is logged in.
+ * AuthStatus asks an agent CLI whether it is logged in.
  */
 export interface AuthStatus {
   /**
-   * Path is the CLI; "" finds claude on PATH.
+   * Path overrides the CLI binary lookup for tests; "" finds h on PATH.
    */
   Path: string;
   /**
