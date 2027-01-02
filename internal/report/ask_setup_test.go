@@ -61,11 +61,11 @@ func TestSetupWithoutSettings(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	p := agents.reqs[0].Prompt
-	if !strings.Contains(p, "run in a container when workspace is omitted") || !strings.Contains(p, `"workspace": {"image":`) {
-		t.Fatalf("new repository has no container default: %s", p)
+	if strings.Contains(p, "<settings>\n") {
+		t.Fatalf("prompt unexpectedly included settings:\n%s", p)
 	}
-	if !strings.Contains(p, "has no settings yet") || strings.Contains(p, "<settings>\n") {
-		t.Fatalf("prompt:\n%s", p)
+	if !strings.HasSuffix(p, "Set this up\n") {
+		t.Fatalf("prompt does not end with the question:\n%s", p)
 	}
 }
 

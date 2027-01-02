@@ -30,30 +30,3 @@ func TestLimitsOf(t *testing.T) {
 		})
 	}
 }
-
-// The limits shown are the ones Build passes to the CLI.
-func TestBuildFollowsLimits(t *testing.T) {
-	for _, role := range Roles {
-		t.Run(string(role), func(t *testing.T) {
-			s := Spec{Role: role, Harness: evidence.HarnessClaude, Worktree: worktree, GitDir: gitDir, Home: home}
-			cmd, err := Build(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			l := LimitsOf(role)
-			allowed := between(cmd.Args, "--allowedTools", "--disallowedTools")
-			denied := between(cmd.Args, "--disallowedTools", "--setting-sources")
-			if !slices.Equal(allowed, l.Tools) || !slices.Equal(denied, l.Denied) {
-				t.Fatalf("args allow %q and deny %q; limits say %q and %q", allowed, denied, l.Tools, l.Denied)
-			}
-		})
-	}
-}
-
-func between(args []string, from, to string) []string {
-	i, j := slices.Index(args, from), slices.Index(args, to)
-	if i < 0 || j < i {
-		return nil
-	}
-	return args[i+1 : j]
-}

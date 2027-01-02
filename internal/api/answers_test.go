@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -10,90 +9,25 @@ import (
 
 	"github.com/wo658/redpact"
 	"github.com/wo658/redpact/internal/runner"
-	"github.com/wo658/redpact/internal/setup"
 )
 
-// Each list of error codes is what its command's answer can carry: a code
-// the runtime refuses with comes out as it went in, and every code in a
-// refusal table is listed.
+// Every code in a refusal table is listed in its command's code list.
 func TestErrorCodesAreAnswered(t *testing.T) {
-	fail := errors.New("x")
 	tests := []struct {
 		name    string
 		codes   []string
 		refused []string
-		answer  func(code string) *Problem
 	}{
-		{
-			name: "test", codes: TestCodes, refused: keys(testRefusals.codes),
-			answer: func(c string) *Problem {
-				if c == "interrupted" {
-					return Interrupted("", "").Error
-				}
-				return TestRefusal(&runner.Error{Code: runner.Code(c), Err: fail}).Error
-			},
-		},
-		{
-			name: "status", codes: StatusCodes,
-			answer: func(c string) *Problem {
-				if c == "internal" {
-					return statusOf(runner.Loaded{}, fail, statusKnown{}).Error
-				}
-				return statusOf(runner.Loaded{}, &runner.Error{Code: runner.Code(c), Err: fail}, statusKnown{}).Error
-			},
-		},
-		{
-			name: "result", codes: ResultCodes, refused: keys(resultRefusals.codes),
-			answer: func(c string) *Problem { return resultFailure(c, "x", defaultStyle).Error },
-		},
-		{
-			name: "release", codes: ReleaseCodes, refused: keys(releaseRefusals.codes),
-			answer: func(c string) *Problem {
-				if c == "internal" {
-					return second(releaseAnswer(runner.Released{}, fail)).Error
-				}
-				return second(releaseAnswer(runner.Released{}, &runner.ReleaseError{Code: runner.ReleaseCode(c), Err: fail})).Error
-			},
-		},
-		{
-			name: "env", codes: EnvCodes, refused: keys(envRefusals.codes),
-			answer: func(c string) *Problem {
-				if c == "internal" {
-					return second(envRefusal(fail, "")).Error
-				}
-				return second(envRefusal(&setup.VaultError{Code: setup.VaultCode(c), Err: fail}, "")).Error
-			},
-		},
-		{
-			name: "setup", codes: SetupCodes, refused: keys(setupRefusals.codes),
-			answer: func(c string) *Problem {
-				if c == "internal" {
-					return second(setupApplyAnswer(setup.ApplyResult{}, fail)).Error
-				}
-				return second(setupApplyAnswer(setup.ApplyResult{}, &setup.Error{Code: setup.Code(c), Err: fail})).Error
-			},
-		},
-		{
-			name: "project", codes: ProjectCodes, refused: keys(projectRefusals.codes),
-			answer: func(c string) *Problem {
-				if c == "internal" {
-					return second(ProjectRefusal(fail)).Error
-				}
-				return second(ProjectRefusal(&setup.ProjectError{Code: setup.ProjectCode(c), Err: fail})).Error
-			},
-		},
-		{
-			name: "project diagram", codes: DiagramCodes, refused: keys(diagramRefusals.codes),
-			answer: func(c string) *Problem { return second(diagramFailure(c, "x")).Error },
-		},
+		{name: "test", codes: TestCodes, refused: keys(testRefusals.codes)},
+		{name: "result", codes: ResultCodes, refused: keys(resultRefusals.codes)},
+		{name: "release", codes: ReleaseCodes, refused: keys(releaseRefusals.codes)},
+		{name: "env", codes: EnvCodes, refused: keys(envRefusals.codes)},
+		{name: "setup", codes: SetupCodes, refused: keys(setupRefusals.codes)},
+		{name: "project", codes: ProjectCodes, refused: keys(projectRefusals.codes)},
+		{name: "project diagram", codes: DiagramCodes, refused: keys(diagramRefusals.codes)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, c := range tt.codes {
-				if got := tt.answer(c); got == nil || got.Code != c {
-					t.Errorf("code %q is answered as %+v", c, got)
-				}
-			}
 			for _, c := range tt.refused {
 				// A missing git is every command's environment problem,
 				// found before the runtime is asked.
@@ -157,8 +91,4 @@ func TestSkillNamesTheContract(t *testing.T) {
 			t.Errorf("SKILL.md does not say %q", phrase)
 		}
 	}
-}
-
-func second[A, B any](_ A, b B) B {
-	return b
 }

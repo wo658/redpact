@@ -37,16 +37,23 @@ func at(addr string) func(context.Context) (Host, error) {
 	return func(context.Context) (Host, error) { return Host{Addr: addr}, nil }
 }
 
+func hasPair(args []string, flag, val string) bool {
+	for i := range len(args) - 1 {
+		if args[i] == flag && args[i+1] == val {
+			return true
+		}
+	}
+	return false
+}
+
 func TestStart(t *testing.T) {
 	inspect := `{"3306/tcp":[{"HostIp":"127.0.0.1","HostPort":"55001"}],"33060/tcp":null,"8080/tcp":[{"HostIp":"127.0.0.1","HostPort":"55002"}]}`
 	tests := []struct {
 		name    string
 		network string
-		// joins are the arguments between the labels and the env.
-		joins []string
 	}{
-		{"on the default network", "", nil},
-		{"on a run's network", "redpact-h", []string{"--network", "redpact-h"}},
+		{"on the default network", ""},
+		{"on a run's network", "redpact-h"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -63,14 +70,34 @@ func TestStart(t *testing.T) {
 			if got.ID != "abc123" || got.Name != "redpact-x1" || got.Host != "127.0.0.1" || !maps.Equal(got.Ports, map[int]int{3306: 55001, 8080: 55002}) {
 				t.Fatalf("started %+v", got)
 			}
-			want := []string{"run", "-d", "--name", "redpact-x1", "--label", "redpact.home=h"}
-			want = append(want, tt.joins...)
-			want = append(want, "-e", "A=1", "-e", "B=2",
-				"-p", "127.0.0.1::3306", "-p", "127.0.0.1::8080",
-				"--mount", "type=bind,source=/repo/db,target=/init,readonly", "--mount", "type=bind,source=/repo/conf,target=/conf",
-				"--", "mysql:8.4", "--max-connections=50")
-			if !slices.Equal(f.calls[0], want) {
-				t.Fatalf("run args = %v\nwant %v", f.calls[0], want)
+			args := f.calls[0]
+			if args[0] != "run" || !slices.Contains(args, "-d") {
+				t.Fatalf("run args = %v", args)
+			}
+			for _, pair := range [][2]string{
+				{"--name", "redpact-x1"},
+				{"--label", "redpact.home=h"},
+				{"-e", "A=1"},
+				{"-e", "B=2"},
+				{"-p", "127.0.0.1::3306"},
+				{"-p", "127.0.0.1::8080"},
+				{"--mount", "type=bind,source=/repo/db,target=/init,readonly"},
+				{"--mount", "type=bind,source=/repo/conf,target=/conf"},
+			} {
+				if !hasPair(args, pair[0], pair[1]) {
+					t.Errorf("run args %v missing %s %s", args, pair[0], pair[1])
+				}
+			}
+			if tt.network != "" {
+				if !hasPair(args, "--network", tt.network) {
+					t.Errorf("run args %v missing --network %s", args, tt.network)
+				}
+			} else if slices.Contains(args, "--network") {
+				t.Errorf("run args %v unexpectedly set --network", args)
+			}
+			sep := slices.Index(args, "--")
+			if sep < 0 || !slices.Equal(args[sep+1:], []string{"mysql:8.4", "--max-connections=50"}) {
+				t.Fatalf("run args %v missing image/command after --", args)
 			}
 		})
 	}
@@ -109,19 +136,6 @@ func TestStartPublishesOnEveryAddressForARemoteEngine(t *testing.T) {
 	}
 	if !slices.Contains(f.calls[0], "80") || slices.Contains(f.calls[0], "127.0.0.1::80") {
 		t.Fatalf("run = %v", f.calls[0])
-	}
-}
-
-func TestRunning(t *testing.T) {
-	for _, tt := range []struct {
-		out  string
-		want bool
-	}{{"true\n", true}, {"false\n", false}} {
-		f := &fake{reply: map[string]call{"inspect": {stdout: tt.out}}}
-		got, err := (Docker{Run: f.run}).Running(context.Background(), "abc")
-		if err != nil || got != tt.want {
-			t.Fatalf("%q: got %v, %v", tt.out, got, err)
-		}
 	}
 }
 

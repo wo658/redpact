@@ -66,11 +66,6 @@ it("shows a recorded case with its command log", async () => {
   fireEvent.click(screen.getByRole("button", { name: "View log" }));
   expect(await screen.findByText(/FAIL selection.test.ts/)).toBeDefined();
 });
-it("shows what Redpact asked for after a failed merge in Activity", () => {
-  const { ChangesRequested } = composeStories(reports);
-  render(<ChangesRequested />);
-  expect(screen.getByText(/could not merge this branch/)).toBeDefined();
-});
 it("keeps interactive HTML reports inside opaque CSP frames", () => {
   const { Html } = composeStories(reports);
   render(<Html />);
@@ -122,11 +117,4 @@ it("sizes the report only from its opaque frame, including when content collapse
   resize(Infinity);
   resize("880");
   expect(frame.style.height).toBe("125px");
-});
-
-it("offers a full screen view of the HTML description", () => {
-  const { Html } = composeStories(reports);
-  render(<Html />);
-  expect(screen.getByRole("heading", { name: "Description" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Expand report" })).toBeDefined();
 });

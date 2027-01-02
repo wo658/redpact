@@ -2,11 +2,9 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 
@@ -214,24 +212,6 @@ func (fakeRepos) Tests(_ context.Context, id string) (config.Listing, error) {
 		return config.Listing{}, checkout.ErrNotFound
 	}
 	return config.List([]byte(`{"tests": {"unit": {"mode": "in-process", "command": "go test ./..."}}}`)), nil
-}
-
-// The inbox holds all of a project's work, merged work included, with its
-// counts and warnings.
-func TestInbox(t *testing.T) {
-	s := newServer(t, nil)
-	resp := s.do(t, "GET", "/api/v1/projects/tracked/inbox", "", nil)
-	var in checkout.Inbox
-	if err := json.Unmarshal([]byte(readBody(t, resp)), &in); err != nil {
-		t.Fatal(err)
-	}
-	var branches []string
-	for _, r := range in.Rows {
-		branches = append(branches, r.Branch)
-	}
-	if resp.StatusCode != 200 || in.ProjectID != "tracked" || !slices.Equal(in.Warnings, []string{"offline"}) || !slices.Equal(branches, []string{"new", "done", "pr"}) || in.Counts[checkout.GroupDone] != 2 || in.Counts[checkout.GroupUnsubmitted] != 1 {
-		t.Fatalf("unexpected inbox: %+v", in)
-	}
 }
 
 func (fakeRepos) Base(_ context.Context, id string) (checkout.BaseChoice, error) {

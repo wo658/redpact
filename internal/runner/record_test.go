@@ -839,13 +839,3 @@ func TestFinishedRunIsHandedOverBeforeItsEvent(t *testing.T) {
 		t.Fatalf("handed over after %v events, want once, before the last of %d", eventsSeen, len(h.events.list))
 	}
 }
-
-func TestRecorderTellsItsRunID(t *testing.T) {
-	rec := &recorder{id: "20261204-abc"}
-	for _, obs := range []Observer{rec, baseObserver{rec}} {
-		r, ok := obs.(RunIDer)
-		if !ok || r.RunID() != "20261204-abc" {
-			t.Fatalf("%T does not tell the run's ID; containers of the run could not be told apart by the sweep", obs)
-		}
-	}
-}

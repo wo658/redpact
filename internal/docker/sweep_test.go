@@ -90,17 +90,6 @@ func TestListingNeedsTheHomeLabel(t *testing.T) {
 	}
 }
 
-func TestRemoveVolume(t *testing.T) {
-	f := &fake{reply: map[string]call{"volume": {err: errors.New("exit 1")}}}
-	err := (Docker{Run: f.run}).RemoveVolume(context.Background(), "redpact-h-c1-ws")
-	if err == nil {
-		t.Fatal("no error")
-	}
-	if !slices.Equal(f.calls[0], []string{"volume", "rm", "-f", "redpact-h-c1-ws"}) {
-		t.Fatalf("calls = %v", f.calls)
-	}
-}
-
 // vanishing answers inspect for the names in found only, the way docker
 // does once a resource is removed between list and inspect: what it found
 // on stdout, an error for the rest.

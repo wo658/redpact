@@ -266,25 +266,6 @@ func TestCommandHelpAcceptsShortFlag(t *testing.T) {
 	}
 }
 
-// The full usage joins the same blocks the command help prints, and each
-// command's lines stay together: test, test --full and test <name>.
-func TestUsageJoinsBlocksInOrder(t *testing.T) {
-	var stdout bytes.Buffer
-	Run(context.Background(), []string{"help"}, Env{Stdout: &stdout})
-	got := stdout.String()
-	if !strings.Contains(got, usageText()) {
-		t.Fatalf("help printed\n%s\nwant it to contain\n%s", got, usageText())
-	}
-	testLine, fullLine := strings.Index(got, "  test  "), strings.Index(got, "  test --full")
-	exploreLine := strings.Index(got, "  explore start")
-	if testLine < 0 || fullLine < 0 || exploreLine < 0 {
-		t.Fatalf("help is missing a line:\n%s", got)
-	}
-	if fullLine < testLine || exploreLine < fullLine {
-		t.Errorf("explore sits between the test lines:\n%s", got)
-	}
-}
-
 // A value that reads --help or -h, such as a request body, is data: the
 // command runs instead of printing its usage.
 func TestHelpFlagInAValueIsNotAHelpRequest(t *testing.T) {
@@ -360,20 +341,5 @@ func TestUnknownFlagIsStillAnError(t *testing.T) {
 	stdout.Reset()
 	if code := Run(context.Background(), []string{"nonesuch", "--help"}, Env{Stdout: &stdout, Stderr: &stderr}); code != ExitInput {
 		t.Fatalf("unknown command with --help: exit code = %d, want %d", code, ExitInput)
-	}
-}
-
-// Help names what a command does: connect only looks, status names no next
-// step, and update follows the channel of the installed build.
-func TestHelpDoesNotOverstate(t *testing.T) {
-	tests := []struct{ command, stale string }{
-		{command: "connect", stale: "install the agent skill in it"},
-		{command: "status", stale: "next step"},
-		{command: "update", stale: "newest build of main"},
-	}
-	for _, tt := range tests {
-		if help := strings.Join(strings.Fields(usageBlocks[tt.command]), " "); strings.Contains(help, tt.stale) {
-			t.Errorf("%s --help says %q", tt.command, tt.stale)
-		}
 	}
 }

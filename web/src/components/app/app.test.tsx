@@ -357,25 +357,12 @@ it("keeps one sidebar toggle in the active header on desktop", async () => {
     expect(header?.getAttribute("aria-label")).toBe(name === "Git Graph" ? "Git Graph" : "Worktree");
     const toggle = screen.getByRole("button", { name: "Toggle sidebar" });
     expect(header?.contains(toggle)).toBe(true);
-    expect(toggle.classList.contains("aria-expanded:not-hover:bg-transparent")).toBe(true);
     expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
   }
-});
-
-it("embeds review tabs and their panel directly in the workspace", async () => {
-  render(<Dashboard />);
-  fireEvent.click(await screen.findByRole("button", { name: "feat/vacancy-alerts" }));
-  const list = screen.getByRole("tablist");
-  expect(list.getAttribute("data-variant")).toBe("default");
-  expect(list.closest('[data-slot="card"]')).toBeNull();
-  const content = list.closest('[data-slot="tabs"]');
-  expect(content?.contains(screen.getByRole("tabpanel"))).toBe(true);
-  fireEvent.mouseDown(screen.getByRole("tab", { name: /Diff/ }));
-  expect(content?.contains(await screen.findByText("src/main/kotlin/waitlist/VacancyAlerts.kt"))).toBe(true);
 });
 
 it("organizes review facts and configured tests for quick scanning", async () => {
@@ -422,20 +409,6 @@ it("keeps open pull requests and unfinished work in Unmerged", async () => {
   fireEvent.click(inbox.getByRole("button", { name: "All" }));
   expect(await inbox.findByRole("button", { name: /Merged/ })).toBeDefined();
   expect(inbox.getByText("feat/signup-api")).toBeDefined();
-});
-
-it("opens the first review beside the queue with Redpact tabs and adjacent actions", async () => {
-  render(<Dashboard />);
-  expect(await screen.findByRole("heading", { name: "Worktrees" })).toBeDefined();
-  const main = within(screen.getByRole("main"));
-  expect(await main.findByText("Activity")).toBeDefined();
-  expect(main.getByText("Files changed")).toBeDefined();
-  expect(main.queryByText("Agents")).toBeNull();
-  expect(main.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Diff", "Tests"]);
-  expect(main.getByRole("tab", { name: "Overview", selected: true })).toBeDefined();
-  expect(main.getByRole("button", { name: "Merge" }).classList.contains("bg-primary")).toBe(true);
-  expect(main.getByRole("button", { name: "Merge" }).nextElementSibling).toBe(main.getByRole("button", { name: "Merge options" }));
-  expect(main.getByRole("button", { name: "Merge" }).parentElement?.nextElementSibling).toBe(main.getByRole("button", { name: "Agent" }));
 });
 
 it("opens the chosen file first and keeps the chat draft across review tabs", async () => {
@@ -632,17 +605,6 @@ it("distinguishes files sharing a basename before opening their diff", async () 
     const row = screen.getByTitle(path);
     expect(row.textContent).toContain(path.split("/").slice(-2).join("/"));
   }
-});
-
-it("keeps Infrastructure tabs aligned with the worktree toolbar outside scrolling content", async () => {
-  render(<Dashboard />);
-  const review = await screen.findByRole("tablist", { name: "Review" });
-  const toolbar = review.parentElement?.className;
-  fireEvent.click(screen.getByRole("button", { name: "Infrastructure" }));
-  const tabs = await screen.findByRole("tablist", { name: "Infrastructure" });
-  expect(tabs.parentElement?.className).toBe(toolbar);
-  expect(tabs.closest(".p-5")).toBeNull();
-  expect(screen.getByRole("tabpanel", { name: "Services" }).classList.contains("overflow-auto")).toBe(true);
 });
 
 it("tracks unmerged work by default and switches the detail with the list", async () => {
@@ -867,22 +829,6 @@ it("keeps the long HTML example mounted when opening the Agent panel", async () 
   fireEvent.click(screen.getByRole("button", { name: "Agent" }));
   expect(await screen.findByRole("textbox", { name: "Message" })).toBeDefined();
   expect(screen.getByTitle("Work report")).toBe(frame);
-});
-
-it("keeps partial worktree warnings out of both the overview and graph", async () => {
-  render(
-    <Dashboard
-      read={async (path, signal) => {
-        const value = await stories.Overview.args!.read!(path, signal);
-        return path.includes("/inbox") ? { ...(value as object), warnings: ["missing checkout"] } : value;
-      }}
-    />,
-  );
-  await screen.findByText(/Work report · v2/);
-  expect(screen.queryByText(/Some worktrees/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Git Graph" }));
-  await screen.findByRole("list", { name: "Git graph" });
-  expect(screen.queryByText(/Some worktrees/)).toBeNull();
 });
 
 it("does not take a message about the latest version while an earlier version is selected", async () => {

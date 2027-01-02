@@ -23,16 +23,17 @@ func verdictOf(c git.Commit) string {
 
 func TestVerdictsFill(t *testing.T) {
 	tests := []struct {
-		name  string
-		trees *fakeTrees
-		runs  fakeRuns
-		want  string
+		name      string
+		trees     *fakeTrees
+		runs      fakeRuns
+		want      string
+		wantAsked string
 	}{
-		{name: "a run tested the commit's tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t1", evidence.StateBlocked)}, want: "blocked"},
-		{name: "the newest run wins", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t1", evidence.StateReady), boardTested("t1", evidence.StateBlocked)}, want: "ready"},
-		{name: "no run tested the tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t2", evidence.StateReady)}},
-		{name: "no runs: the trees are not even read", trees: &fakeTrees{err: errors.New("must not be called")}},
-		{name: "trees that cannot be read leave the commits as they are", trees: &fakeTrees{err: errors.New("broken")}, runs: fakeRuns{boardTested("t1", evidence.StateReady)}},
+		{name: "a run tested the commit's tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t1", evidence.StateBlocked)}, want: "blocked", wantAsked: "/r1"},
+		{name: "the newest run wins", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t1", evidence.StateReady), boardTested("t1", evidence.StateBlocked)}, want: "ready", wantAsked: "/r1"},
+		{name: "no run tested the tree", trees: &fakeTrees{trees: map[string]string{sha: "t1"}}, runs: fakeRuns{boardTested("t2", evidence.StateReady)}, wantAsked: "/r1"},
+		{name: "no runs: the trees are not even read", trees: &fakeTrees{err: errors.New("must not be called")}, wantAsked: ""},
+		{name: "trees that cannot be read leave the commits as they are", trees: &fakeTrees{err: errors.New("broken")}, runs: fakeRuns{boardTested("t1", evidence.StateReady)}, wantAsked: "/r1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -41,8 +42,8 @@ func TestVerdictsFill(t *testing.T) {
 			if got := verdictOf(commits[0]); got != tt.want {
 				t.Fatalf("verdict = %q, want %q", got, tt.want)
 			}
-			if tt.trees.err == nil && tt.trees.asked != "/r1" {
-				t.Fatalf("trees read in %q, want /r1", tt.trees.asked)
+			if tt.trees.asked != tt.wantAsked {
+				t.Fatalf("trees read in %q, want %q", tt.trees.asked, tt.wantAsked)
 			}
 		})
 	}

@@ -60,6 +60,7 @@ type server struct {
 	lists        *fakeLists
 	vault        *fakeVault
 	explorer     *fakeExplorer
+	explorations func(string) ([]evidence.Exploration, error)
 	services     *fakeSessionServices
 	worktrees    *fakeWorktrees
 	baseApps     *fakeBaseApps
@@ -76,10 +77,15 @@ func newServer(t *testing.T, web fstest.MapFS) *server {
 	s := &server{runs: &fakeRuns{}, reports: &fakeReports{}, diagrams: &fakeDiagrams{}, deliveries: &fakeDeliveries{}, questions: &fakeQuestions{}, skills: &fakeSkills{}, setup: &fakeSetup{}, environ: &fakeEnvironment{}, secrets: &memSecrets{values: map[string]string{}}, adder: &fakeAdder{}, updates: &fakeUpdates{}, releaser: &fakeReleaser{}, lists: &fakeLists{}, vault: &fakeVault{values: map[string]string{}}, explorer: &fakeExplorer{}, services: &fakeSessionServices{}, worktrees: &fakeWorktrees{}, baseApps: &fakeBaseApps{}, worktreeApps: &fakeWorktreeApps{}, bus: checkout.NewBus(100), done: make(chan struct{}), now: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)}
 	s.signIns = &agent.SignInService{Secrets: s.secrets}
 	cfg := Config{
-		Explorations: func(string) ([]evidence.Exploration, error) { return nil, nil },
-		Version:      "1.2.3",
-		Token:        token,
-		Runs:         s.runs,
+		Explorations: func(id string) ([]evidence.Exploration, error) {
+			if s.explorations != nil {
+				return s.explorations(id)
+			}
+			return nil, nil
+		},
+		Version: "1.2.3",
+		Token:   token,
+		Runs:    s.runs,
 		Checkouts: countedCheckouts{gets: &s.gets, fakeCheckouts: fakeCheckouts{
 			"aaaaaaaaaaaa": {ID: "aaaaaaaaaaaa", Path: "/wt/a", RepoID: "r1", Repo: "/repo", LastRunID: new("r1")},
 			// A worktree added but never tested.
@@ -433,9 +439,27 @@ func TestReadRuns(t *testing.T) {
 
 func TestCheckout(t *testing.T) {
 	s := newServer(t, nil)
+	s.explorations = func(id string) ([]evidence.Exploration, error) {
+		if id != "aaaaaaaaaaaa" {
+			return nil, errors.New("unexpected checkout")
+		}
+		return []evidence.Exploration{{Title: "returns 409?", Commit: "abc1234"}}, nil
+	}
 	resp := s.do(t, "GET", "/api/v1/checkouts/aaaaaaaaaaaa", "", nil)
-	if body := readBody(t, resp); resp.StatusCode != 200 || !strings.HasPrefix(body, `{"id":"aaaaaaaaaaaa"`) {
-		t.Fatalf("checkout = %d %s", resp.StatusCode, body)
+	body := readBody(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
+	}
+	var got CheckoutView
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != "aaaaaaaaaaaa" || len(got.Explorations) != 1 || got.Explorations[0].Title != "returns 409?" || got.Explorations[0].Commit != "abc1234" {
+		t.Fatalf("checkout = %+v", got)
+	}
+	s.explorations = func(string) ([]evidence.Exploration, error) { return nil, errors.New("disk full") }
+	if resp := s.do(t, "GET", "/api/v1/checkouts/aaaaaaaaaaaa", "", nil); resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("exploration error: status = %d, want 500", resp.StatusCode)
 	}
 }
 
